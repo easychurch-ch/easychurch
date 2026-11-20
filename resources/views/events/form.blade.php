@@ -35,6 +35,24 @@
                 <label class="check-inline"><input type="checkbox" name="is_published" value="1" @checked($o('is_published', $ev ? $ev->is_published : ($groups->firstWhere('id', $o('group_id', ''))->publish_default ?? false)))> {!! Icon::svg('globe', 13) !!} Auf der Webseite publizieren</label>
                 <span class="hint">Vorbelegt nach der Termingruppe; hier für diesen Termin übersteuerbar.</span>
             </div>
+            <fieldset class="form-row wide rota-box" data-rota>
+                <legend>{!! Icon::svg('list', 14) !!} Dienste für diesen Termin</legend>
+                @php $mode = $o('rota_mode', $rotaMode); @endphp
+                <div class="rota-modes">
+                    <label class="check-inline"><input type="radio" name="rota_mode" value="default" @checked($mode === 'default')> Wie Termingruppe <small class="muted" data-rota-default></small></label>
+                    <label class="check-inline"><input type="radio" name="rota_mode" value="on" @checked($mode === 'on')> Dienste planen</label>
+                    <label class="check-inline"><input type="radio" name="rota_mode" value="off" @checked($mode === 'off')> Keine Dienste</label>
+                </div>
+                <div class="rota-duties" data-rota-duties>
+                    @foreach ($duties as $d)
+                        <label class="chk" data-groups="{{ implode(',', $dutyGroups[$d->id] ?? []) }}">
+                            <input type="checkbox" name="duties[]" value="{{ $d->id }}" @checked(in_array($d->id, $o('duties', $rotaChosen), true))>
+                            <span>{{ $d->name }}@if (in_array($d->id, $withSlots, true)) <small class="muted">(eingeteilt)</small>@endif</span>
+                        </label>
+                    @endforeach
+                </div>
+                <span class="hint">Mit Diensten erscheint der Termin in der Planungsansicht «Einteilen». Die Auswahl folgt den Standard-Diensten der Termingruppe; hier lässt sie sich für diesen Termin abwählen oder ad hoc ergänzen.</span>
+            </fieldset>
             <div class="form-row wide"><label for="e-desc">Beschreibung</label><textarea id="e-desc" name="description" rows="3">{{ $o('description', $ev->description ?? '') }}</textarea></div>
         </div>
         <div class="form-actions">
@@ -55,6 +73,26 @@
             const f = document.querySelector('[data-new-event]'); if (!f) return;
             const sel = f.querySelector('[name=group_id]'), cb = f.querySelector('[name=is_published]');
             sel.addEventListener('change', () => { cb.checked = sel.selectedOptions[0]?.dataset.publish === '1'; });
+        })();
+    </script>
+    <script>
+        // Dienste: bei Wechsel der Termingruppe die Standard-Dienste vorwählen; Bereich ausgrauen bei «Keine Dienste»
+        (() => {
+            const f = document.querySelector('form.form-card'); const box = f && f.querySelector('[data-rota]'); if (!box) return;
+            const sel = f.querySelector('[name=group_id]');
+            const hasRota = @json($groupRota);
+            const modes = box.querySelectorAll('[name=rota_mode]'), list = box.querySelector('[data-rota-duties]'), info = box.querySelector('[data-rota-default]');
+            const mode = () => box.querySelector('[name=rota_mode]:checked').value;
+            const refresh = () => {
+                const g = sel.value, on = hasRota[g] === true;
+                info.textContent = '(' + (on ? 'Dienste: ja' : 'Dienste: nein') + ')';
+                list.style.opacity = mode() === 'off' ? .4 : 1;
+                list.querySelectorAll('input').forEach((i) => (i.disabled = mode() === 'off'));
+            };
+            const preselect = () => list.querySelectorAll('label').forEach((l) => { l.querySelector('input').checked = (l.dataset.groups || '').split(',').includes(sel.value); });
+            sel.addEventListener('change', () => { preselect(); refresh(); });
+            modes.forEach((m) => m.addEventListener('change', refresh));
+            refresh();
         })();
     </script>
 @endsection

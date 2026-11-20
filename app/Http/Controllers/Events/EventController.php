@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Events;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Events\EventsRepo;
+use App\Modules\Rota\RotaRepo;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,18 +47,59 @@ class EventController extends Controller
         return view('events.index', $vars);
     }
 
+    /** Angaben für den Abschnitt «Dienste» im Terminformular. */
+    private function rotaVars(?object $ev, ?string $date = null): array
+    {
+        $groups = EventsRepo::groups();
+        $defaults = DB::table('rota_duty_event_groups')->get()->groupBy('duty_id')->map(fn ($r) => $r->pluck('event_group_id')->all())->all();
+        $chosen = $ev ? RotaRepo::eventDuties($ev->id) : [];
+
+        return [
+            'duties' => DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
+            'dutyGroups' => $defaults,
+            'groupRota' => $groups->mapWithKeys(fn ($g) => [$g->id => (bool) $g->has_rota])->all(),
+            'rotaMode' => $ev && $ev->rota_enabled !== null ? ($ev->rota_enabled ? 'on' : 'off') : 'default',
+            'rotaChosen' => $chosen,
+            'withSlots' => $ev ? DB::table('rota_slots')->where('event_id', $ev->id)->pluck('duty_id')->unique()->all() : [],
+        ];
+    }
+
+    /** Dienste-Einstellung des Termins speichern: Modus (Standard/ja/nein) und ad hoc ergänzte bzw. abgewählte Dienste. */
+    private function saveRota(Request $request, string $id, ?string $groupId): void
+    {
+        $mode = in_array($request->input('rota_mode'), ['on', 'off'], true) ? $request->input('rota_mode') : 'default';
+        DB::table('events_events')->where('id', $id)->update(['rota_enabled' => $mode === 'default' ? null : $mode === 'on']);
+        DB::table('rota_event_duties')->where('event_id', $id)->delete();
+        $hasRota = (bool) ($groupId ? DB::table('events_groups')->where('id', $groupId)->value('has_rota') : false);
+        if ($mode === 'off' || ($mode === 'default' && ! $hasRota && ! $request->has('duties'))) {
+            return;
+        }
+        $all = DB::table('rota_duties')->pluck('id')->all();
+        $wanted = array_values(array_intersect((array) $request->input('duties', []), $all));
+        $default = $groupId ? DB::table('rota_duty_event_groups')->where('event_group_id', $groupId)->pluck('duty_id')->all() : [];
+        $default = ($mode === 'on' || $hasRota) ? $default : [];
+        foreach (array_diff($wanted, $default) as $d) {
+            DB::table('rota_event_duties')->insert(['event_id' => $id, 'duty_id' => $d, 'mode' => 'add']);
+        }
+        foreach (array_diff($default, $wanted) as $d) {
+            DB::table('rota_event_duties')->insert(['event_id' => $id, 'duty_id' => $d, 'mode' => 'exclude']);
+        }
+    }
+
     public function create(Request $request): View
     {
         Gate::authorize('events.write');
 
-        return view('events.form', ['event' => null, 'groups' => EventsRepo::groups(), 'date' => $request->query('date')]);
+        return view('events.form', ['event' => null, 'groups' => EventsRepo::groups(), 'date' => $request->query('date')] + $this->rotaVars(null));
     }
 
     public function edit(string $id): View
     {
         Gate::authorize('events.write');
 
-        return view('events.form', ['event' => EventsRepo::find($id) ?? abort(404), 'groups' => EventsRepo::groups(), 'date' => null]);
+        $ev = EventsRepo::find($id) ?? abort(404);
+
+        return view('events.form', ['event' => $ev, 'groups' => EventsRepo::groups(), 'date' => null] + $this->rotaVars($ev));
     }
 
     public function store(Request $request): RedirectResponse
@@ -110,6 +152,8 @@ class EventController extends Controller
             DB::table('events_events')->insert($values + ['id' => $id, 'created_by' => $request->user()->id, 'created_at' => now()]);
             Audit::log('events_event', $id, 'created', ['title' => ['from' => null, 'to' => $values['title']], 'starts_at' => ['from' => null, 'to' => $starts]]);
         }
+
+        $this->saveRota($request, $id, $values['group_id']);
 
         return redirect()->route('events.index', ['m' => substr($d['date'], 0, 7)])->with('status', 'Termin gespeichert.');
     }

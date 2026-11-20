@@ -7,40 +7,134 @@ use Illuminate\Support\Facades\DB;
 /** Lesende Abfragen Dienstplan (wie Repo::rotaMonth/openServices im Prototyp). */
 class RotaRepo
 {
-    /** Anzahl Dienste (Anlass × Team) ohne Einteilung in den nächsten Tagen. */
-    public static function openServices(int $days = 14): int
+    /** Termine eines Zeitraums, die im Dienstplan geführt werden, samt Diensten (Standard der Termingruppe, abgewählt/ergänzt) und Einteilungen. */
+    public static function events(string $from, string $to): \Illuminate\Support\Collection
     {
-        return (int) DB::table('events_events as e')->join('events_groups as g', fn ($j) => $j->on('g.id', '=', 'e.group_id')->where('g.has_rota', true))
-            ->crossJoin('rota_teams as t')
-            ->where('e.starts_at', '>=', today()->format('Y-m-d H:i:s'))->where('e.starts_at', '<', today()->addDays($days)->format('Y-m-d H:i:s'))
-            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('rota_slots as s')->whereColumn('s.event_id', 'e.id')->whereColumn('s.team_id', 't.id'))
-            ->count();
-    }
-
-    /** @return array{0: \Illuminate\Support\Collection, 1: array<string, object>} [Teams, Anlässe mit Einteilungen je Team] */
-    public static function month(\DateTimeInterface $month): array
-    {
-        $teams = DB::table('rota_teams')->orderBy('sort_order')->orderBy('name')->get();
-        $start = $month->format('Y-m-01 00:00:00');
-        $events = DB::table('events_events as e')->join('events_groups as g', fn ($j) => $j->on('g.id', '=', 'e.group_id')->where('g.has_rota', true))
-            ->where('e.starts_at', '>=', $start)->where('e.starts_at', '<', dt($start)->addMonth()->format('Y-m-d H:i:s'))
-            ->orderBy('e.starts_at')->get(['e.id', 'e.title', 'e.starts_at'])->keyBy('id');
+        $events = DB::table('events_events as e')->leftJoin('events_groups as g', 'g.id', '=', 'e.group_id')
+            ->where('e.starts_at', '>=', $from)->where('e.starts_at', '<', $to)->orderBy('e.starts_at')
+            ->get(['e.id', 'e.title', 'e.starts_at', 'e.group_id', 'e.rota_enabled', 'g.has_rota', 'g.name as group_name', 'g.color'])->keyBy('id');
+        if ($events->isEmpty()) {
+            return $events;
+        }
+        $defaults = DB::table('rota_duty_event_groups')->get()->groupBy('event_group_id')->map(fn ($r) => $r->pluck('duty_id')->all());
+        $mods = DB::table('rota_event_duties')->whereIn('event_id', $events->keys())->get()->groupBy('event_id');
+        $slots = DB::table('rota_slots as s')->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->whereIn('s.event_id', $events->keys())->orderBy('s.created_at')
+            ->get(['s.id', 's.event_id', 's.duty_id', 's.person_id', DB::raw("coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), s.assignee_name) as name")])->groupBy('event_id');
         foreach ($events as $e) {
             $e->slots = [];
-        }
-        if ($events->isNotEmpty()) {
-            $rows = DB::table('rota_slots as s')->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->whereIn('s.event_id', $events->keys())->orderBy('s.created_at')
-                ->get(['s.id', 's.event_id', 's.team_id', DB::raw("coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), s.assignee_name) as name")]);
-            foreach ($rows as $s) {
+            $e->dutyIds = [];
+            $withSlots = [];
+            foreach ($slots[$e->id] ?? [] as $s) {
+                $withSlots[$s->duty_id] = true;
                 if ($s->name !== null && $s->name !== '') {
-                    $slots = $events[$s->event_id]->slots;
-                    $slots[$s->team_id][] = ['id' => $s->id, 'name' => $s->name];
-                    $events[$s->event_id]->slots = $slots;
+                    $e->slots[$s->duty_id][] = ['id' => $s->id, 'name' => $s->name, 'person_id' => $s->person_id];
                 }
+            }
+            $ids = array_keys($withSlots);
+            if (RotaRepo::enabled($e)) {
+                $m = collect($mods[$e->id] ?? [])->pluck('mode', 'duty_id');
+                $ids = array_merge($ids, array_diff($defaults[$e->group_id] ?? [], $m->filter(fn ($x) => $x === 'exclude')->keys()->all()), $m->filter(fn ($x) => $x === 'add')->keys()->all());
+            }
+            $e->dutyIds = array_values(array_unique($ids));
+            $e->enabled = RotaRepo::enabled($e);
+        }
+
+        return $events->filter(fn ($e) => $e->enabled || $e->dutyIds);
+    }
+
+    /** Anzahl Dienste (Anlass × Dienst) ohne Einteilung in den nächsten Tagen. */
+    public static function openServices(int $days = 14): int
+    {
+        $n = 0;
+        foreach (self::events(today()->format('Y-m-d H:i:s'), today()->addDays($days)->format('Y-m-d H:i:s')) as $e) {
+            foreach ($e->dutyIds as $d) {
+                $n += empty($e->slots[$d]) ? 1 : 0;
             }
         }
 
-        return [$teams, $events->all()];
+        return $n;
+    }
+
+    /** @return array{0: \Illuminate\Support\Collection, 1: array<string, object>} [Dienste, Anlässe mit Diensten (dutyIds) und Einteilungen je Dienst (slots)] */
+    public static function month(\DateTimeInterface $month): array
+    {
+        $duties = DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get();
+        $start = $month->format('Y-m-01 00:00:00');
+
+        return [$duties, self::events($start, dt($start)->addMonth()->format('Y-m-d H:i:s'))->all()];
+    }
+
+    /**
+     * Wer für einen Dienst vorgesehen ist: Mitglieder der zugeteilten Teams (samt Untergruppen) plus direkt ergänzte Personen, ohne Ausgeschlossene.
+     *
+     * @return array<string, array{id: string, name: string, team: ?string, leader: bool}>
+     */
+    public static function candidates(string $dutyId): array
+    {
+        $out = [];
+        $groups = DB::table('rota_duty_groups as dg')->join('people_groups as g', 'g.id', '=', 'dg.group_id')->where('dg.duty_id', $dutyId)->get(['g.id', 'g.name']);
+        foreach ($groups as $g) {
+            $ids = [$g->id, ...\App\Http\Controllers\People\GroupController::descendants($g->id)];
+            $rows = DB::table('people_group_members as m')->join('people_persons as p', 'p.id', '=', 'm.person_id')->whereIn('m.group_id', $ids)->whereNull('p.deleted_at')
+                ->get(['p.id', 'p.first_name', 'p.last_name', 'm.role']);
+            foreach ($rows as $r) {
+                $out[$r->id] ??= ['id' => $r->id, 'name' => trim("{$r->first_name} {$r->last_name}"), 'team' => $g->name, 'leader' => $r->role === 'leader'];
+            }
+        }
+        $direct = DB::table('rota_duty_people as dp')->join('people_persons as p', 'p.id', '=', 'dp.person_id')->where('dp.duty_id', $dutyId)->whereNull('p.deleted_at')
+            ->get(['p.id', 'p.first_name', 'p.last_name', 'dp.mode']);
+        foreach ($direct as $r) {
+            if ($r->mode === 'exclude') {
+                unset($out[$r->id]);
+            } else {
+                $out[$r->id] ??= ['id' => $r->id, 'name' => trim("{$r->first_name} {$r->last_name}"), 'team' => null, 'leader' => false];
+            }
+        }
+        uasort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+
+        return $out;
+    }
+
+    /** Zuteilbare Teams eines Dienstes mit ihren (nicht ausgeschlossenen) Mitgliedern. @return list<array{id: string, name: string, members: list<string>}> */
+    public static function dutyTeams(string $dutyId): array
+    {
+        $cand = self::candidates($dutyId);
+        $teams = [];
+        foreach (DB::table('rota_duty_groups as dg')->join('people_groups as g', 'g.id', '=', 'dg.group_id')->where('dg.duty_id', $dutyId)->orderBy('g.name')->get(['g.id', 'g.name']) as $g) {
+            $ids = [$g->id, ...\App\Http\Controllers\People\GroupController::descendants($g->id)];
+            $members = DB::table('people_group_members')->whereIn('group_id', $ids)->pluck('person_id')->unique()->filter(fn ($p) => isset($cand[$p]))->values()->all();
+            $teams[] = ['id' => $g->id, 'name' => $g->name, 'members' => $members];
+        }
+
+        return $teams;
+    }
+
+    /**
+     * Dienste eines Termins: Standard der Termingruppe (rota_duty_event_groups), minus abgewählte, plus ad hoc ergänzte, plus Dienste mit bestehenden Einteilungen.
+     * Nur wenn der Termin im Dienstplan geführt wird (events.rota_enabled, sonst Standard der Termingruppe).
+     *
+     * @return list<string> Dienst-IDs
+     */
+    public static function eventDuties(string $eventId): array
+    {
+        $e = DB::table('events_events as e')->leftJoin('events_groups as g', 'g.id', '=', 'e.group_id')->where('e.id', $eventId)->first(['e.id', 'e.group_id', 'e.rota_enabled', 'g.has_rota']);
+        if (! $e) {
+            return [];
+        }
+        $ids = DB::table('rota_slots')->where('event_id', $eventId)->pluck('duty_id')->all();
+        if (self::enabled($e)) {
+            $default = $e->group_id ? DB::table('rota_duty_event_groups')->where('event_group_id', $e->group_id)->pluck('duty_id')->all() : [];
+            $mods = DB::table('rota_event_duties')->where('event_id', $eventId)->pluck('mode', 'duty_id')->all();
+            $ids = array_merge($ids, array_diff($default, array_keys(array_filter($mods, fn ($m) => $m === 'exclude'))), array_keys(array_filter($mods, fn ($m) => $m === 'add')));
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /** Wird der Termin im Dienstplan geführt? Termin-Einstellung geht vor dem Standard der Termingruppe. */
+    public static function enabled(object $event): bool
+    {
+        return $event->rota_enabled !== null ? (bool) $event->rota_enabled : (bool) ($event->has_rota ?? false);
     }
 
     /** Namen, unter denen die angemeldete Person im Dienstplan stehen kann. */

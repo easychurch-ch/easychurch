@@ -120,6 +120,29 @@ class PeopleLists
         );
     }
 
+    /** Gruppen (wie kOOL): Hierarchie, Team-Kennzeichen, Mitgliederzahl. */
+    public static function groups(): ListDefinition
+    {
+        return new ListDefinition(
+            id: 'people.groups',
+            permission: 'people.read',
+            source: fn () => DB::table('people_groups as g')->leftJoin('people_groups as pg', 'pg.id', '=', 'g.parent_id'),
+            idSql: 'g.id',
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('g.name', 'like', "%{$t}%")->orWhere('g.description', 'like', "%{$t}%")->orWhere('pg.name', 'like', "%{$t}%")),
+            rowUrl: fn ($row) => route('people.groups.show', $row->__id),
+            exportRoute: 'people.groups.export',
+            defaultSort: 'name',
+            columns: [
+                new Column('name', 'people.groups.columns.name', 'text', 'g.name'),
+                new Column('parent', 'people.groups.columns.parent', 'text', 'pg.name'),
+                new Column('isTeam', 'people.groups.columns.isTeam', 'boolean', 'g.is_team'),
+                new Column('members', 'people.groups.columns.members', 'number', '(select count(*) from people_group_members m where m.group_id = g.id)'),
+                new Column('description', 'people.groups.columns.description', 'text', 'g.description', defaultVisible: false),
+                new Column('active', 'people.groups.columns.active', 'boolean', 'g.is_active', defaultVisible: false),
+            ],
+        );
+    }
+
     /** Kennzahl für Portal: Personen ohne „ehemalig“/„anonymisiert“, nicht gelöscht. */
     public static function activeCount(): int
     {

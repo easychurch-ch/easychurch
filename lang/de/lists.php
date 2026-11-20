@@ -10,6 +10,7 @@ return [
         'status' => 'Status', 'contactName' => 'Kontakt', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
         'statuses' => ['pending' => 'Anfrage', 'confirmed' => 'Bestätigt', 'rejected' => 'Abgelehnt'],
     ],
+    'duties' => ['name' => 'Dienst', 'teams' => 'Teams', 'eventGroups' => 'Termingruppen', 'people' => 'Direkt zugeteilt', 'slots' => 'Einteilungen', 'description' => 'Beschreibung'],
     'rota' => [
         'event' => 'Termin', 'startsAt' => 'Datum', 'team' => 'Dienst', 'person' => 'Eingeteilt', 'group' => 'Termingruppe',
     ],

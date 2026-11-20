@@ -159,4 +159,34 @@
     function t() { if (box) box.hidden = sel.value !== 'select'; }
     sel.addEventListener('change', t); t();
   });
+
+  // Personenauswahl: Name tippen, Treffer wählen (setzt das versteckte Feld; data-submit sendet das Formular sofort)
+  $$('[data-person-picker]').forEach(function (box) {
+    var input = $('input[type="search"]', box), hidden = $('input[type="hidden"]', box), list = $('.picker-list', box), timer = null;
+    function close() { list.hidden = true; list.innerHTML = ''; }
+    input.addEventListener('input', function () {
+      hidden.value = '';
+      clearTimeout(timer);
+      var q = input.value.trim();
+      if (q.length < 2) { close(); return; }
+      timer = setTimeout(function () {
+        fetch(box.getAttribute('data-url') + '?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (rows) {
+            list.innerHTML = '';
+            rows.forEach(function (p) {
+              var li = document.createElement('li'), b = document.createElement('button');
+              b.type = 'button'; b.textContent = p.name + (p.hint ? ' · ' + p.hint : '');
+              b.addEventListener('click', function () {
+                hidden.value = p.id; input.value = p.name; close();
+                if (box.hasAttribute('data-submit') && input.form) input.form.requestSubmit();
+              });
+              li.appendChild(b); list.appendChild(li);
+            });
+            list.hidden = rows.length === 0;
+          });
+      }, 200);
+    });
+    document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
+  });
 })();

@@ -17,7 +17,7 @@ class KoolEventsMigration
     public const ENTITY = [
         'events_groups' => 'events.group', 'events_events' => 'events.event',
         'reservations_groups' => 'reservations.group', 'reservations_resources' => 'reservations.resource', 'reservations_reservations' => 'reservations.reservation',
-        'rota_teams' => 'rota.team', 'rota_slots' => 'rota.slot', 'portal_news' => 'portal.news',
+        'rota_duties' => 'rota.team', 'people_groups' => 'people.group', 'rota_slots' => 'rota.slot', 'portal_news' => 'portal.news',
     ];
 
     /** @var array<string, array{created: int, updated: int}> */
@@ -34,6 +34,7 @@ class KoolEventsMigration
     public function run(): array
     {
         $this->groups();
+        $this->peopleGroups();
         $this->events();
         $this->resources();
         $this->reservations();
@@ -95,7 +96,7 @@ class KoolEventsMigration
                 'title' => self::c($e->title) ?: ($groups[$e->eventgruppen_id] ?? 'Termin'),
                 'starts_at' => self::at($start, $s), 'ends_at' => self::at($end, $et), 'all_day' => $allDay,
                 'location' => self::c($e->room) ?: null, 'description' => trim(implode("\n", array_filter([self::c($e->kommentar), self::c($e->kommentar2)]))) ?: null,
-                'url' => self::c($e->url) ?: null,
+                'url' => self::c($e->url) ?: null, 'rota_enabled' => (int) $e->rota > 0,
             ], ['is_published' => (bool) DB::table('events_groups')->where('id', $this->local('events_groups', (string) $e->eventgruppen_id))->value('publish_default')]);
         }
     }
@@ -146,14 +147,65 @@ class KoolEventsMigration
         }
     }
 
+    /** ko_groups → people_groups (Hierarchie über pid), Mitglieder aus ko_leute.groups («g000001:g000018:r000001»: letzter Gruppen-Teil, Rolle Leiter bei Rollennamen mit «leit»). */
+    private function peopleGroups(): void
+    {
+        $teamGroups = [];
+        foreach ($this->kool->table('ko_rota_teams')->pluck('group_id') as $v) {
+            foreach (explode(',', (string) $v) as $g) {
+                $teamGroups[ltrim(trim($g), 'g')] = true;
+            }
+        }
+        $rows = $this->kool->table('ko_groups')->orderBy('id')->get();
+        foreach ($rows as $g) {
+            $this->upsert('people_groups', (string) $g->id, [
+                'name' => self::c($g->name) ?: "Gruppe {$g->id}", 'description' => self::c($g->description ?? '') ?: null,
+                'is_team' => isset($teamGroups[(string) $g->id]), 'sort_order' => (int) $g->id,
+            ]);
+        }
+        foreach ($rows as $g) {
+            $pid = $this->local('people_groups', trim((string) $g->pid));
+            DB::table('people_groups')->where('id', $this->local('people_groups', (string) $g->id))->update(['parent_id' => $pid]);
+        }
+        $leaderRoles = $this->kool->table('ko_grouproles')->get(['id', 'name'])->filter(fn ($r) => stripos((string) $r->name, 'leit') !== false)->pluck('id')->map(fn ($i) => (string) $i)->all();
+        $this->stats['people_group_members'] ??= ['created' => 0, 'updated' => 0];
+        foreach ($this->kool->table('ko_leute')->where('groups', '<>', '')->get(['id', 'groups']) as $p) {
+            $person = $this->local('people_persons', (string) $p->id, KoolPeopleMigration::ENTITY['people_persons']);
+            if (! $person) {
+                continue;
+            }
+            foreach (array_filter(array_map('trim', explode(',', (string) $p->groups))) as $path) {
+                $parts = explode(':', $path);
+                $role = 'member';
+                if (str_starts_with((string) end($parts), 'r')) {
+                    $role = in_array(ltrim((string) array_pop($parts), 'r'), $leaderRoles, true) ? 'leader' : 'member';
+                }
+                $group = $this->local('people_groups', ltrim((string) end($parts), 'g'));
+                if ($group) {
+                    DB::table('people_group_members')->updateOrInsert(['group_id' => $group, 'person_id' => $person], ['role' => $role, 'updated_at' => now(), 'created_at' => now()]);
+                    $this->stats['people_group_members']['created']++;
+                }
+            }
+        }
+    }
+
     private function rota(): void
     {
         foreach ($this->kool->table('ko_rota_teams')->orderBy('sort')->orderBy('id')->get() as $t) {
-            $this->upsert('rota_teams', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort]);
+            $d0 = $this->upsert('rota_duties', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort]);
+            $duty = $d0;
+            DB::table('rota_duty_groups')->where('duty_id', $duty)->delete();
+            DB::table('rota_duty_event_groups')->where('duty_id', $duty)->delete();
+            foreach (array_filter(array_map(fn ($g) => $this->local('people_groups', ltrim(trim($g), 'g')), explode(',', (string) $t->group_id))) as $gid) {
+                DB::table('rota_duty_groups')->insertOrIgnore(['duty_id' => $duty, 'group_id' => $gid]);
+            }
+            foreach (array_filter(array_map(fn ($g) => $this->local('events_groups', trim($g)), explode(',', (string) $t->eg_id))) as $eid) {
+                DB::table('rota_duty_event_groups')->insertOrIgnore(['duty_id' => $duty, 'event_group_id' => $eid]);
+            }
         }
         $groupNames = $this->kool->table('ko_groups')->pluck('name', 'id');
         foreach ($this->kool->table('ko_rota_schedulling')->get() as $row) {
-            $team = $this->local('rota_teams', (string) $row->team_id);
+            $team = $this->local('rota_duties', (string) $row->team_id);
             $event = $this->local('events_events', (string) $row->event_id);
             if (! $team || ! $event) {
                 continue;
@@ -162,13 +214,13 @@ class KoolEventsMigration
                 $key = "{$row->team_id}:{$row->event_id}:{$who}";
                 if (str_starts_with($who, 'g')) {
                     $name = (string) ($groupNames[$who] ?? $groupNames[ltrim($who, 'g0')] ?? 'Gruppe '.$who);
-                    $this->upsert('rota_slots', $key, ['event_id' => $event, 'team_id' => $team, 'person_id' => null, 'assignee_name' => $name]);
+                    $this->upsert('rota_slots', $key, ['event_id' => $event, 'duty_id' => $team, 'person_id' => null, 'assignee_name' => $name]);
 
                     continue;
                 }
                 $pid = $this->local('people_persons', $who, KoolPeopleMigration::ENTITY['people_persons']);
                 $name = $pid ? DB::table('people_persons')->where('id', $pid)->selectRaw("trim(concat_ws(' ', first_name, last_name)) n")->value('n') : "Person {$who}";
-                $this->upsert('rota_slots', $key, ['event_id' => $event, 'team_id' => $team, 'person_id' => $pid, 'assignee_name' => $name]);
+                $this->upsert('rota_slots', $key, ['event_id' => $event, 'duty_id' => $team, 'person_id' => $pid, 'assignee_name' => $name]);
             }
         }
     }

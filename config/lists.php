@@ -14,4 +14,6 @@ return [
     'events.events' => ['label' => 'Termine', 'permission' => []],
     'reservations.reservations' => ['label' => 'Reservationen', 'permission' => []],
     'rota.rota' => ['label' => 'Dienstplan', 'permission' => []],
+    'rota.duties' => ['label' => 'Dienste', 'permission' => ['rota.write']],
+    'people.groups' => ['label' => 'Gruppen', 'permission' => ['people.read']],
 ];

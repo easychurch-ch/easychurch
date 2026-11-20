@@ -20,6 +20,7 @@
                                 <input name="name" value="{{ $g->name }}" required style="flex:1;min-width:140px" aria-label="Name">
                                 <input type="number" name="sort_order" value="{{ $g->sort_order }}" style="width:70px" aria-label="Reihenfolge">
                                 <label class="check-inline" title="Vorbelegung des Hakens „Auf der Webseite publizieren“ beim Erfassen eines Termins"><input type="checkbox" name="publish_default" value="1" @checked($g->publish_default)> publizieren</label>
+                                <label class="check-inline" title="Bei Terminen dieser Gruppe sind Dienste standardmässig vorgesehen (am Termin übersteuerbar)"><input type="checkbox" name="has_rota" value="1" @checked($g->has_rota)> Dienste</label>
                                 <span class="muted small">{{ $g->n }} Termine</span>
                                 <button class="btn btn-light btn-xs">Speichern</button>
                             </form>
@@ -40,6 +41,7 @@
                     <div class="form-row"><label>Farbe</label><input type="color" name="color" value="#3281be"></div>
                 </div>
                 <label class="check-inline"><input type="checkbox" name="publish_default" value="1"> Termine dieser Gruppe standardmässig auf der Webseite publizieren <small class="muted">(am einzelnen Termin übersteuerbar)</small></label>
+                <label class="check-inline"><input type="checkbox" name="has_rota" value="1"> Termine dieser Gruppe brauchen standardmässig Dienste <small class="muted">(erscheinen in der Planungsansicht; am einzelnen Termin übersteuerbar)</small></label>
                 <div class="form-actions start"><button class="btn btn-dark">Anlegen</button></div>
             </form>
         </section>

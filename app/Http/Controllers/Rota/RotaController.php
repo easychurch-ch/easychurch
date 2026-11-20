@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Events\EventsRepo;
 use App\Modules\Rota\RotaRepo;
 use App\Support\Audit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
-/** Dienstplan (wie Rota im Prototyp): öffentlich (Namen gekürzt), Einteilen (rota.write), Meine Dienste. */
+/**
+ * Dienstplan: öffentlich (Namen gekürzt), Einteilen (rota.write: Planungsansicht mit Drag & Drop), Meine Dienste.
+ * Dienste verwalten: DutyController. Dienste pro Termin: Termingruppe (Standard), Terminformular und «Dienste» in der Planungsansicht.
+ */
 class RotaController extends Controller
 {
     public function index(Request $request): View
@@ -29,88 +33,133 @@ class RotaController extends Controller
             $view = 'public';
         }
         $month = month_from_query($request->query('m'));
-        [$teams, $events] = RotaRepo::month($month);
-        $vars = ['view' => $view, 'month' => $month, 'teams' => $teams, 'events' => $events, 'fullNames' => auth()->check() && Gate::allows('rota.names') || Gate::allows('rota.write')];
+        [$duties, $events] = RotaRepo::month($month);
+        $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $events, 'fullNames' => auth()->check() && Gate::allows('rota.names') || Gate::allows('rota.write')];
 
         if ($view === 'edit') {
-            $vars['groups'] = EventsRepo::groups();
-            $vars['people'] = DB::table('people_persons')->whereNull('deleted_at')->selectRaw("trim(concat_ws(' ', first_name, last_name)) as n")
-                ->union(DB::table('rota_slots')->whereNotNull('assignee_name')->select('assignee_name as n'))->orderBy('n')->limit(2000)->pluck('n')->filter()->unique()->values();
-            $vars['absences'] = DB::table('finder_absences')->where('ends_on', '>=', $month->format('Y-m-01'))->where('starts_on', '<', $month->copy()->addMonth()->format('Y-m-d'))
-                ->get(['person_name', 'starts_on', 'ends_on', 'reason'])->map(fn ($a) => (array) $a)->all();
+            $vars += $this->planVars($duties, $events, $month);
         }
         if ($view === 'mine') {
             $me = RotaRepo::myNames();
             $vars['myNames'] = $me;
-            $vars['mine'] = $me ? DB::table('rota_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')->join('rota_teams as t', 't.id', '=', 's.team_id')
+            $vars['mine'] = $me ? DB::table('rota_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')->join('rota_duties as t', 't.id', '=', 's.duty_id')
                 ->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->where('e.starts_at', '>=', today())
                 ->where(fn ($w) => $w->whereIn('s.assignee_name', $me)->orWhereIn(DB::raw("trim(concat_ws(' ', p.first_name, p.last_name))"), $me))
-                ->orderBy('e.starts_at')->limit(100)->get(['e.starts_at', 'e.title', 't.name as team']) : collect();
+                ->orderBy('e.starts_at')->limit(100)->get(['e.starts_at', 'e.title', 't.name as duty']) : collect();
         }
 
         return view('rota.index', $vars);
     }
 
-    public function assign(Request $request): RedirectResponse
+    /**
+     * Daten der Planungsansicht: für jeden Dienst die vorgesehenen Personen (Teams + direkt − ausgeschlossen),
+     * Abwesenheiten je Person und die bestehenden Einteilungen je Tag (für das Ausrufezeichen bei Doppeleinteilung).
+     */
+    private function planVars($duties, array $events, $month): array
+    {
+        $dutyIds = collect($events)->flatMap(fn ($e) => $e->dutyIds)->unique()->all();
+        $candidates = [];
+        $teams = [];
+        foreach ($duties as $d) {
+            $candidates[$d->id] = array_values(RotaRepo::candidates($d->id));
+            $teams[$d->id] = RotaRepo::dutyTeams($d->id);
+        }
+        // Abwesenheiten stehen als Name (Terminfinder) – je Person über den vollen Namen zugeordnet
+        $names = [];
+        foreach ($candidates as $list) {
+            foreach ($list as $c) {
+                $names[mb_strtolower($c['name'])][] = $c['id'];
+            }
+        }
+        $absent = [];
+        $abs = DB::table('finder_absences')->where('ends_on', '>=', $month->format('Y-m-01'))->where('starts_on', '<', $month->copy()->addMonth()->format('Y-m-d'))->get(['person_name', 'starts_on', 'ends_on', 'reason']);
+        foreach ($abs as $a) {
+            foreach ($names[mb_strtolower(trim($a->person_name))] ?? [] as $pid) {
+                $absent[$pid][] = ['from' => $a->starts_on, 'to' => $a->ends_on, 'reason' => $a->reason];
+            }
+        }
+        $planned = [];
+        foreach ($events as $e) {
+            foreach ($e->slots as $dutyId => $slots) {
+                foreach ($slots as $s) {
+                    if ($s['person_id']) {
+                        $planned[substr($e->starts_at, 0, 10)][$s['person_id']][] = ['event' => $e->id, 'duty' => $dutyId, 'slot' => $s['id']];
+                    }
+                }
+            }
+        }
+
+        return ['groups' => EventsRepo::groups(), 'candidates' => $candidates, 'dutyTeams' => $teams, 'absent' => $absent, 'planned' => $planned, 'planDuties' => $dutyIds];
+    }
+
+    /** Person (oder freien Namen) einem Dienst an einem Termin zuteilen. JSON-Antwort für Drag & Drop. */
+    public function assign(Request $request): RedirectResponse|JsonResponse
     {
         Gate::authorize('rota.write');
-        $d = $request->validate(['event_id' => ['required', 'exists:events_events,id'], 'team_id' => ['required', 'exists:rota_teams,id'], 'name' => ['required', 'string', 'max:190']],
-            ['name.required' => 'Bitte einen Namen eingeben.']);
-        $name = trim($d['name']);
-        $pid = DB::table('people_persons')->whereNull('deleted_at')->whereRaw("trim(concat_ws(' ', first_name, last_name)) = ?", [$name])->value('id');
-        $dup = DB::table('rota_slots')->where(['event_id' => $d['event_id'], 'team_id' => $d['team_id']])->where(fn ($w) => $w->where('assignee_name', $name)->when($pid, fn ($q) => $q->orWhere('person_id', $pid)))->exists();
+        $d = $request->validate([
+            'event_id' => ['required', 'exists:events_events,id'], 'duty_id' => ['required', 'exists:rota_duties,id'],
+            'person_id' => ['nullable', 'exists:people_persons,id'], 'name' => ['nullable', 'string', 'max:190'],
+        ]);
+        $pid = $d['person_id'] ?? null;
+        $name = trim((string) ($d['name'] ?? ''));
+        if ($pid) {
+            $p = DB::table('people_persons')->where('id', $pid)->first(['first_name', 'last_name']);
+            $name = trim("{$p->first_name} {$p->last_name}");
+        } elseif ($name === '') {
+            return $this->fail($request, 'Bitte einen Namen eingeben oder eine Person wählen.');
+        } else {
+            $pid = DB::table('people_persons')->whereNull('deleted_at')->whereRaw("trim(concat_ws(' ', first_name, last_name)) = ?", [$name])->value('id');
+        }
+        $dup = DB::table('rota_slots')->where(['event_id' => $d['event_id'], 'duty_id' => $d['duty_id']])->where(fn ($w) => $w->where('assignee_name', $name)->when($pid, fn ($q) => $q->orWhere('person_id', $pid)))->exists();
         if (! $dup) {
             $id = (string) Str::uuid7();
-            DB::table('rota_slots')->insert(['id' => $id, 'event_id' => $d['event_id'], 'team_id' => $d['team_id'], 'person_id' => $pid, 'assignee_name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('rota_slots')->insert(['id' => $id, 'event_id' => $d['event_id'], 'duty_id' => $d['duty_id'], 'person_id' => $pid, 'assignee_name' => $name, 'created_at' => now(), 'updated_at' => now()]);
             Audit::log('rota_slot', $id, 'created', ['name' => ['from' => null, 'to' => $name]]);
         }
 
-        return $this->back($request);
+        return $request->expectsJson() ? response()->json(['ok' => true, 'duplicate' => $dup]) : $this->back($request);
     }
 
-    public function unassign(Request $request, string $id): RedirectResponse
+    public function unassign(Request $request, string $id): RedirectResponse|JsonResponse
     {
         Gate::authorize('rota.write');
         $s = DB::table('rota_slots')->where('id', $id)->first() ?? abort(404);
         DB::table('rota_slots')->where('id', $id)->delete();
         Audit::log('rota_slot', $id, 'deleted', ['name' => ['from' => $s->assignee_name, 'to' => null]]);
 
-        return $this->back($request);
+        return $request->expectsJson() ? response()->json(['ok' => true]) : $this->back($request);
     }
 
-    public function addTeam(Request $request): RedirectResponse
+    /**
+     * Dienst an einem Termin ad hoc ergänzen (add) oder entfernen (remove): Standard-Dienste werden abgewählt, ergänzte zurückgenommen.
+     * Ein Dienst mit Einteilungen lässt sich erst entfernen, wenn die Einteilungen weg sind.
+     */
+    public function eventDuty(Request $request, string $event): RedirectResponse|JsonResponse
     {
         Gate::authorize('rota.write');
-        $n = trim($request->validate(['team_name' => ['required', 'string', 'max:120']], ['team_name.required' => 'Bitte einen Namen für den Dienst eingeben.'])['team_name']);
-        $id = (string) Str::uuid7();
-        DB::table('rota_teams')->insert(['id' => $id, 'name' => $n, 'sort_order' => (int) DB::table('rota_teams')->max('sort_order') + 1, 'created_at' => now(), 'updated_at' => now()]);
-        Audit::log('rota_team', $id, 'created', ['name' => ['from' => null, 'to' => $n]]);
-
-        return $this->back($request)->with('status', "Dienst «{$n}» hinzugefügt.");
-    }
-
-    public function deleteTeam(Request $request, string $id): RedirectResponse
-    {
-        Gate::authorize('rota.write');
-        $t = DB::table('rota_teams')->where('id', $id)->first() ?? abort(404);
-        DB::table('rota_teams')->where('id', $id)->delete();
-        Audit::log('rota_team', $id, 'deleted', ['name' => ['from' => $t->name, 'to' => null]]);
-
-        return $this->back($request)->with('status', 'Dienst entfernt.');
-    }
-
-    /** Termingruppen, deren Termine im Dienstplan erscheinen. */
-    public function saveGroups(Request $request): RedirectResponse
-    {
-        Gate::authorize('rota.write');
-        $ids = array_values(array_intersect((array) $request->input('groups', []), DB::table('events_groups')->pluck('id')->all()));
-        DB::table('events_groups')->update(['has_rota' => false]);
-        if ($ids) {
-            DB::table('events_groups')->whereIn('id', $ids)->update(['has_rota' => true]);
+        $e = DB::table('events_events')->where('id', $event)->first() ?? abort(404);
+        $d = $request->validate(['duty_id' => ['required', 'exists:rota_duties,id'], 'action' => ['required', 'in:add,remove']]);
+        $default = $e->group_id ? DB::table('rota_duty_event_groups')->where(['event_group_id' => $e->group_id, 'duty_id' => $d['duty_id']])->exists() : false;
+        $key = ['event_id' => $event, 'duty_id' => $d['duty_id']];
+        if ($d['action'] === 'remove') {
+            if (DB::table('rota_slots')->where($key)->exists()) {
+                return $this->fail($request, 'Zuerst die Einteilungen dieses Dienstes entfernen.');
+            }
+            $default ? DB::table('rota_event_duties')->updateOrInsert($key, ['mode' => 'exclude']) : DB::table('rota_event_duties')->where($key)->delete();
+        } else {
+            $default ? DB::table('rota_event_duties')->where($key)->delete() : DB::table('rota_event_duties')->updateOrInsert($key, ['mode' => 'add']);
+            if (! RotaRepo::enabled((object) ['rota_enabled' => $e->rota_enabled, 'has_rota' => $e->group_id ? DB::table('events_groups')->where('id', $e->group_id)->value('has_rota') : 0])) {
+                DB::table('events_events')->where('id', $event)->update(['rota_enabled' => true]);
+            }
         }
-        Audit::log('events_group', null, 'updated', ['has_rota' => ['from' => null, 'to' => count($ids).' Gruppen']]);
+        Audit::log('events_event', $event, 'rota_duty_'.$d['action'], ['duty' => ['from' => null, 'to' => $d['duty_id']]]);
 
-        return $this->back($request)->with('status', 'Termingruppen für den Dienstplan gespeichert.');
+        return $request->expectsJson() ? response()->json(['ok' => true]) : $this->back($request);
+    }
+
+    private function fail(Request $request, string $message): RedirectResponse|JsonResponse
+    {
+        return $request->expectsJson() ? response()->json(['ok' => false, 'message' => $message], 422) : $this->back($request)->withErrors(['rota' => $message]);
     }
 
     private function back(Request $request): RedirectResponse

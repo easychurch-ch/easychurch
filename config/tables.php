@@ -50,7 +50,13 @@ return [
     'reservations_groups' => 'data',
     'reservations_resources' => 'data',
     'reservations_reservations' => 'data',
-    'rota_teams' => 'data',
+    'rota_duties' => 'data',
+    'people_groups' => 'data',
+    'people_group_members' => 'data',
+    'rota_duty_groups' => 'data',
+    'rota_duty_people' => 'data',
+    'rota_duty_event_groups' => 'data',
+    'rota_event_duties' => 'data',
     'rota_slots' => 'data',
 
     // Infoseiten (News, aus kOOL migriert) und Registrierungen

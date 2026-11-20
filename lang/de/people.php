@@ -212,4 +212,5 @@ return [
         'new' => 'Neue Person',
         'trash' => 'Papierkorb',
     ],
+    'groups' => ['columns' => ['name' => 'Name', 'parent' => 'Übergeordnet', 'isTeam' => 'Team', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv']],
 ];

@@ -97,11 +97,11 @@ class ModulesTest extends TestCase
         DB::table('events_groups')->insert(['id' => $gid, 'name' => 'GD', 'has_rota' => true, 'created_at' => now(), 'updated_at' => now()]);
         $eid = $this->event(['group_id' => $gid, 'starts_at' => now()->addDays(3)->setTime(9, 45)]);
         $tid = (string) Str::uuid7();
-        DB::table('rota_teams')->insert(['id' => $tid, 'name' => 'Technik', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('rota_duties')->insert(['id' => $tid, 'name' => 'Technik', 'created_at' => now(), 'updated_at' => now()]);
         $me = $this->user('staff', ['rota.write']);
-        $this->actingAs($this->user())->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => 'X'])->assertForbidden();
-        $this->actingAs($me)->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => $me->name]);
-        $this->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => $me->name]); // doppelt
+        $this->actingAs($this->user())->post('/rota/assign', ['event_id' => $eid, 'duty_id' => $tid, 'name' => 'X'])->assertForbidden();
+        $this->actingAs($me)->post('/rota/assign', ['event_id' => $eid, 'duty_id' => $tid, 'name' => $me->name]);
+        $this->post('/rota/assign', ['event_id' => $eid, 'duty_id' => $tid, 'name' => $me->name]); // doppelt
         $this->assertSame(1, DB::table('rota_slots')->where('event_id', $eid)->count());
         $m = now()->addDays(3)->format('Y-m');
         $this->get("/rota?view=mine")->assertSee('Technik');

@@ -33,7 +33,7 @@ class CatalogController extends Controller
     {
         Gate::authorize('events.groups');
         $d = $request->validate(['id' => ['nullable', 'uuid'], 'name' => ['required', 'string', 'max:120'], 'color' => self::COLOR, 'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
-        $v = ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'publish_default' => $request->boolean('publish_default'), 'sort_order' => (int) ($d['sort_order'] ?? 0), 'updated_at' => now()];
+        $v = ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'publish_default' => $request->boolean('publish_default'), 'has_rota' => $request->boolean('has_rota'), 'sort_order' => (int) ($d['sort_order'] ?? 0), 'updated_at' => now()];
         if (! empty($d['id'])) {
             DB::table('events_groups')->where('id', $d['id'])->update($v);
             Audit::log('events_group', $d['id'], 'updated', ['name' => ['from' => null, 'to' => $v['name']]]);

@@ -26,22 +26,25 @@ class Navigation
             ['key' => 'overview', 'label' => __('nav.dashboard'), 'icon' => 'home', 'route' => 'overview', 'active' => 'overview', 'who' => 'user', 'children' => []],
             ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle Personen', 'people.index', [], null],
+                ['groups', 'Gruppen', 'people.groups', [], null],
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
             ]],
             ['key' => 'events', 'label' => 'Termine', 'icon' => 'calendar', 'route' => 'events.index', 'active' => 'events.*', 'who' => 'all', 'children' => [
-                ['list', 'Terminliste', 'events.index', [], null],
+                ['list', 'Terminliste', 'events.list', [], 'user'],
                 ['month', 'Kalender', 'events.index', ['view' => 'month'], null],
             ]],
             ['key' => 'reservations', 'label' => 'Reservationen', 'icon' => 'building', 'route' => 'reservations.index', 'active' => 'reservations.*', 'who' => 'all', 'children' => [
                 ['month', 'Kalender', 'reservations.index', [], null],
                 ['plan', 'Belegungsplan', 'reservations.index', ['view' => 'plan'], null],
-                ['list', 'Liste', 'reservations.index', ['view' => 'list'], null],
+                ['list', 'Liste', 'reservations.list', [], 'user'],
                 ['new', 'Reservation erfassen', 'reservations.create', [], 'user'],
             ]],
             ['key' => 'rota', 'label' => 'Dienstplan', 'icon' => 'list', 'route' => 'rota.index', 'active' => 'rota.*', 'who' => 'all', 'children' => [
                 ['public', 'Öffentlicher Dienstplan', 'rota.index', [], null],
                 ['edit', 'Einteilen', 'rota.index', ['view' => 'edit'], 'rota.write'],
                 ['mine', 'Meine Dienste', 'rota.index', ['view' => 'mine'], 'user'],
+                ['list', 'Liste', 'rota.list', [], 'user'],
+                ['duties', 'Dienste', 'rota.duties', [], 'rota.write'],
             ]],
             ['key' => 'finder', 'label' => 'Terminfinder', 'icon' => 'finder', 'route' => 'finder.index', 'active' => 'finder.*', 'who' => 'all', 'children' => [
                 ['polls', 'Termin finden', 'finder.index', [], 'user'],

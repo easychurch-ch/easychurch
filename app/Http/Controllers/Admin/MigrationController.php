@@ -28,7 +28,7 @@ class MigrationController extends Controller
         'events_events' => 'Termine',
         'reservations_resources' => 'Räume & Material',
         'reservations_reservations' => 'Reservationen',
-        'rota_teams' => 'Dienste',
+        'rota_duties' => 'Dienste',
         'rota_slots' => 'Einteilungen',
     ];
 

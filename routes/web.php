@@ -34,9 +34,7 @@ Route::middleware('auth')->group(function () {
     $rota = \App\Http\Controllers\Rota\RotaController::class;
     Route::post('/rota/assign', [$rota, 'assign'])->name('rota.assign');
     Route::delete('/rota/slots/{id}', [$rota, 'unassign'])->name('rota.unassign');
-    Route::post('/rota/teams', [$rota, 'addTeam'])->name('rota.teams.store');
-    Route::delete('/rota/teams/{id}', [$rota, 'deleteTeam'])->name('rota.teams.destroy');
-    Route::post('/rota/groups', [$rota, 'saveGroups'])->name('rota.groups');
+    Route::post('/rota/events/{event}/duties', [$rota, 'eventDuty'])->name('rota.events.duties');
 
     // Terminfinder (alle Angemeldeten)
     $f = \App\Http\Controllers\Finder\FinderController::class;
@@ -55,6 +53,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/events/list/export', [$lp, 'export'])->defaults('key', 'events')->name('events.list.export');
     Route::get('/reservations/list', [$lp, 'show'])->defaults('key', 'reservations')->name('reservations.list');
     Route::get('/reservations/list/export', [$lp, 'export'])->defaults('key', 'reservations')->name('reservations.list.export');
+    $dc = \App\Http\Controllers\Rota\DutyController::class;
+    Route::get('/rota/duties', [$dc, 'index'])->name('rota.duties');
+    Route::get('/rota/duties/export', [$dc, 'export'])->name('rota.duties.export');
+    Route::get('/rota/duties/new', [$dc, 'create'])->name('rota.duties.create');
+    Route::post('/rota/duties', [$dc, 'store'])->name('rota.duties.store');
+    Route::get('/rota/duties/{id}', [$dc, 'edit'])->name('rota.duties.edit');
+    Route::put('/rota/duties/{id}', [$dc, 'update'])->name('rota.duties.update');
+    Route::delete('/rota/duties/{id}', [$dc, 'destroy'])->name('rota.duties.destroy');
+    Route::post('/rota/duties/{id}/people', [$dc, 'addPerson'])->name('rota.duties.people.add');
+    Route::delete('/rota/duties/{id}/people/{person}', [$dc, 'removePerson'])->name('rota.duties.people.remove');
     Route::get('/rota/list', [$lp, 'show'])->defaults('key', 'rota')->name('rota.list');
     Route::get('/rota/list/export', [$lp, 'export'])->defaults('key', 'rota')->name('rota.list.export');
     Route::get('/events/new', [\App\Http\Controllers\Events\EventController::class, 'create'])->name('events.create');
@@ -83,6 +91,18 @@ Route::middleware('auth')->group(function () {
         Route::get('/export', [PersonController::class, 'export'])->name('export');
         Route::get('/new', [PersonController::class, 'create'])->name('create');
         Route::post('/', [PersonController::class, 'store'])->name('store');
+        $g = \App\Http\Controllers\People\GroupController::class;
+        Route::get('/groups', [$g, 'index'])->name('groups');
+        Route::get('/groups/export', [$g, 'export'])->name('groups.export');
+        Route::get('/groups/new', [$g, 'create'])->name('groups.create');
+        Route::post('/groups', [$g, 'store'])->name('groups.store');
+        Route::get('/groups/{id}', [$g, 'show'])->name('groups.show');
+        Route::put('/groups/{id}', [$g, 'update'])->name('groups.update');
+        Route::delete('/groups/{id}', [$g, 'destroy'])->name('groups.destroy');
+        Route::post('/groups/{id}/members', [$g, 'addMember'])->name('groups.members.add');
+        Route::put('/groups/{id}/members/{person}', [$g, 'setRole'])->name('groups.members.role');
+        Route::delete('/groups/{id}/members/{person}', [$g, 'removeMember'])->name('groups.members.remove');
+        Route::get('/lookup', [$g, 'lookup'])->name('lookup');
         Route::get('/trash', [PersonController::class, 'trash'])->name('trash');
         Route::get('/trash/export', [PersonController::class, 'trashExport'])->name('trash.export');
         Route::post('/trash/{id}/restore', [PersonController::class, 'restore'])->name('restore');
