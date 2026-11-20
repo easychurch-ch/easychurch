@@ -52,6 +52,10 @@ return [
     'rota_teams' => 'data',
     'rota_slots' => 'data',
 
+    // Infoseiten (News, aus kOOL migriert) und Registrierungen
+    'portal_news' => 'data',
+    'core_registrations' => 'identity',
+
     // Terminfinder: Umfragen und Abwesenheiten der Benutzer
     'finder_polls' => 'data',
     'finder_options' => 'data',

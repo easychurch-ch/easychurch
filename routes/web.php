@@ -25,6 +25,8 @@ Route::get('/events.ics', [\App\Http\Controllers\Events\EventController::class, 
 Route::get('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'index'])->name('reservations.index');
 Route::get('/', HomeController::class)->name('home');
 Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+Route::get('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'form'])->name('register');
+Route::post('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'submit'])->name('register.submit')->middleware('throttle:5,10');
 Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
 
 Route::middleware('auth')->group(function () {
@@ -86,6 +88,7 @@ Route::middleware('auth')->group(function () {
     // Administration: Stufe Mitarbeitende plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
+        Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
         Route::put('/users/{id}/tier', [UserController::class, 'tier'])->name('users.tier');
@@ -106,6 +109,20 @@ Route::middleware('auth')->group(function () {
         Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
         Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
+
+        $n = \App\Http\Controllers\Admin\NewsController::class;
+        Route::get('/news', [$n, 'index'])->name('news');
+        Route::post('/news', [$n, 'save'])->name('news.save');
+        Route::delete('/news/{id}', [$n, 'destroy'])->name('news.destroy');
+
+        $reg = \App\Http\Controllers\Admin\RegistrationController::class;
+        Route::get('/registrations', [$reg, 'index'])->name('registrations');
+        Route::post('/registrations/{id}/approve', [$reg, 'approve'])->name('registrations.approve');
+        Route::post('/registrations/{id}/reject', [$reg, 'reject'])->name('registrations.reject');
+
+        $a = \App\Http\Controllers\Admin\AuthSettingsController::class;
+        Route::get('/auth', [$a, 'index'])->name('auth');
+        Route::put('/auth', [$a, 'save'])->name('auth.save');
 
         Route::get('/audit', [AuditController::class, 'index'])->name('audit');
         Route::put('/audit/retention', [AuditController::class, 'retention'])->name('audit.retention');

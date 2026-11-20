@@ -38,6 +38,21 @@ class UserController extends Controller
         return view('admin.users.index', ['list' => $list, 'result' => $list->page()]);
     }
 
+    /** Neuen Benutzer mit Passwort anlegen (solange es kein SSO gibt). Administratoren nur über die Plattform-Gruppe. */
+    public function store(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $min = (int) (\App\Http\Controllers\Admin\AuthSettingsController::get('password_min') ?: 10);
+        $d = $request->validate([
+            'username' => ['required', 'regex:/^[A-Za-z0-9._-]{2,32}$/', 'unique:users,username'], 'name' => ['required', 'string', 'max:190'],
+            'email' => ['nullable', 'email', 'max:190'], 'password' => ['required', 'string', 'min:'.max($min, 8), 'max:200'], 'tier' => ['required', 'in:community,staff'],
+        ], ['username.regex' => 'Benutzername: 2–32 Zeichen, Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.', 'username.unique' => 'Dieser Benutzername ist schon vergeben.']);
+        $u = User::create(['username' => $d['username'], 'name' => trim($d['name']), 'email' => $d['email'] ?? null, 'password' => $d['password'], 'tier' => $d['tier']]);
+        Audit::log('user', (string) $u->id, 'created', ['username' => ['from' => null, 'to' => $u->username], 'tier' => ['from' => null, 'to' => $d['tier']]]);
+
+        return redirect()->route('admin.users.show', $u->id)->with('status', 'Benutzer angelegt.');
+    }
+
     public function export(Request $request): StreamedResponse
     {
         Gate::authorize('admin.users');

@@ -9,7 +9,7 @@
     <div class="admin-grid">
         <section class="card table-wrap">
             <table class="table compact">
-                <thead><tr><th>Gruppe</th><th>Termine</th><th>Öffentlich</th><th></th></tr></thead>
+                <thead><tr><th>Gruppe</th><th>Termine</th><th>Publizieren</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($groups as $g)
                     <tr>
@@ -19,7 +19,7 @@
                                 <input type="color" name="color" value="{{ $g->color }}" style="width:44px;padding:2px" aria-label="Farbe">
                                 <input name="name" value="{{ $g->name }}" required style="flex:1;min-width:140px" aria-label="Name">
                                 <input type="number" name="sort_order" value="{{ $g->sort_order }}" style="width:70px" aria-label="Reihenfolge">
-                                <label class="check-inline"><input type="checkbox" name="is_public" value="1" @checked($g->is_public)> öffentlich</label>
+                                <label class="check-inline" title="Vorbelegung des Hakens „Auf der Webseite publizieren“ beim Erfassen eines Termins"><input type="checkbox" name="publish_default" value="1" @checked($g->publish_default)> publizieren</label>
                                 <span class="muted small">{{ $g->n }} Termine</span>
                                 <button class="btn btn-light btn-xs">Speichern</button>
                             </form>
@@ -39,7 +39,7 @@
                     <div class="form-row"><label>Name *</label><input name="name" required></div>
                     <div class="form-row"><label>Farbe</label><input type="color" name="color" value="#3281be"></div>
                 </div>
-                <label class="check-inline"><input type="checkbox" name="is_public" value="1" checked> Öffentlich (Gäste sehen publizierte Termine)</label>
+                <label class="check-inline"><input type="checkbox" name="publish_default" value="1"> Termine dieser Gruppe standardmässig auf der Webseite publizieren <small class="muted">(am einzelnen Termin übersteuerbar)</small></label>
                 <div class="form-actions start"><button class="btn btn-dark">Anlegen</button></div>
             </form>
         </section>

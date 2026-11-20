@@ -17,7 +17,7 @@ class KoolEventsMigration
     public const ENTITY = [
         'events_groups' => 'events.group', 'events_events' => 'events.event',
         'reservations_groups' => 'reservations.group', 'reservations_resources' => 'reservations.resource', 'reservations_reservations' => 'reservations.reservation',
-        'rota_teams' => 'rota.team', 'rota_slots' => 'rota.slot',
+        'rota_teams' => 'rota.team', 'rota_slots' => 'rota.slot', 'portal_news' => 'portal.news',
     ];
 
     /** @var array<string, array{created: int, updated: int}> */
@@ -38,6 +38,7 @@ class KoolEventsMigration
         $this->resources();
         $this->reservations();
         $this->rota();
+        $this->news();
 
         return $this->stats;
     }
@@ -72,7 +73,7 @@ class KoolEventsMigration
         foreach ($this->kool->table('ko_eventgruppen')->orderBy('id')->get() as $g) {
             $this->upsert('events_groups', (string) $g->id, [
                 'name' => self::c($g->name) ?: "Gruppe {$g->id}", 'color' => self::color($g->farbe, '#777777'),
-                'is_public' => true, 'has_rota' => (int) $g->rota > 0, 'sort_order' => (int) $g->id,
+                'has_rota' => (int) $g->rota > 0, 'sort_order' => (int) $g->id,
             ]);
         }
     }
@@ -94,8 +95,8 @@ class KoolEventsMigration
                 'title' => self::c($e->title) ?: ($groups[$e->eventgruppen_id] ?? 'Termin'),
                 'starts_at' => self::at($start, $s), 'ends_at' => self::at($end, $et), 'all_day' => $allDay,
                 'location' => self::c($e->room) ?: null, 'description' => trim(implode("\n", array_filter([self::c($e->kommentar), self::c($e->kommentar2)]))) ?: null,
-                'url' => self::c($e->url) ?: null, 'is_published' => false,
-            ]);
+                'url' => self::c($e->url) ?: null,
+            ], ['is_published' => (bool) DB::table('events_groups')->where('id', $this->local('events_groups', (string) $e->eventgruppen_id))->value('publish_default')]);
         }
     }
 
@@ -133,6 +134,18 @@ class KoolEventsMigration
         }
     }
 
+    /** ko_news → Infoseiten (HTML bereinigt). */
+    private function news(): void
+    {
+        foreach ($this->kool->table('ko_news')->orderBy('id')->get() as $n) {
+            $this->upsert('portal_news', (string) $n->id, [
+                'title' => self::c($n->title ?? $n->name ?? '') ?: "Info {$n->id}", 'subtitle' => self::c($n->subtitle ?? '') ?: null,
+                'body_html' => \App\Http\Controllers\Admin\NewsController::cleanHtml((string) ($n->text ?? $n->body ?? '')),
+                'author' => self::c($n->author ?? '') ?: null, 'published_on' => KoolPeopleMigration::isoDate($n->cdate ?? $n->date ?? null), 'is_visible' => true, 'sort_order' => (int) $n->id,
+            ]);
+        }
+    }
+
     private function rota(): void
     {
         foreach ($this->kool->table('ko_rota_teams')->orderBy('sort')->orderBy('id')->get() as $t) {
@@ -161,7 +174,7 @@ class KoolEventsMigration
     }
 
     /** Neu anlegen oder aktualisieren; Zuordnung in core_external_ids. */
-    private function upsert(string $table, string $externalId, array $values): string
+    private function upsert(string $table, string $externalId, array $values, array $onCreate = []): string
     {
         $this->stats[$table] ??= ['created' => 0, 'updated' => 0];
         $now = now();
@@ -174,7 +187,7 @@ class KoolEventsMigration
             return $local;
         }
         $local = (string) Str::uuid7();
-        DB::table($table)->insert(['id' => $local] + $values + ['created_at' => $now, 'updated_at' => $now]);
+        DB::table($table)->insert(['id' => $local] + $values + $onCreate + ['created_at' => $now, 'updated_at' => $now]);
         DB::table('core_external_ids')->updateOrInsert(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity, 'external_id' => $externalId], ['local_id' => $local, 'updated_at' => $now, 'created_at' => $now]);
         $this->ids["{$entity}:{$externalId}"] = $local;
         $this->stats[$table]['created']++;

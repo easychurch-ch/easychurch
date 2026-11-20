@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Modules\Events\EventsRepo;
 use App\Modules\Reservations\ReservationsRepo;
 use App\Modules\Rota\RotaRepo;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -52,6 +53,7 @@ class HomeController extends Controller
         return view('overview', [
             'today' => $today,
             'todayEvents' => EventsRepo::between($today, $today->copy()->addDay(), ['published' => $guest]),
+            'news' => DB::table('portal_news')->where('is_visible', true)->orderBy('sort_order')->orderByDesc('published_on')->get(),
             'nextEvents' => EventsRepo::between($today->copy()->addDay(), $today->copy()->addDays(8), ['published' => $guest]),
         ]);
     }

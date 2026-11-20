@@ -14,14 +14,14 @@
     @if ($errors->any())
         <div class="flash flash-err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
-    <form class="card form-card" method="post" action="{{ $ev ? route('events.update', $ev->id) : route('events.store') }}">
+    <form class="card form-card" method="post" action="{{ $ev ? route('events.update', $ev->id) : route('events.store') }}" @unless ($ev) data-new-event @endunless>
         @csrf
         @if ($ev) @method('put') @endif
         <div class="form-grid">
             <div class="form-row wide"><label for="e-title">Titel *</label><input id="e-title" name="title" value="{{ $o('title', $ev->title ?? '') }}" required maxlength="255"></div>
             <div class="form-row"><label for="e-group">Termingruppe</label>
                 <select id="e-group" name="group_id"><option value="">–</option>
-                    @foreach ($groups as $g)<option value="{{ $g->id }}" @selected($o('group_id', $ev->group_id ?? '') === $g->id)>{{ $g->name }}</option>@endforeach
+                    @foreach ($groups as $g)<option value="{{ $g->id }}" data-publish="{{ (int) $g->publish_default }}" @selected($o('group_id', $ev->group_id ?? '') === $g->id)>{{ $g->name }}</option>@endforeach
                 </select></div>
             <div class="form-row"><label for="e-loc">Ort</label><input id="e-loc" name="location" value="{{ $o('location', $ev->location ?? '') }}"></div>
             <div class="form-row"><label for="e-date">Datum *</label><input id="e-date" type="date" name="date" value="{{ $o('date', $start?->format('Y-m-d') ?? ($date ?: today()->format('Y-m-d'))) }}" required></div>
@@ -32,7 +32,8 @@
             </div>
             <div class="form-row">
                 <label class="check-inline"><input type="checkbox" name="all_day" value="1" @checked($o('all_day', $ev->all_day ?? false))> Ganztägig</label>
-                <label class="check-inline"><input type="checkbox" name="is_published" value="1" @checked($o('is_published', $ev->is_published ?? false))> {!! Icon::svg('globe', 13) !!} Auf der Webseite publizieren</label>
+                <label class="check-inline"><input type="checkbox" name="is_published" value="1" @checked($o('is_published', $ev ? $ev->is_published : ($groups->firstWhere('id', $o('group_id', ''))->publish_default ?? false)))> {!! Icon::svg('globe', 13) !!} Auf der Webseite publizieren</label>
+                <span class="hint">Vorbelegt nach der Termingruppe; hier für diesen Termin übersteuerbar.</span>
             </div>
             <div class="form-row wide"><label for="e-desc">Beschreibung</label><textarea id="e-desc" name="description" rows="3">{{ $o('description', $ev->description ?? '') }}</textarea></div>
         </div>
@@ -47,4 +48,13 @@
             <button class="btn btn-danger" type="submit" data-confirm="Termin wirklich löschen?">{!! Icon::svg('trash', 15) !!}Löschen</button>
         </form>
     @endif
+
+    <script>
+        // Neuer Termin: Haken „publizieren“ folgt der Standardvorgabe der gewählten Termingruppe (danach frei änderbar)
+        (() => {
+            const f = document.querySelector('[data-new-event]'); if (!f) return;
+            const sel = f.querySelector('[name=group_id]'), cb = f.querySelector('[name=is_published]');
+            sel.addEventListener('change', () => { cb.checked = sel.selectedOptions[0]?.dataset.publish === '1'; });
+        })();
+    </script>
 @endsection

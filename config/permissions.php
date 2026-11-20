@@ -39,5 +39,5 @@ return [
     'rota.names' => ['module' => 'rota', 'label' => 'Dienstplan mit vollen Namen sehen'],
 
     // Portal
-    'portal.pages.manage' => ['module' => 'portal', 'label' => 'Infoseiten und Links bearbeiten'],
+    'portal.pages.manage' => ['module' => 'portal', 'label' => 'Infoseiten (News auf der Übersicht) bearbeiten'],
 ];

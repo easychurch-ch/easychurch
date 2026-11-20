@@ -144,4 +144,52 @@ class ModulesTest extends TestCase
         $this->delete("/admin/resources/{$id}"); // hat Reservationen → nur deaktiviert
         $this->assertSame(0, (int) DB::table('reservations_resources')->where('id', $id)->value('is_active'));
     }
+
+    public function test_publizieren_vorgabe_pro_termingruppe(): void
+    {
+        $gid = (string) Str::uuid7();
+        DB::table('events_groups')->insert(['id' => $gid, 'name' => 'Webgruppe', 'publish_default' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->user('staff', ['events.write']));
+        // Das Formular trägt die Vorgabe der Gruppe (der Haken folgt ihr beim Wechsel der Gruppe)
+        $this->get('/events/new')->assertSee('data-publish="1"', false);
+        // Am Termin übersteuerbar: Gruppe sagt ja, Termin ohne Haken bleibt unpubliziert – und umgekehrt
+        $this->post('/events', ['title' => 'Ohne Haken QZ', 'date' => '2027-03-05', 'group_id' => $gid])->assertRedirect();
+        $this->assertSame(0, (int) DB::table('events_events')->where('title', 'Ohne Haken QZ')->value('is_published'));
+        $this->post('/events', ['title' => 'Mit Haken QZ', 'date' => '2027-03-05', 'group_id' => $gid, 'is_published' => 1]);
+        $this->assertSame(1, (int) DB::table('events_events')->where('title', 'Mit Haken QZ')->value('is_published'));
+        // Vorgabe in der Gruppe ausschalten
+        $this->actingAs($this->user('staff', ['events.groups']))->post('/admin/event-groups', ['id' => $gid, 'name' => 'Webgruppe', 'color' => '#112233']);
+        $this->assertSame(0, (int) DB::table('events_groups')->where('id', $gid)->value('publish_default'));
+    }
+
+    public function test_infoseiten_registrierung_und_benutzer_anlegen(): void
+    {
+        $this->actingAs($this->user())->get('/admin/news')->assertForbidden();
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->post('/admin/news', ['title' => 'Test-News QZ', 'body_html' => '<p onclick="x()">Hallo</p><script>alert(1)</script><a href="javascript:evil()">l</a>', 'is_visible' => 1])->assertRedirect();
+        $body = DB::table('portal_news')->where('title', 'Test-News QZ')->value('body_html');
+        $this->assertStringNotContainsString('script', $body);
+        $this->assertStringNotContainsString('onclick', $body);
+        $this->assertStringNotContainsString('javascript:', $body);
+        $this->get('/overview')->assertSee('Test-News QZ');
+
+        // Registrierung: erst ausgeschaltet, dann eingeschaltet
+        $this->post('/register', ['first_name' => 'R', 'last_name' => 'Eg', 'email' => 'reg@example.ch'])->assertNotFound();
+        $this->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'none', 'registration_open' => 1, 'oidc_client_secret' => 'geheim-123'])->assertRedirect();
+        \App\Support\Settings::flush();
+        $this->post('/register', ['first_name' => 'Reg', 'last_name' => 'Istrant', 'email' => 'reg@example.ch', 'username' => 'regi'])->assertRedirect('/register');
+        $reg = DB::table('core_registrations')->where('email', 'reg@example.ch')->first();
+        $this->post("/admin/registrations/{$reg->id}/approve", ['tier' => 'community'])->assertSessionHas('status');
+        $u = User::where('username', 'regi')->firstOrFail();
+        $this->assertSame('community', $u->tier);
+        $this->assertNotNull($u->password);
+        // Secret nie im Klartext, im Protokoll nur ***
+        $this->assertStringNotContainsString('geheim-123', (string) DB::table('core_settings')->where('key', 'oidc_client_secret')->value('value'));
+        $this->assertStringNotContainsString('geheim-123', (string) DB::table('core_audit_log')->pluck('diff')->implode(''));
+
+        // Benutzer anlegen
+        $this->post('/admin/users', ['username' => 'neuer.mensch', 'name' => 'Neuer Mensch', 'password' => 'langes-passwort-1', 'tier' => 'staff'])->assertRedirect();
+        $this->post('/admin/users', ['username' => 'neuer.mensch', 'name' => 'X', 'password' => 'langes-passwort-1', 'tier' => 'staff'])->assertSessionHasErrors('username');
+        $this->post('/admin/users', ['username' => 'kurz.pw', 'name' => 'X', 'password' => 'kurz', 'tier' => 'staff'])->assertSessionHasErrors('password');
+    }
 }

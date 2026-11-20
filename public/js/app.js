@@ -32,8 +32,10 @@
     side.classList.toggle('show-settings', on);
     if (gear) gear.setAttribute('aria-expanded', on ? 'true' : 'false');
     var m = $('.panel-main', side), s = $('.panel-settings', side);
-    if (m) m.setAttribute('aria-hidden', on ? 'true' : 'false');
-    if (s) s.setAttribute('aria-hidden', on ? 'false' : 'true');
+    // inert hält die verdeckte Ebene aus Tastatur, Klicks und Screenreader heraus
+    if (m) { m.setAttribute('aria-hidden', on ? 'true' : 'false'); m.inert = on; }
+    if (s) { s.setAttribute('aria-hidden', on ? 'false' : 'true'); s.inert = !on; }
+    if (gear) gear.classList.toggle('active', on);
   }
   if (gear) gear.addEventListener('click', function () { showSettings(!side.classList.contains('show-settings')); });
   if (back) back.addEventListener('click', function () { showSettings(false); });

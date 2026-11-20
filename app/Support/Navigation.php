@@ -55,7 +55,9 @@ class Navigation
     {
         return [
             'management' => [
+                ['admin.news', 'admin.news*', 'Infoseiten', 'book', 'staff', ['portal.pages.manage']],
                 ['admin.users', 'admin.users*', __('nav.users'), 'users', 'staff', ['admin.users']],
+                ['admin.registrations', 'admin.registrations*', 'Registrierungen', 'user-plus', 'staff', ['admin.users']],
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', ['admin.roles']],
                 ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', ['events.groups']],
                 ['admin.resources', 'admin.resources*', 'Räume & Material', 'building', 'staff', ['reservations.resources']],
@@ -65,6 +67,7 @@ class Navigation
             'system' => [
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', ['admin.system']],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
+                ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', ['admin.auth']],
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', ['admin.design']],
                 ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', ['admin.fields']],
                 ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', ['admin.settings']],
