@@ -73,7 +73,7 @@ return new class extends Migration
             $table->index(['type', 'value']);
         });
 
-        // Ehepartner einmal gespeichert; parent = related_id ist Elternteil von person_id
+        // Ehepartner einmal gespeichert; parent = person_id ist Elternteil von related_id
         Schema::create('people_relationships', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('person_id')->constrained('people_persons')->cascadeOnDelete();

@@ -24,6 +24,10 @@ return [
 
     // Kern
     'core_settings' => 'config',
+    'core_roles' => 'config',
+    'core_role_permissions' => 'config',
+    'core_group_roles' => 'config',
+    'core_user_roles' => 'identity',
     'core_audit_log' => 'system',
     'core_external_ids' => 'data',
     'core_import_runs' => 'data',

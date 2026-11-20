@@ -7,11 +7,11 @@
         <p>Alle Apps von {{ config('easychurch.site_name') }} auf einen Blick.</p>
     </section>
     <div class="tiles">
-        <div class="tile tone-1">
+        <a class="tile tone-1" href="{{ route('people.index') }}">
             <b>{{ number_format($people, 0, '.', "'") }}</b> aktive Personen
             <h2>Personen</h2>
             <p>Personen, Haushalte, Adressen und Kontakte</p>
-        </div>
+        </a>
         <div class="tile tone-2">
             <b>{{ $households }}</b> Haushalte
             <h2>Haushalte</h2>

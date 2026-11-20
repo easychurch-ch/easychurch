@@ -1,0 +1,31 @@
+<?php
+
+/*
+ * Rechte-Schlüssel (`<modul>.<objekt>.<aktion>`), wie in myChurchPortal. Module ergänzen ihre Schlüssel hier.
+ * sensitive = nur Admins dürfen das Recht in Rollen vergeben.
+ */
+
+return [
+    // Kern
+    'admin.users' => ['module' => 'core', 'label' => 'Benutzer verwalten und freischalten', 'sensitive' => true],
+    'admin.roles' => ['module' => 'core', 'label' => 'Rollen und Rechte verwalten', 'sensitive' => true],
+    'admin.settings' => ['module' => 'core', 'label' => 'Einstellungen ändern', 'sensitive' => true],
+    'admin.audit' => ['module' => 'core', 'label' => 'Protokoll einsehen (nur lesen)', 'sensitive' => true],
+    'admin.system' => ['module' => 'core', 'label' => 'System: Wartung, Updates, Backups, Jobs, Protokoll-Aufbewahrung', 'sensitive' => true],
+    'admin.auth' => ['module' => 'core', 'label' => 'Anmeldung und SSO einrichten', 'sensitive' => true],
+    'admin.design' => ['module' => 'core', 'label' => 'Design und Farbschema ändern'],
+    'admin.views' => ['module' => 'core', 'label' => 'Listen-Ansichten für alle freigeben und globale Ansichten ändern'],
+    'admin.import' => ['module' => 'core', 'label' => 'Import und Migration ausführen (zusätzlich das Import-Recht des Moduls)', 'sensitive' => true],
+    'admin.fields' => ['module' => 'core', 'label' => 'Zusatzfelder verwalten', 'sensitive' => true],
+
+    // Personen
+    'people.read' => ['module' => 'people', 'label' => 'Personen, Haushalte und Kontakte ansehen'],
+    'people.write' => ['module' => 'people', 'label' => 'Personen erfassen, bearbeiten und löschen'],
+    'people.restore' => ['module' => 'people', 'label' => 'Papierkorb: gelöschte Personen ansehen und wiederherstellen'],
+    'people.import' => ['module' => 'people', 'label' => 'Personendaten importieren (Haushalte, Personen, Kontakte, Adressen, Beziehungen)', 'sensitive' => true],
+    'people.export' => ['module' => 'people', 'label' => 'Personenlisten exportieren (CSV/Excel)'],
+    'people.fields.sensitive' => ['module' => 'people', 'label' => 'Sensible Felder sehen und bearbeiten (Geburtsdatum, Bemerkungen, als sensibel markierte Kontakte)', 'sensitive' => true],
+
+    // Portal
+    'portal.pages.manage' => ['module' => 'portal', 'label' => 'Infoseiten und Links bearbeiten'],
+];

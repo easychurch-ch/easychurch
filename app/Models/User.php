@@ -57,6 +57,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_local' => 'boolean',
+            'platform_groups' => 'array',
+            'locked_at' => 'datetime',
             'last_login_at' => 'datetime',
         ];
     }

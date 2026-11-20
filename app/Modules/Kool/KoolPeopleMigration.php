@@ -154,8 +154,9 @@ class KoolPeopleMigration
                 if ($other === '' || $other === '0' || $other === $kid) {
                     continue;
                 }
-                // Ehepartner in fester Reihenfolge, damit das Paar nur einmal entsteht
-                $pair = [$kid, $other];
+                // Gespeichert wird „person_id ist Elternteil von related_id“ (wie myChurchPortal);
+                // Ehepartner in fester Reihenfolge, damit das Paar nur einmal entsteht.
+                $pair = $type === 'parent' ? [$other, $kid] : [$kid, $other];
                 if ($type === 'spouse') {
                     sort($pair);
                 }

@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Modules\People;
+
+use App\Modules\People\Models\Person;
+use App\Support\Lists\Column;
+use App\Support\Lists\ListDefinition;
+use App\Support\Lists\ListState;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/** Listen des Personenmoduls (wie peopleListDef / trashListDef in myChurchPortal). */
+class PeopleLists
+{
+    public const STATUS = ['prospect', 'friend', 'member', 'former', 'anonymized'];
+
+    public const GENDERS = ['female', 'male', 'diverse'];
+
+    public const MARITAL = ['single', 'married', 'separated', 'divorced', 'widowed', 'partnership'];
+
+    public const ROLES = ['partner', 'child', 'other'];
+
+    public const MAILING = ['email', 'letter', 'sms', 'whatsapp'];
+
+    /** Kontaktwert (bevorzugt, sonst ältester) – sensible nur mit Recht. */
+    private static function contactSql(array $types, bool $sensitive): string
+    {
+        $in = implode(',', array_map(fn ($t) => "'{$t}'", $types));
+        $hide = $sensitive ? '' : " and k.sensitivity <> 'sensitive'";
+
+        return "(select k.value from people_contacts k where k.person_id = p.id and k.type in ({$in}){$hide} order by k.preferred desc, k.created_at limit 1)";
+    }
+
+    /** Feld der aktuellen Adresse (eigene vor Haushalt, jüngste zuerst). */
+    private static function addressSql(string $field): string
+    {
+        return "(select {$field} from people_addresses a where a.valid_to is null and (a.person_id = p.id or a.household_id = p.household_id) order by (a.person_id = p.id) desc, a.valid_from desc, a.created_at desc limit 1)";
+    }
+
+    /**
+     * Personenliste. Anonymisierte erscheinen nur, wenn nach Status „Anonymisiert“ gefiltert wird.
+     * Die Suche findet Name, Kontakte und Adresse.
+     */
+    public static function people(bool $sensitive): ListDefinition
+    {
+        return new ListDefinition(
+            id: 'people.people',
+            permission: 'people.read',
+            exportPermission: 'people.export',
+            exportRoute: 'people.export',
+            source: fn () => DB::table('people_persons as p')->leftJoin('people_households as h', 'h.id', '=', 'p.household_id'),
+            idSql: 'p.id',
+            base: function (Builder $q, ListState $s) {
+                $q->whereNull('p.deleted_at');
+                if (! str_contains($s->filter['status'] ?? '', 'anonymized')) {
+                    $q->where('p.status', '<>', 'anonymized');
+                }
+            },
+            search: function (Builder $q, string $term) use ($sensitive) {
+                $m = "%{$term}%";
+                $q->where(function (Builder $w) use ($m, $sensitive) {
+                    $w->whereRaw("concat(p.first_name, ' ', p.last_name) like ?", [$m])
+                        ->orWhereRaw("concat(p.last_name, ' ', p.first_name) like ?", [$m])
+                        ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('people_contacts as k')->whereColumn('k.person_id', 'p.id')
+                            ->where('k.value', 'like', $m)->when(! $sensitive, fn ($x) => $x->where('k.sensitivity', '<>', 'sensitive')))
+                        ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('people_addresses as a')->whereNull('a.valid_to')
+                            ->where(fn ($o) => $o->whereColumn('a.person_id', 'p.id')->orWhereColumn('a.household_id', 'p.household_id'))
+                            ->where(fn ($o) => $o->where('a.city', 'like', $m)->orWhere('a.postal_code', 'like', $m)->orWhere('a.street', 'like', $m)));
+                });
+            },
+            defaultSort: 'name',
+            rowUrl: fn ($row) => route('people.show', $row->__id),
+            columns: [
+                new Column('name', 'people.columns.name', 'text', "concat(p.last_name, ' ', p.first_name)"),
+                new Column('salutation', 'people.fields.salutation', 'text', 'p.salutation', defaultVisible: false),
+                new Column('firstName', 'people.fields.firstName', 'text', 'p.first_name', defaultVisible: false),
+                new Column('lastName', 'people.fields.lastName', 'text', 'p.last_name', defaultVisible: false),
+                new Column('status', 'people.columns.status', 'select', 'p.status', ['values' => self::STATUS, 'labelPrefix' => 'people.status']),
+                new Column('gender', 'people.fields.gender', 'select', 'p.gender', ['values' => self::GENDERS, 'labelPrefix' => 'people.gender'], defaultVisible: false),
+                new Column('birthDate', 'people.fields.birthDate', 'date', 'p.birth_date', defaultVisible: false, permission: 'people.fields.sensitive'),
+                new Column('maritalStatus', 'people.fields.maritalStatus', 'select', 'p.marital_status', ['values' => self::MARITAL, 'labelPrefix' => 'people.maritalStatus'], defaultVisible: false),
+                new Column('letterSalutation', 'people.fields.letterSalutation', 'text', 'p.letter_salutation', defaultVisible: false),
+                new Column('household', 'people.columns.household', 'text', 'h.name'),
+                new Column('householdRole', 'people.fields.householdRole', 'select', 'p.household_role', ['values' => self::ROLES, 'labelPrefix' => 'people.householdRole'], defaultVisible: false),
+                new Column('mailingPreference', 'people.fields.mailingPreference', 'select', 'p.mailing_preference', ['values' => self::MAILING, 'labelPrefix' => 'people.mailingPreference'], defaultVisible: false),
+                new Column('street', 'people.columns.street', 'text', self::addressSql('a.street'), defaultVisible: false),
+                new Column('postalCode', 'people.columns.postalCode', 'text', self::addressSql('a.postal_code'), defaultVisible: false),
+                new Column('cityName', 'people.columns.cityName', 'text', self::addressSql('a.city'), defaultVisible: false),
+                new Column('city', 'people.columns.city', 'text', self::addressSql("trim(concat(coalesce(a.postal_code, ''), ' ', coalesce(a.city, '')))")),
+                new Column('country', 'people.columns.country', 'text', self::addressSql('a.country'), defaultVisible: false),
+                new Column('email', 'people.columns.email', 'text', self::contactSql(['email'], $sensitive)),
+                new Column('phone', 'people.columns.phone', 'text', self::contactSql(['mobile', 'phone'], $sensitive)),
+                new Column('recorded', 'people.columns.recorded', 'timestamp', 'p.created_at', defaultVisible: false),
+            ],
+        );
+    }
+
+    /** Papierkorb: gelöschte Personen (Recht people.restore). */
+    public static function trash(): ListDefinition
+    {
+        return new ListDefinition(
+            id: 'people.trash',
+            permission: 'people.restore',
+            source: fn () => DB::table('people_persons as p')->leftJoin('people_households as h', 'h.id', '=', 'p.household_id'),
+            idSql: 'p.id',
+            base: fn (Builder $q) => $q->whereNotNull('p.deleted_at'),
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->whereRaw("concat(p.first_name, ' ', p.last_name) like ?", ["%{$t}%"])
+                ->orWhereRaw("concat(p.last_name, ' ', p.first_name) like ?", ["%{$t}%"])),
+            defaultSort: 'deletedAt',
+            defaultDir: 'desc',
+            rowAction: fn ($row) => ['label' => __('people.restore'), 'url' => route('people.restore', $row->__id)],
+            columns: [
+                new Column('name', 'people.columns.name', 'text', "concat(p.last_name, ' ', p.first_name)"),
+                new Column('status', 'people.columns.status', 'select', 'p.status', ['values' => self::STATUS, 'labelPrefix' => 'people.status']),
+                new Column('household', 'people.columns.household', 'text', 'h.name'),
+                new Column('deletedAt', 'people.columns.deletedAt', 'timestamp', 'p.deleted_at'),
+            ],
+        );
+    }
+
+    /** Kennzahl für Portal: Personen ohne „ehemalig“/„anonymisiert“, nicht gelöscht. */
+    public static function activeCount(): int
+    {
+        return Person::query()->whereIn('status', ['prospect', 'friend', 'member'])->count();
+    }
+}
