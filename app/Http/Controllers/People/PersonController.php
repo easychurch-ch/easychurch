@@ -48,9 +48,8 @@ class PersonController extends Controller
     {
         Gate::authorize('people.export');
         $list = $this->list($request);
-        Audit::log('people_person', null, 'exported', ['filter' => $list->state->filter, 'q' => $list->state->q, 'columns' => array_map(fn ($c) => $c->key, $list->visible)]);
 
-        return $list->exportCsv('personen');
+        return $list->export((string) $request->query('format', 'xlsx'), 'personen');
     }
 
     public function show(Request $request, string $id): View
@@ -182,6 +181,15 @@ class PersonController extends Controller
         $list = new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
 
         return view('people.trash', ['list' => $list, 'result' => $list->page()]);
+    }
+
+    public function trashExport(Request $request): StreamedResponse
+    {
+        Gate::authorize('people.restore');
+        $def = PeopleLists::trash();
+        $list = new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
+
+        return $list->export((string) $request->query('format', 'xlsx'), 'papierkorb-personen');
     }
 
     public function restore(string $id): RedirectResponse

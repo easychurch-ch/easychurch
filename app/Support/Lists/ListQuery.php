@@ -54,6 +54,7 @@ final class ListQuery
             'f' => array_filter($this->state->filter, fn ($v, $k) => $this->find($k)?->filterable, ARRAY_FILTER_USE_BOTH) ?: null,
             'cols' => implode(',', array_map(fn (Column $c) => $c->key, $this->visible)),
             'per' => $this->state->perPage !== 50 ? $this->state->perPage : null,
+            'exp' => $this->state->export ? implode(',', $this->exportKeys()) : null,
         ];
     }
 
@@ -63,7 +64,7 @@ final class ListQuery
         $f = (array) ($stored['f'] ?? []);
         ksort($f);
 
-        return json_encode([(string) ($stored['q'] ?? ''), (string) ($stored['sort'] ?? ''), (string) ($stored['dir'] ?? 'asc'), $f, (string) ($stored['cols'] ?? ''), (int) ($stored['per'] ?? 50)]);
+        return json_encode([(string) ($stored['q'] ?? ''), (string) ($stored['sort'] ?? ''), (string) ($stored['dir'] ?? 'asc'), $f, (string) ($stored['cols'] ?? ''), (int) ($stored['per'] ?? 50), (string) ($stored['exp'] ?? '')]);
     }
 
     /** Weicht der aktuelle Zustand von der gewählten Ansicht ab? */
@@ -149,21 +150,57 @@ final class ListQuery
         ];
     }
 
-    /** CSV (Semikolon, UTF-8 mit BOM – öffnet sich direkt in Excel) mit den sichtbaren Spalten. */
-    public function exportCsv(string $filename): StreamedResponse
+    /** Export-Spalten: die ausdrücklich gewählten (nur erlaubte), sonst die angezeigten. @return list<string> */
+    public function exportKeys(): array
     {
-        $columns = $this->visible;
-        $rows = $this->select($this->filtered(), $columns)->limit(self::EXPORT_MAX)->cursor();
+        $keys = array_values(array_filter($this->state->export ?? [], fn ($k) => $this->find($k) !== null));
 
-        return response()->streamDownload(function () use ($columns, $rows) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_map(fn (Column $c) => $c->label(), $columns), ';');
-            foreach ($rows as $r) {
-                fputcsv($out, array_map(fn (Column $c) => $c->display($r->{$c->key} ?? null), $columns), ';');
+        return $keys ?: array_map(fn (Column $c) => $c->key, $this->visible);
+    }
+
+    /**
+     * Export der ganzen Liste (alle Seiten, aktuelle Filter und Sortierung) als Excel (xlsx) oder CSV (Semikolon, UTF-8 mit BOM).
+     * Spalten ohne Recht fallen weg; jeder Export wird protokolliert.
+     */
+    public function export(string $format, string $filename): StreamedResponse
+    {
+        $format = $format === 'csv' ? 'csv' : 'xlsx';
+        $columns = array_values(array_filter(array_map(fn ($k) => $this->find($k), $this->exportKeys())));
+        $rows = $this->select($this->filtered(), $columns)->limit(self::EXPORT_MAX)->get();
+        $head = array_map(fn (Column $c) => $c->label(), $columns);
+        \App\Support\Audit::log('export', $this->def->id, 'exported', [
+            'format' => $format, 'amount' => $rows->count(), 'columns' => array_map(fn (Column $c) => $c->key, $columns),
+            'filter' => $this->state->filter, 'q' => $this->state->q ?: null,
+        ]);
+        $name = $filename.'-'.now()->format('Y-m-d').'.'.$format;
+
+        if ($format === 'csv') {
+            return response()->streamDownload(function () use ($columns, $rows, $head) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, $head, ';');
+                foreach ($rows as $r) {
+                    fputcsv($out, array_map(fn (Column $c) => $c->display($r->{$c->key} ?? null), $columns), ';');
+                }
+                fclose($out);
+            }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        $data = $rows->map(fn ($r) => array_map(function (Column $c) use ($r) {
+            $v = $r->{$c->key} ?? null;
+            if ($v === null || $v === '') {
+                return null;
             }
-            fclose($out);
-        }, $filename.'-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+
+            return match ($c->type) {
+                'date' => ['date' => substr((string) $v, 0, 10)],
+                'number' => is_numeric($v) ? $v + 0 : (string) $v,
+                default => $c->display($v),
+            };
+        }, $columns))->all();
+
+        return response()->streamDownload(fn () => print (Xlsx::build($filename, $head, $data)), $name,
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
     public static function likeEscape(string $v): string

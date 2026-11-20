@@ -15,7 +15,7 @@ final class ListState
     public const PER_PAGE = [25, 50, 100, 250];
 
     /** Schlüssel, die einen ausdrücklichen Zustand in der Adresse kennzeichnen. */
-    private const KEYS = ['q', 'sort', 'dir', 'f', 'cols', 'page', 'per'];
+    private const KEYS = ['q', 'sort', 'dir', 'f', 'cols', 'page', 'per', 'exp'];
 
     /**
      * @param  array<string, string>  $filter
@@ -30,6 +30,7 @@ final class ListState
         public int $page = 1,
         public int $perPage = 50,
         public ?string $viewId = null,
+        public ?array $export = null,
     ) {}
 
     public static function fromRequest(Request $request, ListDefinition $def): self
@@ -73,6 +74,7 @@ final class ListState
             columns: self::columnsValue($input['cols'] ?? null),
             page: max(1, (int) ($input['page'] ?? 1)),
             perPage: in_array((int) ($input['per'] ?? 50), self::PER_PAGE, true) ? (int) ($input['per'] ?? 50) : 50,
+            export: self::columnsValue($input['exp'] ?? null),
         );
     }
 
@@ -110,6 +112,7 @@ final class ListState
             'cols' => $this->columns ? implode(',', $this->columns) : null,
             'page' => $this->page > 1 ? $this->page : null,
             'per' => $this->perPage !== 50 ? $this->perPage : null,
+            'exp' => $this->export ? implode(',', $this->export) : null,
         ], fn ($v) => $v !== null && $v !== '');
 
         return array_filter(array_replace($q, $changes), fn ($v) => $v !== null && $v !== '');

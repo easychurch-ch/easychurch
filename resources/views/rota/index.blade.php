@@ -25,7 +25,7 @@
 @section('content')
     <div class="page-head">
         <h1>{{ $titles[$view] }} <small>{{ $subs[$view] }}</small></h1>
-        <div class="page-actions"><button type="button" class="btn btn-light" onclick="window.print()">{!! Icon::svg('printer', 15) !!}Drucken</button></div>
+        <div class="page-actions">@auth<a class="btn btn-light" href="{{ route('rota.list') }}">{!! Icon::svg('list', 15) !!}Liste</a>@endauth<button type="button" class="btn btn-light" onclick="window.print()">{!! Icon::svg('printer', 15) !!}Drucken</button></div>
     </div>
 
     @if ($view === 'mine')

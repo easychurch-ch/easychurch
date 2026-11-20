@@ -1,0 +1,23 @@
+@extends('layouts.app')
+@php use App\Support\Icon; @endphp
+
+@section('title', $title)
+
+@section('content')
+    <div class="page-head">
+        <h1>{{ $title }} <small>Liste</small></h1>
+        <div class="page-actions">
+            @if ($key === 'events')
+                <a class="btn btn-light" href="{{ route('events.index', ['view' => 'month']) }}">{!! Icon::svg('cal', 15) !!}Monatsansicht</a>
+                @can('events.write')<a class="btn btn-dark" href="{{ route('events.create') }}">{!! Icon::svg('plus', 15) !!}Termin erfassen</a>@endcan
+            @elseif ($key === 'reservations')
+                <a class="btn btn-light" href="{{ route('reservations.index') }}">{!! Icon::svg('cal', 15) !!}Kalender</a>
+                <a class="btn btn-dark" href="{{ route('reservations.create') }}">{!! Icon::svg('plus', 15) !!}Reservieren</a>
+            @else
+                <a class="btn btn-light" href="{{ route('rota.index') }}">{!! Icon::svg('cal', 15) !!}Plan</a>
+            @endif
+        </div>
+    </div>
+
+    <x-list-view :list="$list" :result="$result" :action="$action" />
+@endsection

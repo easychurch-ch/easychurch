@@ -1,0 +1,16 @@
+<?php
+
+return [
+    'events' => [
+        'title' => 'Titel', 'group' => 'Termingruppe', 'startsAt' => 'Beginn', 'endsAt' => 'Ende', 'allDay' => 'Ganztägig',
+        'location' => 'Ort', 'published' => 'Publiziert', 'description' => 'Beschreibung',
+    ],
+    'reservations' => [
+        'resource' => 'Raum / Material', 'group' => 'Gruppe', 'startsAt' => 'Beginn', 'endsAt' => 'Ende', 'purpose' => 'Zweck',
+        'status' => 'Status', 'contactName' => 'Kontakt', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
+        'statuses' => ['pending' => 'Anfrage', 'confirmed' => 'Bestätigt', 'rejected' => 'Abgelehnt'],
+    ],
+    'rota' => [
+        'event' => 'Termin', 'startsAt' => 'Datum', 'team' => 'Dienst', 'person' => 'Eingeteilt', 'group' => 'Termingruppe',
+    ],
+];

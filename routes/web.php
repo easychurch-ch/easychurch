@@ -50,6 +50,13 @@ Route::middleware('auth')->group(function () {
     Route::delete('/finder/absences/{id}', [$f, 'deleteAbsence'])->name('finder.absences.destroy');
 
     // Termine bearbeiten (events.write)
+    $lp = \App\Http\Controllers\ListPageController::class;
+    Route::get('/events/list', [$lp, 'show'])->defaults('key', 'events')->name('events.list');
+    Route::get('/events/list/export', [$lp, 'export'])->defaults('key', 'events')->name('events.list.export');
+    Route::get('/reservations/list', [$lp, 'show'])->defaults('key', 'reservations')->name('reservations.list');
+    Route::get('/reservations/list/export', [$lp, 'export'])->defaults('key', 'reservations')->name('reservations.list.export');
+    Route::get('/rota/list', [$lp, 'show'])->defaults('key', 'rota')->name('rota.list');
+    Route::get('/rota/list/export', [$lp, 'export'])->defaults('key', 'rota')->name('rota.list.export');
     Route::get('/events/new', [\App\Http\Controllers\Events\EventController::class, 'create'])->name('events.create');
     Route::post('/events', [\App\Http\Controllers\Events\EventController::class, 'store'])->name('events.store');
     Route::get('/events/{id}/edit', [\App\Http\Controllers\Events\EventController::class, 'edit'])->name('events.edit');
@@ -77,6 +84,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/new', [PersonController::class, 'create'])->name('create');
         Route::post('/', [PersonController::class, 'store'])->name('store');
         Route::get('/trash', [PersonController::class, 'trash'])->name('trash');
+        Route::get('/trash/export', [PersonController::class, 'trashExport'])->name('trash.export');
         Route::post('/trash/{id}/restore', [PersonController::class, 'restore'])->name('restore');
         Route::get('/{id}', [PersonController::class, 'show'])->name('show');
         Route::get('/{id}/edit', [PersonController::class, 'edit'])->name('edit');

@@ -56,9 +56,12 @@ final class ViewStore
     /** Darf der Benutzer diese Liste sehen (und damit Ansichten dazu speichern)? */
     public static function mayUse(string $list, ?User $user): bool
     {
-        $perm = config("lists")[$list]["permission"] ?? null;
-        if (! $user || ! $perm) {
+        $perm = config('lists')[$list]['permission'] ?? null;
+        if (! $user || $perm === null) {
             return false;
+        }
+        if ($perm === []) {
+            return true; // jede angemeldete Person
         }
         foreach ($perm as $p) {
             if (Permissions::can($user, $p)) {

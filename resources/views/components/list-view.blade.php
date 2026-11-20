@@ -17,7 +17,8 @@
     $activeFilters = $list->activeFilters();
     $slug = \Illuminate\Support\Str::slug($def->id);
     $url = fn (array $changes = []) => $action.(($q = http_build_query($state->toQuery($changes))) ? '?'.$q : '');
-    $canExport = $def->exportRoute && collect((array) ($def->exportPermission ?? $def->permission))->contains(fn ($p) => \App\Support\Permissions::can(auth()->user(), $p));
+    $expPerm = (array) ($def->exportPermission ?? $def->permission);
+    $canExport = $def->exportRoute && auth()->check() && ($expPerm === [] || collect($expPerm)->contains(fn ($p) => \App\Support\Permissions::can(auth()->user(), $p)));
     $range = fn ($key) => array_pad(explode('..', $state->filter[$key] ?? '', 2), 2, '');
 
     // Ansichten
@@ -125,7 +126,28 @@
 
         <span class="lv-spacer"></span>
         @if ($canExport)
-            <a class="btn" href="{{ route($def->exportRoute, $state->toQuery(['page' => null])) }}">{{ __('view.exportCsv') }}</a>
+            @php $custom = (bool) $state->export; $expKeys = $list->exportKeys(); @endphp
+            <details class="lv-menu lv-export">
+                <summary class="btn">{!! Icon::svg('download', 14) !!}<span>{{ __('view.export') }}</span></summary>
+                <div class="lv-panel lv-export-panel">
+                    <a class="lv-view" href="{{ route($def->exportRoute, $state->toQuery(['page' => null, 'format' => 'xlsx'])) }}">{{ __('view.exportExcel') }}</a>
+                    <a class="lv-view" href="{{ route($def->exportRoute, $state->toQuery(['page' => null, 'format' => 'csv'])) }}">{{ __('view.exportCsv') }}</a>
+                    <div class="lv-views-title">{{ __('view.exportColumns') }}</div>
+                    <form method="get" action="{{ $action }}" class="lv-export-cols">
+                        @foreach (\Illuminate\Support\Arr::dot($state->toQuery(['exp' => null, 'page' => null])) as $k => $v)
+                            <input type="hidden" name="{{ preg_replace('/\.(\w+)/', '[$1]', $k) }}" value="{{ $v }}">
+                        @endforeach
+                        <label><input type="radio" name="exp_mode" value="shown" @checked(! $custom) data-exp-mode> {{ __('view.exportShown') }}</label>
+                        <label><input type="radio" name="exp_mode" value="custom" @checked($custom) data-exp-mode> {{ __('view.exportCustom') }}</label>
+                        <div class="lv-exp-list" @if (! $custom) hidden @endif>
+                            @foreach ($list->allowed as $c)
+                                <label><input type="checkbox" name="exp[]" value="{{ $c->key }}" @checked(in_array($c->key, $expKeys, true)) @disabled(! $custom)> {{ $c->label() }}</label>
+                            @endforeach
+                        </div>
+                        <button class="btn btn-xs" type="submit">{{ __('view.apply') }}</button>
+                    </form>
+                </div>
+            </details>
         @endif
     </div>
 
@@ -258,3 +280,13 @@
         });
     </script>
 @endonce
+<script>
+    // Export-Spalten: «angezeigte» oder «anpassen» (leert die Auswahl bei «angezeigte», damit nichts gespeichert wird)
+    document.querySelectorAll('.lv-export-cols').forEach((f) => {
+        const list = f.querySelector('.lv-exp-list');
+        f.querySelectorAll('[data-exp-mode]').forEach((r) => r.addEventListener('change', () => {
+            const custom = f.querySelector('[data-exp-mode][value=custom]').checked;
+            list.hidden = !custom; list.querySelectorAll('input').forEach((i) => (i.disabled = !custom));
+        }));
+    });
+</script>

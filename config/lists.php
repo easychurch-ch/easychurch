@@ -11,4 +11,7 @@ return [
     'people.trash' => ['label' => 'Papierkorb Personen', 'permission' => ['people.restore']],
     'admin.users' => ['label' => 'Benutzer', 'permission' => ['admin.users']],
     'admin.audit' => ['label' => 'Protokoll', 'permission' => ['admin.audit', 'admin.system']],
+    'events.events' => ['label' => 'Termine', 'permission' => []],
+    'reservations.reservations' => ['label' => 'Reservationen', 'permission' => []],
+    'rota.rota' => ['label' => 'Dienstplan', 'permission' => []],
 ];

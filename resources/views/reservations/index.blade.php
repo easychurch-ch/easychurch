@@ -61,7 +61,7 @@
             <a class="{{ $view === 'month' ? 'active' : '' }}" href="{{ route('reservations.index') }}">{!! Icon::svg('cal', 14) !!}Monat</a>
             <a class="{{ $view === 'week' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'week']) }}">{!! Icon::svg('week', 14) !!}Woche</a>
             <a class="{{ $view === 'plan' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'plan']) }}">{!! Icon::svg('week', 14) !!}Plan</a>
-            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'list', 'm' => $m]) }}">{!! Icon::svg('list', 14) !!}Liste</a>
+            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('reservations.list') }}">{!! Icon::svg('list', 14) !!}Liste</a>
         </div>
     </div>
 

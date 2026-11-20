@@ -150,6 +150,6 @@ class PeopleTest extends TestCase
         $this->get('/people?q=Quastenfl')->assertOk()->assertSee('Quastenflosser Zebulon');
         $this->get('/people?q=Quastenfl&f[status][]=member')->assertOk()->assertDontSee('Quastenflosser Zebulon');
         $this->get('/people?reset=1')->assertOk();
-        $this->get('/people/export?q=Quastenfl')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->get('/people/export?q=Quastenfl&format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
     }
 }

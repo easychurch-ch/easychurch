@@ -48,7 +48,7 @@
                    data-live-search data-base="{{ route('events.index') }}" data-m="{{ $month->format('Y-m') }}" @if ($view === 'month') data-view="month" @endif>
         </div>
         <div class="seg">
-            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('events.index', ['m' => $month->format('Y-m')]) }}">{!! Icon::svg('list', 14) !!}Liste</a>
+            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('events.list') }}">{!! Icon::svg('list', 14) !!}Liste</a>
             <a class="{{ $view === 'month' ? 'active' : '' }}" href="{{ route('events.index', ['view' => 'month', 'm' => $month->format('Y-m')]) }}">{!! Icon::svg('cal', 14) !!}Monat</a>
         </div>
     </div>

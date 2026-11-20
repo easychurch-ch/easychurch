@@ -57,7 +57,7 @@ class UserController extends Controller
     {
         Gate::authorize('admin.users');
 
-        return $this->list($request)->exportCsv('benutzer');
+        return $this->list($request)->export((string) $request->query('format', 'xlsx'), 'benutzer');
     }
 
     public function show(string $id): View

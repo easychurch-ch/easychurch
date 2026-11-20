@@ -107,6 +107,7 @@ class PeopleLists
             base: fn (Builder $q) => $q->whereNotNull('p.deleted_at'),
             search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->whereRaw("concat(p.first_name, ' ', p.last_name) like ?", ["%{$t}%"])
                 ->orWhereRaw("concat(p.last_name, ' ', p.first_name) like ?", ["%{$t}%"])),
+            exportRoute: 'people.trash.export',
             defaultSort: 'deletedAt',
             defaultDir: 'desc',
             rowAction: fn ($row) => ['label' => __('people.restore'), 'url' => route('people.restore', $row->__id)],
