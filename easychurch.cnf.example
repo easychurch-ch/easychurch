@@ -1,0 +1,17 @@
+; easychurch – Konfiguration der Instanz. Kopieren nach easychurch.cnf (nie ins Repository).
+[database]
+host     = 127.0.0.1
+port     = 3306
+name     = easychurch_db
+user     = easychurch_usr
+password = ...
+
+[site]
+; Name, den Benutzer sehen (Kopfzeile, Titel, E-Mails)
+name           = Name der Gemeinde
+admin_user     = admin
+admin_password = ...            ; mindestens 12 Zeichen
+
+[deploy]
+; 1 = beim Deployment Fachdaten leeren und aus kOOL neu migrieren (nur Testumgebung!)
+reset_on_deploy = 0

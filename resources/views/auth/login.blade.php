@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anmelden · {{ config('easychurch.site_name') }}</title>
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+</head>
+<body>
+<div class="login">
+    <form class="card" method="post" action="{{ url('/login') }}">
+        @csrf
+        <h1>{{ config('easychurch.site_name') }}</h1>
+        <p class="muted">Bitte melde dich an.</p>
+        <label class="field">Benutzername
+            <input type="text" name="username" value="{{ old('username') }}" autocomplete="username" required autofocus>
+        </label>
+        <label class="field">Passwort
+            <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        @error('username')
+            <p class="error-text" role="alert">{{ $message }}</p>
+        @enderror
+        <div class="actions">
+            <button class="btn btn-primary" type="submit">Anmelden</button>
+        </div>
+    </form>
+</div>
+</body>
+</html>

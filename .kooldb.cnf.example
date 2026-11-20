@@ -1,0 +1,9 @@
+; Zugang zur kOOL-Datenbank (nur lesend) für `php artisan kool:migrate`. Kopieren nach .kooldb.cnf.
+; Nur anonymisierte Testdaten oder die eigene kOOL-Datenbank – Benutzer mit reinen Leserechten verwenden.
+[client]
+host=kool-db.example.ch
+port=3306
+user=kooldb_ro
+password=...
+database=kOOLdb
+default-character-set=utf8mb4

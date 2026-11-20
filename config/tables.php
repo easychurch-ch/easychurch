@@ -1,0 +1,37 @@
+<?php
+
+/*
+ * Klasse jeder Tabelle (übernommen aus myChurchPortal ADR-0012):
+ *   config   – Einstellungen und Definitionen, überleben ein Zurücksetzen
+ *   identity – Konten und Anmeldung, überleben ein Zurücksetzen
+ *   system   – Schema-Stand, Jobs, Protokoll
+ *   data     – Fachdaten und ihre Import-Spuren: werden bei reset_on_deploy geleert und neu migriert
+ *
+ * Ein Test schlägt fehl, sobald eine Tabelle in der Datenbank keine Klasse hat.
+ */
+
+return [
+    // Laravel
+    'migrations' => 'system',
+    'cache' => 'system',
+    'cache_locks' => 'system',
+    'jobs' => 'system',
+    'job_batches' => 'system',
+    'failed_jobs' => 'system',
+    'users' => 'identity',
+    'password_reset_tokens' => 'identity',
+    'sessions' => 'identity',
+
+    // Kern
+    'core_settings' => 'config',
+    'core_audit_log' => 'system',
+    'core_external_ids' => 'data',
+    'core_import_runs' => 'data',
+
+    // Personen
+    'people_households' => 'data',
+    'people_persons' => 'data',
+    'people_addresses' => 'data',
+    'people_contacts' => 'data',
+    'people_relationships' => 'data',
+];

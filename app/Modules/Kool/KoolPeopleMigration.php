@@ -1,0 +1,273 @@
+<?php
+
+namespace App\Modules\Kool;
+
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * kOOL → easychurch, Modul Personen: liest ko_familie und ko_leute direkt aus der kOOL-Datenbank
+ * (Verbindung „kool“, .kooldb.cnf, nur lesen) und schreibt Haushalte, Personen, Adressen, Kontakte, Beziehungen.
+ *
+ * Zuordnung wie im kOOL-Export von myChurchPortal (ADR-0008). Jede kOOL-ID wird in core_external_ids
+ * festgehalten: Ein zweiter Lauf aktualisiert statt doppelt anzulegen.
+ */
+class KoolPeopleMigration
+{
+    public const SOURCE = 'kool';
+
+    private const MISSING = '–';
+
+    private const GENDER = ['m' => 'male', 'w' => 'female', 'f' => 'female'];
+
+    private const MARITAL = ['married' => 'married', 'single' => 'single', 'divorced' => 'divorced', 'widowed' => 'widowed', 'separated' => 'separated'];
+
+    private const ROLE = ['husband' => 'partner', 'wife' => 'partner', 'child' => 'child'];
+
+    private const MAILING = ['email' => 'email', 'briefpost' => 'letter', 'whatsapp' => 'whatsapp', 'sms' => 'sms'];
+
+    private const COUNTRY = [
+        'schweiz' => 'CH', 'suisse' => 'CH', 'switzerland' => 'CH', 'ch' => 'CH', 'deutschland' => 'DE', 'germany' => 'DE', 'de' => 'DE',
+        'österreich' => 'AT', 'oesterreich' => 'AT', 'austria' => 'AT', 'at' => 'AT', 'frankreich' => 'FR', 'france' => 'FR',
+        'italien' => 'IT', 'italy' => 'IT', 'liechtenstein' => 'LI', 'niederlande' => 'NL', 'spanien' => 'ES', 'portugal' => 'PT',
+        'bulgarien' => 'BG', 'rumänien' => 'RO', 'polen' => 'PL', 'ungarn' => 'HU', 'tschechien' => 'CZ', 'grossbritannien' => 'GB',
+        'england' => 'GB', 'usa' => 'US',
+    ];
+
+    /** @var array<string, array{created: int, updated: int}> */
+    private array $stats = [];
+
+    /** @var array<string, string> Cache kOOL-ID → lokale ID je Entität */
+    private array $ids = [];
+
+    public function __construct(private ?ConnectionInterface $kool = null)
+    {
+        $this->kool ??= DB::connection('kool');
+    }
+
+    /** @return array<string, array{created: int, updated: int}> */
+    public function run(): array
+    {
+        $familie = array_map(fn ($r) => (array) $r, $this->kool->table('ko_familie')->get()->all());
+        $leute = array_map(fn ($r) => (array) $r, $this->kool->table('ko_leute')->get()->all());
+
+        $famIds = [];
+        foreach ($familie as $f) {
+            if (($id = self::clean($f['famid'])) !== '') {
+                $famIds[$id] = true;
+            }
+        }
+
+        $this->households($familie, $leute);
+        $this->people($leute, $famIds);
+        $this->contacts($leute);
+        $this->relationships($leute);
+
+        return $this->stats;
+    }
+
+    /** @param list<array<string, mixed>> $familie @param list<array<string, mixed>> $leute */
+    private function households(array $familie, array $leute): void
+    {
+        $byFam = [];
+        foreach ($leute as $p) {
+            $byFam[self::clean($p['famid'])][] = self::clean($p['nachname']);
+        }
+        foreach ($familie as $f) {
+            $famid = self::clean($f['famid']);
+            if ($famid === '') {
+                continue;
+            }
+            // Name: famlastname, sonst häufigster Nachname der Mitglieder
+            $counts = array_count_values(array_filter($byFam[$famid] ?? []));
+            arsort($counts);
+            $lastName = self::clean($f['famlastname']) ?: self::clean($f['nachname']) ?: (string) (array_key_first($counts) ?? '');
+            $anrede = self::clean($f['famanrede']);
+            $addressee = $anrede !== '' && $anrede !== 'Familie' ? trim(implode(' ', array_filter([$anrede, self::clean($f['famfirstname']), $lastName]))) : null;
+
+            $id = $this->upsert('people_households', $famid, [
+                'name' => $lastName !== '' ? "Familie {$lastName}" : "Haushalt {$famid}",
+                'addressee_override' => $addressee,
+            ]);
+            $this->address(['household_id' => $id], $f);
+        }
+    }
+
+    /** @param list<array<string, mixed>> $leute @param array<string, bool> $famIds */
+    private function people(array $leute, array $famIds): void
+    {
+        foreach ($leute as $p) {
+            $kid = self::clean($p['id']);
+            $famid = self::clean($p['famid']);
+            $inHousehold = isset($famIds[$famid]);
+            $deleted = self::clean($p['deleted']) === '1';
+
+            $id = $this->upsert('people_persons', $kid, [
+                'salutation' => self::nullable($p['anrede']),
+                'first_name' => self::clean($p['vorname']) ?: self::MISSING,
+                'last_name' => self::clean($p['nachname']) ?: self::clean($p['firm']) ?: self::MISSING,
+                'birth_date' => self::isoDate($p['geburtsdatum']),
+                'gender' => self::GENDER[strtolower(self::clean($p['geschlecht']))] ?? null,
+                'marital_status' => self::MARITAL[strtolower(self::clean($p['zivilstand']))] ?? null,
+                'letter_salutation' => self::nullable($p['ZusatzFeld06']),
+                'household_id' => $inHousehold ? $this->localId('people_households', $famid) : null,
+                'household_role' => $inHousehold ? (self::ROLE[strtolower(self::clean($p['famfunction']))] ?? null) : null,
+                'mailing_preference' => self::MAILING[strtolower(self::clean($p['versandtype']))] ?? null,
+                'notes' => self::nullable(implode("\n\n", array_filter([self::clean($p['memo1']), self::clean($p['memo2'])]))),
+                'deleted_at' => $deleted ? (self::isoDate($p['lastchange']) ?? now()->toDateString()) : null,
+            ]);
+
+            // Adresse nur ohne Haushalt (sonst trägt der Haushalt sie)
+            if (! $inHousehold) {
+                $this->address(['person_id' => $id], $p);
+            }
+            foreach (['email' => 'email', 'natel' => 'mobile', 'telp' => 'phone', 'fax' => 'fax'] as $col => $type) {
+                $this->contact($kid, $id, $col, $type, $p[$col] ?? null, null);
+            }
+        }
+    }
+
+    /** Weitere Kontakte, die nicht in die Personenzeile passen. @param list<array<string, mixed>> $leute */
+    private function contacts(array $leute): void
+    {
+        foreach ($leute as $p) {
+            $kid = self::clean($p['id']);
+            $id = $this->localId('people_persons', $kid);
+            if ($id === null) {
+                continue;
+            }
+            $this->contact($kid, $id, 'telg', 'phone', $p['telg'] ?? null, 'geschäftlich');
+            $this->contact($kid, $id, 'email2', 'email', $p['email2'] ?? null, 'zweite E-Mail');
+            $this->contact($kid, $id, 'web', 'web', $p['web'] ?? null, null);
+        }
+    }
+
+    /** Ehepartner einmal, Eltern als „parent“ aus Sicht des Kindes. @param list<array<string, mixed>> $leute */
+    private function relationships(array $leute): void
+    {
+        $seen = [];
+        foreach ($leute as $p) {
+            $kid = self::clean($p['id']);
+            foreach (['spouse' => 'spouse', 'father' => 'parent', 'mother' => 'parent'] as $col => $type) {
+                $other = self::clean($p[$col] ?? '');
+                if ($other === '' || $other === '0' || $other === $kid) {
+                    continue;
+                }
+                // Ehepartner in fester Reihenfolge, damit das Paar nur einmal entsteht
+                $pair = [$kid, $other];
+                if ($type === 'spouse') {
+                    sort($pair);
+                }
+                $person = $this->localId('people_persons', $pair[0]);
+                $related = $this->localId('people_persons', $pair[1]);
+                if ($person === null || $related === null) {
+                    continue;
+                }
+                $key = "{$type}:{$pair[0]}-{$pair[1]}";
+                if (isset($seen[$key])) {
+                    continue; // beide Ehepartner verweisen aufeinander
+                }
+                $seen[$key] = true;
+                $this->upsert('people_relationships', $key, ['person_id' => $person, 'related_id' => $related, 'type' => $type]);
+            }
+        }
+    }
+
+    /** @param array<string, string> $owner @param array<string, mixed> $src */
+    private function address(array $owner, array $src): void
+    {
+        $values = [
+            'street' => self::nullable($src['adresse']),
+            'street2' => self::nullable($src['adresse_zusatz']),
+            'postal_code' => self::nullable($src['plz']),
+            'city' => self::nullable($src['ort']),
+        ];
+        if (array_filter($values) === []) {
+            return;
+        }
+        $key = (isset($owner['household_id']) ? 'household:' : 'person:').reset($owner);
+        $this->upsert('people_addresses', $key, $owner + $values + ['country' => self::country($src['land']) ?? 'CH']);
+    }
+
+    private function contact(string $kid, string $personId, string $col, string $type, mixed $value, ?string $label): void
+    {
+        $v = self::clean($value);
+        if ($v === '') {
+            return;
+        }
+        $this->upsert('people_contacts', "{$kid}-{$col}", [
+            'person_id' => $personId,
+            'type' => $type,
+            'value' => $type === 'email' ? Str::lower($v) : $v,
+            'label' => $label,
+        ]);
+    }
+
+    /** Neu anlegen oder aktualisieren, Zuordnung in core_external_ids. Gibt die lokale ID zurück. */
+    private function upsert(string $table, string $externalId, array $values): string
+    {
+        $this->stats[$table] ??= ['created' => 0, 'updated' => 0];
+        $now = now();
+        $local = $this->localId($table, $externalId);
+        if ($local !== null && DB::table($table)->where('id', $local)->exists()) {
+            DB::table($table)->where('id', $local)->update($values + ['updated_at' => $now]);
+            $this->stats[$table]['updated']++;
+
+            return $local;
+        }
+        $local = (string) Str::uuid7();
+        DB::table($table)->insert(['id' => $local] + $values + ['created_at' => $now, 'updated_at' => $now]);
+        DB::table('core_external_ids')->updateOrInsert(
+            ['source' => self::SOURCE, 'entity' => $table, 'external_id' => $externalId],
+            ['local_id' => $local, 'updated_at' => $now, 'created_at' => $now],
+        );
+        $this->ids["{$table}:{$externalId}"] = $local;
+        $this->stats[$table]['created']++;
+
+        return $local;
+    }
+
+    private function localId(string $table, string $externalId): ?string
+    {
+        $k = "{$table}:{$externalId}";
+        if (! array_key_exists($k, $this->ids)) {
+            $this->ids[$k] = DB::table('core_external_ids')
+                ->where(['source' => self::SOURCE, 'entity' => $table, 'external_id' => $externalId])
+                ->value('local_id');
+        }
+
+        return $this->ids[$k];
+    }
+
+    public static function clean(mixed $v): string
+    {
+        $s = trim((string) ($v ?? ''));
+
+        return $s === '-' || preg_match('/^0{4}-0{2}-0{2}/', $s) ? '' : $s;
+    }
+
+    private static function nullable(mixed $v): ?string
+    {
+        $s = self::clean($v);
+
+        return $s === '' ? null : $s;
+    }
+
+    public static function isoDate(mixed $v): ?string
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', self::clean($v), $m) && $m[2] !== '00' && $m[3] !== '00'
+            ? "{$m[1]}-{$m[2]}-{$m[3]}" : null;
+    }
+
+    public static function country(mixed $v): ?string
+    {
+        $s = self::clean($v);
+        if ($s === '') {
+            return null;
+        }
+        $code = self::COUNTRY[mb_strtolower($s)] ?? null;
+
+        return $code ?? (strlen($s) === 2 ? strtoupper($s) : null);
+    }
+}
