@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['tier' => \App\Http\Middleware\RequireTier::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
+        // Wartungsmodus und gesperrte Konten auf allen Seiten
+        $middleware->web(append: [\App\Http\Middleware\Maintenance::class, \App\Http\Middleware\LockedAccount::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

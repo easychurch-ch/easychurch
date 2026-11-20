@@ -4,7 +4,7 @@
     <section class="hero">
         <div class="kicker">{{ now()->locale('de_CH')->isoFormat('dddd, D. MMMM YYYY') }}</div>
         <h1>Willkommen, {{ auth()->user()->name }}</h1>
-        <p>Alle Apps von {{ config('easychurch.site_name') }} auf einen Blick.</p>
+        <p>Alle Apps von {{ site_name() }} auf einen Blick.</p>
     </section>
     <div class="tiles">
         <a class="tile tone-1" href="{{ route('people.index') }}">

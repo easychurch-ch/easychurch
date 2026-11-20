@@ -1,0 +1,145 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Permissions;
+use App\Support\Settings;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** Administration: Benutzer, Rollen, Protokoll, Einstellungen, Design, Wartungsmodus. Jeder Test wird zurückgerollt. */
+class AdminTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Permissions::flush();
+        Settings::flush();
+    }
+
+    protected function tearDown(): void
+    {
+        Settings::flush();
+        parent::tearDown();
+    }
+
+    private function user(string $tier, array $permissions = []): User
+    {
+        $u = User::create(['username' => 'test-'.Str::random(8), 'name' => 'Test '.Str::random(4), 'tier' => $tier]);
+        if ($permissions) {
+            $role = (string) Str::uuid7();
+            DB::table('core_roles')->insert(['id' => $role, 'name' => 'Test '.Str::random(6), 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($permissions as $p) {
+                DB::table('core_role_permissions')->insert(['role_id' => $role, 'permission_key' => $p]);
+            }
+            DB::table('core_user_roles')->insert(['user_id' => $u->id, 'role_id' => $role]);
+        }
+        Permissions::flush();
+
+        return $u;
+    }
+
+    public function test_seiten_nur_mit_recht(): void
+    {
+        $staff = $this->user('staff');
+        foreach (['/admin/users', '/admin/roles', '/admin/audit', '/admin/system', '/admin/settings', '/admin/design', '/admin/migration'] as $url) {
+            $this->actingAs($staff)->get($url)->assertForbidden();
+        }
+        $admin = $this->user('admin');
+        foreach (['/admin/users', '/admin/roles', '/admin/audit', '/admin/system', '/admin/settings', '/admin/design'] as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+        }
+        // Recht über Rolle genügt (ausser Migration, die bleibt Admins vorbehalten)
+        $this->actingAs($this->user('staff', ['admin.audit']))->get('/admin/audit')->assertOk();
+    }
+
+    public function test_rolle_anlegen_und_recht_wirkt(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->post('/admin/roles', ['name' => 'Sekretariat', 'permissions' => ['people.read', 'people.write'], 'platform_groups' => 'gt-sekretariat, gt-buero'])->assertRedirect();
+        $role = DB::table('core_roles')->where('name', 'Sekretariat')->first();
+        $this->assertEqualsCanonicalizing(['people.read', 'people.write'], DB::table('core_role_permissions')->where('role_id', $role->id)->pluck('permission_key')->all());
+        $this->assertEqualsCanonicalizing(['gt-sekretariat', 'gt-buero'], DB::table('core_group_roles')->where('role_id', $role->id)->pluck('platform_group')->all());
+
+        // Über Plattform-Gruppe
+        $viaGroup = User::create(['username' => 'grp-'.Str::random(5), 'name' => 'G', 'tier' => 'staff', 'platform_groups' => ['gt-buero']]);
+        Permissions::flush();
+        $this->assertTrue(Permissions::can($viaGroup, 'people.write'));
+        $this->assertFalse(Permissions::can($viaGroup, 'admin.users'));
+    }
+
+    public function test_sensible_rechte_nur_von_admins(): void
+    {
+        $this->actingAs($this->user('staff', ['admin.roles']));
+        $this->post('/admin/roles', ['name' => 'Heikel', 'permissions' => ['people.fields.sensitive']])->assertForbidden();
+        $this->post('/admin/roles', ['name' => 'Harmlos', 'permissions' => ['people.read']])->assertRedirect();
+    }
+
+    public function test_rollen_zuweisen_und_entziehen(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $target = $this->user('staff');
+        $role = (string) Str::uuid7();
+        DB::table('core_roles')->insert(['id' => $role, 'name' => 'Leser '.Str::random(4), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('core_role_permissions')->insert(['role_id' => $role, 'permission_key' => 'people.read']);
+
+        $this->put("/admin/users/{$target->id}/roles", ['roles' => [$role]])->assertRedirect();
+        $this->assertTrue(Permissions::can($target->fresh(), 'people.read'));
+        $this->put("/admin/users/{$target->id}/roles", ['roles' => []]);
+        Permissions::flush();
+        $this->assertFalse(Permissions::can($target->fresh(), 'people.read'));
+        $this->assertSame(2, DB::table('core_audit_log')->where('entity_id', (string) $target->id)->whereIn('action', ['role_assigned', 'role_removed'])->count());
+    }
+
+    public function test_freischalten_und_sperren(): void
+    {
+        $admin = $this->user('admin');
+        $u = $this->user('community');
+        $this->actingAs($admin)->put("/admin/users/{$u->id}/tier", ['tier' => 'staff']);
+        $this->assertSame('staff', $u->fresh()->tier);
+        $this->put("/admin/users/{$u->id}/tier", ['tier' => 'admin'])->assertSessionHasErrors('tier');
+
+        $this->put("/admin/users/{$u->id}/lock", ['locked' => 1]);
+        $this->assertNotNull($u->fresh()->locked_at);
+        $this->actingAs($u->fresh())->get('/')->assertRedirect('/login');
+        $this->actingAs($admin)->put("/admin/users/{$admin->id}/lock", ['locked' => 1])->assertStatus(422); // nicht sich selbst
+    }
+
+    public function test_name_der_gemeinde_und_design_speichern(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->put('/admin/settings', ['congregation_name' => 'Testgemeinde Waldau'])->assertRedirect();
+        Settings::flush();
+        $this->assertSame('Testgemeinde Waldau', site_name());
+        $this->get('/')->assertSee('Testgemeinde Waldau');
+
+        $this->put('/admin/design', ['preset' => 'violet']);
+        $this->put('/admin/design', ['dark' => '#112233', 'mid' => '#445566', 'light' => '#778899', 'font' => 'system']);
+        Settings::flush();
+        $this->get('/')->assertSee('--brand-dark:#112233', false);
+        $this->put('/admin/design', ['dark' => 'rot', 'mid' => '#445566', 'light' => '#778899', 'font' => 'system'])->assertSessionHasErrors('dark');
+    }
+
+    public function test_wartungsmodus_sperrt_nur_nicht_admins(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->put('/admin/system/maintenance', ['active' => 1, 'text' => 'Kurz weg']);
+        Settings::flush();
+        $this->actingAs($this->user('staff', ['people.read']))->get('/people')->assertStatus(503)->assertSee('Kurz weg');
+        $this->actingAs($admin)->get('/people')->assertOk();
+    }
+
+    public function test_protokoll_aufbewahrung(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->put('/admin/audit/retention', ['days' => 10])->assertSessionHasErrors('days');
+        $this->put('/admin/audit/retention', ['days' => 365])->assertRedirect();
+        Settings::flush();
+        $this->assertSame(365, Settings::auditRetentionDays());
+    }
+}

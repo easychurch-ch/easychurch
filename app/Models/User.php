@@ -24,6 +24,7 @@ class User extends Authenticatable
         'email',
         'password',
         'tier',
+        'platform_groups',
         'is_local',
         'last_login_at',
     ];

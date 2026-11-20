@@ -29,3 +29,11 @@ if (! function_exists('easychurch_cnf')) {
         return array_map(fn ($v) => trim((string) $v, " \t\"'"), $values);
     }
 }
+
+if (! function_exists('site_name')) {
+    /** Name der Instanz für das UI (Einstellung, sonst easychurch.cnf) – nie den Codenamen einbauen. */
+    function site_name(): string
+    {
+        return \App\Support\Settings::congregationName();
+    }
+}

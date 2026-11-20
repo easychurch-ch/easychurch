@@ -26,4 +26,6 @@ return [
     'people' => 'Personen',
     'fields' => 'Felder',
     'import' => 'Import',
+    'migration' => 'Migration',
+    'mainMenu' => 'Hauptmenü',
 ];

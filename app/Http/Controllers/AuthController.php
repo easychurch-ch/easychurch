@@ -39,6 +39,10 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($key);
+        if ($request->user()->locked_at) {
+            Auth::logout();
+            throw ValidationException::withMessages(['username' => 'Dieses Konto ist gesperrt.']);
+        }
         $request->session()->regenerate();
         $request->user()->forceFill(['last_login_at' => now()])->save();
 

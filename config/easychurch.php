@@ -9,6 +9,9 @@ $site = easychurch_cnf('easychurch.cnf', 'site');
 $deploy = easychurch_cnf('easychurch.cnf', 'deploy');
 
 return [
+    // Version der Software (im Container von der CI gesetzt, lokal „-dev“)
+    'version' => env('APP_VERSION', '0.1.0-dev'),
+
     'site_name' => env('EASYCHURCH_SITE_NAME', $site['name'] ?? 'easychurch'),
 
     // Eingebauter Administrator: wird beim Setup angelegt, Passwort nur gehasht gespeichert.

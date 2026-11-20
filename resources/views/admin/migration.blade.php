@@ -61,7 +61,7 @@
         </section>
 
         <section class="card" aria-labelledby="target-title">
-            <h2 id="target-title">Ziel: {{ config('easychurch.site_name') }}</h2>
+            <h2 id="target-title">Ziel: {{ site_name() }}</h2>
             <table class="data">
                 <thead><tr><th>Bereich</th><th class="num">Einträge</th><th class="num">aktiv</th></tr></thead>
                 <tbody>

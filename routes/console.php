@@ -1,8 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+ * Geplante Aufgaben. Ausführen mit `php artisan schedule:work` (lokal) bzw. einem Cron-Eintrag
+ * `* * * * * php artisan schedule:run` (Server/Container).
+ */
+Schedule::command('easychurch:backup nightly')->dailyAt('02:30');
+Schedule::command('audit:prune')->dailyAt('03:00');

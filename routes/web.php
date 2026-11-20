@@ -1,6 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\DesignController;
 use App\Http\Controllers\Admin\MigrationController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\SystemController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\People\PersonController;
@@ -38,9 +43,35 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
-    // Administration (nur Stufe admin)
-    Route::middleware('tier:admin')->prefix('admin')->name('admin.')->group(function () {
-        Route::get('/migration', [MigrationController::class, 'index'])->name('migration');
-        Route::post('/migration', [MigrationController::class, 'run'])->name('migration.run');
+    // Administration: Stufe Mitarbeitende plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
+    Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/users', [UserController::class, 'index'])->name('users');
+        Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
+        Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
+        Route::put('/users/{id}/tier', [UserController::class, 'tier'])->name('users.tier');
+        Route::put('/users/{id}/lock', [UserController::class, 'lock'])->name('users.lock');
+        Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');
+
+        Route::get('/roles', [RoleController::class, 'index'])->name('roles');
+        Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
+        Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
+        Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');
+
+        Route::get('/audit', [AuditController::class, 'index'])->name('audit');
+        Route::put('/audit/retention', [AuditController::class, 'retention'])->name('audit.retention');
+
+        Route::get('/system', [SystemController::class, 'index'])->name('system');
+        Route::put('/system/maintenance', [SystemController::class, 'maintenance'])->name('system.maintenance');
+        Route::post('/system/backups', [SystemController::class, 'backup'])->name('system.backup');
+        Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
+        Route::get('/settings', [SystemController::class, 'settings'])->name('settings');
+        Route::put('/settings', [SystemController::class, 'saveSettings'])->name('settings.save');
+        Route::get('/design', [DesignController::class, 'index'])->name('design');
+        Route::put('/design', [DesignController::class, 'save'])->name('design.save');
+
+        Route::middleware('tier:admin')->group(function () {
+            Route::get('/migration', [MigrationController::class, 'index'])->name('migration');
+            Route::post('/migration', [MigrationController::class, 'run'])->name('migration.run');
+        });
     });
 });
