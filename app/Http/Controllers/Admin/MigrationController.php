@@ -43,7 +43,7 @@ class MigrationController extends Controller
 
         $runs = DB::table('core_import_runs as r')
             ->leftJoin('users as u', 'u.id', '=', 'r.user_id')
-            ->where('r.source', KoolPeopleMigration::SOURCE)
+            ->where('r.source', KoolPeopleMigration::SOURCE)->whereNull('r.profile_id')
             ->orderByDesc('r.id')->limit(15)
             ->get(['r.*', 'u.name as user_name'])
             ->map(function ($r) {

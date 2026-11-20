@@ -113,6 +113,8 @@
             </div>
         </section>
 
+        <x-custom-field-inputs entity="people.person" :record="$p?->id" :sensitive="$sensitive" :default-title="__('people.moreDetails')" />
+
         <div class="actions">
             <button class="btn btn-primary" type="submit">{{ __('people.save') }}</button>
             <a class="btn" href="{{ $p ? route('people.show', $p->id) : route('people.index') }}">{{ __('people.cancel') }}</a>

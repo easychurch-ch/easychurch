@@ -35,6 +35,8 @@ final class ListDefinition
         public readonly ?string $exportRoute = null,
         // Knopf am Zeilenende, z. B. „Wiederherstellen“: fn ($row) => ['label' => …, 'url' => …] (POST)
         public readonly ?Closure $rowAction = null,
+        // Zusatzfelder dieser Entität als Spalten: ['entity' => 'people.person', 'idSql' => 'p.id']
+        public readonly ?array $extensible = null,
     ) {}
 
     public function column(string $key): ?Column

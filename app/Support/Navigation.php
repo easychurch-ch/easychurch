@@ -24,6 +24,8 @@ class Navigation
         'design' => '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>',
         'settings' => '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
         'gear' => '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+        'import' => '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+        'fields' => '<path d="M11 12H3M16 6H3M16 18H3M18 9v6M21 12h-6"/>',
         'back' => '<path d="m12 19-7-7 7-7M19 12H5"/>',
     ];
 
@@ -36,11 +38,13 @@ class Navigation
 
             ['admin.users', 'admin.users*', __('nav.users'), 'users', 'staff', ['admin.users'], 'management'],
             ['admin.roles', 'admin.roles*', __('nav.roles'), 'roles', 'staff', ['admin.roles'], 'management'],
+            ['admin.import', 'admin.import*', __('nav.import'), 'import', 'staff', ['admin.import'], 'management'],
             ['admin.audit', 'admin.audit*', __('nav.audit'), 'audit', 'staff', ['admin.audit', 'admin.system'], 'management'],
 
             ['admin.system', 'admin.system*', __('nav.system'), 'system', 'staff', ['admin.system'], 'system'],
             ['admin.migration', 'admin.migration*', __('nav.migration'), 'migration', 'admin', null, 'system'],
             ['admin.design', 'admin.design*', __('nav.design'), 'design', 'staff', ['admin.design'], 'system'],
+            ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', ['admin.fields'], 'system'],
             ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', ['admin.settings'], 'system'],
         ];
     }

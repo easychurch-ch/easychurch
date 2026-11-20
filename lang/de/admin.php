@@ -311,6 +311,7 @@ return [
             'undone' => 'rückgängig gemacht',
             'reset' => 'zurückgesetzt',
             'failed' => 'fehlgeschlagen',
+            'running' => 'läuft',
         ],
         'details' => 'Details',
         'previewTitle' => 'Vorschau',

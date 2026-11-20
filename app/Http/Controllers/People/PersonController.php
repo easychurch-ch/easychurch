@@ -8,6 +8,7 @@ use App\Modules\People\Models\Person;
 use App\Modules\People\PeopleLists;
 use App\Modules\People\PeopleQueries;
 use App\Support\Audit;
+use App\Support\CustomFields\CustomFields;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\RedirectResponse;
@@ -130,7 +131,7 @@ class PersonController extends Controller
             }
         }
 
-        $id = DB::transaction(function () use ($data, $household, $householdName, $person) {
+        $id = DB::transaction(function () use ($data, $household, $householdName, $person, $request, $sensitive) {
             $householdId = null;
             if ($household === 'new') {
                 $h = Household::create(['name' => $householdName !== '' ? $householdName : "Familie {$data['last_name']}"]);
@@ -144,14 +145,16 @@ class PersonController extends Controller
             if ($person) {
                 $before = $person->only(array_keys($values));
                 $person->update($values);
-                if ($diff = Audit::diff($before, $values, PeopleQueries::SENSITIVE_FIELDS)) {
+                $custom = CustomFields::saveFromRequest($request, 'people.person', $person->id, $sensitive);
+                if ($diff = Audit::diff($before, $values, PeopleQueries::SENSITIVE_FIELDS) + $custom) {
                     Audit::log('people_person', $person->id, 'updated', $diff);
                 }
 
                 return $person->id;
             }
             $new = Person::create($values);
-            Audit::log('people_person', $new->id, 'created', ['name' => ['from' => null, 'to' => "{$new->first_name} {$new->last_name}"]]);
+            $custom = CustomFields::saveFromRequest($request, 'people.person', $new->id, $sensitive);
+            Audit::log('people_person', $new->id, 'created', ['name' => ['from' => null, 'to' => "{$new->first_name} {$new->last_name}"]] + $custom);
 
             return $new->id;
         });

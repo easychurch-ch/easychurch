@@ -23,7 +23,12 @@ final class ListQuery
 
     public function __construct(public readonly ListDefinition $def, public readonly ListState $state, public readonly ?User $user)
     {
-        $this->allowed = array_values(array_filter($def->columns, fn (Column $c) => ! $c->permission || Permissions::can($user, $c->permission)));
+        $columns = $def->columns;
+        if ($def->extensible) {
+            // Zusatzfelder als weitere Spalten (ADR-0009)
+            $columns = [...$columns, ...\App\Support\CustomFields\CustomFields::columns($def->extensible['entity'], $def->extensible['idSql'], $user)];
+        }
+        $this->allowed = array_values(array_filter($columns, fn (Column $c) => ! $c->permission || Permissions::can($user, $c->permission)));
         $wanted = $state->columns;
         $visible = $wanted
             ? array_values(array_filter(array_map(fn ($k) => $this->find($k), $wanted)))
@@ -117,7 +122,7 @@ final class ListQuery
         return response()->streamDownload(function () use ($columns, $rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, array_map(fn (Column $c) => __($c->label), $columns), ';');
+            fputcsv($out, array_map(fn (Column $c) => $c->label(), $columns), ';');
             foreach ($rows as $r) {
                 fputcsv($out, array_map(fn (Column $c) => $c->display($r->{$c->key} ?? null), $columns), ';');
             }

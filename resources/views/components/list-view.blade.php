@@ -32,13 +32,13 @@
                 @foreach ($list->visible as $c)
                     @continue(! $c->filterable)
                     <div class="lv-filter">
-                        <div class="lv-filter-label">{{ __($c->label) }}</div>
+                        <div class="lv-filter-label">{{ $c->label() }}</div>
                         @switch($c->type)
                             @case('select')
                                 @php $chosen = explode(',', $state->filter[$c->key] ?? ''); @endphp
                                 <div class="lv-options">
                                     @foreach ($c->options['values'] ?? [] as $v)
-                                        <label><input type="checkbox" name="f[{{ $c->key }}][]" value="{{ $v }}" @checked(in_array($v, $chosen, true))> {{ __($c->options['labelPrefix'].'.'.$v) }}</label>
+                                        <label><input type="checkbox" name="f[{{ $c->key }}][]" value="{{ $v }}" @checked(in_array($v, $chosen, true))> {{ $c->optionLabel($v) }}</label>
                                     @endforeach
                                 </div>
                                 @break
@@ -54,13 +54,13 @@
                             @case('number')
                                 @php [$from, $to] = $range($c->key); $type = $c->type === 'number' ? 'number' : 'date'; @endphp
                                 <div class="lv-range">
-                                    <input type="{{ $type }}" name="f[{{ $c->key }}][from]" value="{{ $from }}" aria-label="{{ __($c->label) }} {{ __('view.from') }}">
+                                    <input type="{{ $type }}" name="f[{{ $c->key }}][from]" value="{{ $from }}" aria-label="{{ $c->label() }} {{ __('view.from') }}">
                                     <span>–</span>
-                                    <input type="{{ $type }}" name="f[{{ $c->key }}][to]" value="{{ $to }}" aria-label="{{ __($c->label) }} {{ __('view.until') }}">
+                                    <input type="{{ $type }}" name="f[{{ $c->key }}][to]" value="{{ $to }}" aria-label="{{ $c->label() }} {{ __('view.until') }}">
                                 </div>
                                 @break
                             @default
-                                <input type="text" name="f[{{ $c->key }}]" value="{{ $state->filter[$c->key] ?? '' }}" placeholder="{{ __('view.filter') }}" aria-label="{{ __('view.filterFor', ['column' => __($c->label)]) }}">
+                                <input type="text" name="f[{{ $c->key }}]" value="{{ $state->filter[$c->key] ?? '' }}" placeholder="{{ __('view.filter') }}" aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
                         @endswitch
                     </div>
                 @endforeach
@@ -77,7 +77,7 @@
             <summary class="btn">{{ __('view.columns') }}</summary>
             <div class="lv-panel lv-columns">
                 @foreach ($list->allowed as $c)
-                    <label><input type="checkbox" name="cols[]" value="{{ $c->key }}" @checked(in_array($c->key, $visibleKeys, true))> {{ __($c->label) }}</label>
+                    <label><input type="checkbox" name="cols[]" value="{{ $c->key }}" @checked(in_array($c->key, $visibleKeys, true))> {{ $c->label() }}</label>
                 @endforeach
                 <div class="lv-panel-actions">
                     <button class="btn btn-primary" type="submit">{{ __('view.apply') }}</button>
@@ -106,10 +106,10 @@
                     <th class="{{ in_array($c->type, ['number'], true) ? 'num' : '' }}" @if ($isSorted) aria-sort="{{ $dir === 'asc' ? 'ascending' : 'descending' }}" @endif>
                         @if ($c->sortable)
                             <a href="{{ $url(['sort' => $c->key, 'dir' => $isSorted && $dir === 'asc' ? 'desc' : 'asc', 'page' => null]) }}">
-                                {{ __($c->label) }} @if ($isSorted)<span aria-hidden="true">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
+                                {{ $c->label() }} @if ($isSorted)<span aria-hidden="true">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
                             </a>
                         @else
-                            {{ __($c->label) }}
+                            {{ $c->label() }}
                         @endif
                     </th>
                 @endforeach

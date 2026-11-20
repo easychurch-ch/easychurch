@@ -59,6 +59,9 @@
                 @if ($p->letter_salutation)<div><span>{{ __('people.fields.letterSalutation') }}</span><span>{{ $p->letter_salutation }}</span></div>@endif
                 @if ($p->mailing_preference)<div><span>{{ __('people.fields.mailingPreference') }}</span><span>{{ __("people.mailingPreference.{$p->mailing_preference}") }}</span></div>@endif
                 @if ($household && $p->household_role)<div><span>{{ __('people.fields.householdRole') }}</span><span>{{ __("people.householdRole.{$p->household_role}") }}</span></div>@endif
+            </div>
+            <x-custom-field-values entity="people.person" :record="$p->id" :sensitive="$sensitive" />
+            <div class="rows">
                 <div><span>{{ __('people.fields.recorded') }}</span><span>{{ $p->created_at?->format('d.m.Y') }}</span></div>
                 <div><span>{{ __('people.fields.updated') }}</span><span>{{ $p->updated_at?->format('d.m.Y') }}</span></div>
             </div>
@@ -135,6 +138,7 @@
                 <div class="small muted">{{ __('people.mainContact') }}</div>
                 <div style="margin-bottom:8px">{{ $mainContact->first_name }} {{ $mainContact->last_name }}</div>
             @endif
+            @if ($household)<x-custom-field-values entity="people.household" :record="$household->id" :sensitive="$sensitive" />@endif
             @if ($currentAddress)
                 <address style="font-style:normal">
                     @if ($currentAddress->street)<div>{{ $currentAddress->street }}</div>@endif
@@ -222,6 +226,9 @@
                                 </select>
                                 <span class="hint">{{ __('people.mainContactHint') }}</span>
                             </label>
+                            @if (\App\Support\CustomFields\CustomFields::visible('people.household', $sensitive)->isNotEmpty())
+                                <div class="cf-inline"><x-custom-field-inputs entity="people.household" :record="$household->id" :sensitive="$sensitive" /></div>
+                            @endif
                             <div><button class="btn btn-primary" type="submit">{{ __('people.save') }}</button></div>
                         </form>
                     </details>

@@ -7,6 +7,7 @@ use App\Modules\People\Models\Household;
 use App\Modules\People\Models\Person;
 use App\Modules\People\PeopleLists;
 use App\Support\Audit;
+use App\Support\CustomFields\CustomFields;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -155,10 +156,13 @@ class PersonPartsController extends Controller
         }
         $values = ['name' => $data['name'], 'addressee_override' => $data['addressee_override'] ?? null, 'main_contact_id' => $data['main_contact_id'] ?: null];
         $before = $household->only(array_keys($values));
-        $household->update($values);
-        if ($diff = Audit::diff($before, $values)) {
-            Audit::log('people_household', $household->id, 'updated', $diff);
-        }
+        DB::transaction(function () use ($household, $values, $before, $request) {
+            $household->update($values);
+            $custom = CustomFields::saveFromRequest($request, 'people.household', $household->id, Gate::allows('people.fields.sensitive'));
+            if ($diff = Audit::diff($before, $values) + $custom) {
+                Audit::log('people_household', $household->id, 'updated', $diff);
+            }
+        });
 
         return redirect()->route('people.show', $person->id);
     }

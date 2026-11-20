@@ -26,7 +26,20 @@ final class Column
         public readonly ?string $permission = null,
         public readonly bool $sortable = true,
         public readonly bool $filterable = true,
+        // Bezeichnung und Auswahlwerte sind Klartext statt Übersetzungsschlüssel (Zusatzfelder)
+        public readonly bool $raw = false,
     ) {}
+
+    public function label(): string
+    {
+        return $this->raw ? $this->label : __($this->label);
+    }
+
+    /** Anzeigetext eines Auswahlwerts. */
+    public function optionLabel(string $value): string
+    {
+        return $this->raw || ! $this->options ? $value : __($this->options['labelPrefix'].'.'.$value);
+    }
 
     /** Anzeigetext eines Werts (Auswahl übersetzt, Datum Schweizer Format). */
     public function display(mixed $value): string
@@ -36,7 +49,7 @@ final class Column
         }
 
         return match ($this->type) {
-            'select' => $this->options ? __($this->options['labelPrefix'].'.'.$value) : (string) $value,
+            'select' => $this->optionLabel((string) $value),
             'date' => \Illuminate\Support\Carbon::parse($value)->format('d.m.Y'),
             'timestamp' => \Illuminate\Support\Carbon::parse($value)->timezone(config('app.timezone'))->format('d.m.Y H:i'),
             'boolean' => $value ? __('view.yes') : __('view.no'),

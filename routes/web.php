@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\DesignController;
+use App\Http\Controllers\Admin\FieldController;
+use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\MigrationController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SystemController;
@@ -66,6 +68,27 @@ Route::middleware('auth')->group(function () {
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
         Route::get('/settings', [SystemController::class, 'settings'])->name('settings');
         Route::put('/settings', [SystemController::class, 'saveSettings'])->name('settings.save');
+        Route::get('/fields', [FieldController::class, 'index'])->name('fields');
+        Route::post('/fields', [FieldController::class, 'save'])->name('fields.save');
+        Route::put('/fields/{id}/archive', [FieldController::class, 'archive'])->name('fields.archive');
+        Route::post('/fields/{id}/move', [FieldController::class, 'move'])->name('fields.move');
+        Route::delete('/fields/{id}', [FieldController::class, 'destroy'])->name('fields.destroy');
+
+        Route::get('/import', [ImportController::class, 'index'])->name('import');
+        Route::post('/import/check', [ImportController::class, 'check'])->name('import.check');
+        Route::get('/import/runs/{id}', [ImportController::class, 'show'])->name('import.show');
+        Route::post('/import/runs/{id}/execute', [ImportController::class, 'execute'])->name('import.execute');
+        Route::post('/import/runs/{id}/discard', [ImportController::class, 'discard'])->name('import.discard');
+        Route::post('/import/runs/{id}/undo', [ImportController::class, 'undo'])->name('import.undo');
+        Route::get('/import/profiles/new', [ImportController::class, 'editProfile'])->name('import.profiles.create');
+        Route::get('/import/profiles/{id}/edit', [ImportController::class, 'editProfile'])->name('import.profiles.edit');
+        Route::post('/import/profiles', [ImportController::class, 'saveProfile'])->name('import.profiles.save');
+        Route::delete('/import/profiles/{id}', [ImportController::class, 'deleteProfile'])->name('import.profiles.destroy');
+        Route::get('/import/profiles/{id}/download', [ImportController::class, 'downloadProfile'])->name('import.profiles.download');
+        Route::post('/import/wizard', [ImportController::class, 'wizardUpload'])->name('import.wizard');
+        Route::get('/import/wizard/{token}', [ImportController::class, 'wizardMap'])->name('import.wizard.map');
+        Route::post('/import/wizard/{token}', [ImportController::class, 'wizardSave'])->name('import.wizard.save');
+
         Route::get('/design', [DesignController::class, 'index'])->name('design');
         Route::put('/design', [DesignController::class, 'save'])->name('design.save');
 

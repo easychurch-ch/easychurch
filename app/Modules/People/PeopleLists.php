@@ -70,6 +70,7 @@ class PeopleLists
             },
             defaultSort: 'name',
             rowUrl: fn ($row) => route('people.show', $row->__id),
+            extensible: ['entity' => 'people.person', 'idSql' => 'p.id'],
             columns: [
                 new Column('name', 'people.columns.name', 'text', "concat(p.last_name, ' ', p.first_name)"),
                 new Column('salutation', 'people.fields.salutation', 'text', 'p.salutation', defaultVisible: false),

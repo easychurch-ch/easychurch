@@ -17,6 +17,15 @@ class KoolPeopleMigration
 {
     public const SOURCE = 'kool';
 
+    /** Tabelle → Entität (gleiche Namen wie Importziele und Zusatzfelder, z. B. people.person). */
+    public const ENTITY = [
+        'people_households' => 'people.household',
+        'people_persons' => 'people.person',
+        'people_addresses' => 'people.address',
+        'people_contacts' => 'people.contact',
+        'people_relationships' => 'people.relationship',
+    ];
+
     private const MISSING = '–';
 
     private const GENDER = ['m' => 'male', 'w' => 'female', 'f' => 'female'];
@@ -220,7 +229,7 @@ class KoolPeopleMigration
         $local = (string) Str::uuid7();
         DB::table($table)->insert(['id' => $local] + $values + ['created_at' => $now, 'updated_at' => $now]);
         DB::table('core_external_ids')->updateOrInsert(
-            ['source' => self::SOURCE, 'entity' => $table, 'external_id' => $externalId],
+            ['source' => self::SOURCE, 'entity' => self::ENTITY[$table], 'external_id' => $externalId],
             ['local_id' => $local, 'updated_at' => $now, 'created_at' => $now],
         );
         $this->ids["{$table}:{$externalId}"] = $local;
@@ -234,7 +243,7 @@ class KoolPeopleMigration
         $k = "{$table}:{$externalId}";
         if (! array_key_exists($k, $this->ids)) {
             $this->ids[$k] = DB::table('core_external_ids')
-                ->where(['source' => self::SOURCE, 'entity' => $table, 'external_id' => $externalId])
+                ->where(['source' => self::SOURCE, 'entity' => self::ENTITY[$table], 'external_id' => $externalId])
                 ->value('local_id');
         }
 
