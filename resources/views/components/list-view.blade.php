@@ -1,101 +1,133 @@
 {{--
-    Liste mit Suche, Filter pro Spalte, Spaltenauswahl, Sortierung, Seiten und CSV-Export.
-    Alles per GET, der Zustand steht in der Adresse (und wird pro Liste in der Session gemerkt).
+    Liste wie in myChurchPortal (Referenz: Personen): Suche, Filter-Symbol (blendet eine Filterzeile unter den Spaltenköpfen ein/aus),
+    Spaltenauswahl, Ansichten (speichern, für alle vorschlagen), Sortierung, Seiten, CSV-Export.
+    Der Zustand steht in der Adresse; eine gespeicherte Ansicht ist genau dieser Zustand (Spalten, Filter, Sortierung, Suche).
     Props: $list (App\Support\Lists\ListQuery), $result (ListQuery::page()), $action (Adresse der Seite)
 --}}
 @props(['list', 'result', 'action'])
 
 @php
+    use App\Support\Icon;
+    use App\Support\Lists\ViewStore;
     $state = $list->state;
     $def = $list->def;
     $sort = $list->sortColumn();
     $dir = $list->sortDir();
     $visibleKeys = array_map(fn ($c) => $c->key, $list->visible);
-    $activeFilters = count(array_filter($state->filter, fn ($v, $k) => $list->find($k), ARRAY_FILTER_USE_BOTH));
+    $activeFilters = $list->activeFilters();
+    $slug = \Illuminate\Support\Str::slug($def->id);
     $url = fn (array $changes = []) => $action.(($q = http_build_query($state->toQuery($changes))) ? '?'.$q : '');
     $canExport = $def->exportRoute && collect((array) ($def->exportPermission ?? $def->permission))->contains(fn ($p) => \App\Support\Permissions::can(auth()->user(), $p));
     $range = fn ($key) => array_pad(explode('..', $state->filter[$key] ?? '', 2), 2, '');
+
+    // Ansichten
+    $user = auth()->user();
+    $views = $user ? ViewStore::forUser($def->id, $user) : ['own' => collect(), 'shared' => collect()];
+    $active = $state->viewId ? ($views['own']->firstWhere('id', $state->viewId) ?? $views['shared']->firstWhere('id', $state->viewId)) : null;
+    $dirty = $list->dirty($active);
+    $isOwn = $active && $active->owner_id === $user?->id;
+    $stored = json_encode($list->storable(), JSON_UNESCAPED_UNICODE);
+    $badge = fn ($v) => match (true) {
+        $v->share_status === 'pending' => 'wartet auf Freigabe',
+        $v->share_status === 'rejected' => 'abgelehnt',
+        $v->share_status === 'approved' && $v->proposed_state => 'für alle · Änderung offen',
+        $v->share_status === 'approved' => 'für alle',
+        default => null,
+    };
 @endphp
 
-<div class="list-view">
-    <form method="get" action="{{ $action }}" class="lv-toolbar" id="lv-form-{{ \Illuminate\Support\Str::slug($def->id) }}">
-        <input type="search" name="q" value="{{ $state->q }}" placeholder="{{ __('view.search') }}" aria-label="{{ __('view.search') }}" class="lv-search">
-        @if ($state->sort)
-            <input type="hidden" name="sort" value="{{ $state->sort }}">
-            <input type="hidden" name="dir" value="{{ $state->dir }}">
-        @endif
-        <input type="hidden" name="per" value="{{ $state->perPage }}">
+<div class="list-view" data-lv="{{ $slug }}" data-filters-active="{{ $activeFilters }}">
+    <div class="lv-toolbar">
+        <form method="get" action="{{ $action }}" id="lvf-{{ $slug }}" class="lv-form">
+            <input type="search" name="q" value="{{ $state->q }}" placeholder="{{ __('view.search') }}" aria-label="{{ __('view.search') }}" class="lv-search">
+            @if ($state->sort)<input type="hidden" name="sort" value="{{ $state->sort }}"><input type="hidden" name="dir" value="{{ $state->dir }}">@endif
+            @if ($state->viewId)<input type="hidden" name="view" value="{{ $state->viewId }}">@endif
+            <input type="hidden" name="per" value="{{ $state->perPage }}">
+            <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
 
-        <details class="lv-menu" @if ($activeFilters) open @endif>
-            <summary class="btn">{{ $activeFilters ? __('view.filterActiveCount', ['amount' => $activeFilters]) : __('view.filterInactive') }}</summary>
-            <div class="lv-panel lv-filters">
-                @foreach ($list->visible as $c)
-                    @continue(! $c->filterable)
-                    <div class="lv-filter">
-                        <div class="lv-filter-label">{{ $c->label() }}</div>
-                        @switch($c->type)
-                            @case('select')
-                                @php $chosen = explode(',', $state->filter[$c->key] ?? ''); @endphp
-                                <div class="lv-options">
-                                    @foreach ($c->options['values'] ?? [] as $v)
-                                        <label><input type="checkbox" name="f[{{ $c->key }}][]" value="{{ $v }}" @checked(in_array($v, $chosen, true))> {{ $c->optionLabel($v) }}</label>
-                                    @endforeach
-                                </div>
-                                @break
-                            @case('boolean')
-                                <select name="f[{{ $c->key }}]">
-                                    <option value="">{{ __('view.all') }}</option>
-                                    <option value="1" @selected(($state->filter[$c->key] ?? '') === '1')>{{ __('view.yes') }}</option>
-                                    <option value="0" @selected(($state->filter[$c->key] ?? '') === '0')>{{ __('view.no') }}</option>
-                                </select>
-                                @break
-                            @case('date')
-                            @case('timestamp')
-                            @case('number')
-                                @php [$from, $to] = $range($c->key); $type = $c->type === 'number' ? 'number' : 'date'; @endphp
-                                <div class="lv-range">
-                                    <input type="{{ $type }}" name="f[{{ $c->key }}][from]" value="{{ $from }}" aria-label="{{ $c->label() }} {{ __('view.from') }}">
-                                    <span>–</span>
-                                    <input type="{{ $type }}" name="f[{{ $c->key }}][to]" value="{{ $to }}" aria-label="{{ $c->label() }} {{ __('view.until') }}">
-                                </div>
-                                @break
-                            @default
-                                <input type="text" name="f[{{ $c->key }}]" value="{{ $state->filter[$c->key] ?? '' }}" placeholder="{{ __('view.filter') }}" aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
-                        @endswitch
+            <button type="button" class="btn lv-filter-toggle" data-lv-filter-toggle aria-pressed="false" title="{{ __('view.filterShow') }}">
+                {!! Icon::svg('filter', 14) !!}<span class="lv-filter-text">{{ $activeFilters ? __('view.filterActiveCount', ['amount' => $activeFilters]) : __('view.filter') }}</span>
+            </button>
+
+            <details class="lv-menu">
+                <summary class="btn">{{ __('view.columns') }}</summary>
+                <div class="lv-panel lv-columns">
+                    @foreach ($list->allowed as $c)
+                        <label><input type="checkbox" name="cols[]" value="{{ $c->key }}" @checked(in_array($c->key, $visibleKeys, true))> {{ $c->label() }}</label>
+                    @endforeach
+                    <div class="lv-panel-actions">
+                        <button class="btn btn-primary" type="submit">{{ __('view.apply') }}</button>
+                        <a class="btn" href="{{ $url(['cols' => null, 'page' => null]) }}">{{ __('view.columnsDefault') }}</a>
                     </div>
-                @endforeach
-                <div class="lv-panel-actions">
-                    <button class="btn btn-primary" type="submit">{{ __('view.apply') }}</button>
-                    @if ($activeFilters)
-                        <a class="btn" href="{{ $url(['f' => null, 'page' => null]) }}">{{ __('view.filterReset') }}</a>
-                    @endif
                 </div>
-            </div>
-        </details>
+            </details>
+        </form>
 
-        <details class="lv-menu">
-            <summary class="btn">{{ __('view.columns') }}</summary>
-            <div class="lv-panel lv-columns">
-                @foreach ($list->allowed as $c)
-                    <label><input type="checkbox" name="cols[]" value="{{ $c->key }}" @checked(in_array($c->key, $visibleKeys, true))> {{ $c->label() }}</label>
-                @endforeach
-                <div class="lv-panel-actions">
-                    <button class="btn btn-primary" type="submit">{{ __('view.apply') }}</button>
-                    <a class="btn" href="{{ $url(['cols' => null]) }}">{{ __('view.columnsDefault') }}</a>
+        @if ($user)
+            <details class="lv-menu lv-views">
+                <summary class="btn" title="Gespeicherte Ansichten">
+                    {!! Icon::svg('list', 14) !!}<span>{{ $active ? $active->name : 'Standardansicht' }}@if ($dirty) <em class="muted">(geändert)</em>@endif</span>
+                </summary>
+                <div class="lv-panel lv-views-panel">
+                    <div class="lv-views-list">
+                        <a class="lv-view{{ ! $active ? ' on' : '' }}" href="{{ $action }}?reset=1">Standardansicht</a>
+                        @if ($views['own']->isNotEmpty())
+                            <div class="lv-views-title">Meine Ansichten</div>
+                            @foreach ($views['own'] as $v)
+                                <a class="lv-view{{ $active && $active->id === $v->id ? ' on' : '' }}" href="{{ $action }}?view={{ $v->id }}">{{ $v->name }}@if ($b = $badge($v))<small class="tag">{{ $b }}</small>@endif</a>
+                            @endforeach
+                        @endif
+                        @php $others = $views['shared']->where('owner_id', '!=', $user->id); @endphp
+                        @if ($others->isNotEmpty())
+                            <div class="lv-views-title">Für alle</div>
+                            @foreach ($others as $v)
+                                <a class="lv-view{{ $active && $active->id === $v->id ? ' on' : '' }}" href="{{ $action }}?view={{ $v->id }}">{{ $v->name }}<small class="muted">von {{ $v->owner_name }}</small></a>
+                            @endforeach
+                        @endif
+                    </div>
+
+                    <div class="lv-views-save">
+                        @if ($isOwn)
+                            <form method="post" action="{{ route('views.update', $active->id) }}">
+                                @csrf @method('put')
+                                <input type="hidden" name="list" value="{{ $def->id }}"><input type="hidden" name="state" value="{{ $stored }}"><input type="hidden" name="back" value="{{ $action }}">
+                                <button class="btn btn-primary btn-xs" @disabled(! $dirty)>{{ __('view.saveChanges', ['name' => $active->name]) }}</button>
+                                @if ($active->share_status === 'approved' && $dirty)<span class="hint">Eine Änderung an einer Ansicht für alle muss die Systemadministration erneut bewilligen.</span>@endif
+                            </form>
+                            <div class="lv-views-actions">
+                                @if (in_array($active->share_status, ['none', 'rejected'], true))
+                                    <form method="post" action="{{ route('views.share', $active->id) }}">@csrf<input type="hidden" name="list" value="{{ $def->id }}"><input type="hidden" name="back" value="{{ $action }}">
+                                        <button class="btn-link">Für alle vorschlagen</button></form>
+                                    @if ($active->share_status === 'rejected')<small class="error-text">Abgelehnt{{ $active->reject_reason ? ': '.$active->reject_reason : '' }}</small>@endif
+                                @elseif ($active->share_status === 'pending')
+                                    <form method="post" action="{{ route('views.withdraw', $active->id) }}">@csrf<input type="hidden" name="list" value="{{ $def->id }}"><input type="hidden" name="back" value="{{ $action }}">
+                                        <button class="btn-link">Vorschlag zurückziehen</button></form>
+                                    <small class="muted">wartet auf Freigabe</small>
+                                @endif
+                                @if ($active->share_status !== 'approved')
+                                    <form method="post" action="{{ route('views.destroy', $active->id) }}">@csrf @method('delete')<input type="hidden" name="list" value="{{ $def->id }}"><input type="hidden" name="back" value="{{ $action }}">
+                                        <button class="btn-link" style="color:var(--danger)" data-confirm="{{ __('view.deleteQuestion', ['name' => $active->name]) }}">Löschen</button></form>
+                                @endif
+                            </div>
+                        @endif
+                        <form method="post" action="{{ route('views.store') }}" class="lv-views-new">
+                            @csrf
+                            <input type="hidden" name="list" value="{{ $def->id }}"><input type="hidden" name="state" value="{{ $stored }}"><input type="hidden" name="back" value="{{ $action }}">
+                            <label for="vn-{{ $slug }}">Als neue Ansicht speichern</label>
+                            <div class="inline"><input id="vn-{{ $slug }}" name="name" maxlength="60" placeholder="Gegenstand – Zweck" required style="flex:1"><button class="btn btn-dark btn-xs">Speichern</button></div>
+                            <span class="hint">{{ ViewStore::hint() }} Gespeichert werden Spalten, Filter, Sortierung und Suche. Zuerst ist die Ansicht privat; für alle sichtbar wird sie erst nach Freigabe.</span>
+                        </form>
+                        @error('name')<p class="error-text">{{ $message }}</p>@enderror
+                    </div>
                 </div>
-            </div>
-        </details>
-
-        <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
-        @if ($state->q !== '' || $activeFilters || $state->columns || $state->sort)
-            <a class="btn-link" href="{{ $action }}?reset=1">{{ __('view.reset') }}</a>
+            </details>
         @endif
 
         <span class="lv-spacer"></span>
         @if ($canExport)
             <a class="btn" href="{{ route($def->exportRoute, $state->toQuery(['page' => null])) }}">{{ __('view.exportCsv') }}</a>
         @endif
-    </form>
+    </div>
 
     <div class="lv-table-wrap">
         <table class="data lv-table">
@@ -103,7 +135,7 @@
             <tr>
                 @foreach ($list->visible as $c)
                     @php $isSorted = $sort->key === $c->key; @endphp
-                    <th class="{{ in_array($c->type, ['number'], true) ? 'num' : '' }}" @if ($isSorted) aria-sort="{{ $dir === 'asc' ? 'ascending' : 'descending' }}" @endif>
+                    <th class="{{ $c->type === 'number' ? 'num' : '' }}" @if ($isSorted) aria-sort="{{ $dir === 'asc' ? 'ascending' : 'descending' }}" @endif>
                         @if ($c->sortable)
                             <a href="{{ $url(['sort' => $c->key, 'dir' => $isSorted && $dir === 'asc' ? 'desc' : 'asc', 'page' => null]) }}">
                                 {{ $c->label() }} @if ($isSorted)<span aria-hidden="true">{{ $dir === 'asc' ? '▲' : '▼' }}</span>@endif
@@ -114,6 +146,42 @@
                     </th>
                 @endforeach
                 @if ($def->rowAction)<th><span class="sr-only">Aktion</span></th>@endif
+            </tr>
+            <tr class="lv-filterrow" hidden>
+                @foreach ($list->visible as $c)
+                    <th class="lv-fcell">
+                        @if ($c->filterable)
+                            @php $f = 'lvf-'.$slug; $cur = $state->filter[$c->key] ?? ''; @endphp
+                            @switch($c->type)
+                                @case('select')
+                                    <select name="f[{{ $c->key }}]" form="{{ $f }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
+                                        <option value="">{{ __('view.all') }}</option>
+                                        @foreach ($c->options['values'] ?? [] as $v)<option value="{{ $v }}" @selected($cur === $v)>{{ $c->optionLabel($v) }}</option>@endforeach
+                                    </select>
+                                    @break
+                                @case('boolean')
+                                    <select name="f[{{ $c->key }}]" form="{{ $f }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
+                                        <option value="">{{ __('view.all') }}</option>
+                                        <option value="1" @selected($cur === '1')>{{ __('view.yes') }}</option>
+                                        <option value="0" @selected($cur === '0')>{{ __('view.no') }}</option>
+                                    </select>
+                                    @break
+                                @case('date')
+                                @case('timestamp')
+                                @case('number')
+                                    @php [$from, $to] = $range($c->key); $t = $c->type === 'number' ? 'number' : 'date'; @endphp
+                                    <div class="lv-range">
+                                        <input type="{{ $t }}" name="f[{{ $c->key }}][from]" form="{{ $f }}" value="{{ $from }}" data-auto aria-label="{{ $c->label() }} {{ __('view.from') }}">
+                                        <input type="{{ $t }}" name="f[{{ $c->key }}][to]" form="{{ $f }}" value="{{ $to }}" data-auto aria-label="{{ $c->label() }} {{ __('view.until') }}">
+                                    </div>
+                                    @break
+                                @default
+                                    <input type="text" name="f[{{ $c->key }}]" form="{{ $f }}" value="{{ $cur }}" placeholder="{{ __('view.filter') }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
+                            @endswitch
+                        @endif
+                    </th>
+                @endforeach
+                @if ($def->rowAction)<th class="lv-fcell">@if ($activeFilters)<a class="btn-link" href="{{ $url(['f' => null, 'page' => null]) }}">{{ __('view.filterReset') }}</a>@endif</th>@endif
             </tr>
             </thead>
             <tbody>
@@ -169,3 +237,24 @@
         </form>
     </nav>
 </div>
+
+@once
+    <script>
+        // Filterzeile ein-/ausblenden (Zustand pro Liste im Browser gemerkt, bei aktiven Filtern immer offen);
+        // Filter wirken sofort bei Auswahl/Datum und beim Verlassen eines Textfelds (Enter funktioniert ebenfalls).
+        document.querySelectorAll('[data-lv]').forEach((box) => {
+            const key = 'ec-lv-filters-' + box.dataset.lv;
+            const row = box.querySelector('.lv-filterrow'), btn = box.querySelector('[data-lv-filter-toggle]');
+            if (!row || !btn) return;
+            const set = (on) => { row.hidden = !on; btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn.classList.toggle('active', on); };
+            let saved = false; try { saved = localStorage.getItem(key) === '1'; } catch (e) {}
+            set(saved || Number(box.dataset.filtersActive) > 0);
+            btn.addEventListener('click', () => { const on = row.hidden; set(on); try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) {} });
+            const form = document.getElementById('lvf-' + box.dataset.lv);
+            row.querySelectorAll('[data-auto]').forEach((el) => {
+                const initial = el.value;
+                el.addEventListener('change', () => { if (el.value !== initial || el.tagName === 'SELECT') form.requestSubmit(); });
+            });
+        });
+    </script>
+@endonce

@@ -63,6 +63,13 @@ Route::middleware('auth')->group(function () {
     Route::delete('/reservations/{id}', [\App\Http\Controllers\Reservations\ReservationController::class, 'destroy'])->name('reservations.destroy');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    $vc = \App\Http\Controllers\ViewController::class;
+    Route::post('/views', [$vc, 'store'])->name('views.store');
+    Route::put('/views/{id}', [$vc, 'update'])->name('views.update');
+    Route::post('/views/{id}/share', [$vc, 'share'])->name('views.share');
+    Route::post('/views/{id}/withdraw', [$vc, 'withdraw'])->name('views.withdraw');
+    Route::delete('/views/{id}', [$vc, 'destroy'])->name('views.destroy');
+
     // Personen (Routen englisch, wie myChurchPortal: /people, /people/{id}, /people/new, /people/trash)
     Route::middleware(['tier:staff', 'can:people.read'])->prefix('people')->name('people.')->group(function () {
         Route::get('/', [PersonController::class, 'index'])->name('index');
@@ -123,6 +130,13 @@ Route::middleware('auth')->group(function () {
         $a = \App\Http\Controllers\Admin\AuthSettingsController::class;
         Route::get('/auth', [$a, 'index'])->name('auth');
         Route::put('/auth', [$a, 'save'])->name('auth.save');
+
+        $v = \App\Http\Controllers\Admin\ViewAdminController::class;
+        Route::get('/views', [$v, 'index'])->name('views');
+        Route::post('/views/{id}/approve', [$v, 'approve'])->name('views.approve');
+        Route::post('/views/{id}/reject', [$v, 'reject'])->name('views.reject');
+        Route::post('/views/{id}/unpublish', [$v, 'unpublish'])->name('views.unpublish');
+        Route::delete('/views/{id}', [$v, 'destroy'])->name('views.destroy');
 
         Route::get('/audit', [AuditController::class, 'index'])->name('audit');
         Route::put('/audit/retention', [AuditController::class, 'retention'])->name('audit.retention');

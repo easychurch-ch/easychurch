@@ -14,7 +14,7 @@ return [
     'admin.system' => ['module' => 'core', 'label' => 'System: Wartung, Updates, Backups, Jobs, Protokoll-Aufbewahrung', 'sensitive' => true],
     'admin.auth' => ['module' => 'core', 'label' => 'Anmeldung und SSO einrichten', 'sensitive' => true],
     'admin.design' => ['module' => 'core', 'label' => 'Design und Farbschema ändern'],
-    'admin.views' => ['module' => 'core', 'label' => 'Listen-Ansichten für alle freigeben und globale Ansichten ändern'],
+    'admin.views' => ['module' => 'core', 'label' => 'Vorgeschlagene Listen-Ansichten für alle bewilligen, zurückziehen und löschen (Systemadministration)'],
     'admin.import' => ['module' => 'core', 'label' => 'Import und Migration ausführen (zusätzlich das Import-Recht des Moduls)', 'sensitive' => true],
     'admin.fields' => ['module' => 'core', 'label' => 'Zusatzfelder verwalten', 'sensitive' => true],
 

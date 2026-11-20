@@ -68,6 +68,7 @@ class Navigation
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', ['admin.system']],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
                 ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', ['admin.auth']],
+                ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', ['admin.views']],
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', ['admin.design']],
                 ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', ['admin.fields']],
                 ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', ['admin.settings']],

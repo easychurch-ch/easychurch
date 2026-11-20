@@ -817,3 +817,22 @@ form.inline { display: inline; }
 input[type="radio"], input[type="color"] { width: auto; min-height: 0; }
 input[type="color"] { padding: 2px; height: 38px; }
 input[type="file"] { padding: 5px; }
+
+/* Ansichten & Filterzeile (x-list-view) */
+.lv-form { display: contents; }
+.lv-filter-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.lv-filter-toggle.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.lv-filterrow th { background: var(--soft); padding: 4px 6px; font-weight: 400; position: static; }
+.lv-filterrow[hidden] { display: none; }
+.lv-fcell input, .lv-fcell select { width: 100%; min-width: 90px; padding: 4px 6px; font-size: 12px; }
+.lv-fcell .lv-range input { min-width: 80px; }
+.lv-views > summary { display: inline-flex; align-items: center; gap: 6px; }
+.lv-views-panel { min-width: 320px; }
+.lv-views-list { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.lv-views-title { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-top: 8px; }
+.lv-view { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 6px; color: var(--ink); }
+.lv-view:hover { background: var(--soft); }
+.lv-view.on { background: var(--soft); font-weight: 600; box-shadow: inset 3px 0 0 var(--teal); }
+.lv-views-save { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.lv-views-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.lv-views-new .inline { display: flex; gap: 6px; }
