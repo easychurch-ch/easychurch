@@ -24,6 +24,12 @@ class MigrationController extends Controller
         'people_addresses' => 'Adressen',
         'people_contacts' => 'Kontakte',
         'people_relationships' => 'Beziehungen',
+        'events_groups' => 'Termingruppen',
+        'events_events' => 'Termine',
+        'reservations_resources' => 'Räume & Material',
+        'reservations_reservations' => 'Reservationen',
+        'rota_teams' => 'Dienste',
+        'rota_slots' => 'Einteilungen',
     ];
 
     /** Bestätigungswort für „vorher leeren“. */

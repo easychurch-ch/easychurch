@@ -25,7 +25,7 @@
     <div class="page-head">
         <div>
             <h1>@if ($p->salutation)<span class="muted">{{ $p->salutation }}</span> @endif{{ $p->first_name }} {{ $p->last_name }}</h1>
-            <span class="badge {{ $p->status }}">{{ __("people.status.{$p->status}") }}</span>
+            <span class="sbadge {{ $p->status }}">{{ __("people.status.{$p->status}") }}</span>
         </div>
         @if ($editable)
             <div class="inline">
@@ -44,7 +44,7 @@
 
     <div class="detail-grid">
         {{-- Stammdaten --}}
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('people.basicData') }}</h2>
             <div class="rows">
                 <div><span>{{ __('people.fields.gender') }}</span><span>{{ $p->gender ? __("people.gender.{$p->gender}") : __('people.unknown') }}</span></div>
@@ -74,7 +74,7 @@
         </section>
 
         {{-- Kontakte --}}
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('people.contacts') }}</h2>
             @if ($contacts->isEmpty())<p class="muted">{{ __('people.noContacts') }}</p>@endif
             <ul class="list-plain">
@@ -90,7 +90,7 @@
                         @if ($editable)
                             <form method="post" action="{{ route('people.contacts.destroy', [$p->id, $k->id]) }}">
                                 @csrf @method('delete')
-                                <button class="icon-btn" type="submit" aria-label="{{ __('people.deleteContact') }}" title="{{ __('people.deleteContact') }}">×</button>
+                                <button class="x-btn" type="submit" aria-label="{{ __('people.deleteContact') }}" title="{{ __('people.deleteContact') }}">×</button>
                             </form>
                         @endif
                     </li>
@@ -126,7 +126,7 @@
         </section>
 
         {{-- Haushalt & Adresse --}}
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('people.address') }}</h2>
             @if ($household)
                 <div class="small muted">{{ __('people.addressee') }}</div>
@@ -169,7 +169,7 @@
                                 @if ($editable)
                                     <form method="post" action="{{ route('people.addresses.destroy', [$p->id, $a->id]) }}">
                                         @csrf @method('delete')
-                                        <button class="icon-btn" type="submit" aria-label="{{ __('people.deleteAddress') }}">×</button>
+                                        <button class="x-btn" type="submit" aria-label="{{ __('people.deleteAddress') }}">×</button>
                                     </form>
                                 @endif
                             </li>
@@ -237,7 +237,7 @@
         </section>
 
         {{-- Beziehungen --}}
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('people.relationships') }}</h2>
             @if ($relationships->isEmpty())<p class="muted">{{ __('people.relationshipNone') }}</p>@endif
             <ul class="list-plain">
@@ -251,7 +251,7 @@
                         @if ($editable)
                             <form method="post" action="{{ route('people.relationships.destroy', [$p->id, $b->id]) }}">
                                 @csrf @method('delete')
-                                <button class="icon-btn" type="submit" aria-label="{{ __('people.relationshipRemove') }}: {{ $b->person->first_name }} {{ $b->person->last_name }}">×</button>
+                                <button class="x-btn" type="submit" aria-label="{{ __('people.relationshipRemove') }}: {{ $b->person->first_name }} {{ $b->person->last_name }}">×</button>
                             </form>
                         @endif
                     </li>
@@ -284,7 +284,7 @@
         </section>
 
         @if ($account)
-            <section class="card">
+            <section class="card pad">
                 <h2>{{ __('people.account') }}</h2>
                 <p>{{ __('people.accountText', ['username' => $account->username]) }}</p>
             </section>

@@ -46,6 +46,13 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->user()->forceFill(['last_login_at' => now()])->save();
 
+        // Anmelde-Menü oben rechts: zurück auf die Seite, auf der man war (nur Pfade dieser App)
+        $back = (string) $request->input('back', '');
+        $base = rtrim($request->getBaseUrl(), '/');
+        if ($back !== '' && str_starts_with($back, $base.'/') && ! str_starts_with($back, '//') && ! str_contains($back, '/login')) {
+            return redirect()->to($request->getSchemeAndHttpHost().preg_replace('/([?&])login=1&?/', '$1', $back));
+        }
+
         return redirect()->intended(route('home'));
     }
 

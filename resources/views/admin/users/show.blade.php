@@ -7,14 +7,14 @@
     <div class="page-head">
         <div>
             <h1>{{ $user->name }}</h1>
-            <span class="badge">{{ __("tier.{$user->tier}") }}</span>
-            @if ($user->locked_at)<span class="badge" style="color:var(--danger)">{{ __('admin.users.columns.locked') }}</span>@endif
-            @if ($user->is_local)<span class="badge">Eingebauter Administrator</span>@endif
+            <span class="sbadge">{{ __("tier.{$user->tier}") }}</span>
+            @if ($user->locked_at)<span class="sbadge" style="color:var(--danger)">{{ __('admin.users.columns.locked') }}</span>@endif
+            @if ($user->is_local)<span class="sbadge">Eingebauter Administrator</span>@endif
         </div>
     </div>
 
     <div class="detail-grid">
-        <section class="card">
+        <section class="card pad">
             <h2>Konto</h2>
             <div class="rows">
                 <div><span>{{ __('admin.users.columns.username') }}</span><span><code>{{ $user->username }}</code></span></div>
@@ -51,7 +51,7 @@
             @endif
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.roles.title') }}</h2>
             @if ($user->tier === 'admin')
                 <p class="muted">Stufe Administration hat alle Rechte.</p>

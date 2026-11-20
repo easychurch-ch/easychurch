@@ -10,7 +10,7 @@
     @endif
 
     <div class="grid">
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.design.schemas') }}</h2>
             @foreach (\App\Support\Design::PRESETS as $key => $p)
                 <form method="post" action="{{ route('admin.design.save') }}" class="inline" style="margin-bottom:8px">
@@ -25,7 +25,7 @@
             @endforeach
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.design.customTitle') }}</h2>
             <form method="post" action="{{ route('admin.design.save') }}">
                 @csrf @method('put')
@@ -45,7 +45,7 @@
             </form>
         </section>
 
-        <section class="card" style="padding:0;overflow:hidden">
+        <section class="card pad" style="padding:0;overflow:hidden">
             <div class="hero" style="border-radius:0">
                 <div class="kicker">{{ __('admin.design.preview') }}</div>
                 <h1>{{ site_name() }}</h1>

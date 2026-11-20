@@ -15,7 +15,7 @@
     @endif
 
     <div class="grid">
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.import.wizard.withProfile') }}</h2>
             @if ($profiles->isEmpty())
                 <p class="muted">{{ __('admin.import.noProfiles') }}</p>
@@ -39,7 +39,7 @@
             @endif
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>Neue Datei zuordnen (Assistent)</h2>
             <p class="small muted">CSV hochladen, Spalten den Feldern zuordnen, als Profil speichern und prüfen.</p>
             <form method="post" action="{{ route('admin.import.wizard') }}" enctype="multipart/form-data">
@@ -59,7 +59,7 @@
             </form>
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <div class="page-head" style="margin-bottom:8px">
                 <h2 style="margin:0">{{ __('admin.import.profiles') }}</h2>
                 <a class="btn" href="{{ route('admin.import.profiles.create') }}">+ {{ __('admin.import.newProfile') }}</a>
@@ -76,7 +76,7 @@
                         <a class="btn-link" href="{{ route('admin.import.profiles.download', $p->id) }}" title="{{ __('admin.import.download') }}">JSON</a>
                         <form method="post" action="{{ route('admin.import.profiles.destroy', $p->id) }}" onsubmit="return confirm(@js(__('admin.import.deleteQuestion', ['name' => $p->name])))">
                             @csrf @method('delete')
-                            <button class="icon-btn" type="submit" aria-label="{{ __('admin.import.delete') }}">×</button>
+                            <button class="x-btn" type="submit" aria-label="{{ __('admin.import.delete') }}">×</button>
                         </form>
                     </li>
                 @endforeach
@@ -84,7 +84,7 @@
         </section>
     </div>
 
-    <section class="card" style="margin-top:18px">
+    <section class="card pad" style="margin-top:18px">
         <h2>{{ __('admin.import.runs') }}</h2>
         @if ($runs->isEmpty())
             <p class="muted">Noch keine Läufe.</p>
@@ -99,7 +99,7 @@
                     @foreach ($runs as $r)
                         <tr>
                             <td>@if ($r->profile_id)<a href="{{ route('admin.import.show', $r->id) }}">{{ \Illuminate\Support\Carbon::parse($r->started_at)->format('d.m.Y H:i') }}</a>@else{{ \Illuminate\Support\Carbon::parse($r->started_at)->format('d.m.Y H:i') }}@endif</td>
-                            <td>{{ $r->profile_name ?? ($r->source === 'kool' ? 'kOOL-Migration (direkt)' : $r->source) }}@if ($r->dry_run && $r->status === 'done') <span class="pill">Probelauf</span>@endif</td>
+                            <td>{{ $r->profile_name ?? ($r->source === 'kool' ? 'kOOL-Migration (direkt)' : $r->source) }}@if ($r->dry_run && $r->status === 'done') <span class="tag">Probelauf</span>@endif</td>
                             <td>{{ $r->user_name ?? 'Konsole' }}</td>
                             <td><span class="status {{ $statusClass($r->status) }}">{{ __("admin.import.status.{$r->status}") }}</span></td>
                             <td class="num">{{ $sum($r, 'created') }}</td>
@@ -113,7 +113,7 @@
         @endif
     </section>
 
-    <details class="card" style="margin-top:18px">
+    <details class="card pad" style="margin-top:18px">
         <summary style="cursor:pointer;font-weight:700">{{ __('admin.import.fields') }}</summary>
         <p class="small muted">{{ __('admin.import.fieldsIntro') }}</p>
         <div class="grid">
@@ -124,7 +124,7 @@
                         @foreach ($t->fields() as $f)
                             <tr>
                                 <td><code>{{ $f['key'] }}</code></td>
-                                <td>{{ __($f['label']) }}@if (! empty($f['required'])) <span class="pill">{{ __('admin.import.required') }}</span>@endif</td>
+                                <td>{{ __($f['label']) }}@if (! empty($f['required'])) <span class="tag">{{ __('admin.import.required') }}</span>@endif</td>
                                 <td class="small muted">{{ $f['type'] === 'ref' ? '→ '.$f['ref'] : $f['type'] }}@if (! empty($f['options'])) ({{ implode(', ', $f['options']) }})@endif</td>
                             </tr>
                         @endforeach

@@ -44,6 +44,17 @@ class Design
     {
         $d ??= self::current();
 
-        return ':root{--brand-dark:'.$d['dark'].';--brand-mid:'.$d['mid'].';--brand-light:'.$d['light'].';--fg:'.$d['dark'].';--font:'.self::FONTS[$d['font']]['css'].'}';
+        // Variablen des Legacy-Designs: --navy (Seitenleiste, Text), --teal (aktiv, Links), --lime (Akzente)
+        $font = self::FONTS[$d['font']]['css'];
+        if ($d['font'] === 'montserrat') {
+            $font = '"Montserrat Variable", '.$font;
+        }
+        // Standardwerte des Designs nicht überschreiben (sonst stimmen Dunkelmodus-Abstufungen nicht mehr)
+        if ($d['dark'] === self::DEFAULT['dark'] && $d['mid'] === self::DEFAULT['mid'] && $d['light'] === self::DEFAULT['light']) {
+            return ':root{--font:'.$font.'}';
+        }
+
+        return ':root{--navy:'.$d['dark'].';--teal:'.$d['mid'].';--lime:'.$d['light'].';--ink:'.$d['dark'].';--font:'.$font.'}'
+            .'html[data-theme="dark"]{--ink:#e6e9ee}';
     }
 }

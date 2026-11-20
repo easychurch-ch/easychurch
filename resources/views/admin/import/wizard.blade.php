@@ -59,7 +59,7 @@
             </table>
         </div>
 
-        <section class="card">
+        <section class="card pad">
             <div class="form-grid">
                 <label class="field">{{ __('admin.import.wizard.idColumn') }}
                     <select name="external_id">

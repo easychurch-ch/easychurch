@@ -14,7 +14,7 @@
     <div class="field" style="margin-bottom:6px">{{ __('admin.roles.permissions') }}</div>
     @foreach ($defs as $module => $items)
         <div style="margin-bottom:8px">
-            <span class="pill">{{ $module }}</span>
+            <span class="tag">{{ $module }}</span>
             @foreach ($items as $d)
                 @php $locked = ($d['sensitive'] ?? false) && ! $isAdmin; @endphp
                 <label class="check" style="font-weight:400;margin:4px 0">

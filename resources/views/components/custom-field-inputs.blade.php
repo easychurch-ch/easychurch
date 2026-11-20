@@ -14,7 +14,7 @@
 @endphp
 
 @foreach ($sections as $title => $items)
-    <section class="card">
+    <section class="card pad">
         <h2>{{ $title }}</h2>
         <div class="form-grid">
             @foreach ($items as $f)

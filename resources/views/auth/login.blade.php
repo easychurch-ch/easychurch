@@ -8,7 +8,7 @@
 </head>
 <body>
 <div class="login">
-    <form class="card" method="post" action="{{ url('/login') }}">
+    <form class="card pad" method="post" action="{{ url('/login') }}">
         @csrf
         <h1>{{ site_name() }}</h1>
         <p class="muted">Bitte melde dich an.</p>

@@ -26,7 +26,7 @@
         <p><strong>{{ __('admin.import.total', ['created' => $s['created'], 'updated' => $s['updated'], 'errors' => $s['errors']]) }}</strong></p>
         <div class="stack">
             @foreach ($s['formats'] as $f)
-                <section class="card">
+                <section class="card pad">
                     <h2>{{ $f['key'] }} <span class="small muted">→ {{ isset($targets[$f['target']]) ? __($targets[$f['target']]->label()) : $f['target'] }} · {{ $f['file'] ?? '–' }}</span></h2>
                     @if ($f['problem'])
                         <p class="error-text">{{ $f['problem'] }}</p>

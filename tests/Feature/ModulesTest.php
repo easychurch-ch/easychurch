@@ -1,0 +1,147 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Permissions;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** Termine, Reservationen, Dienstplan, Terminfinder, Portal. Jeder Test wird zurückgerollt. */
+class ModulesTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Permissions::flush();
+    }
+
+    private function user(string $tier = 'staff', array $perms = []): User
+    {
+        $u = User::create(['username' => 'm-'.Str::random(7), 'name' => 'Max Muster '.Str::random(3), 'tier' => $tier]);
+        if ($perms) {
+            $role = (string) Str::uuid7();
+            DB::table('core_roles')->insert(['id' => $role, 'name' => 'R '.Str::random(6), 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($perms as $p) {
+                DB::table('core_role_permissions')->insert(['role_id' => $role, 'permission_key' => $p]);
+            }
+            DB::table('core_user_roles')->insert(['user_id' => $u->id, 'role_id' => $role]);
+        }
+        Permissions::flush();
+
+        return $u;
+    }
+
+    private function event(array $v = []): string
+    {
+        $id = (string) Str::uuid7();
+        DB::table('events_events')->insert($v + ['id' => $id, 'title' => 'Testanlass '.Str::random(4), 'starts_at' => now()->addDay()->setTime(10, 0), 'ends_at' => now()->addDay()->setTime(11, 0), 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    public function test_portal_und_oeffentliche_seiten_fuer_gaeste(): void
+    {
+        $this->get('/')->assertOk()->assertSee('Willkommen')->assertSee('Terminfinder')->assertSee('Anmeldung');
+        foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/rota', '/overview', '/events.ics'] as $u) {
+            $this->get($u)->assertOk();
+        }
+        $this->get('/finder')->assertRedirect('/login');
+        $this->get('/reservations/new')->assertRedirect('/login');
+    }
+
+    public function test_gaeste_sehen_nur_publizierte_termine(): void
+    {
+        $this->event(['title' => 'GeheimerAnlass', 'is_published' => false]);
+        $this->event(['title' => 'OeffentlicherAnlass', 'is_published' => true]);
+        $m = now()->addDay()->format('Y-m');
+        $this->get("/events?m={$m}")->assertSee('OeffentlicherAnlass')->assertDontSee('GeheimerAnlass');
+        $this->get('/events.ics')->assertSee('OeffentlicherAnlass')->assertDontSee('GeheimerAnlass');
+        $this->actingAs($this->user())->get("/events?m={$m}")->assertSee('GeheimerAnlass');
+    }
+
+    public function test_termin_erfassen_nur_mit_recht(): void
+    {
+        $data = ['title' => 'Neuer Termin XY', 'date' => '2027-03-05', 'start' => '19:00', 'end' => '21:00', 'is_published' => 1];
+        $this->actingAs($this->user())->post('/events', $data)->assertForbidden();
+        $this->actingAs($this->user('staff', ['events.write']))->post('/events', $data)->assertRedirect();
+        $this->assertSame('2027-03-05 19:00:00', DB::table('events_events')->where('title', 'Neuer Termin XY')->value('starts_at'));
+        $this->post('/events', $data + ['title' => 'Falsch', 'end_date' => '2027-03-01'])->assertSessionHasErrors('end_date');
+    }
+
+    public function test_reservation_anfrage_bestaetigen_und_kollision(): void
+    {
+        $rid = (string) Str::uuid7();
+        DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'Testsaal', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        $req = ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'contact_name' => 'Anna'];
+        $this->actingAs($this->user())->post('/reservations', $req)->assertRedirect();
+        $r = DB::table('reservations_reservations')->where('resource_id', $rid)->first();
+        $this->assertSame('pending', $r->status);
+        // Anfrage allein blockiert nichts; Bestätigen nur mit Recht
+        $this->put("/reservations/{$r->id}/status", ['status' => 'confirmed'])->assertForbidden();
+        $this->actingAs($this->user('staff', ['reservations.manage']))->put("/reservations/{$r->id}/status", ['status' => 'confirmed']);
+        $this->assertSame('confirmed', DB::table('reservations_reservations')->where('id', $r->id)->value('status'));
+        // Zweite Reservation zur selben Zeit wird abgelehnt
+        $this->actingAs($this->user())->post('/reservations', ['start' => '19:00', 'end' => '21:00'] + $req)->assertSessionHasErrors('resources');
+        $this->post('/reservations', ['start' => '20:00', 'end' => '21:00'] + $req)->assertSessionHasNoErrors();
+        $this->post('/reservations', ['end' => '17:00'] + $req)->assertSessionHasErrors('end');
+    }
+
+    public function test_dienstplan_einteilen_und_meine_dienste(): void
+    {
+        $gid = (string) Str::uuid7();
+        DB::table('events_groups')->insert(['id' => $gid, 'name' => 'GD', 'has_rota' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $eid = $this->event(['group_id' => $gid, 'starts_at' => now()->addDays(3)->setTime(9, 45)]);
+        $tid = (string) Str::uuid7();
+        DB::table('rota_teams')->insert(['id' => $tid, 'name' => 'Technik', 'created_at' => now(), 'updated_at' => now()]);
+        $me = $this->user('staff', ['rota.write']);
+        $this->actingAs($this->user())->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => 'X'])->assertForbidden();
+        $this->actingAs($me)->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => $me->name]);
+        $this->post('/rota/assign', ['event_id' => $eid, 'team_id' => $tid, 'name' => $me->name]); // doppelt
+        $this->assertSame(1, DB::table('rota_slots')->where('event_id', $eid)->count());
+        $m = now()->addDays(3)->format('Y-m');
+        $this->get("/rota?view=mine")->assertSee('Technik');
+        // Öffentlich: Namen gekürzt, mit Recht rota.write voll
+        auth()->logout();
+        $this->flushSession();
+        $this->actingAs($this->user())->get("/rota?m={$m}")->assertSee(\App\Modules\Rota\RotaRepo::short($me->name))->assertDontSee(">{$me->name}<", false);
+        $this->actingAs($me)->get("/rota?view=edit&m={$m}")->assertSee($me->name);
+    }
+
+    public function test_terminfinder_umfrage_abstimmen_abschliessen(): void
+    {
+        $u = $this->user();
+        $this->actingAs($u)->post('/finder', ['title' => 'Sitzung', 'opt_date' => ['2027-05-01'], 'opt_time' => ['19:00']])->assertSessionHasErrors('title'); // nur 1 Vorschlag
+        $this->post('/finder', ['title' => 'Sitzung', 'opt_date' => ['2027-05-01', '2027-05-02'], 'opt_time' => ['19:00', '20:00']])->assertRedirect();
+        $poll = DB::table('finder_polls')->where('title', 'Sitzung')->latest('created_at')->first();
+        $opts = DB::table('finder_options')->where('poll_id', $poll->id)->orderBy('starts_at')->pluck('id');
+        $this->assertCount(2, $opts);
+        $this->post("/finder/{$poll->id}/vote", ['answer' => [$opts[0] => 'yes', $opts[1] => 'maybe']])->assertRedirect();
+        $this->get("/finder?poll={$poll->id}")->assertOk()->assertSee('Sitzung');
+        // Fremde dürfen nicht abschliessen
+        $this->actingAs($this->user())->post("/finder/{$poll->id}/close", [])->assertForbidden();
+        $this->actingAs($u)->post("/finder/{$poll->id}/close", ['option_id' => $opts[0], 'create_event' => 1]);
+        $this->assertSame('closed', DB::table('finder_polls')->where('id', $poll->id)->value('status'));
+        $this->assertSame('2027-05-01 19:00:00', DB::table('events_events')->where('title', 'Sitzung')->value('starts_at'));
+        $this->post('/finder/absences', ['starts_on' => '2027-06-01', 'ends_on' => '2027-05-01'])->assertSessionHasErrors('ends_on');
+        $this->post('/finder/absences', ['starts_on' => '2027-06-01', 'ends_on' => '2027-06-10', 'reason' => 'Ferien'])->assertRedirect();
+    }
+
+    public function test_verwaltung_termingruppen_und_raeume(): void
+    {
+        $this->actingAs($this->user())->get('/admin/event-groups')->assertForbidden();
+        $this->actingAs($this->user('staff', ['events.groups', 'reservations.resources']));
+        $this->post('/admin/event-groups', ['name' => 'Jugend', 'color' => '#ff0000', 'is_public' => 1])->assertRedirect();
+        $this->assertTrue(DB::table('events_groups')->where('name', 'Jugend')->exists());
+        $this->post('/admin/event-groups', ['name' => 'X', 'color' => 'rot'])->assertSessionHasErrors('color');
+        $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect();
+        $id = DB::table('reservations_resources')->where('name', 'Saal Test')->value('id');
+        DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $id, 'starts_at' => '2027-01-01 10:00:00', 'ends_at' => '2027-01-01 11:00:00', 'created_at' => now(), 'updated_at' => now()]);
+        $this->delete("/admin/resources/{$id}"); // hat Reservationen → nur deaktiviert
+        $this->assertSame(0, (int) DB::table('reservations_resources')->where('id', $id)->value('is_active'));
+    }
+}

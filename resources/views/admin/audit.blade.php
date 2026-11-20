@@ -11,13 +11,13 @@
     <div class="page-head">
         <div class="inline">
             <h1>{{ __('admin.auditLog.title') }}</h1>
-            @unless ($system)<span class="badge">{{ __('admin.auditLog.readOnly') }}</span>@endunless
+            @unless ($system)<span class="sbadge">{{ __('admin.auditLog.readOnly') }}</span>@endunless
             <span class="muted">{{ __('admin.auditLog.retention') }}: {{ $label($days) }}</span>
         </div>
     </div>
 
     @if ($system)
-        <section class="card" style="margin-bottom:18px">
+        <section class="card pad" style="margin-bottom:18px">
             <h2>{{ __('admin.auditLog.retention') }}</h2>
             <p class="muted">{{ __('admin.auditLog.retentionText') }}</p>
             <p class="small muted">

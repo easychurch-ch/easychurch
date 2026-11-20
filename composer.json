@@ -29,7 +29,8 @@
             "Database\\Seeders\\": "database/seeders/"
         },
         "files": [
-            "app/Support/cnf.php"
+            "app/Support/cnf.php",
+            "app/Support/helpers.php"
         ]
     },
     "autoload-dev": {

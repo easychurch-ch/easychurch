@@ -23,7 +23,7 @@
     @endif
 
     <div class="detail-grid" style="grid-template-columns:repeat(auto-fill,minmax(420px,1fr))">
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __($entities[$entity]['label']) }}</h2>
             @if ($active->isEmpty())
                 <p class="muted">{{ __('admin.fields.none') }}</p>
@@ -41,8 +41,8 @@
                             <td>{{ __("admin.fields.sensitivities.{$x->sensitivity}") }}</td>
                             <td style="white-space:nowrap;text-align:right">
                                 <form method="post" action="{{ route('admin.fields.move', $x->id) }}" style="display:inline">@csrf
-                                    <button class="icon-btn" name="direction" value="up" aria-label="{{ __('admin.fields.up') }}" @disabled($i === 0)>↑</button>
-                                    <button class="icon-btn" name="direction" value="down" aria-label="{{ __('admin.fields.down') }}" @disabled($i === $active->count() - 1)>↓</button>
+                                    <button class="x-btn" name="direction" value="up" aria-label="{{ __('admin.fields.up') }}" @disabled($i === 0)>↑</button>
+                                    <button class="x-btn" name="direction" value="down" aria-label="{{ __('admin.fields.down') }}" @disabled($i === $active->count() - 1)>↓</button>
                                 </form>
                                 <a class="btn" style="height:30px;padding:0 10px" href="{{ route('admin.fields', ['entity' => $entity, 'edit' => $x->id]) }}">{{ __('admin.fields.edit') }}</a>
                                 <form method="post" action="{{ route('admin.fields.archive', $x->id) }}" style="display:inline">@csrf @method('put')
@@ -78,7 +78,7 @@
             @endif
         </section>
 
-        <section class="card" id="field-form">
+        <section class="card pad" id="field-form">
             <h2>{{ $f ? __('admin.fields.edit').': '.$f->label : __('admin.fields.new') }}</h2>
             <form method="post" action="{{ route('admin.fields.save') }}">
                 @csrf

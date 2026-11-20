@@ -26,6 +26,18 @@ return [
     'people.export' => ['module' => 'people', 'label' => 'Personenlisten exportieren (CSV/Excel)'],
     'people.fields.sensitive' => ['module' => 'people', 'label' => 'Sensible Felder sehen und bearbeiten (Geburtsdatum, Bemerkungen, als sensibel markierte Kontakte)', 'sensitive' => true],
 
+    // Termine
+    'events.write' => ['module' => 'events', 'label' => 'Termine erfassen, bearbeiten und löschen (auch unpublizierte sehen)'],
+    'events.groups' => ['module' => 'events', 'label' => 'Termingruppen verwalten'],
+
+    // Reservationen
+    'reservations.manage' => ['module' => 'reservations', 'label' => 'Reservationen bestätigen, ablehnen und direkt eintragen, Kontaktangaben sehen'],
+    'reservations.resources' => ['module' => 'reservations', 'label' => 'Räume und Material verwalten'],
+
+    // Dienstplan
+    'rota.write' => ['module' => 'rota', 'label' => 'Dienstplan einteilen und Dienste verwalten'],
+    'rota.names' => ['module' => 'rota', 'label' => 'Dienstplan mit vollen Namen sehen'],
+
     // Portal
     'portal.pages.manage' => ['module' => 'portal', 'label' => 'Infoseiten und Links bearbeiten'],
 ];

@@ -42,7 +42,7 @@
     @endif
 
     <div class="grid">
-        <section class="card" aria-labelledby="source-title">
+        <section class="card pad" aria-labelledby="source-title">
             <h2 id="source-title">Quelle: kOOL-Datenbank</h2>
             @if ($source['ok'])
                 <p><span class="status ok">Verbunden</span></p>
@@ -60,7 +60,7 @@
             @endif
         </section>
 
-        <section class="card" aria-labelledby="target-title">
+        <section class="card pad" aria-labelledby="target-title">
             <h2 id="target-title">Ziel: {{ site_name() }}</h2>
             <table class="data">
                 <thead><tr><th>Bereich</th><th class="num">Einträge</th><th class="num">aktiv</th></tr></thead>
@@ -73,7 +73,7 @@
         </section>
     </div>
 
-    <section class="card" aria-labelledby="run-title">
+    <section class="card pad" aria-labelledby="run-title">
         <h2 id="run-title">Migration starten</h2>
         <form method="post" action="{{ route('admin.migration.run') }}" id="migration-form">
             @csrf
@@ -98,7 +98,7 @@
         </form>
     </section>
 
-    <section class="card" aria-labelledby="runs-title">
+    <section class="card pad" aria-labelledby="runs-title">
         <h2 id="runs-title">Letzte Läufe</h2>
         @if ($runs->isEmpty())
             <p class="muted">Noch keine Läufe.</p>
@@ -125,7 +125,7 @@
                                 <span class="error-text">{{ \Illuminate\Support\Str::limit($run->error, 160) }}</span>
                             @else
                                 @foreach ($ordered($run->tables) as $t => $s)
-                                    <span class="pill">{{ $label($t) }}: {{ $fmt($s['created'] ?? 0) }} neu, {{ $fmt($s['updated'] ?? 0) }} akt.</span>
+                                    <span class="tag">{{ $label($t) }}: {{ $fmt($s['created'] ?? 0) }} neu, {{ $fmt($s['updated'] ?? 0) }} akt.</span>
                                 @endforeach
                             @endif
                         </td>

@@ -1,0 +1,47 @@
+@extends('layouts.app')
+
+@section('title', 'Termingruppen')
+
+@section('content')
+    <h1>Termingruppen</h1>
+    <p class="muted" style="margin-bottom:16px">Gruppen färben Termine im Kalender und steuern den Filter. Der Dienstplan wird unter Dienstplan → Einteilen pro Gruppe eingeschaltet.</p>
+    @if ($errors->any())<div class="flash flash-err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+    <div class="admin-grid">
+        <section class="card table-wrap">
+            <table class="table compact">
+                <thead><tr><th>Gruppe</th><th>Termine</th><th>Öffentlich</th><th></th></tr></thead>
+                <tbody>
+                @foreach ($groups as $g)
+                    <tr>
+                        <td colspan="4">
+                            <form method="post" action="{{ route('admin.event-groups.save') }}" class="inline" style="width:100%">
+                                @csrf<input type="hidden" name="id" value="{{ $g->id }}">
+                                <input type="color" name="color" value="{{ $g->color }}" style="width:44px;padding:2px" aria-label="Farbe">
+                                <input name="name" value="{{ $g->name }}" required style="flex:1;min-width:140px" aria-label="Name">
+                                <input type="number" name="sort_order" value="{{ $g->sort_order }}" style="width:70px" aria-label="Reihenfolge">
+                                <label class="check-inline"><input type="checkbox" name="is_public" value="1" @checked($g->is_public)> öffentlich</label>
+                                <span class="muted small">{{ $g->n }} Termine</span>
+                                <button class="btn btn-light btn-xs">Speichern</button>
+                            </form>
+                            <form method="post" action="{{ route('admin.event-groups.destroy', $g->id) }}" class="inline">@csrf @method('delete')<button class="btn-link" data-confirm="Gruppe «{{ $g->name }}» löschen? Termine bleiben ohne Gruppe.">Löschen</button></form>
+                        </td>
+                    </tr>
+                @endforeach
+                @if ($groups->isEmpty())<tr><td colspan="4" class="empty">Noch keine Termingruppen.</td></tr>@endif
+                </tbody>
+            </table>
+        </section>
+        <section class="card pad">
+            <h2 class="h2">Neue Termingruppe</h2>
+            <form method="post" action="{{ route('admin.event-groups.save') }}">
+                @csrf
+                <div class="form-grid">
+                    <div class="form-row"><label>Name *</label><input name="name" required></div>
+                    <div class="form-row"><label>Farbe</label><input type="color" name="color" value="#3281be"></div>
+                </div>
+                <label class="check-inline"><input type="checkbox" name="is_public" value="1" checked> Öffentlich (Gäste sehen publizierte Termine)</label>
+                <div class="form-actions start"><button class="btn btn-dark">Anlegen</button></div>
+            </form>
+        </section>
+    </div>
+@endsection

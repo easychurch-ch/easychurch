@@ -6,7 +6,7 @@
     <h1 style="margin-bottom:18px">{{ __('admin.system.title') }}</h1>
 
     <div class="grid">
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.system.version') }}</h2>
             <dl class="facts">
                 <dt>{{ __('admin.system.version') }}</dt><dd>{{ $version }}</dd>
@@ -16,14 +16,14 @@
             </dl>
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>Verbindungen</h2>
             @foreach ($checks as $c)
                 <div class="rows"><div><span class="status {{ $c['ok'] ? 'ok' : 'err' }}">{{ $c['label'] }}</span><span class="small">{{ $c['info'] }}</span></div></div>
             @endforeach
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.system.maintenance') }}</h2>
             @if ($maintenance['active'])<p class="error-text">{{ __('admin.system.maintenanceActive') }}</p>@endif
             <form method="post" action="{{ route('admin.system.maintenance') }}">
@@ -38,7 +38,7 @@
             </form>
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('admin.system.backups') }}</h2>
             <p class="small muted">Nachts um 2:30 automatisch (Zeitplan: <code>php artisan schedule:work</code>), je Art die letzten 14.</p>
             @if (empty($backups))

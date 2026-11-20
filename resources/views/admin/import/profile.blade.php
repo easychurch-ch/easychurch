@@ -9,7 +9,7 @@
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
 
-    <form method="post" action="{{ route('admin.import.profiles.save') }}" class="card">
+    <form method="post" action="{{ route('admin.import.profiles.save') }}" class="card pad">
         @csrf
         @if ($profile)<input type="hidden" name="id" value="{{ $profile->id }}">@endif
         <label class="field">{{ __('admin.import.name') }}

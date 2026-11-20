@@ -1,3 +1,15 @@
+{{-- Rahmen im Aufbau des Prototyps (legacy/templates/layout.php): Seitenleiste mit Untermenüs und Zahnrad-Panel,
+     Kopfzeile mit Hell/Dunkel und Anmelde-Menü, Untermenü als Pillen und untere Leiste auf dem Handy. --}}
+@php
+    use App\Support\Icon;
+    use App\Support\Navigation;
+    $user = auth()->user();
+    $nav = Navigation::for($user);
+    $hasAdmin = $nav['management'] || $nav['system'];
+    $current = collect($nav['main'])->firstWhere('active', true);
+    $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
+    $theme = \App\Support\Design::current()['theme'] ?? 'light';
+@endphp
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -6,29 +18,135 @@
     <title>@hasSection('title')@yield('title') · @endif{{ site_name() }}</title>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
     <style id="design">{!! \App\Support\Design::css() !!}</style>
+    <script>try{var t=localStorage.getItem('ec-theme')||@json($theme);if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head>
-<body>
+<body class="page-{{ $nav['section'] ?? 'other' }}{{ $current && $current['children'] ? ' has-subnav' : '' }}@hasSection('sidebar') has-filter @endif">
 <div class="shell">
-    @include('layouts.sidebar')
+    <aside class="sidebar{{ $nav['inAdmin'] ? ' show-settings' : '' }} no-anim" id="side">
+        <a class="brand" href="{{ route('home') }}">{{ site_name() }}</a>
+        <div class="side-panels">
+            <nav id="sidebar" class="side-panel panel-main" aria-label="{{ __('nav.mainMenu') }}" @if ($nav['inAdmin']) aria-hidden="true" inert @endif>
+                <ul class="nav">
+                    @foreach ($nav['main'] as $i)
+                        <li>
+                            <a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a>
+                            @if ($i['active'] && $i['children'])
+                                <ul class="subnav">
+                                    @foreach ($i['children'] as $c)
+                                        <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a></li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                @yield('sidebar')
+            </nav>
+            @if ($hasAdmin)
+                <nav class="side-panel panel-settings" id="settings-panel" aria-label="{{ __('nav.admin') }}" @unless ($nav['inAdmin']) aria-hidden="true" inert @endunless>
+                    <div class="panel-head">
+                        <button type="button" class="panel-back" id="settings-back" title="{{ __('nav.back') }}" aria-label="{{ __('nav.back') }}">{!! Icon::svg('arrow-left', 18) !!}</button>
+                        <span>{{ __('nav.admin') }}</span>
+                    </div>
+                    @foreach (['management' => __('nav.management'), 'system' => __('nav.systemAdmin')] as $group => $title)
+                        @if ($nav[$group])
+                            <div class="panel-group">{{ $title }}</div>
+                            <ul class="nav">
+                                @foreach ($nav[$group] as $i)
+                                    <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endforeach
+                </nav>
+            @endif
+        </div>
+        <div class="version">
+            <span>{{ __('app.version', ['version' => config('easychurch.version')]) }}</span>
+            @if ($hasAdmin)
+                <button type="button" class="gear-btn{{ $nav['inAdmin'] ? ' active' : '' }}" id="settings-btn" title="{{ __('nav.admin') }}" aria-label="{{ __('nav.admin') }}" aria-controls="settings-panel" aria-expanded="{{ $nav['inAdmin'] ? 'true' : 'false' }}">{!! Icon::svg('settings', 24) !!}</button>
+            @endif
+        </div>
+    </aside>
 
     <div class="content">
         @if (\App\Support\Settings::maintenance()['active'])
             <div role="status" style="background:#fbbf24;color:#451a03;padding:6px 16px;text-align:center;font-weight:600">{{ __('admin.system.maintenanceActive') }}</div>
         @endif
-        <header class="topbar">
-            <span>{{ auth()->user()?->name }}</span>
-            <form method="post" action="{{ route('logout') }}">
-                @csrf
-                <button class="btn-link" type="submit">{{ __('nav.logout') }}</button>
-            </form>
+        <header class="topbar" role="banner">
+            <a class="topbar-brand" href="{{ route('home') }}">{{ site_name() }}</a>
+            <div class="topbar-actions">
+                <button type="button" class="icon-btn" id="mode-btn" aria-label="Dunkles Design umschalten">{!! Icon::svg('moon', 20, 'ic ic-moon') !!}{!! Icon::svg('sun', 20, 'ic ic-sun') !!}</button>
+                <div class="user-menu">
+                    <button type="button" class="btn btn-dark btn-sm" id="user-btn" aria-haspopup="true" aria-expanded="{{ $openLogin ? 'true' : 'false' }}">{!! Icon::svg('user', 15) !!}<span>{{ $user ? $user->name : 'Anmelden' }}</span></button>
+                    <div class="popover{{ $openLogin ? ' open' : '' }}" id="user-pop" role="dialog" aria-label="{{ $user ? 'Benutzermenü' : 'Anmelden' }}">
+                        @if ($user)
+                            <h3>Angemeldet</h3>
+                            <p class="muted">{{ $user->name }} · {{ __("tier.{$user->tier}") }}</p>
+                            <form method="post" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit" class="btn btn-dark btn-block">{!! Icon::svg('logout', 15) !!}{{ __('nav.logout') }}</button>
+                            </form>
+                        @else
+                            <form method="post" action="{{ url('/login') }}" class="login-form">
+                                @csrf
+                                <input type="hidden" name="back" value="{{ request()->getRequestUri() }}">
+                                <h3>Anmelden</h3>
+                                <p class="muted">Für Personen, Dienstplan und das Bearbeiten von Terminen.</p>
+                                @error('username')<p class="form-error">{{ $message }}</p>@enderror
+                                <label for="login-user">Benutzer</label>
+                                <input id="login-user" name="username" type="text" autocomplete="username" value="{{ old('username') }}">
+                                <label for="login-pass">Passwort</label>
+                                <input id="login-pass" name="password" type="password" autocomplete="current-password">
+                                <button type="submit" class="btn btn-dark btn-block">Anmelden</button>
+                                <p class="hint">Zugang für Mitarbeitende und Administration. Fragen? Bitte an das Sekretariat wenden.</p>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </div>
         </header>
-        <main>
+
+        @if ($current && $current['children'])
+            <nav class="pills" aria-label="Unterseiten">
+                @foreach ($current['children'] as $c)
+                    <a class="pill{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a>
+                @endforeach
+            </nav>
+        @endif
+        @hasSection('sidebar')
+            <details class="filter-card">
+                <summary><h2 class="filter-title">{!! Icon::svg('filter', 16) !!}Filter</h2></summary>
+                <div class="filter-body">@yield('sidebar')</div>
+            </details>
+        @endif
+
+        <main id="main" role="main" class="main">
             @if (session('status'))
-                <div class="alert alert-success" role="status" style="margin-bottom:16px">{{ session('status') }}</div>
+                <div class="flash flash-ok" role="status">{{ session('status') }}</div>
+            @endif
+            @if (session('error'))
+                <div class="flash flash-err" role="alert">{{ session('error') }}</div>
             @endif
             @yield('content')
         </main>
+
+        <footer class="footer">
+            {{ site_name() }} · {{ __('app.version', ['version' => config('easychurch.version')]) }}
+        </footer>
     </div>
 </div>
+
+<nav class="bottom-nav" aria-label="Navigation">
+    @foreach (collect($nav['main'])->reject(fn ($i) => $i['key'] === 'portal')->take(6) as $i)
+        <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste', 'finder' => 'Finder', 'overview' => 'Übersicht'][$i['key']] ?? $i['label'] }}</span></a>
+    @endforeach
+    @if ($user)
+        <a class="{{ $nav['inAdmin'] ? 'active' : '' }}" href="{{ $hasAdmin ? ($nav['management'][0]['url'] ?? $nav['system'][0]['url']) : route('home') }}">{!! Icon::svg('user', 18) !!}<span>{{ $hasAdmin ? 'Admin' : 'Ich' }}</span></a>
+    @else
+        <a href="{{ request()->url() }}?login=1" data-open-login>{!! Icon::svg('user', 18) !!}<span>Anmelden</span></a>
+    @endif
+</nav>
+<script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
 </body>
 </html>

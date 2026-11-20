@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Modules\Kool;
+
+use Illuminate\Database\ConnectionInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * kOOL → easychurch, Termine, Reservationen und Dienstplan (wie KoolPeopleMigration, wiederholbar über core_external_ids).
+ * ko_eventgruppen → events_groups, ko_event → events_events, ko_resgruppen/ko_resitem → reservations_*,
+ * ko_reservation (bestätigt) und ko_reservation_mod (Anfragen) → reservations_reservations,
+ * ko_rota_teams → rota_teams, ko_rota_schedulling → rota_slots (Personen über die migrierten IDs, Gruppen als Name).
+ */
+class KoolEventsMigration
+{
+    public const ENTITY = [
+        'events_groups' => 'events.group', 'events_events' => 'events.event',
+        'reservations_groups' => 'reservations.group', 'reservations_resources' => 'reservations.resource', 'reservations_reservations' => 'reservations.reservation',
+        'rota_teams' => 'rota.team', 'rota_slots' => 'rota.slot',
+    ];
+
+    /** @var array<string, array{created: int, updated: int}> */
+    private array $stats = [];
+
+    /** @var array<string, ?string> */
+    private array $ids = [];
+
+    public function __construct(private ?ConnectionInterface $kool = null)
+    {
+        $this->kool ??= DB::connection('kool');
+    }
+
+    public function run(): array
+    {
+        $this->groups();
+        $this->events();
+        $this->resources();
+        $this->reservations();
+        $this->rota();
+
+        return $this->stats;
+    }
+
+    private static function c(mixed $v): string
+    {
+        return KoolPeopleMigration::clean($v);
+    }
+
+    /** Datum + Zeit als gültiger Zeitpunkt; kOOL kennt „24:00:00“ als Tagesende. */
+    private static function at(string $date, string $time): string
+    {
+        $time = $time === '' ? '00:00:00' : $time;
+        if (! preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', $time, $m) || (int) $m[1] > 24 || (int) $m[2] > 59) {
+            $time = '00:00:00';
+        } elseif ((int) $m[1] === 24) {
+            $time = '23:59:00';
+        }
+
+        return "{$date} {$time}";
+    }
+
+    private static function color(mixed $v, string $default): string
+    {
+        $s = ltrim(self::c($v), '#');
+
+        return preg_match('/^[0-9a-fA-F]{6}$/', $s) ? '#'.strtolower($s) : $default;
+    }
+
+    private function groups(): void
+    {
+        foreach ($this->kool->table('ko_eventgruppen')->orderBy('id')->get() as $g) {
+            $this->upsert('events_groups', (string) $g->id, [
+                'name' => self::c($g->name) ?: "Gruppe {$g->id}", 'color' => self::color($g->farbe, '#777777'),
+                'is_public' => true, 'has_rota' => (int) $g->rota > 0, 'sort_order' => (int) $g->id,
+            ]);
+        }
+    }
+
+    private function events(): void
+    {
+        $groups = $this->kool->table('ko_eventgruppen')->pluck('name', 'id');
+        foreach ($this->kool->table('ko_event')->orderBy('id')->cursor() as $e) {
+            $start = self::c($e->startdatum);
+            if ($start === '') {
+                continue;
+            }
+            $allDay = in_array(self::c($e->startzeit), ['', '00:00:00'], true) && in_array(self::c($e->endzeit), ['', '00:00:00'], true);
+            $s = $allDay ? '00:00:00' : (self::c($e->startzeit) ?: '00:00:00');
+            $end = self::c($e->enddatum) ?: $start;
+            $et = $allDay ? '23:59:00' : (self::c($e->endzeit) ?: $s);
+            $this->upsert('events_events', (string) $e->id, [
+                'group_id' => $this->local('events_groups', (string) $e->eventgruppen_id),
+                'title' => self::c($e->title) ?: ($groups[$e->eventgruppen_id] ?? 'Termin'),
+                'starts_at' => self::at($start, $s), 'ends_at' => self::at($end, $et), 'all_day' => $allDay,
+                'location' => self::c($e->room) ?: null, 'description' => trim(implode("\n", array_filter([self::c($e->kommentar), self::c($e->kommentar2)]))) ?: null,
+                'url' => self::c($e->url) ?: null, 'is_published' => false,
+            ]);
+        }
+    }
+
+    private function resources(): void
+    {
+        foreach ($this->kool->table('ko_resgruppen')->orderBy('id')->get() as $g) {
+            $this->upsert('reservations_groups', (string) $g->id, ['name' => self::c($g->name) ?: "Gruppe {$g->id}", 'sort_order' => (int) $g->id]);
+        }
+        foreach ($this->kool->table('ko_resitem')->orderBy('id')->get() as $r) {
+            $this->upsert('reservations_resources', (string) $r->id, [
+                'group_id' => $this->local('reservations_groups', (string) $r->gruppen_id), 'name' => self::c($r->name) ?: "Objekt {$r->id}",
+                'color' => self::color($r->farbe, '#3281be'), 'description' => self::c($r->beschreibung) ?: null, 'sort_order' => (int) $r->id, 'is_active' => true,
+            ]);
+        }
+    }
+
+    private function reservations(): void
+    {
+        foreach (['ko_reservation' => ['confirmed', 'res'], 'ko_reservation_mod' => ['pending', 'resmod']] as $table => [$status, $prefix]) {
+            foreach ($this->kool->table($table)->orderBy('id')->cursor() as $r) {
+                $rid = $this->local('reservations_resources', (string) ($r->item_id ?? ''));
+                $start = self::c($r->startdatum ?? '');
+                if (! $rid || $start === '') {
+                    continue;
+                }
+                $s = self::c($r->startzeit ?? '') ?: '00:00:00';
+                $this->upsert('reservations_reservations', "{$prefix}:{$r->id}", [
+                    'resource_id' => $rid, 'starts_at' => self::at($start, $s),
+                    'ends_at' => self::at(self::c($r->enddatum ?? '') ?: $start, self::c($r->endzeit ?? '') ?: $s),
+                    'purpose' => self::c($r->zweck ?? '') ?: null, 'contact_name' => self::c($r->name ?? '') ?: null,
+                    'contact_email' => self::c($r->email ?? '') ?: null, 'contact_phone' => self::c($r->telefon ?? '') ?: null,
+                    'status' => $status, 'notes' => self::c($r->comments ?? '') ?: null,
+                ]);
+            }
+        }
+    }
+
+    private function rota(): void
+    {
+        foreach ($this->kool->table('ko_rota_teams')->orderBy('sort')->orderBy('id')->get() as $t) {
+            $this->upsert('rota_teams', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort]);
+        }
+        $groupNames = $this->kool->table('ko_groups')->pluck('name', 'id');
+        foreach ($this->kool->table('ko_rota_schedulling')->get() as $row) {
+            $team = $this->local('rota_teams', (string) $row->team_id);
+            $event = $this->local('events_events', (string) $row->event_id);
+            if (! $team || ! $event) {
+                continue;
+            }
+            foreach (array_filter(array_map('trim', explode(',', (string) $row->schedule))) as $who) {
+                $key = "{$row->team_id}:{$row->event_id}:{$who}";
+                if (str_starts_with($who, 'g')) {
+                    $name = (string) ($groupNames[$who] ?? $groupNames[ltrim($who, 'g0')] ?? 'Gruppe '.$who);
+                    $this->upsert('rota_slots', $key, ['event_id' => $event, 'team_id' => $team, 'person_id' => null, 'assignee_name' => $name]);
+
+                    continue;
+                }
+                $pid = $this->local('people_persons', $who, KoolPeopleMigration::ENTITY['people_persons']);
+                $name = $pid ? DB::table('people_persons')->where('id', $pid)->selectRaw("trim(concat_ws(' ', first_name, last_name)) n")->value('n') : "Person {$who}";
+                $this->upsert('rota_slots', $key, ['event_id' => $event, 'team_id' => $team, 'person_id' => $pid, 'assignee_name' => $name]);
+            }
+        }
+    }
+
+    /** Neu anlegen oder aktualisieren; Zuordnung in core_external_ids. */
+    private function upsert(string $table, string $externalId, array $values): string
+    {
+        $this->stats[$table] ??= ['created' => 0, 'updated' => 0];
+        $now = now();
+        $entity = self::ENTITY[$table];
+        $local = $this->local($table, $externalId);
+        if ($local !== null && DB::table($table)->where('id', $local)->exists()) {
+            DB::table($table)->where('id', $local)->update($values + ['updated_at' => $now]);
+            $this->stats[$table]['updated']++;
+
+            return $local;
+        }
+        $local = (string) Str::uuid7();
+        DB::table($table)->insert(['id' => $local] + $values + ['created_at' => $now, 'updated_at' => $now]);
+        DB::table('core_external_ids')->updateOrInsert(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity, 'external_id' => $externalId], ['local_id' => $local, 'updated_at' => $now, 'created_at' => $now]);
+        $this->ids["{$entity}:{$externalId}"] = $local;
+        $this->stats[$table]['created']++;
+
+        return $local;
+    }
+
+    private function local(string $table, string $externalId, ?string $entity = null): ?string
+    {
+        $entity ??= self::ENTITY[$table];
+        $k = "{$entity}:{$externalId}";
+        if ($externalId === '' || $externalId === '0') {
+            return null;
+        }
+
+        return $this->ids[$k] ??= DB::table('core_external_ids')->where(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity, 'external_id' => $externalId])->value('local_id');
+    }
+}

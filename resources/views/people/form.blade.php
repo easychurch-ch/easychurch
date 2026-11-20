@@ -24,7 +24,7 @@
         @csrf
         @if ($p) @method('put') @endif
 
-        <section class="card">
+        <section class="card pad">
             <h2>{{ __('people.basicData') }}</h2>
             <div class="form-grid">
                 <label class="field">{{ __('people.fields.salutation') }}

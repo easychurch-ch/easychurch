@@ -19,8 +19,46 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
 });
 
+// Für alle sichtbar (wie im Prototyp): Termine und Reservationen lesen, iCal-Abo
+Route::get('/events', [\App\Http\Controllers\Events\EventController::class, 'index'])->name('events.index');
+Route::get('/events.ics', [\App\Http\Controllers\Events\EventController::class, 'ical'])->name('events.ical');
+Route::get('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'index'])->name('reservations.index');
+Route::get('/', HomeController::class)->name('home');
+Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
+
 Route::middleware('auth')->group(function () {
-    Route::get('/', HomeController::class)->name('home');
+    // Dienstplan einteilen (rota.write) – Prüfung im Controller
+    $rota = \App\Http\Controllers\Rota\RotaController::class;
+    Route::post('/rota/assign', [$rota, 'assign'])->name('rota.assign');
+    Route::delete('/rota/slots/{id}', [$rota, 'unassign'])->name('rota.unassign');
+    Route::post('/rota/teams', [$rota, 'addTeam'])->name('rota.teams.store');
+    Route::delete('/rota/teams/{id}', [$rota, 'deleteTeam'])->name('rota.teams.destroy');
+    Route::post('/rota/groups', [$rota, 'saveGroups'])->name('rota.groups');
+
+    // Terminfinder (alle Angemeldeten)
+    $f = \App\Http\Controllers\Finder\FinderController::class;
+    Route::get('/finder', [$f, 'index'])->name('finder.index');
+    Route::post('/finder', [$f, 'store'])->name('finder.store');
+    Route::post('/finder/{id}/vote', [$f, 'vote'])->name('finder.vote');
+    Route::post('/finder/{id}/close', [$f, 'close'])->name('finder.close');
+    Route::post('/finder/{id}/reopen', [$f, 'reopen'])->name('finder.reopen');
+    Route::delete('/finder/{id}', [$f, 'destroy'])->name('finder.destroy');
+    Route::post('/finder/absences', [$f, 'addAbsence'])->name('finder.absences.store');
+    Route::delete('/finder/absences/{id}', [$f, 'deleteAbsence'])->name('finder.absences.destroy');
+
+    // Termine bearbeiten (events.write)
+    Route::get('/events/new', [\App\Http\Controllers\Events\EventController::class, 'create'])->name('events.create');
+    Route::post('/events', [\App\Http\Controllers\Events\EventController::class, 'store'])->name('events.store');
+    Route::get('/events/{id}/edit', [\App\Http\Controllers\Events\EventController::class, 'edit'])->name('events.edit');
+    Route::put('/events/{id}', [\App\Http\Controllers\Events\EventController::class, 'update'])->name('events.update');
+    Route::delete('/events/{id}', [\App\Http\Controllers\Events\EventController::class, 'destroy'])->name('events.destroy');
+
+    // Reservationen erfassen (Anfrage), bestätigen/ablehnen (reservations.manage)
+    Route::get('/reservations/new', [\App\Http\Controllers\Reservations\ReservationController::class, 'create'])->name('reservations.create');
+    Route::post('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'store'])->name('reservations.store');
+    Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
+    Route::delete('/reservations/{id}', [\App\Http\Controllers\Reservations\ReservationController::class, 'destroy'])->name('reservations.destroy');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // Personen (Routen englisch, wie myChurchPortal: /people, /people/{id}, /people/new, /people/trash)
@@ -58,6 +96,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
         Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
         Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');
+
+        $c = \App\Http\Controllers\Admin\CatalogController::class;
+        Route::get('/event-groups', [$c, 'eventGroups'])->name('event-groups');
+        Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
+        Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');
+        Route::get('/resources', [$c, 'resources'])->name('resources');
+        Route::post('/resources', [$c, 'saveResource'])->name('resources.save');
+        Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
+        Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
+        Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
 
         Route::get('/audit', [AuditController::class, 'index'])->name('audit');
         Route::put('/audit/retention', [AuditController::class, 'retention'])->name('audit.retention');

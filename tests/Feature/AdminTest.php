@@ -121,7 +121,7 @@ class AdminTest extends TestCase
         $this->put('/admin/design', ['preset' => 'violet']);
         $this->put('/admin/design', ['dark' => '#112233', 'mid' => '#445566', 'light' => '#778899', 'font' => 'system']);
         Settings::flush();
-        $this->get('/')->assertSee('--brand-dark:#112233', false);
+        $this->get('/')->assertSee('--navy:#112233', false);
         $this->put('/admin/design', ['dark' => 'rot', 'mid' => '#445566', 'light' => '#778899', 'font' => 'system'])->assertSessionHasErrors('dark');
     }
 

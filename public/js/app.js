@@ -1,0 +1,160 @@
+// EasyChurch – kleine Helfer im Browser (Anmelde-Menü, Dunkelmodus, Filter, Suche)
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  // Anmelde-Menü
+  var btn = $('#user-btn'), pop = $('#user-pop');
+  function setPop(open) {
+    if (!pop) return;
+    pop.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var f = $('input[name="username"]', pop); if (f) setTimeout(function () { f.focus(); }, 30); }
+  }
+  if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); setPop(!pop.classList.contains('open')); });
+  document.addEventListener('click', function (e) { if (pop && pop.classList.contains('open') && !pop.contains(e.target)) setPop(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setPop(false); });
+  $$('[data-open-login]').forEach(function (el) {
+    el.addEventListener('click', function (e) {
+      if (!pop) return;
+      e.preventDefault(); e.stopPropagation();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setPop(true);
+    });
+  });
+
+  // Seitenleiste: Hauptmenü <-> Einstellungen (Slide)
+  var side = $('#side'), gear = $('#settings-btn'), back = $('#settings-back');
+  if (side) requestAnimationFrame(function () { requestAnimationFrame(function () { side.classList.remove('no-anim'); }); });
+  function showSettings(on) {
+    if (!side) return;
+    side.classList.toggle('show-settings', on);
+    if (gear) gear.setAttribute('aria-expanded', on ? 'true' : 'false');
+    var m = $('.panel-main', side), s = $('.panel-settings', side);
+    if (m) m.setAttribute('aria-hidden', on ? 'true' : 'false');
+    if (s) s.setAttribute('aria-hidden', on ? 'false' : 'true');
+  }
+  if (gear) gear.addEventListener('click', function () { showSettings(!side.classList.contains('show-settings')); });
+  if (back) back.addEventListener('click', function () { showSettings(false); });
+
+  // Dunkelmodus
+  var mode = $('#mode-btn');
+  if (mode) mode.addEventListener('click', function () {
+    var dark = document.documentElement.dataset.theme !== 'dark';
+    if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem('ec-theme', dark ? 'dark' : 'light'); } catch (e) {}
+  });
+
+  // Filter (Termingruppen / Objekte), gespeichert im Browser
+  $$('[data-filter-scope]').forEach(function (box) {
+    if (box.dataset.bound) return;
+    var scope = box.getAttribute('data-filter-scope');
+    var boxes = $$('[data-filter-scope="' + scope + '"]');
+    boxes.forEach(function (b) { b.dataset.bound = '1'; });
+    var store = 'ec-filter-' + scope;
+    var state = {};
+    try { state = JSON.parse(localStorage.getItem(store) || '{}'); } catch (e) {}
+
+    function apply() {
+      boxes.forEach(function (b) {
+        $$('[data-filter-key]', b).forEach(function (cb) { cb.checked = state['k' + cb.getAttribute('data-filter-key')] !== false; });
+        var pub = $('[data-filter-published]', b); if (pub) pub.checked = !!state.pub;
+      });
+      $$('[data-filter-target="' + scope + '"] [data-g]').forEach(function (el) {
+        var hide = state['k' + el.getAttribute('data-g')] === false || (state.pub && el.getAttribute('data-pub') === '0');
+        if (hide) el.setAttribute('data-hidden', '1'); else el.removeAttribute('data-hidden');
+      });
+      // leere Tagesblöcke ausblenden
+      $$('[data-filter-target="' + scope + '"] .day-block').forEach(function (d) {
+        var any = $$('[data-g]', d).some(function (x) { return !x.hasAttribute('data-hidden'); });
+        if (any) d.removeAttribute('data-hidden'); else d.setAttribute('data-hidden', '1');
+      });
+      try { localStorage.setItem(store, JSON.stringify(state)); } catch (e) {}
+    }
+    boxes.forEach(function (b) {
+      b.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t.hasAttribute('data-filter-key')) state['k' + t.getAttribute('data-filter-key')] = t.checked;
+        else if (t.hasAttribute('data-filter-published')) state.pub = t.checked;
+        else return;
+        apply();
+      });
+      var all = $('[data-filter-all]', b), none = $('[data-filter-none]', b);
+      if (all) all.addEventListener('click', function (e) { e.preventDefault(); var p = state.pub; state = { pub: p }; apply(); });
+      if (none) none.addEventListener('click', function (e) {
+        e.preventDefault();
+        $$('[data-filter-key]', b).forEach(function (cb) { state['k' + cb.getAttribute('data-filter-key')] = false; });
+        apply();
+      });
+    });
+    apply();
+  });
+
+  // Live-Suche in der Terminliste
+  var live = $('[data-live-search]');
+  if (live) live.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var p = new URLSearchParams();
+    p.set('m', live.getAttribute('data-m'));
+    if (live.getAttribute('data-view')) p.set('view', 'month');
+    if (live.value.trim()) p.set('q', live.value.trim());
+    window.location.href = live.getAttribute('data-base') + '?' + p.toString();
+  });
+  if (live) live.addEventListener('input', function () {
+    var q = live.value.trim().toLowerCase();
+    $$('.day-list .ev[data-text]').forEach(function (li) {
+      li.style.display = !q || li.getAttribute('data-text').indexOf(q) >= 0 ? '' : 'none';
+    });
+    $$('.day-list .day-block').forEach(function (d) {
+      var any = $$('.ev', d).some(function (x) { return x.style.display !== 'none' && !x.hasAttribute('data-hidden'); });
+      d.style.display = any ? '' : 'none';
+    });
+  });
+
+  // Knöpfe mit Ziel-Adresse
+  $$('button[data-href]').forEach(function (b) {
+    b.addEventListener('click', function () { window.location.href = b.getAttribute('data-href'); });
+  });
+
+  // Terminfinder: weiteren Vorschlag hinzufügen
+  $$('[data-add-option]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var box = $('#poll-opts'), row = box && box.lastElementChild;
+      if (!row) return;
+      var c = row.cloneNode(true);
+      $$('input', c).forEach(function (inp) { if (inp.type === 'date') inp.value = ''; });
+      box.appendChild(c);
+    });
+  });
+
+  // Dienstplan: Einteilen mit Enter
+  $$('.slot-add input').forEach(function (inp) {
+    inp.addEventListener('change', function () { if (inp.value.trim()) inp.form.submit(); });
+  });
+
+  // (Statische Vorschau des Prototyps entfällt in der Laravel-Anwendung)
+  if (false) {
+    $$('form[method="post"]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var box = $('.static-note', f);
+        if (!box) {
+          f.appendChild(box);
+        }
+      });
+    });
+  }
+
+  // Rückfragen vor dem Löschen
+  $$('[data-confirm]').forEach(function (el) {
+    el.addEventListener('click', function (e) { if (!window.confirm(el.getAttribute('data-confirm'))) e.preventDefault(); });
+  });
+
+  // Auswahlwerte nur bei Feldtyp «Auswahlliste»
+  $$('[data-toggle-options]').forEach(function (sel) {
+    var form = sel.form, box = form && $('[data-options]', form);
+    function t() { if (box) box.hidden = sel.value !== 'select'; }
+    sel.addEventListener('change', t); t();
+  });
+})();

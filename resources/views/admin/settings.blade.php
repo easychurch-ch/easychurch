@@ -9,7 +9,7 @@
     @endif
 
     <div class="grid">
-        <section class="card">
+        <section class="card pad">
             <h2>Gemeinde</h2>
             <form method="post" action="{{ route('admin.settings.save') }}">
                 @csrf @method('put')
@@ -21,7 +21,7 @@
             </form>
         </section>
 
-        <section class="card">
+        <section class="card pad">
             <h2>Betrieb</h2>
             <dl class="facts">
                 <dt>Datenbank</dt><dd>{{ $db }}</dd>

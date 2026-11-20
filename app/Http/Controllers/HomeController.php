@@ -2,17 +2,57 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\DB;
+use App\Modules\Events\EventsRepo;
+use App\Modules\Reservations\ReservationsRepo;
+use App\Modules\Rota\RotaRepo;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
-/** Portal-Startseite (Gerüst): Begrüssung und Kennzahlen. */
+/**
+ * Portal (Legacy: Pages::portal): Begrüssung und App-Kacheln mit Zählern und Direktlinks.
+ * Gäste sehen das Portal auch; geschützte Apps tragen das Schloss „Anmeldung“.
+ */
 class HomeController extends Controller
 {
     public function __invoke(): View
     {
-        return view('home', [
-            'people' => DB::table('people_persons')->whereNull('deleted_at')->count(),
-            'households' => DB::table('people_households')->whereNull('deleted_at')->count(),
+        $user = auth()->user();
+        $today = today();
+        $guest = ! $user;
+        $events = fn ($a, $b) => EventsRepo::between($a, $b, ['published' => $guest]);
+
+        $staff = $user && Gate::allows('people.read') && $user->hasTier('staff');
+        $cards = [
+            ['home', 'Übersicht', 'News, heutige Termine und dein persönlicher Überblick', route('overview'), 'c-home', [$events($today, $today->copy()->addDay())->count(), 'Termine heute'], false,
+                []],
+            ['person', 'Personen', 'Adressen, Haushalte, Kurse & Lager, Newsletter', route('people.index'), 'c-people', null, ! $staff,
+                $staff ? [[route('people.index'), 'person', 'Alle Personen'], [route('people.trash'), 'trash', 'Papierkorb']] : []],
+            ['calendar', 'Termine', 'Kalender, Terminliste und Publikation auf der Webseite', route('events.index'), 'c-events', [$events($today, $today->copy()->addDays(8))->count(), 'Termine in 7 Tagen'], false,
+                [[route('events.index'), 'list', 'Terminliste'], [route('events.index', ['view' => 'month']), 'cal', 'Kalender']]],
+            ['building', 'Reservationen', 'Räume und Material reservieren, Belegung im Blick', route('reservations.index'), 'c-res', [ReservationsRepo::resourceCount(), 'Räume & Material'], false,
+                array_values(array_filter([[route('reservations.index'), 'cal', 'Kalender'], [route('reservations.index', ['view' => 'plan']), 'week', 'Belegungsplan'], [route('reservations.index', ['view' => 'list']), 'list', 'Liste'],
+                    $user ? [route('reservations.create'), 'plus', 'Reservation erfassen'] : null]))],
+            ['list', 'Dienstplan', 'Predigt, Technik, Begrüssung, Cafeteria, Kinderdienst …', route('rota.index'), 'c-rota', [RotaRepo::openServices(14), 'offene Dienste (14 Tage)'], false,
+                array_values(array_filter([[route('rota.index'), 'globe', 'Öffentlicher Dienstplan'],
+                    $user && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
+                    $user ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
+            ['finder', 'Terminfinder', 'Gemeinsam einen Termin finden und Abwesenheiten eintragen', route('finder.index'), 'c-finder', null, ! $user,
+                $user ? [[route('finder.index'), 'finder', 'Termin finden'], [route('finder.index', ['view' => 'absences']), 'cal', 'Abwesenheiten']] : []],
+        ];
+
+        return view('home', ['today' => $today, 'cards' => $cards, 'next' => EventsRepo::next($guest), 'user' => $user]);
+    }
+
+    /** Übersicht (Legacy: Pages::home): heutige und kommende Termine. */
+    public function overview(): View
+    {
+        $today = today();
+        $guest = ! auth()->check();
+
+        return view('overview', [
+            'today' => $today,
+            'todayEvents' => EventsRepo::between($today, $today->copy()->addDay(), ['published' => $guest]),
+            'nextEvents' => EventsRepo::between($today->copy()->addDay(), $today->copy()->addDays(8), ['published' => $guest]),
         ]);
     }
 }

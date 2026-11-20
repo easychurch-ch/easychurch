@@ -42,4 +42,19 @@ return [
     'people_addresses' => 'data',
     'people_contacts' => 'data',
     'people_relationships' => 'data',
+
+    // Termine, Reservationen, Dienstplan (aus kOOL migriert → Fachdaten)
+    'events_groups' => 'data',
+    'events_events' => 'data',
+    'reservations_groups' => 'data',
+    'reservations_resources' => 'data',
+    'reservations_reservations' => 'data',
+    'rota_teams' => 'data',
+    'rota_slots' => 'data',
+
+    // Terminfinder: Umfragen und Abwesenheiten der Benutzer
+    'finder_polls' => 'data',
+    'finder_options' => 'data',
+    'finder_votes' => 'data',
+    'finder_absences' => 'data',
 ];

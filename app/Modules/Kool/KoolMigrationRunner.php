@@ -30,7 +30,7 @@ class KoolMigrationRunner
                 // Der Importlauf gehört zu den Fachdaten und wurde eben mitgelöscht – neu anlegen.
                 $runId = $this->startRun(false, $userId);
             }
-            $stats = (new KoolPeopleMigration)->run();
+            $stats = (new KoolPeopleMigration)->run() + (new KoolEventsMigration)->run();
             $dryRun ? DB::rollBack() : DB::commit();
         } catch (Throwable $e) {
             DB::rollBack();
