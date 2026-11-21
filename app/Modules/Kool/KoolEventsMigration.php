@@ -35,6 +35,7 @@ class KoolEventsMigration
     {
         $this->groups();
         $this->peopleGroups();
+        $this->smallGroups();
         $this->events();
         $this->resources();
         $this->reservations();
@@ -145,6 +146,24 @@ class KoolEventsMigration
                 'body_html' => \App\Http\Controllers\Admin\NewsController::cleanHtml((string) ($n->text ?? $n->body ?? '')),
                 'author' => self::c($n->author ?? '') ?: null, 'published_on' => KoolPeopleMigration::isoDate($n->cdate ?? $n->date ?? null), 'is_visible' => true, 'sort_order' => (int) $n->id,
             ]);
+        }
+    }
+
+    /** ko_kleingruppen (eigenes kOOL-Modul, ohne Mitgliederverknüpfung) → people_groups mit Kennzeichen Kleingruppe; Treffpunkt, Zeit u. a. in der Beschreibung. */
+    private function smallGroups(): void
+    {
+        $days = ['monday' => 'Montag', 'tuesday' => 'Dienstag', 'wednesday' => 'Mittwoch', 'thursday' => 'Donnerstag', 'friday' => 'Freitag', 'saturday' => 'Samstag', 'sunday' => 'Sonntag'];
+        $rhythm = ['weekly' => 'wöchentlich', 'biweekly' => 'alle zwei Wochen', 'monthly' => 'monatlich'];
+        foreach ($this->kool->table('ko_kleingruppen')->orderBy('name')->get() as $k) {
+            $lines = array_filter([
+                self::c($k->type ?? '') ?: null,
+                trim(($days[strtolower((string) $k->wochentag)] ?? self::c($k->wochentag ?? '')).' '.self::c($k->zeit ?? '').' '.($rhythm[strtolower((string) $k->treffen)] ?? self::c($k->treffen ?? ''))) ?: null,
+                self::c($k->ort ?? '') ? 'Ort: '.self::c($k->ort) : null,
+                self::c($k->region ?? '') ? 'Region: '.self::c($k->region) : null,
+                self::c($k->alter ?? '') ? 'Alter: '.self::c($k->alter) : null,
+                self::c($k->comments ?? '') ?: null,
+            ]);
+            $this->upsert('people_groups', 'kg'.$k->id, ['name' => self::c($k->name) ?: "Kleingruppe {$k->id}", 'description' => implode("\n", $lines) ?: null, 'is_small_group' => true, 'sort_order' => 1000 + (int) $k->id]);
         }
     }
 
