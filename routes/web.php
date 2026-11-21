@@ -229,7 +229,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/audit/retention', [AuditController::class, 'retention'])->name('audit.retention');
 
         Route::get('/system', [SystemController::class, 'index'])->name('system');
-        Route::put('/system/maintenance', [SystemController::class, 'maintenance'])->name('system.maintenance');
+        Route::post('/system/update-check', [SystemController::class, 'updateCheck'])->name('system.update-check');
+        Route::put('/system/maintenance',[SystemController::class, 'maintenance'])->name('system.maintenance');
         Route::post('/system/backups', [SystemController::class, 'backup'])->name('system.backup');
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
         Route::get('/settings', [SystemController::class, 'settings'])->name('settings');

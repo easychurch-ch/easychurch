@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Backup;
 use App\Support\Settings;
+use App\Support\UpdateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,9 @@ class SystemController extends Controller
 
         return view('admin.system', [
             'version' => config('easychurch.version'),
+            'update' => UpdateCheck::state(),
+            'updateAvailable' => UpdateCheck::available(),
+            'updateRepo' => UpdateCheck::repo(),
             'schema' => DB::table('migrations')->orderByDesc('id')->value('migration'),
             'php' => PHP_VERSION,
             'laravel' => app()->version(),
@@ -42,6 +46,17 @@ class SystemController extends Controller
             'maintenance' => Settings::maintenance(),
             'backups' => Backup::list(),
         ]);
+    }
+
+    public function updateCheck(): RedirectResponse
+    {
+        Gate::authorize('admin.system');
+        $s = UpdateCheck::refresh();
+        if ($s['error']) {
+            return back()->with('error', $s['error']);
+        }
+
+        return back()->with('status', UpdateCheck::available() ? 'Neue Version '.$s['version'].' verfügbar.' : 'Auf dem neuesten Stand.');
     }
 
     public function maintenance(Request $request): RedirectResponse

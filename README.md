@@ -13,6 +13,11 @@ Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo 
 - `php artisan kool:migrate [--dry-run] [--reset]` – Personen und Haushalte direkt aus kOOL übernehmen (wiederholbar; `--reset` leert vorher die Fachdaten)
 - `php artisan test` – Tests
 
+## Installation, Update, Release
+- Installation auf der Synology, Update und Release-Ablauf: `docs/installation.md`
+- Version steht in `VERSION`; ein Tag `vX.Y.Z` löst die GitHub-Action «Release» aus (Zip mit `vendor/`)
+- Update-Prüfung: `[update] repo` in `easychurch.cnf`, `php artisan easychurch:update-check`, Anzeige unter Administration → System
+
 ## Aufruf lokal (Laragon)
 - http://localhost/easychurch (die `.htaccess` im Projektordner leitet nach `public/`) oder http://easychurch.test
 

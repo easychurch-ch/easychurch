@@ -8,3 +8,4 @@ use Illuminate\Support\Facades\Schedule;
  */
 Schedule::command('easychurch:backup nightly')->dailyAt('02:30');
 Schedule::command('audit:prune')->dailyAt('03:00');
+Schedule::command('easychurch:update-check')->dailyAt('04:00');

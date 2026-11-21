@@ -5,6 +5,41 @@
 @section('content')
     <h1 style="margin-bottom:18px">{{ __('admin.system.title') }}</h1>
 
+    <x-todo-banner route="admin.system" />
+
+    @if (session('error'))<p class="error-text" role="alert">{{ session('error') }}</p>@endif
+
+    <section class="card pad" aria-labelledby="update-title" style="margin-bottom:16px">
+        <h2 id="update-title">Updates</h2>
+        <dl class="facts">
+            <dt>Installiert</dt><dd>{{ $version }}</dd>
+            <dt>Neueste Version</dt><dd>{{ $update['version'] ?? '–' }}@if ($updateAvailable)
+                <span class="badge badge-orange" style="margin-left:6px">neu</span>
+            @endif</dd>
+            <dt>Zuletzt geprüft</dt><dd>{{ $update['checked_at'] ? \Illuminate\Support\Carbon::parse($update['checked_at'])->timezone(config('app.timezone'))->format('d.m.Y H:i') : 'noch nie' }}</dd>
+            <dt>Quelle</dt><dd>{{ $updateRepo ?: 'nicht eingetragen' }}</dd>
+        </dl>
+        @if ($update['error'])<p class="error-text">{{ $update['error'] }}</p>@endif
+        <form method="post" action="{{ route('admin.system.update-check') }}" style="margin:10px 0"><button class="btn" type="submit">Jetzt prüfen</button></form>
+
+        @if ($updateAvailable)
+            <h3>Version {{ $updateAvailable['version'] }} einspielen</h3>
+            @if ($updateAvailable['notes'])<pre class="small" style="white-space:pre-wrap;max-height:200px;overflow:auto">{{ $updateAvailable['notes'] }}</pre>@endif
+            <ol>
+                <li>Das Archiv <code>easychurch-{{ $updateAvailable['version'] }}.zip</code> herunterladen
+                    @if ($updateAvailable['url'])
+                        – <a href="{{ $updateAvailable['url'] }}" target="_blank" rel="noopener">Release auf GitHub</a>
+                    @endif
+                </li>
+                <li>Hier ein <strong>Backup</strong> erstellen (Abschnitt «Backups» unten) und den <strong>Wartungsmodus</strong> einschalten.</li>
+                <li>Archiv im Projektordner entpacken und die vorhandenen Dateien ersetzen. <code>.env</code>, <code>easychurch.cnf</code>, <code>.kooldb.cnf</code>, <code>storage/</code> und <code>public/uploads/</code> bleiben unverändert (sind nicht im Archiv).</li>
+                <li>In einer Konsole im Projektordner: <code>php artisan migrate --force</code> und danach <code>php artisan optimize:clear</code>.</li>
+                <li>Wartungsmodus ausschalten und prüfen, dass die Version oben stimmt.</li>
+            </ol>
+            <p class="hint">Ausführlich: <code>docs/installation.md</code>, Abschnitt «Update».</p>
+        @endif
+    </section>
+
     <div class="grid">
         <section class="card pad">
             <h2>{{ __('admin.system.version') }}</h2>

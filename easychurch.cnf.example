@@ -15,3 +15,9 @@ admin_password = ...            ; mindestens 12 Zeichen
 [deploy]
 ; 1 = beim Deployment Fachdaten leeren und aus kOOL neu migrieren (nur Testumgebung!)
 reset_on_deploy = 0
+
+[update]
+; GitHub-Repository, aus dem neue Versionen gemeldet werden (besitzer/name). Leer = keine Prüfung.
+repo  =
+; Nur bei privatem Repository: Token mit Leserecht auf Releases (fine-grained, nur dieses Repo)
+token =

@@ -27,6 +27,8 @@ class Todos
         return [
             ['admin.users', 'admin.users', 'orange', ':n Konto mit E-Mail-Abweichung zum SSO-Anbieter|:n Konten mit E-Mail-Abweichung zum SSO-Anbieter',
                 fn () => DB::table('users')->whereNotNull('sso_email')->whereRaw("lower(sso_email) <> lower(coalesce(email, ''))")->count()],
+            ['admin.system', 'admin.system', 'orange', ':n neue Version verfügbar|:n neue Versionen verfügbar',
+                fn () => UpdateCheck::available() ? 1 : 0],
             ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
                 fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
