@@ -48,10 +48,12 @@ class Navigation
             ['key' => 'rota', 'label' => 'Dienstplan', 'icon' => 'list', 'route' => 'rota.index', 'active' => 'rota.*', 'who' => 'all', 'children' => [
                 ['public', 'Öffentlicher Dienstplan', 'rota.index', [], null],
                 ['edit', 'Einteilen', 'rota.index', ['view' => 'edit'], 'rota.write'],
+                ['overview', 'Planungsübersicht', 'rota.index', ['view' => 'overview'], 'rota.write'],
                 ['mine', 'Meine Dienste', 'rota.index', ['view' => 'mine'], 'user'],
                 ['consensus', 'Verfügbarkeit', 'rota.consensus', [], 'user'],
                 ['list', 'Liste', 'rota.list', [], 'user'],
                 ['duties', 'Dienste', 'rota.duties', [], 'rota.write'],
+                ['ical', 'iCal-Links', 'rota.ical', [], 'rota.write'],
             ]],
         ];
     }

@@ -58,6 +58,7 @@ return [
     'rota_duty_event_groups' => 'data',
     'rota_event_duties' => 'data',
     'rota_consensus' => 'data',
+    'rota_ical_tokens' => 'config',
     'rota_consensus_comments' => 'data',
     'rota_slots' => 'data',
 

@@ -6,8 +6,8 @@
     $base = ['view' => $view !== 'public' ? $view : null];
     $label = fn (string $n) => $fullNames ? $n : RotaRepo::short($n);
     $myNames = $myNames ?? [];
-    $titles = ['public' => 'Öffentlicher Dienstplan', 'edit' => 'Einteilen', 'mine' => 'Meine Dienste'];
-    $subs = ['public' => $fullNames ? 'Alle Dienste mit vollen Namen' : 'Für alle sichtbar, Namen gekürzt', 'edit' => 'Termine mit Diensten – Personen per Drag & Drop zuteilen', 'mine' => 'Deine nächsten Einsätze'];
+    $titles = ['public' => 'Öffentlicher Dienstplan', 'edit' => 'Einteilen', 'mine' => 'Meine Dienste', 'overview' => 'Planungsübersicht'];
+    $subs = ['public' => $fullNames ? 'Alle Dienste mit vollen Namen' : 'Für alle sichtbar, Namen gekürzt', 'edit' => 'Termine mit Diensten – Personen per Drag & Drop zuteilen', 'mine' => 'Deine nächsten Einsätze', 'overview' => 'Alle Termine und Personen auf einen Blick'];
 @endphp
 
 @section('title', 'Dienstplan')
@@ -34,6 +34,25 @@
                 </tbody>
             </table>
         </section>
+        @if (! empty($ownPerson))
+            <section class="card pad" style="margin-top:16px" data-ical="{{ route('rota.ical.link', $ownPerson) }}">
+                <h3 style="margin-top:0">Einsätze im eigenen Kalender</h3>
+                <p class="muted small">Mit deinem persönlichen Link siehst du deine Dienste automatisch in Kalender-Apps (iPhone, Android, Outlook). Der Link ist geheim.</p>
+                <div class="inline" style="gap:8px"><input class="ical-url" readonly hidden aria-label="Link" style="flex:1"><button type="button" class="btn btn-light" data-ical-show>Link anzeigen und kopieren</button><button type="button" class="btn-link" data-ical-renew hidden>Erneuern</button></div>
+            </section>
+            <script>
+                (() => {
+                    const li = document.querySelector('[data-ical]'); if (!li) return;
+                    const csrf = document.querySelector('input[name=_token]')?.value, input = li.querySelector('.ical-url'), show = li.querySelector('[data-ical-show]'), renew = li.querySelector('[data-ical-renew]');
+                    const get = async (r) => { const res = await fetch(li.dataset.ical + (r ? '?renew=1' : ''), { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrf } }); return res.ok ? (await res.json()).url : null; };
+                    const copy = async (u) => { input.value = u; input.hidden = false; input.select(); try { await navigator.clipboard.writeText(u); show.textContent = 'Kopiert ✓'; } catch (e) {} renew.hidden = false; };
+                    show.addEventListener('click', async () => { const u = input.value || await get(false); if (u) copy(u); });
+                    renew.addEventListener('click', async () => { if (confirm('Link erneuern? Der bisherige funktioniert dann nicht mehr.')) { const u = await get(true); if (u) copy(u); } });
+                })();
+            </script>
+        @endif
+    @elseif ($view === 'overview')
+        @include('rota.overview')
     @elseif ($view === 'edit')
         @include('rota.plan')
     @else

@@ -23,13 +23,13 @@ class RotaController extends Controller
     public function index(Request $request): View
     {
         $view = (string) $request->query('view', 'public');
-        if ($view === 'edit' && ! Gate::allows('rota.write')) {
+        if (in_array($view, ['edit', 'overview'], true) && ! Gate::allows('rota.write')) {
             $view = 'public';
         }
         if ($view === 'mine' && ! auth()->check()) {
             $view = 'public';
         }
-        if (! in_array($view, ['public', 'edit', 'mine'], true)) {
+        if (! in_array($view, ['public', 'edit', 'mine', 'overview'], true)) {
             $view = 'public';
         }
         $month = month_from_query($request->query('m'));
@@ -37,11 +37,20 @@ class RotaController extends Controller
         $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $events, 'fullNames' => auth()->check() && Gate::allows('rota.names') || Gate::allows('rota.write')];
 
         if ($view === 'edit') {
-            $vars += $this->planVars($duties, $events, $month);
+            $vars += $this->planVars($duties, $events, $month->copy()->startOfMonth(), $month->copy()->addMonth());
+        }
+        if ($view === 'overview') {
+            $span = in_array((int) $request->query('span'), [1, 3, 6, 12], true) ? (int) $request->query('span') : 3;
+            $from = $month->copy()->startOfMonth();
+            $to = $from->copy()->addMonths($span);
+            $ovEvents = RotaRepo::events($from->format('Y-m-d 00:00:00'), $to->format('Y-m-d 00:00:00'))->all();
+            $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $ovEvents, 'span' => $span, 'from' => $from, 'to' => $to, 'fullNames' => true]
+                + $this->planVars($duties, $ovEvents, $from, $to);
         }
         if ($view === 'mine') {
             $me = RotaRepo::myNames();
             $vars['myNames'] = $me;
+            $vars['ownPerson'] = DB::table('people_persons')->where('user_id', auth()->id())->value('id');
             $vars['mine'] = $me ? DB::table('rota_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')->join('rota_duties as t', 't.id', '=', 's.duty_id')
                 ->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->where('e.starts_at', '>=', today())
                 ->where(fn ($w) => $w->whereIn('s.assignee_name', $me)->orWhereIn(DB::raw("trim(concat_ws(' ', p.first_name, p.last_name))"), $me))
@@ -55,7 +64,7 @@ class RotaController extends Controller
      * Daten der Planungsansicht: für jeden Dienst die vorgesehenen Personen (Teams + direkt − ausgeschlossen),
      * Abwesenheiten je Person und die bestehenden Einteilungen je Tag (für das Ausrufezeichen bei Doppeleinteilung).
      */
-    private function planVars($duties, array $events, $month): array
+    private function planVars($duties, array $events, $from, $to): array
     {
         $dutyIds = collect($events)->flatMap(fn ($e) => $e->dutyIds)->unique()->all();
         $candidates = [];
@@ -72,7 +81,7 @@ class RotaController extends Controller
             }
         }
         $absent = [];
-        $abs = DB::table('finder_absences')->where('ends_on', '>=', $month->format('Y-m-01'))->where('starts_on', '<', $month->copy()->addMonth()->format('Y-m-d'))->get(['person_id', 'person_name', 'starts_on', 'ends_on', 'reason']);
+        $abs = DB::table('finder_absences')->where('ends_on', '>=', $from->format("Y-m-d"))->where('starts_on', '<', $to->format("Y-m-d"))->get(['person_id', 'person_name', 'starts_on', 'ends_on', 'reason']);
         foreach ($abs as $a) {
             $targets = $a->person_id ? [$a->person_id] : ($names[mb_strtolower(trim($a->person_name))] ?? []);
             foreach ($targets as $pid) {
@@ -134,6 +143,28 @@ class RotaController extends Controller
         Audit::log('rota_slot', $id, 'deleted', ['name' => ['from' => $s->assignee_name, 'to' => null]]);
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : $this->back($request);
+    }
+
+    /** Planungsübersicht: Person an/aus für Termin und Dienst (Klick auf den Kreis). Antwort: neuer Zustand und Anzahl Eingeteilte. */
+    public function toggle(Request $request): JsonResponse
+    {
+        Gate::authorize('rota.write');
+        $d = $request->validate(['event_id' => ['required', 'exists:events_events,id'], 'duty_id' => ['required', 'exists:rota_duties,id'], 'person_id' => ['required', 'exists:people_persons,id']]);
+        $key = ['event_id' => $d['event_id'], 'duty_id' => $d['duty_id']];
+        $slot = DB::table('rota_slots')->where($key + ['person_id' => $d['person_id']])->first();
+        $name = trim((string) DB::table('people_persons')->where('id', $d['person_id'])->selectRaw("concat_ws(' ', first_name, last_name) n")->value('n'));
+        if ($slot) {
+            DB::table('rota_slots')->where('id', $slot->id)->delete();
+            Audit::log('rota_slot', $slot->id, 'deleted', ['name' => ['from' => $name, 'to' => null]]);
+            $on = false;
+        } else {
+            $id = (string) Str::uuid7();
+            DB::table('rota_slots')->insert(['id' => $id] + $key + ['person_id' => $d['person_id'], 'assignee_name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+            Audit::log('rota_slot', $id, 'created', ['name' => ['from' => null, 'to' => $name]]);
+            $on = true;
+        }
+
+        return response()->json(['ok' => true, 'on' => $on, 'count' => DB::table('rota_slots')->where($key)->count()]);
     }
 
     /**

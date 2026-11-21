@@ -29,12 +29,14 @@ Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show']
 Route::get('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'form'])->name('register');
 Route::post('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'submit'])->name('register.submit')->middleware('throttle:5,10');
 Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
+Route::get('/rota/ical/{token}.ics', [\App\Http\Controllers\Rota\IcalController::class, 'feed'])->name('rota.ical.feed')->where('token', '[A-Za-z0-9]{40}');
 
 Route::middleware('auth')->group(function () {
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
     $rota = \App\Http\Controllers\Rota\RotaController::class;
     Route::post('/rota/assign', [$rota, 'assign'])->name('rota.assign');
     Route::delete('/rota/slots/{id}', [$rota, 'unassign'])->name('rota.unassign');
+    Route::post('/rota/toggle', [$rota, 'toggle'])->name('rota.toggle');
     Route::post('/rota/events/{event}/duties', [$rota, 'eventDuty'])->name('rota.events.duties');
 
     // Terminfinder (alle Angemeldeten)
@@ -54,6 +56,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/events/list/export', [$lp, 'export'])->defaults('key', 'events')->name('events.list.export');
     Route::get('/reservations/list', [$lp, 'show'])->defaults('key', 'reservations')->name('reservations.list');
     Route::get('/reservations/list/export', [$lp, 'export'])->defaults('key', 'reservations')->name('reservations.list.export');
+    $ic = \App\Http\Controllers\Rota\IcalController::class;
+    Route::get('/rota/ical-links', [$ic, 'index'])->name('rota.ical');
+    Route::post('/rota/ical-links/{person}', [$ic, 'link'])->name('rota.ical.link');
     $cc = \App\Http\Controllers\Rota\ConsensusController::class;
     Route::get('/rota/consensus', [$cc, 'index'])->name('rota.consensus');
     Route::post('/rota/consensus', [$cc, 'answer'])->name('rota.consensus.answer');
