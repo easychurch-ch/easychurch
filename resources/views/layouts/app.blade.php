@@ -142,7 +142,7 @@
         </div>
 
         <footer class="footer">
-            {{ site_name() }} · {{ __('app.version', ['version' => config('easychurch.version')]) }}
+            easychurch – © René Zimmerli
         </footer>
     </div>
 </div>
