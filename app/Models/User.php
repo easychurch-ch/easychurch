@@ -20,6 +20,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'username',
+        'oidc_sub',
         'name',
         'email',
         'password',

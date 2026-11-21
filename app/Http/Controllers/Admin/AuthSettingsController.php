@@ -29,7 +29,7 @@ class AuthSettingsController extends Controller
     {
         Gate::authorize('admin.auth');
         $s = [];
-        foreach (['registration_open', 'password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_staff_group', 'oidc_admin_group', 'oidc_community_group', 'sso_display_name'] as $k) {
+        foreach (['registration_open', 'password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_staff_group', 'oidc_admin_group', 'oidc_community_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $s[$k] = self::get($k);
         }
 
@@ -43,10 +43,10 @@ class AuthSettingsController extends Controller
             'password_min' => ['required', 'integer', 'min:8', 'max:64'], 'sso_provider' => ['required', 'in:none,oidc'],
             'oidc_issuer' => ['nullable', 'url', 'max:255'], 'oidc_client_id' => ['nullable', 'string', 'max:255'], 'oidc_client_secret' => ['nullable', 'string', 'max:500'],
             'oidc_community_group' => ['nullable', 'string', 'max:120'], 'oidc_staff_group' => ['nullable', 'string', 'max:120'], 'oidc_admin_group' => ['nullable', 'string', 'max:120'],
-            'sso_display_name' => ['nullable', 'string', 'max:80'],
+            'sso_display_name' => ['nullable', 'string', 'max:80'], 'oidc_groups_claim' => ['nullable', 'string', 'max:60'],
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
-        foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_staff_group', 'oidc_admin_group', 'sso_display_name'] as $k) {
+        foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_staff_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             Settings::set(self::NS, $k, $d[$k] ?? null);
         }
         if (! empty($d['oidc_client_secret'])) {

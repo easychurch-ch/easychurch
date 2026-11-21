@@ -25,6 +25,12 @@
             <button class="btn btn-primary" type="submit">Anmelden</button>
         </div>
     </form>
+    @if (\App\Support\Oidc::enabled())
+        <div class="card pad sso-box">
+            <a class="btn btn-dark btn-block" href="{{ route('auth.sso') }}">Mit {{ \App\Support\Oidc::displayName() }} anmelden</a>
+            <p class="hint">Für Mitarbeitende und Mitglieder mit Konto bei {{ \App\Support\Oidc::displayName() }}.</p>
+        </div>
+    @endif
 </div>
 </body>
 </html>

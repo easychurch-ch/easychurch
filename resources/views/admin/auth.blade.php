@@ -17,7 +17,7 @@
         </section>
         <section class="card pad">
             <h2 class="h2">Single Sign-On (OIDC)</h2>
-            <p class="muted small">Die Anmeldung über SSO wird in einem nächsten Schritt aktiviert. Die Angaben können schon jetzt hinterlegt werden (Secret verschlüsselt).</p>
+            <p class="muted small">Anmeldung mit einem OpenID-Connect-Anbieter (Authorization Code mit PKCE). Das Secret wird verschlüsselt gespeichert. Die Stufe der Person ergibt sich bei jeder Anmeldung aus ihren Gruppen.</p>
             <label for="a-sso">Anbieter</label>
             <select id="a-sso" name="sso_provider"><option value="none">Kein SSO</option><option value="oidc" @selected(old('sso_provider', $s['sso_provider']) === 'oidc')>OpenID Connect (z. B. Synology SSO Server)</option></select>
             <label for="a-name">Anzeigename <small class="muted">(„Mit … anmelden“)</small></label><input id="a-name" name="sso_display_name" value="{{ old('sso_display_name', $s['sso_display_name']) }}" placeholder="z. B. Synology">
@@ -27,6 +27,7 @@
             <label for="a-cgrp">Gruppe Community</label><input id="a-cgrp" name="oidc_community_group" value="{{ old('oidc_community_group', $s['oidc_community_group']) }}" placeholder="gt-community">
             <label for="a-grp">Gruppe Mitarbeitende</label><input id="a-grp" name="oidc_staff_group" value="{{ old('oidc_staff_group', $s['oidc_staff_group']) }}" placeholder="gt-mitarbeitende">
             <label for="a-agrp">Gruppe Administration</label><input id="a-agrp" name="oidc_admin_group" value="{{ old('oidc_admin_group', $s['oidc_admin_group']) }}" placeholder="gt-admin">
+            <label for="a-claim">Name des Gruppen-Felds <small class="muted">(Standard: groups)</small></label><input id="a-claim" name="oidc_groups_claim" value="{{ old('oidc_groups_claim', $s['oidc_groups_claim']) }}" placeholder="groups">
             <p class="hint">Redirect-URI beim Anbieter eintragen: <code>{{ $redirect }}</code></p>
         </section>
         <div class="form-actions wide"><button class="btn btn-dark">Speichern</button></div>

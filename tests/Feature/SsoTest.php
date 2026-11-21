@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Settings;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/** SSO-Login über OIDC (Anbieter simuliert): Ablauf, Stufe aus Gruppen, Konto anlegen/verknüpfen, Sicherheitsprüfungen. */
+class SsoTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private const ISSUER = 'https://sso.example.test/webman/sso';
+
+    private string $nonce = '';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Cache::flush();
+        foreach (['sso_provider' => 'oidc', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => 'ec-client', 'oidc_staff_group' => 'gt-staff', 'oidc_admin_group' => 'gt-admin', 'oidc_community_group' => 'gt-community', 'sso_display_name' => 'Synology'] as $k => $v) {
+            Settings::set('auth', $k, $v);
+        }
+        Settings::set('auth', 'oidc_client_secret', Crypt::encryptString('geheim'), sensitive: true);
+    }
+
+    private function jwt(array $claims): string
+    {
+        $b = fn ($a) => rtrim(strtr(base64_encode(json_encode($a)), '+/', '-_'), '=');
+
+        return $b(['alg' => 'RS256']).'.'.$b($claims).'.sig';
+    }
+
+    /** Anbieter simulieren; liefert das Token passend zu nonce und Gruppen. */
+    private function fakeProvider(array $overrides = [], array $info = []): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        $nonce = $this->nonce;
+        Http::fake([
+            self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo']),
+            self::ISSUER.'/token' => Http::response(['access_token' => 'at', 'id_token' => $this->jwt($overrides + ['iss' => self::ISSUER, 'aud' => 'ec-client', 'exp' => time() + 300, 'nonce' => $nonce, 'sub' => 'sub-1'])]),
+            self::ISSUER.'/userinfo' => Http::response($info + ['sub' => 'sub-1', 'preferred_username' => 'maria.sso', 'name' => 'Maria SSO', 'email' => 'maria.sso@example.org', 'groups' => ['gt-staff', 'gt-community']]),
+        ]);
+    }
+
+    private function begin(): string
+    {
+        Http::fake([self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo'])]);
+        $r = $this->get('/auth/sso');
+        $r->assertRedirect();
+        $url = $r->headers->get('Location');
+        $this->assertStringStartsWith(self::ISSUER.'/auth?', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertSame('S256', $q['code_challenge_method']);
+        $this->assertSame('code', $q['response_type']);
+        $this->assertStringContainsString('/auth/callback', $q['redirect_uri']);
+        Cache::flush();
+
+        $this->nonce = $q['nonce'];
+
+        return $q['state'];
+    }
+
+    public function test_login_page_offers_sso_when_configured(): void
+    {
+        $this->get('/login')->assertOk()->assertSee('Mit Synology anmelden');
+        Settings::set('auth', 'sso_provider', 'none');
+        Settings::flush();
+        $this->get('/login')->assertDontSee('Mit Synology anmelden');
+    }
+
+    public function test_full_login_creates_user_with_tier_from_groups(): void
+    {
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('home'));
+        $u = User::where('oidc_sub', 'sub-1')->first();
+        $this->assertNotNull($u);
+        $this->assertSame('staff', $u->tier);
+        $this->assertSame('maria.sso', $u->username);
+        $this->assertFalse((bool) $u->is_local);
+        $this->assertNull($u->password);
+        $this->assertAuthenticatedAs($u);
+    }
+
+    public function test_admin_group_wins_and_tier_follows_groups_on_next_login(): void
+    {
+        $state = $this->begin();
+        $this->fakeProvider(info: ['groups' => ['gt-admin', 'gt-staff']]);
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $this->assertSame('admin', User::where('oidc_sub', 'sub-1')->value('tier'));
+        $this->post('/logout');
+        $state = $this->begin();
+        $this->fakeProvider(info: ['groups' => ['gt-community']]);
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $this->assertSame('community', User::where('oidc_sub', 'sub-1')->value('tier'));   // Stufe kommt immer aus den Gruppen
+        $this->assertSame('community', User::where('oidc_sub', 'sub-1')->value('tier'));   // Stufe kommt immer aus den Gruppen
+    }
+
+    public function test_no_group_means_no_access(): void
+    {
+        $state = $this->begin();
+        $this->fakeProvider(info: ['groups' => ['irgendwas']]);
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('login'))->assertSessionHasErrors('username');
+        $this->assertGuest();
+        $this->assertSame(0, User::where('oidc_sub', 'sub-1')->count());
+    }
+
+    public function test_wrong_state_nonce_audience_and_expiry_are_rejected(): void
+    {
+        $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state=falsch')->assertSessionHasErrors('username');   // falscher state
+        $this->assertGuest();
+
+        foreach ([['nonce' => 'anderer'], ['aud' => 'fremder-client'], ['exp' => time() - 3600], ['iss' => 'https://boese.example']] as $bad) {
+            $state = $this->begin();
+            $this->fakeProvider($bad);
+            $this->get('/auth/callback?code=abc&state='.$state)->assertSessionHasErrors('username');
+            $this->assertGuest();
+        }
+        $this->assertSame(0, User::where('oidc_sub', 'sub-1')->count());
+    }
+
+    public function test_local_admin_cannot_be_taken_over_and_locked_users_are_denied(): void
+    {
+        User::create(['username' => 'maria.sso', 'name' => 'Lokal', 'tier' => 'admin', 'is_local' => true]);
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state)->assertSessionHasErrors('username');
+        $this->assertGuest();
+        DB::table('users')->where('username', 'maria.sso')->delete();
+
+        $locked = User::create(['username' => 'maria.sso', 'name' => 'Gesperrt', 'tier' => 'staff', 'oidc_sub' => 'sub-1']);
+        $locked->forceFill(['locked_at' => now()])->save();
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state)->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
+    public function test_new_account_is_linked_to_person_by_unique_email(): void
+    {
+        $p = (string) Str::uuid7();
+        DB::table('people_persons')->insert(['id' => $p, 'first_name' => 'Maria', 'last_name' => 'SSO', 'status' => 'member', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('people_contacts')->insert(['id' => (string) Str::uuid7(), 'person_id' => $p, 'type' => 'email', 'value' => 'Maria.SSO@example.org', 'created_at' => now(), 'updated_at' => now()]);
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $this->assertSame(User::where('oidc_sub', 'sub-1')->value('id'), (int) DB::table('people_persons')->where('id', $p)->value('user_id'));
+    }
+
+    public function test_sso_start_without_configuration_goes_back_to_login(): void
+    {
+        Settings::set('auth', 'sso_provider', 'none');
+        Settings::flush();
+        $this->get('/auth/sso')->assertRedirect(route('login'))->assertSessionHasErrors('username');
+    }
+}

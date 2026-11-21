@@ -101,6 +101,7 @@
                                 <input id="login-pass" name="password" type="password" autocomplete="current-password">
                                 <button type="submit" class="btn btn-dark btn-block">Anmelden</button>
                                 @if (\App\Http\Controllers\Admin\AuthSettingsController::get('registration_open'))<p class="hint"><a href="{{ route('register') }}">Noch kein Zugang? Registrieren ›</a></p>@endif
+                                @if (\App\Support\Oidc::enabled())<a class="btn btn-light btn-block" href="{{ route('auth.sso', ['back' => request()->getRequestUri()]) }}" style="margin-top:8px">Mit {{ \App\Support\Oidc::displayName() }} anmelden</a>@endif
                                 <p class="hint">Zugang für Mitarbeitende und Administration. Fragen? Bitte an das Sekretariat wenden.</p>
                             </form>
                         @endif

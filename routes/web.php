@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'show'])->name('login');
     Route::post('/login', [AuthController::class, 'login']);
+    // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
+    Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
+    Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback'])->name('auth.callback');
 });
 
 // Für alle sichtbar (wie im Prototyp): Termine und Reservationen lesen, iCal-Abo
