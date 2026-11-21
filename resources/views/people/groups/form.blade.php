@@ -61,9 +61,9 @@
                 <section class="card pf-section">
                     <h2><span class="pf-ic">{!! Icon::svg('person', 16) !!}</span>Mitglieder <small class="muted">{{ $members->count() }}</small></h2>
                     @if ($edit)
-                        <form method="post" action="{{ route('people.groups.members.add', $g->id) }}" class="inline" style="gap:8px;margin-bottom:14px;align-items:flex-start;flex-wrap:wrap">
+                        <form method="post" action="{{ route('people.groups.members.add', $g->id) }}" class="add-row">
                             @csrf
-                            <div class="picker" data-person-picker data-url="{{ route('people.lookup') }}" style="flex:1;min-width:220px;max-width:360px">
+                            <div class="picker" data-person-picker data-url="{{ route('people.lookup') }}">
                                 <input type="search" placeholder="Person suchen und hinzufügen …" aria-label="Person suchen" autocomplete="off">
                                 <input type="hidden" name="person_id">
                                 <ul class="picker-list" hidden></ul>

@@ -1053,3 +1053,11 @@ details[open] > summary > .gtri { transform: rotate(90deg); }
 .chip .chip-x svg { display: block; }
 .chip-txt { font-size: 11px !important; padding: 0 6px; }
 @media (max-width: 800px) { .mem-split { grid-template-columns: 1fr; } .mem-lead { border-right: 0; padding-right: 0; } }
+
+/* Zeile «Person suchen – Rolle – Hinzufügen» */
+.add-row { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 12px; background: var(--soft); border-radius: 12px; }
+.add-row .picker { flex: 1 1 auto; min-width: 0; }
+.add-row .picker input { width: 100%; margin: 0; }
+.add-row select { flex: 0 0 auto; width: auto; min-width: 150px; margin: 0; }
+.add-row .btn { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 640px) { .add-row { flex-wrap: wrap; } .add-row .picker { flex-basis: 100%; } }
