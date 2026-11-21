@@ -44,6 +44,15 @@ class Oidc
 
         return $doc;
     }
+    /** Gewünschte Scopes, soweit der Anbieter sie kennt (Synology kennt z. B. kein «profile»). */
+    private static function scopes(array $doc): string
+    {
+        $want = ['openid', 'profile', 'email', 'groups'];
+        $supported = (array) ($doc['scopes_supported'] ?? []);
+
+        return implode(' ', $supported ? array_values(array_intersect($want, $supported)) : $want);
+    }
+
 
     /** @return array{url: string, state: string, nonce: string, verifier: string} */
     public static function start(string $redirectUri): array
@@ -54,7 +63,7 @@ class Oidc
         $verifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
         $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
         $url = $doc['authorization_endpoint'].(str_contains($doc['authorization_endpoint'], '?') ? '&' : '?').http_build_query([
-            'response_type' => 'code', 'client_id' => S::get('oidc_client_id'), 'redirect_uri' => $redirectUri, 'scope' => 'openid profile email groups',
+            'response_type' => 'code', 'client_id' => S::get('oidc_client_id'), 'redirect_uri' => $redirectUri, 'scope' => self::scopes($doc),
             'state' => $state, 'nonce' => $nonce, 'code_challenge' => $challenge, 'code_challenge_method' => 'S256',
         ]);
 

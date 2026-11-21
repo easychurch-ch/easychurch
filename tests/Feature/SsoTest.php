@@ -163,4 +163,12 @@ class SsoTest extends TestCase
         Settings::flush();
         $this->get('/auth/sso')->assertRedirect(route('login'))->assertSessionHasErrors('username');
     }
+
+    public function test_scope_follows_what_the_provider_supports(): void
+    {
+        Http::fake([self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token',
+            'scopes_supported' => ['email', 'groups', 'openid']])]);
+        parse_str(parse_url($this->get('/auth/sso')->headers->get('Location'), PHP_URL_QUERY), $q);
+        $this->assertSame('openid email groups', $q['scope']);   // ohne «profile»
+    }
 }
