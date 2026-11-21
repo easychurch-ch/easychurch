@@ -10,6 +10,8 @@
 <div class="login">
     <form class="card pad" method="post" action="{{ url('/login') }}">
         @csrf
+        @php $logo = logo_info(); @endphp
+<img class="login-logo {{ $logo["custom"] ? "wide" : "square" }}" src="{{ $logo["url"] }}" alt="">
         <h1>System-Anmeldung</h1>
         <p class="muted small">Nicht für Mitarbeiter</p>
         <label class="field">Benutzername

@@ -96,4 +96,46 @@ class SystemController extends Controller
 
         return back()->with('status', 'Gespeichert.');
     }
+
+    /** Eigenes Logo hochladen (SVG, PNG, WebP, JPG; höchstens 1 MB). SVG mit aktiven Inhalten wird abgelehnt. */
+    public function saveLogo(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.settings');
+        $request->validate(['logo' => ['required', 'file', 'max:1024', 'mimes:svg,png,webp,jpg,jpeg']], ['logo.required' => 'Bitte eine Datei wählen.', 'logo.max' => 'Das Logo darf höchstens 1 MB gross sein.', 'logo.mimes' => 'Erlaubt sind SVG, PNG, WebP und JPG.']);
+        $file = $request->file('logo');
+        $ext = strtolower($file->getClientOriginalExtension());
+        if ($ext === 'svg') {
+            $svg = (string) file_get_contents($file->getRealPath());
+            if (! preg_match('/<svg\b/i', $svg) || preg_match('/<script|<foreignObject|<iframe|<object|<embed|\son[a-z]+\s*=|javascript:|data:text\/html|<!ENTITY/i', $svg)) {
+                return back()->withErrors(['logo' => 'Dieses SVG enthält aktive oder unzulässige Inhalte und wurde abgelehnt.']);
+            }
+        } elseif (@getimagesize($file->getRealPath()) === false) {
+            return back()->withErrors(['logo' => 'Die Datei ist kein gültiges Bild.']);
+        }
+        $dir = public_path('uploads');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+        $name = 'logo-'.bin2hex(random_bytes(5)).'.'.$ext;
+        $file->move($dir, $name);
+        $old = (string) Settings::get(Settings::CORE, 'logo', '');
+        Settings::set(Settings::CORE, 'logo', $name);
+        if ($old !== '' && is_file($dir.'/'.$old)) {
+            unlink($dir.'/'.$old);
+        }
+
+        return back()->with('status', 'Logo gespeichert.');
+    }
+
+    public function resetLogo(): RedirectResponse
+    {
+        Gate::authorize('admin.settings');
+        $old = (string) Settings::get(Settings::CORE, 'logo', '');
+        Settings::set(Settings::CORE, 'logo', null);
+        if ($old !== '' && is_file(public_path('uploads/'.$old))) {
+            unlink(public_path('uploads/'.$old));
+        }
+
+        return back()->with('status', 'Standard-Logo (easychurch) wird verwendet.');
+    }
 }

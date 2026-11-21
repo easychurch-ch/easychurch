@@ -15,6 +15,8 @@
 <body>
 <main class="login-choose">
     <header>
+        @php $logo = logo_info(); @endphp
+<img class="login-logo {{ $logo["custom"] ? "wide" : "square" }}" src="{{ $logo["url"] }}" alt="">
         <h1>{{ site_name() }}</h1>
         <p>Willkommen – wie möchtest du weitermachen?</p>
     </header>

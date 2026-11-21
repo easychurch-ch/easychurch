@@ -23,7 +23,8 @@
 <body class="page-{{ $nav['section'] ?? 'other' }}{{ $current && $current['children'] ? ' has-subnav' : '' }}@hasSection('sidebar') has-filter @endif">
 <div class="shell">
     <aside class="sidebar{{ $nav['inAdmin'] ? ' show-settings' : '' }} no-anim" id="side">
-        <a class="brand" href="{{ route('home') }}">{{ site_name() }}</a>
+        @php $logo = logo_info(); @endphp
+        <a class="brand{{ $logo["custom"] ? " brand-logo" : "" }}" href="{{ route("home") }}" title="{{ site_name() }}"><img src="{{ $logo["url"] }}" alt="{{ $logo["custom"] ? site_name() : "" }}" class="brand-img">@unless ($logo["custom"])<span>{{ site_name() }}</span>@endunless</a>
         <div class="side-panels">
             <nav id="sidebar" class="side-panel panel-main" aria-label="{{ __('nav.mainMenu') }}" @if ($nav['inAdmin']) aria-hidden="true" inert @endif>
                 <ul class="nav">

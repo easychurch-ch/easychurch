@@ -28,3 +28,4 @@ Thumbs.db
 !*.cnf.example
 /legacy
 /investigation.cany
+/public/uploads

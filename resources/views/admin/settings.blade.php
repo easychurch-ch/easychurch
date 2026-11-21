@@ -10,6 +10,25 @@
 
     <div class="grid">
         <section class="card pad">
+            @php $logo = logo_info(); @endphp
+            <h2>Logo</h2>
+            <p class="muted small">Erscheint oben links im Menü und auf der Anmeldeseite (dunkler Hintergrund – am besten ein weisses oder helles Logo). Ohne eigenes Logo gilt das Logo von easychurch.</p>
+            @error('logo')<p class="error-text" role="alert">{{ $message }}</p>@enderror
+            <div class="logo-preview"><img src="{{ $logo['url'] }}" alt="Aktuelles Logo" class="{{ $logo['custom'] ? 'logo-wide' : 'logo-square' }}"></div>
+            <p class="hint">{{ $logo['custom'] ? 'Eigenes Logo' : 'Standard-Logo von easychurch' }}</p>
+            <form method="post" action="{{ route('admin.settings.logo') }}" enctype="multipart/form-data">
+                @csrf
+                <label class="field">Eigenes Logo hochladen
+                    <input type="file" name="logo" accept=".svg,.png,.webp,.jpg,.jpeg,image/svg+xml,image/png,image/webp,image/jpeg" required>
+                    <span class="hint">SVG, PNG, WebP oder JPG, höchstens 1 MB. SVG mit aktiven Inhalten (Skripte) wird abgelehnt.</span>
+                </label>
+                <button class="btn btn-primary" type="submit">Logo speichern</button>
+            </form>
+            @if ($logo['custom'])
+                <form method="post" action="{{ route('admin.settings.logo.reset') }}" style="margin-top:10px">@csrf @method('delete')<button class="btn-link" data-confirm="Standard-Logo von easychurch wieder verwenden?">Standard-Logo verwenden</button></form>
+            @endif
+        </section>
+        <section class="card pad">
             <h2>Gemeinde</h2>
             <form method="post" action="{{ route('admin.settings.save') }}">
                 @csrf @method('put')

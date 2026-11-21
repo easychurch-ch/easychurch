@@ -213,6 +213,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
         Route::get('/settings', [SystemController::class, 'settings'])->name('settings');
         Route::put('/settings', [SystemController::class, 'saveSettings'])->name('settings.save');
+        Route::post('/settings/logo', [SystemController::class, 'saveLogo'])->name('settings.logo');
+        Route::delete('/settings/logo', [SystemController::class, 'resetLogo'])->name('settings.logo.reset');
         Route::get('/fields', [FieldController::class, 'index'])->name('fields');
         Route::post('/fields', [FieldController::class, 'save'])->name('fields.save');
         Route::put('/fields/{id}/archive', [FieldController::class, 'archive'])->name('fields.archive');

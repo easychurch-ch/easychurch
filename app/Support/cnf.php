@@ -37,3 +37,16 @@ if (! function_exists('site_name')) {
         return \App\Support\Settings::congregationName();
     }
 }
+
+if (! function_exists('logo_info')) {
+    /** Logo der Instanz: das hochgeladene (Systemadministration → Einstellungen) oder das Standard-Logo von easychurch. @return array{url: string, custom: bool} */
+    function logo_info(): array
+    {
+        $f = (string) \App\Support\Settings::get(\App\Support\Settings::CORE, 'logo', '');
+        if ($f !== '' && is_file(public_path('uploads/'.$f))) {
+            return ['url' => asset('uploads/'.$f), 'custom' => true];
+        }
+
+        return ['url' => asset('img/easychurch-logo.webp'), 'custom' => false];
+    }
+}
