@@ -89,4 +89,17 @@ class GroupsUiTest extends TestCase
         $name = DB::table('people_groups')->where('id', $sub)->value('name');
         $this->get('/people?f[groups]='.urlencode($name))->assertOk()->assertSee($inSub);
     }
+
+    public function test_member_roles_leader_deputy_member(): void
+    {
+        $g = $this->group('ZRollen'.Str::random(4));
+        $p = $this->person('Rolle'.Str::random(4));
+        $this->actingAs($this->admin());
+        $this->post("/people/groups/$g/members", ['person_id' => $p, 'role' => 'deputy'])->assertRedirect();
+        $this->assertSame('deputy', DB::table('people_group_members')->where(['group_id' => $g, 'person_id' => $p])->value('role'));
+        $this->get("/people/groups/$g")->assertOk()->assertSee('Leitung')->assertSee('Zum Leiter machen');
+        $this->put("/people/groups/$g/members/$p", ['role' => 'leader'])->assertRedirect();
+        $this->get("/people/groups/$g")->assertSee('Zum Mitglied machen');
+        $this->put("/people/groups/$g/members/$p", ['role' => 'boss'])->assertSessionHasErrors('role');
+    }
 }

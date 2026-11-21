@@ -1044,3 +1044,12 @@ details[open] > summary > .gtri { transform: rotate(90deg); }
 .rightbar { width: 100%; }
 .c-groups { background: linear-gradient(150deg, #1d4e89 0%, #3a7bd5 55%, #5fb0e8 100%); }
 .c-groups { --sh: rgba(40, 100, 170, .7); }
+
+/* Gruppe: Leitung (1/3) und Mitglieder (2/3) */
+.mem-split { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+.mem-lead { border-right: 1px solid var(--line); padding-right: 16px; }
+.mem-chips { margin-top: 8px; }
+.role-ic { color: var(--teal); display: inline-flex; }
+.chip .chip-x svg { display: block; }
+.chip-txt { font-size: 11px !important; padding: 0 6px; }
+@media (max-width: 800px) { .mem-split { grid-template-columns: 1fr; } .mem-lead { border-right: 0; padding-right: 0; } }

@@ -81,7 +81,7 @@ class GroupController extends Controller
     {
         $blocked = $group ? [$group->id, ...self::descendants($group->id)] : [];
         $members = $group ? DB::table('people_group_members as m')->join('people_persons as p', 'p.id', '=', 'm.person_id')->where('m.group_id', $group->id)->whereNull('p.deleted_at')
-            ->orderByRaw("m.role = 'leader' desc")->orderBy('p.last_name')->orderBy('p.first_name')->get(['p.id', 'p.first_name', 'p.last_name', 'm.role']) : collect();
+            ->orderByRaw("case m.role when 'leader' then 0 when 'deputy' then 1 else 2 end")->orderBy('p.last_name')->orderBy('p.first_name')->get(['p.id', 'p.first_name', 'p.last_name', 'm.role']) : collect();
         $children = $group ? DB::table('people_groups')->where('parent_id', $group->id)->orderBy('name')->get(['id', 'name']) : collect();
         $duties = $group ? DB::table('rota_duty_groups as dg')->join('rota_duties as d', 'd.id', '=', 'dg.duty_id')->where('dg.group_id', $group->id)->orderBy('d.name')->get(['d.id', 'd.name']) : collect();
 
@@ -161,7 +161,7 @@ class GroupController extends Controller
     {
         Gate::authorize('people.groups');
         $g = DB::table('people_groups')->where('id', $id)->first() ?? abort(404);
-        $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
+        $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
 
@@ -171,7 +171,7 @@ class GroupController extends Controller
     public function setRole(Request $request, string $id, string $person): RedirectResponse
     {
         Gate::authorize('people.groups');
-        $role = $request->validate(['role' => ['required', 'in:member,leader']])['role'];
+        $role = $request->validate(['role' => ['required', 'in:member,leader,deputy']])['role'];
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->update(['role' => $role, 'updated_at' => now()]);
 
         return back();
