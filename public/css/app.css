@@ -991,3 +991,4 @@ input[type="file"] { padding: 5px; }
   .with-rightbar { display: flex; flex-direction: column-reverse; }
   .rightbar { position: static; padding: 16px 16px 0; }
 }
+.rightbar .side-sub { color: var(--muted); margin: 12px 0 2px; }

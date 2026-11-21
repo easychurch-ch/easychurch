@@ -23,10 +23,10 @@
 
 @section('title', 'Reservationen')
 
-@section('sidebar')
+@section('rightbar')
     <div class="side-filter" data-filter-scope="res">
-        <div class="side-title">Objekt-Filter</div>
-        <div class="side-links brackets"><a href="#" data-filter-all>[ ALLE ]</a><a href="#" data-filter-none>[ KEINE ]</a></div>
+        <div class="side-title">Räume & Infrastruktur</div>
+        <div class="side-links"><a href="#" data-filter-all>Alle</a><a href="#" data-filter-none>Keine</a></div>
         @foreach ($resourceGroups as $g)
             <div class="side-sub">{{ $g->name }}</div>
             <ul class="checks">
