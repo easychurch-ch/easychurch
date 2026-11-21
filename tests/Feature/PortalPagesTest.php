@@ -126,7 +126,7 @@ class PortalPagesTest extends TestCase
         $guest = $this->get('/overview')->assertOk()->assertSee('Übersicht-Termin')->assertSee('ev-badge', false)->assertSee('data-ev-open="e-'.$e.'"', false)
             ->assertSee('Alle Details hier')->assertSee('Obergeschoss')->assertSee('Beschreibung: Sitzung Vorstand')->getContent();
         $this->assertStringNotContainsString('Hans Geheim', $guest);             // Name der reservierenden Person nur für Angemeldete
-        $this->assertLessThan(strpos($guest, 'Reservierte Räume'), strpos($guest, 'Wochenübersicht'));
+        $this->assertLessThan(strpos($guest, 'Reservierte Räume'), strpos($guest, 'Nächste 2 Wochen'));
         $this->actingAs($this->user('community'))->get('/overview')->assertSee('Reserviert von: Hans Geheim');
     }
 
