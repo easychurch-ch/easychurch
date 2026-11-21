@@ -59,6 +59,10 @@ Route::middleware('auth')->group(function () {
     $ic = \App\Http\Controllers\Rota\IcalController::class;
     Route::get('/rota/ical-links', [$ic, 'index'])->name('rota.ical');
     Route::post('/rota/ical-links/{person}', [$ic, 'link'])->name('rota.ical.link');
+    $sc = \App\Http\Controllers\Rota\SettingsController::class;
+    Route::get('/rota/settings', [$sc, 'show'])->name('rota.settings');
+    Route::put('/rota/settings/user', [$sc, 'saveUser'])->name('rota.settings.user');
+    Route::put('/rota/settings/global', [$sc, 'saveGlobal'])->name('rota.settings.global');
     $cc = \App\Http\Controllers\Rota\ConsensusController::class;
     Route::get('/rota/consensus', [$cc, 'index'])->name('rota.consensus');
     Route::post('/rota/consensus', [$cc, 'answer'])->name('rota.consensus.answer');

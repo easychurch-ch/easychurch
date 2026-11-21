@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class RotaRepo
 {
     /** Termine eines Zeitraums, die im Dienstplan geführt werden, samt Diensten (Standard der Termingruppe, abgewählt/ergänzt) und Einteilungen. */
-    public static function events(string $from, string $to): \Illuminate\Support\Collection
+    public static function events(string $from, string $to, bool $format = false): \Illuminate\Support\Collection
     {
         $events = DB::table('events_events as e')->leftJoin('events_groups as g', 'g.id', '=', 'e.group_id')
             ->where('e.starts_at', '>=', $from)->where('e.starts_at', '<', $to)->orderBy('e.starts_at')
@@ -19,7 +19,7 @@ class RotaRepo
         $defaults = DB::table('rota_duty_event_groups')->get()->groupBy('event_group_id')->map(fn ($r) => $r->pluck('duty_id')->all());
         $mods = DB::table('rota_event_duties')->whereIn('event_id', $events->keys())->get()->groupBy('event_id');
         $slots = DB::table('rota_slots as s')->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->whereIn('s.event_id', $events->keys())->orderBy('s.created_at')
-            ->get(['s.id', 's.event_id', 's.duty_id', 's.person_id', DB::raw("coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), s.assignee_name) as name")])->groupBy('event_id');
+            ->get(['s.id', 's.event_id', 's.duty_id', 's.person_id', 'p.first_name', 'p.last_name', DB::raw("coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), s.assignee_name) as name")])->groupBy('event_id');
         foreach ($events as $e) {
             $e->slots = [];
             $e->dutyIds = [];
@@ -27,7 +27,7 @@ class RotaRepo
             foreach ($slots[$e->id] ?? [] as $s) {
                 $withSlots[$s->duty_id] = true;
                 if ($s->name !== null && $s->name !== '') {
-                    $e->slots[$s->duty_id][] = ['id' => $s->id, 'name' => $s->name, 'person_id' => $s->person_id];
+                    $e->slots[$s->duty_id][] = ['id' => $s->id, 'name' => $format && $s->person_id ? self::fmt((string) $s->first_name, (string) $s->last_name) : $s->name, 'person_id' => $s->person_id];
                 }
             }
             $ids = array_keys($withSlots);
@@ -56,12 +56,48 @@ class RotaRepo
     }
 
     /** @return array{0: \Illuminate\Support\Collection, 1: array<string, object>} [Dienste, Anlässe mit Diensten (dutyIds) und Einteilungen je Dienst (slots)] */
-    public static function month(\DateTimeInterface $month): array
+    public static function month(\DateTimeInterface $month, bool $format = false): array
     {
         $duties = DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get();
         $start = $month->format('Y-m-01 00:00:00');
 
-        return [$duties, self::events($start, dt($start)->addMonth()->format('Y-m-d H:i:s'))->all()];
+        return [$duties, self::events($start, dt($start)->addMonth()->format('Y-m-d H:i:s'), $format)->all()];
+    }
+
+    /** Einstellungen der angemeldeten Person für den Dienstplan (mit Vorgaben). @return array{default_view: string, name_format: string, person_sort: string} */
+    public static function prefs(?int $userId = null): array
+    {
+        $userId ??= auth()->id();
+        $saved = $userId ? (array) \App\Support\Settings::get('rota', 'user.'.$userId, []) : [];
+
+        return $saved + ['default_view' => 'public', 'name_format' => 'full', 'person_sort' => 'first'];
+    }
+
+    /** Startansicht der Person für «Dienstplan» (Portal und Menü): Abfrage-Parameter oder leer für die öffentliche Ansicht. @return array<string, string> */
+    public static function startParams(): array
+    {
+        if (! auth()->check()) {
+            return [];
+        }
+        $v = self::prefs()['default_view'];
+        if ($v === 'public' || (in_array($v, ['edit', 'overview'], true) && ! \Illuminate\Support\Facades\Gate::allows('rota.write'))) {
+            return [];
+        }
+
+        return ['view' => $v];
+    }
+
+    /** Namensformat der Einstellungen: full «Anna Muster», short «Anna M.», initial «A. Muster». */
+    public static function fmt(string $first, string $last): string
+    {
+        $first = trim($first);
+        $last = trim($last);
+
+        return match (self::prefs()['name_format']) {
+            'short' => trim($first.' '.($last !== '' ? mb_substr($last, 0, 1).'.' : '')),
+            'initial' => trim(($first !== '' ? mb_substr($first, 0, 1).'. ' : '').$last),
+            default => trim("{$first} {$last}"),
+        };
     }
 
     /**
@@ -78,7 +114,7 @@ class RotaRepo
             $rows = DB::table('people_group_members as m')->join('people_persons as p', 'p.id', '=', 'm.person_id')->whereIn('m.group_id', $ids)->whereNull('p.deleted_at')
                 ->get(['p.id', 'p.first_name', 'p.last_name', 'm.role']);
             foreach ($rows as $r) {
-                $out[$r->id] ??= ['id' => $r->id, 'name' => trim("{$r->first_name} {$r->last_name}"), 'team' => $g->name, 'leader' => $r->role === 'leader'];
+                $out[$r->id] ??= ['id' => $r->id, 'name' => self::fmt((string) $r->first_name, (string) $r->last_name), 'last' => (string) $r->last_name, 'first' => (string) $r->first_name, 'team' => $g->name, 'leader' => $r->role === 'leader'];
             }
         }
         $direct = DB::table('rota_duty_people as dp')->join('people_persons as p', 'p.id', '=', 'dp.person_id')->where('dp.duty_id', $dutyId)->whereNull('p.deleted_at')
@@ -87,10 +123,11 @@ class RotaRepo
             if ($r->mode === 'exclude') {
                 unset($out[$r->id]);
             } else {
-                $out[$r->id] ??= ['id' => $r->id, 'name' => trim("{$r->first_name} {$r->last_name}"), 'team' => null, 'leader' => false];
+                $out[$r->id] ??= ['id' => $r->id, 'name' => self::fmt((string) $r->first_name, (string) $r->last_name), 'last' => (string) $r->last_name, 'first' => (string) $r->first_name, 'team' => null, 'leader' => false];
             }
         }
-        uasort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+        $byLast = self::prefs()['person_sort'] === 'last';
+        uasort($out, fn ($a, $b) => $byLast ? strcasecmp($a['last'].' '.$a['first'], $b['last'].' '.$b['first']) : strcasecmp($a['first'].' '.$a['last'], $b['first'].' '.$b['last']));
 
         return $out;
     }

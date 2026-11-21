@@ -39,6 +39,7 @@
     @if (! $person)
         <div class="card pad empty">Für dein Konto ist keine Person hinterlegt – bitte beim Sekretariat melden.</div>
     @else
+        @if ($intro)<p class="card pad" style="margin-bottom:16px">{{ $intro }}</p>@endif
         @forelse ($duties as $d)
             <section class="card pf-section cons-duty" style="margin-bottom:16px">
                 <h2>{{ $d->name }}</h2>
@@ -49,7 +50,7 @@
                     <button class="btn btn-light btn-sm">Speichern</button>
                 </form>
                 <table class="table compact">
-                    <thead><tr><th>Termin</th><th>Bisher</th><th>Ich kann</th></tr></thead>
+                    <thead><tr><th>Termin</th>@if ($mode !== 'none')<th>Bisher</th>@endif<th>Ich kann</th></tr></thead>
                     <tbody>
                     @forelse ($d->events as $ev)
                         @php
@@ -62,7 +63,8 @@
                             <td><b>{{ $wd[(int) date('w', strtotime($date))] }} {{ date('d.m.', strtotime($date)) }}</b> {{ dt($ev->starts_at)->format('H:i') }} · {{ $ev->title }}
                                 @if ($abs)<span class="tag tag-red" title="{{ $abs->reason }}">abwesend</span>@endif
                                 @if (in_array($ev->id, $d->assigned, true))<span class="tag tag-open">eingeteilt</span>@endif</td>
-                            <td class="muted nowrap">{{ ($c['yes'] ?? 0) }} Ja · {{ ($c['maybe'] ?? 0) }} Vielleicht · {{ ($c['no'] ?? 0) }} Nein</td>
+                            @if ($mode !== 'none')<td class="muted">{{ ($c['yes'] ?? 0) }} Ja · {{ ($c['maybe'] ?? 0) }} Vielleicht · {{ ($c['no'] ?? 0) }} Nein
+                                @if ($mode === 'names' && ! empty($d->names[$ev->id] ?? null))<br><small>@foreach ([['yes', 'Ja'], ['maybe', 'Vielleicht'], ['no', 'Nein']] as [$k, $l])@if (! empty($d->names[$ev->id][$k]))<b>{{ $l }}:</b> {{ $d->names[$ev->id][$k] }} @endif @endforeach</small>@endif</td>@endif
                             <td class="nowrap">
                                 <div class="cons-btns" data-cons data-event="{{ $ev->id }}" data-duty="{{ $d->id }}">
                                     @foreach ($labels as $key => $label)

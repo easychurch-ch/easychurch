@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rota;
 use App\Http\Controllers\Controller;
 use App\Modules\Rota\RotaRepo;
 use App\Support\Audit;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,7 @@ class ConsensusController extends Controller
         $person = $this->subject($request);
         $month = month_from_query($request->query('m'));
         $duties = collect();
+        $mode = (string) Settings::get('rota', 'consensus_counts', 'count');
         if ($person) {
             // Dienste mit Konsensus, in denen die Person vorgesehen ist
             $ids = DB::table('rota_duties')->where('allow_consensus', true)->orderBy('sort_order')->orderBy('name')->get()
@@ -49,6 +51,11 @@ class ConsensusController extends Controller
                 $d->mine = DB::table('rota_consensus')->where(['duty_id' => $d->id, 'person_id' => $person->id])->whereIn('event_id', $d->events->pluck('id'))->pluck('answer', 'event_id')->all();
                 $d->counts = DB::table('rota_consensus')->where('duty_id', $d->id)->whereIn('event_id', $d->events->pluck('id'))->selectRaw('event_id, answer, count(*) c')->groupBy('event_id', 'answer')->get()
                     ->groupBy('event_id')->map(fn ($r) => $r->pluck('c', 'answer')->all())->all();
+                if ($mode === 'names') {
+                    $d->names = DB::table('rota_consensus as c')->join('people_persons as p', 'p.id', '=', 'c.person_id')->where('c.duty_id', $d->id)->whereIn('c.event_id', $d->events->pluck('id'))
+                        ->orderBy('p.first_name')->get(['c.event_id', 'c.answer', 'p.first_name', 'p.last_name'])->groupBy('event_id')
+                        ->map(fn ($r) => $r->groupBy('answer')->map(fn ($x) => $x->map(fn ($p) => trim($p->first_name.' '.mb_substr((string) $p->last_name, 0, 1).'.'))->implode(', '))->all())->all();
+                }
                 $d->comment = DB::table('rota_consensus_comments')->where(['duty_id' => $d->id, 'person_id' => $person->id])->value('comment');
                 $d->assigned = DB::table('rota_slots')->where('person_id', $person->id)->whereIn('event_id', $d->events->pluck('id'))->where('duty_id', $d->id)->pluck('event_id')->all();
                 $duties->push($d);
@@ -57,7 +64,7 @@ class ConsensusController extends Controller
 
         return view('rota.consensus', [
             'person' => $person, 'month' => $month, 'duties' => $duties, 'absences' => $absences ?? collect(),
-            'manage' => Gate::allows('rota.write'), 'ownPerson' => DB::table('people_persons')->where('user_id', $request->user()->id)->value('id'),
+            'mode' => $mode, 'intro' => (string) Settings::get('rota', 'consensus_description', ''), 'manage' => Gate::allows('rota.write'), 'ownPerson' => DB::table('people_persons')->where('user_id', $request->user()->id)->value('id'),
         ]);
     }
 

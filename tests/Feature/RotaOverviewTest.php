@@ -93,4 +93,29 @@ class RotaOverviewTest extends TestCase
         DB::table('people_persons')->where('id', $p)->update(['user_id' => $u->id]);
         $this->postJson("/rota/ical-links/$p")->assertOk();
     }
+
+    public function test_settings_user_global_and_effects(): void
+    {
+        [$p, $duty, $e] = $this->world();
+        $admin = $this->admin();
+        Permissions::flush();
+        $this->actingAs($admin)->get('/rota/settings')->assertOk()->assertSee('Standard-Ansicht');
+        $this->put('/rota/settings/user', ['default_view' => 'overview', 'name_format' => 'short', 'person_sort' => 'last'])->assertRedirect();
+        $this->assertSame('overview', \App\Modules\Rota\RotaRepo::prefs($admin->id)['default_view']);
+        $this->get('/')->assertSee('view=overview', false);                    // Portal-Kachel und Menü folgen der Startansicht
+        $this->put('/rota/settings/user', ['default_view' => 'nirgends', 'name_format' => 'full', 'person_sort' => 'first'])->assertSessionHasErrors('default_view');
+        $this->put('/rota/settings/global', ['consensus_description' => 'Hallo Team', 'consensus_counts' => 'names', 'ical_past_days' => 90])->assertRedirect();
+        $this->assertSame('Hallo Team', \App\Support\Settings::get('rota', 'consensus_description'));
+        $this->put('/rota/settings/global', ['consensus_counts' => 'weird', 'ical_past_days' => 90])->assertSessionHasErrors('consensus_counts');
+    }
+
+    public function test_global_settings_need_admin_permission(): void
+    {
+        $u = User::create(['username' => 'rg-'.Str::random(8), 'name' => 'Nur Benutzer', 'tier' => 'community']);
+        Permissions::flush();
+        $this->actingAs($u)->get('/rota/settings?tab=global')->assertOk()->assertSee('Systemadministration');
+        $this->put('/rota/settings/global', ['consensus_counts' => 'none', 'ical_past_days' => 0])->assertForbidden();
+        $this->put('/rota/settings/user', ['default_view' => 'edit', 'name_format' => 'full', 'person_sort' => 'first'])->assertRedirect();
+        $this->assertSame('public', \App\Modules\Rota\RotaRepo::prefs($u->id)['default_view']);   // ohne rota.write nicht Einteilen
+    }
 }

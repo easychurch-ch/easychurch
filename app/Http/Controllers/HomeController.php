@@ -37,7 +37,7 @@ class HomeController extends Controller
             ['building', 'Reservationen', 'Räume und Material reservieren, Belegung im Blick', route('reservations.index'), 'c-res', [ReservationsRepo::resourceCount(), 'Räume & Material'], false,
                 array_values(array_filter([[route('reservations.index'), 'cal', 'Kalender'], [route('reservations.index', ['view' => 'plan']), 'week', 'Belegungsplan'], [route('reservations.index', ['view' => 'list']), 'list', 'Liste'],
                     $user ? [route('reservations.create'), 'plus', 'Reservation erfassen'] : null]))],
-            ['list', 'Dienstplan', 'Predigt, Technik, Begrüssung, Cafeteria, Kinderdienst …', route('rota.index'), 'c-rota', [RotaRepo::openServices(14), 'offene Dienste (14 Tage)'], false,
+            ['list', 'Dienstplan', 'Predigt, Technik, Begrüssung, Cafeteria, Kinderdienst …', route('rota.index', RotaRepo::startParams()), 'c-rota', [RotaRepo::openServices(14), 'offene Dienste (14 Tage)'], false,
                 array_values(array_filter([[route('rota.index'), 'globe', 'Öffentlicher Dienstplan'],
                     $user && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
                     $user ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],

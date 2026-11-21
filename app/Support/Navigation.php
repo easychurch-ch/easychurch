@@ -54,6 +54,7 @@ class Navigation
                 ['list', 'Liste', 'rota.list', [], 'user'],
                 ['duties', 'Dienste', 'rota.duties', [], 'rota.write'],
                 ['ical', 'iCal-Links', 'rota.ical', [], 'rota.write'],
+                ['settings', 'Einstellungen', 'rota.settings', [], 'user'],
             ]],
         ];
     }
@@ -133,7 +134,7 @@ class Navigation
             }
             $sub = $active ? self::currentSub($children) : null;
             $main[] = [
-                'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route']), 'active' => $active,
+                'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active,
                 'children' => array_map(fn ($c) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub], $children),
             ];
         }

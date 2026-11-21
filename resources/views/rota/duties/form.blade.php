@@ -29,6 +29,7 @@
                         <label class="field pf-2">Name *
                             <input type="text" name="name" value="{{ $val('name') }}" required maxlength="120" @if (! $d) autofocus @endif>
                         </label>
+                        <label class="field pf-1">Reihenfolge<input type="number" name="sort_order" value="{{ $val('sort_order', 0) }}" min="0" max="9999"><span class="hint">Kleinere Zahl = weiter oben (Einteilen, Exporte).</span></label>
                         <label class="field pf-4">Beschreibung
                             <textarea name="description" rows="2" maxlength="1000" placeholder="Was gehört zu diesem Dienst?">{{ $val('description') }}</textarea>
                         </label>

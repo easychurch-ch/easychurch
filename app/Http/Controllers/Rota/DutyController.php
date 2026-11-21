@@ -132,9 +132,9 @@ class DutyController extends Controller
 
     private function validated(Request $request): array
     {
-        $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:1000'], 'consensus_description' => ['nullable', 'string', 'max:1000']], ['name.required' => 'Bitte einen Namen für den Dienst eingeben.']);
+        $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:1000'], 'consensus_description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer', 'between:0,9999']], ['name.required' => 'Bitte einen Namen für den Dienst eingeben.']);
 
-        return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'allow_consensus' => $request->boolean('allow_consensus'), 'consensus_description' => $d['consensus_description'] ?? null];
+        return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'allow_consensus' => $request->boolean('allow_consensus'), 'consensus_description' => $d['consensus_description'] ?? null] + (isset($d['sort_order']) ? ['sort_order' => (int) $d['sort_order']] : []);
     }
 
     /** Teams und Standard-Termingruppen des Dienstes setzen. */

@@ -33,7 +33,7 @@ class RotaController extends Controller
             $view = 'public';
         }
         $month = month_from_query($request->query('m'));
-        [$duties, $events] = RotaRepo::month($month);
+        [$duties, $events] = RotaRepo::month($month, in_array($view, ['edit', 'overview'], true));
         $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $events, 'fullNames' => auth()->check() && Gate::allows('rota.names') || Gate::allows('rota.write')];
 
         if ($view === 'edit') {
@@ -43,7 +43,7 @@ class RotaController extends Controller
             $span = in_array((int) $request->query('span'), [1, 3, 6, 12], true) ? (int) $request->query('span') : 3;
             $from = $month->copy()->startOfMonth();
             $to = $from->copy()->addMonths($span);
-            $ovEvents = RotaRepo::events($from->format('Y-m-d 00:00:00'), $to->format('Y-m-d 00:00:00'))->all();
+            $ovEvents = RotaRepo::events($from->format('Y-m-d 00:00:00'), $to->format('Y-m-d 00:00:00'), true)->all();
             $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $ovEvents, 'span' => $span, 'from' => $from, 'to' => $to, 'fullNames' => true]
                 + $this->planVars($duties, $ovEvents, $from, $to);
         }
@@ -77,7 +77,7 @@ class RotaController extends Controller
         $names = [];
         foreach ($candidates as $list) {
             foreach ($list as $c) {
-                $names[mb_strtolower($c['name'])][] = $c['id'];
+                $names[mb_strtolower($c['first'].' '.$c['last'])][] = $c['id'];
             }
         }
         $absent = [];
