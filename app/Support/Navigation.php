@@ -24,12 +24,14 @@ class Navigation
         return [
             ['key' => 'portal', 'label' => __('nav.portal'), 'icon' => 'grid', 'route' => 'home', 'active' => 'home', 'who' => 'all', 'children' => []],
             ['key' => 'overview', 'label' => __('nav.dashboard'), 'icon' => 'home', 'route' => 'overview', 'active' => 'overview', 'who' => 'user', 'children' => []],
-            ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'who' => ['staff', 'people.read'], 'children' => [
+            ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'except' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle Personen', 'people.index', [], null],
-                ['groups', 'Alle Gruppen', 'people.groups', [], null],
+                ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
+            ]],
+            ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
+                ['all', 'Alle', 'people.groups', [], null],
                 ['teams', 'Teams', 'people.groups.teams', [], null],
                 ['small', 'Kleingruppen', 'people.groups.small', [], null],
-                ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
             ]],
             ['key' => 'events', 'label' => 'Termine', 'icon' => 'calendar', 'route' => 'events.index', 'active' => ['events.*', 'finder.*'], 'who' => 'all', 'children' => [
                 ['list', 'Terminliste', 'events.list', [], 'user'],
@@ -123,7 +125,7 @@ class Navigation
                 continue;
             }
             $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4])));
-            $active = request()->routeIs(...(array) $item['active']);
+            $active = request()->routeIs(...(array) $item["active"]) && ! (isset($item["except"]) && request()->routeIs($item["except"]));
             if ($active) {
                 $section = $item['key'];
             }

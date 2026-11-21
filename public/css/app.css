@@ -1042,3 +1042,5 @@ details[open] > summary > .gtri { transform: rotate(90deg); }
 .gbar-item:hover { background: var(--soft); text-decoration: none; }
 .gbar-item.on { background: var(--navy); color: #fff; } .gbar-item.on small { color: rgba(255,255,255,.75); }
 .rightbar { width: 100%; }
+.c-groups { background: linear-gradient(150deg, #1d4e89 0%, #3a7bd5 55%, #5fb0e8 100%); }
+.c-groups { --sh: rgba(40, 100, 170, .7); }

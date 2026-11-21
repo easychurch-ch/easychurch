@@ -29,6 +29,8 @@ class HomeController extends Controller
                 []],
             ['person', 'Personen', 'Adressen, Haushalte, Kurse & Lager, Newsletter', route('people.index'), 'c-people', null, ! $staff,
                 $staff ? [[route('people.index'), 'person', 'Alle Personen'], [route('people.trash'), 'trash', 'Papierkorb']] : []],
+            ['users', 'Gruppen', 'Gruppenhierarchie, Teams und Kleingruppen mit ihren Mitgliedern', route('people.groups'), 'c-groups', null, ! $staff,
+                $staff ? [[route('people.groups'), 'users', 'Alle'], [route('people.groups.teams'), 'person', 'Teams'], [route('people.groups.small'), 'home', 'Kleingruppen']] : []],
             ['calendar', 'Termine', 'Kalender, Terminliste und Publikation auf der Webseite', route('events.index'), 'c-events', [$events($today, $today->copy()->addDays(8))->count(), 'Termine in 7 Tagen'], false,
                 array_values(array_filter([[route('events.index'), 'list', 'Terminliste'], [route('events.index', ['view' => 'month']), 'cal', 'Kalender'],
                     $user ? [route('finder.index'), 'finder', 'Termin finden'] : null, $user ? [route('finder.index', ['view' => 'absences']), 'week', 'Abwesenheiten'] : null]))],
