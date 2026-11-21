@@ -70,10 +70,10 @@ class SsoTest extends TestCase
 
     public function test_login_page_offers_sso_when_configured(): void
     {
-        $this->get('/login')->assertOk()->assertSee('Mit Synology anmelden');
+        $this->get('/login')->assertOk()->assertSee('Konto für Synology');
         Settings::set('auth', 'sso_provider', 'none');
         Settings::flush();
-        $this->get('/login')->assertDontSee('Mit Synology anmelden');
+        $this->get('/login')->assertDontSee('Konto für Synology');
     }
 
     public function test_full_login_creates_user_with_tier_from_groups(): void
@@ -183,7 +183,7 @@ class SsoTest extends TestCase
 
     public function test_login_page_is_sso_only_with_small_system_login_link(): void
     {
-        $html = $this->get('/login')->assertOk()->assertSee('Mit Synology anmelden')->assertSee('System-Anmeldung')->getContent();
+        $html = $this->get("/login")->assertOk()->assertSee("Anmelden")->assertSee("Konto für Synology")->assertSee("System-Anmeldung")->getContent();
         $this->assertStringNotContainsString('name="password"', $html);            // keine Passwortmaske auf /login
         $this->assertStringContainsString('href="'.route('syslogin').'"', $html);
         $sys = $this->get('/syslogin')->assertOk()->assertSee('Nicht für Mitarbeiter')->assertSee('name="password"', false)->getContent();
