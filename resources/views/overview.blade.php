@@ -23,7 +23,9 @@
     <div class="ov-top">
         <section class="card card-week">
             <h2 class="card-head">{!! Icon::svg('cal', 16) !!}Wochenübersicht <small class="muted">{{ $today->format('d.m.') }} – {{ $today->copy()->addDays(6)->format('d.m.Y') }}</small></h2>
+            <div class="ov-body">
             @forelse ($byDay as $day => $items)
+                <div class="ov-day">
                 <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
                 <div class="ev-tiles">
                     @foreach ($items as $ev)
@@ -41,15 +43,19 @@
                         </div>
                     @endforeach
                 </div>
+                </div>
             @empty
                 <p class="empty pad">In den nächsten 7 Tagen keine Termine.</p>
             @endforelse
+            </div>
             <div class="card-foot"><a href="{{ route('events.index') }}">Alle Termine anzeigen ›</a> · <a href="{{ route('events.ical') }}">{!! Icon::svg('download', 14) !!}iCal</a></div>
         </section>
 
         <section class="card card-week">
             <h2 class="card-head">{!! Icon::svg('building', 16) !!}Reservierte Räume <small class="muted">nächste 7 Tage</small></h2>
+            <div class="ov-body">
             @forelse ($resByDay as $day => $items)
+                <div class="ov-day">
                 <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
                 @php
                     $floors = $items->groupBy(fn ($r) => $r->floor ?: ($r->group_name ?: 'Weitere'))->sortBy(fn ($list, $name) => [$floorOrder[$name] ?? 9, $name]);
@@ -72,9 +78,11 @@
                         </div>
                     </div>
                 @endforeach
+                </div>
             @empty
                 <p class="empty pad">In den nächsten 7 Tagen sind keine Räume reserviert.</p>
             @endforelse
+            </div>
             <div class="card-foot"><a href="{{ route('reservations.index') }}">Alle Reservationen ›</a></div>
         </section>
     </div>
@@ -109,6 +117,21 @@
             };
             document.querySelectorAll('[data-ev-open]').forEach((b) => b.addEventListener('click', () => { const d = document.getElementById(b.dataset.evOpen); d.showModal(); mapFor(d); }));
             document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+            // Wochenübersicht und Räume füllen die Höhe bis zum Bildschirmrand; Tage, die nicht mehr passen, entfallen (Link unten bleibt)
+            const cards = [...document.querySelectorAll('.ov-top .card-week')];
+            const fit = () => {
+                cards.forEach((c) => { c.style.height = ''; });
+                if (window.innerWidth < 1024) { cards.forEach((c) => c.querySelectorAll('.ov-day').forEach((d) => (d.hidden = false))); return; }
+                const top = cards[0].getBoundingClientRect().top;
+                const h = Math.max(window.innerHeight - top - 28, 320);
+                cards.forEach((c) => {
+                    c.style.height = h + 'px';
+                    const body = c.querySelector('.ov-body'), days = [...c.querySelectorAll('.ov-day')];
+                    days.forEach((d) => (d.hidden = false));
+                });
+            };
+            let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fit, 80); });
+            fit(); setTimeout(fit, 300);
         })();
     </script>
 @endsection

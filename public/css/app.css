@@ -1167,3 +1167,11 @@ html[data-theme="dark"] .news-modal::backdrop { background: rgba(5, 10, 20, .72)
 .news-modal-head .btn:hover { background: rgba(255, 255, 255, .32); }
 .news-modal > :not(.news-modal-head) { margin-left: 24px; margin-right: 24px; }
 .news-modal > .news-meta { margin-top: 16px; }
+.ov-top { align-items: stretch; }
+.ov-top .card-week { max-height: none; overflow: hidden; display: flex; flex-direction: column; }
+.ov-top .card-week .ov-body { flex: 1; min-height: 0; overflow: hidden; }
+.ov-top .card-week .card-foot { flex: none; border-top: 1px solid var(--line); }
+.ov-day[hidden] { display: none; }
+@media (max-width: 1023px) { .ov-top .card-week { height: auto !important; } }
+.ov-top .card-week .ov-body { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+@media (max-width: 1023px) { .ov-top .card-week .ov-body { -webkit-mask-image: none; mask-image: none; } }
