@@ -30,7 +30,8 @@ class HomeController extends Controller
             ['person', 'Personen', 'Adressen, Haushalte, Kurse & Lager, Newsletter', route('people.index'), 'c-people', null, ! $staff,
                 $staff ? [[route('people.index'), 'person', 'Alle Personen'], [route('people.trash'), 'trash', 'Papierkorb']] : []],
             ['calendar', 'Termine', 'Kalender, Terminliste und Publikation auf der Webseite', route('events.index'), 'c-events', [$events($today, $today->copy()->addDays(8))->count(), 'Termine in 7 Tagen'], false,
-                [[route('events.index'), 'list', 'Terminliste'], [route('events.index', ['view' => 'month']), 'cal', 'Kalender']]],
+                array_values(array_filter([[route('events.index'), 'list', 'Terminliste'], [route('events.index', ['view' => 'month']), 'cal', 'Kalender'],
+                    $user ? [route('finder.index'), 'finder', 'Termin finden'] : null, $user ? [route('finder.index', ['view' => 'absences']), 'week', 'Abwesenheiten'] : null]))],
             ['building', 'Reservationen', 'Räume und Material reservieren, Belegung im Blick', route('reservations.index'), 'c-res', [ReservationsRepo::resourceCount(), 'Räume & Material'], false,
                 array_values(array_filter([[route('reservations.index'), 'cal', 'Kalender'], [route('reservations.index', ['view' => 'plan']), 'week', 'Belegungsplan'], [route('reservations.index', ['view' => 'list']), 'list', 'Liste'],
                     $user ? [route('reservations.create'), 'plus', 'Reservation erfassen'] : null]))],
@@ -38,8 +39,6 @@ class HomeController extends Controller
                 array_values(array_filter([[route('rota.index'), 'globe', 'Öffentlicher Dienstplan'],
                     $user && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
                     $user ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
-            ['finder', 'Terminfinder', 'Gemeinsam einen Termin finden und Abwesenheiten eintragen', route('finder.index'), 'c-finder', null, ! $user,
-                $user ? [[route('finder.index'), 'finder', 'Termin finden'], [route('finder.index', ['view' => 'absences']), 'cal', 'Abwesenheiten']] : []],
         ];
 
         // Infoseiten (Markdown) und externe Links aus der Verwaltung

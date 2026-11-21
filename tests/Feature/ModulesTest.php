@@ -46,7 +46,7 @@ class ModulesTest extends TestCase
 
     public function test_portal_und_oeffentliche_seiten_fuer_gaeste(): void
     {
-        $this->get('/')->assertOk()->assertSee('Willkommen')->assertSee('Terminfinder')->assertSee('Anmeldung');
+        $this->get('/')->assertOk()->assertSee('Willkommen')->assertDontSee('Terminfinder')->assertSee('Anmeldung');
         foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/rota', '/overview', '/events.ics'] as $u) {
             $this->get($u)->assertOk();
         }
