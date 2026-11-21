@@ -89,7 +89,7 @@ class UpdateCheckTest extends TestCase
     {
         $this->release('v0.3.0');
         UpdateCheck::refresh();
-        $this->actingAs($this->admin())->get('/admin/system')->assertOk()->assertSee('0.3.0')->assertSee('php artisan migrate --force')->assertSee('neue Version verfügbar');
+        $this->actingAs($this->admin())->get('/admin/system')->assertOk()->assertSee('0.3.0')->assertSee('easychurch-updater.php')->assertSee('neue Version verfügbar');
     }
 
     public function test_jetzt_pruefen_knopf(): void

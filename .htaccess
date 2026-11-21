@@ -1,10 +1,15 @@
-# easychurch – Apache (Laragon, Aufruf als http://localhost/easychurch)
+# easychurch – Apache (Aufruf z. B. als http://localhost/easychurch)
 # Nur public/ ist erreichbar; Konfiguration (*.cnf), Code und legacy/ nie ausliefern.
 Options -Indexes
 <FilesMatch "\.(cnf|env|sql|log|json|lock|md)$">
     Require all denied
 </FilesMatch>
+<FilesMatch "\.key\.php$">
+    Require all denied
+</FilesMatch>
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    # Installer und Updater liegen im Projektordner und werden direkt aufgerufen
+    RewriteRule ^easychurch-(installer|updater)\.php$ - [L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

@@ -14,7 +14,7 @@ Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo 
 - `php artisan test` – Tests
 
 ## Installation, Update, Release
-- Installation auf der Synology, Update und Release-Ablauf: `docs/installation.md`
+- Installation mit einer Datei (`easychurch-installer.php`), Update mit `easychurch-updater.php`, Release-Ablauf: `docs/installation.md` (Quellen in `installer/`)
 - Version steht in `VERSION`; ein Tag `vX.Y.Z` löst die GitHub-Action «Release» aus (Zip mit `vendor/`)
 - Update-Prüfung: `[update] repo` in `easychurch.cnf`, `php artisan easychurch:update-check`, Anzeige unter Administration → System
 

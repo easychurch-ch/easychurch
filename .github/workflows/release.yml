@@ -60,7 +60,7 @@ jobs:
           mkdir -p dist storage/logs storage/app/backups storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache
           touch storage/logs/.gitkeep storage/app/backups/.gitkeep storage/framework/cache/.gitkeep storage/framework/sessions/.gitkeep storage/framework/views/.gitkeep
           zip -rq "dist/easychurch-${VERSION}.zip" . \
-            -x '.git/*' '.github/*' 'tests/*' 'dist/*' 'node_modules/*' 'legacy/*' \
+            -x '.git/*' '.github/*' 'installer/*' 'tests/*' 'dist/*' 'node_modules/*' 'legacy/*' \
                '.env' '.env.backup' '.env.production' 'easychurch.cnf' '.kooldb.cnf' 'investigation.cany' 'phpunit.xml' '.phpunit.cache/*' \
                'storage/logs/*.log' 'storage/framework/cache/data/*' 'storage/framework/sessions/*' 'storage/framework/views/*.php' \
                'storage/framework/testing/*' 'storage/app/backups/*.gz' 'public/uploads/*' 'bootstrap/cache/*.php'
@@ -74,4 +74,6 @@ jobs:
           files: |
             dist/easychurch-${{ env.VERSION }}.zip
             dist/easychurch-${{ env.VERSION }}.zip.sha256
+            installer/easychurch-installer.php
+            installer/easychurch-updater.php
           generate_release_notes: true

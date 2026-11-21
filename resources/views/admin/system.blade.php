@@ -26,17 +26,17 @@
             <h3>Version {{ $updateAvailable['version'] }} einspielen</h3>
             @if ($updateAvailable['notes'])<pre class="small" style="white-space:pre-wrap;max-height:200px;overflow:auto">{{ $updateAvailable['notes'] }}</pre>@endif
             <ol>
-                <li>Das Archiv <code>easychurch-{{ $updateAvailable['version'] }}.zip</code> herunterladen
+                <li>
+                    Die Datei <code>easychurch-updater.php</code> vom Release herunterladen
                     @if ($updateAvailable['url'])
-                        – <a href="{{ $updateAvailable['url'] }}" target="_blank" rel="noopener">Release auf GitHub</a>
+                        (<a href="{{ $updateAvailable['url'] }}" target="_blank" rel="noopener">Release auf GitHub</a>)
                     @endif
+                    und in den Ordner von easychurch legen (dorthin, wo <code>artisan</code> liegt).
                 </li>
-                <li>Hier ein <strong>Backup</strong> erstellen (Abschnitt «Backups» unten) und den <strong>Wartungsmodus</strong> einschalten.</li>
-                <li>Archiv im Projektordner entpacken und die vorhandenen Dateien ersetzen. <code>.env</code>, <code>easychurch.cnf</code>, <code>.kooldb.cnf</code>, <code>storage/</code> und <code>public/uploads/</code> bleiben unverändert (sind nicht im Archiv).</li>
-                <li>In einer Konsole im Projektordner: <code>php artisan migrate --force</code> und danach <code>php artisan optimize:clear</code>.</li>
-                <li>Wartungsmodus ausschalten und prüfen, dass die Version oben stimmt.</li>
+                <li>Die Datei im Browser aufrufen, z. B. <code>{{ rtrim(config('app.url'), '/') }}/easychurch-updater.php</code>. Der Schlüssel zum Anmelden steht in <code>easychurch-updater.key.php</code> im selben Ordner.</li>
+                <li>«Aktualisieren» klicken. Der Updater schaltet den Wartungsmodus ein, erstellt ein Backup, tauscht die Dateien aus, aktualisiert die Datenbank und löscht sich am Ende selbst.</li>
             </ol>
-            <p class="hint">Ausführlich: <code>docs/installation.md</code>, Abschnitt «Update».</p>
+            <p class="hint">Die vorherige Version bleibt in <code>storage/app/update-backup/</code> gesichert. Ausführlich: <code>docs/installation.md</code>.</p>
         @endif
     </section>
 
