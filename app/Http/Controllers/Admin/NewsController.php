@@ -40,8 +40,11 @@ class NewsController extends Controller
     public function save(Request $request): RedirectResponse
     {
         Gate::authorize(self::RIGHT);
-        $d = $request->validate(['id' => ['nullable', 'uuid'], 'title' => ['required', 'string', 'max:255'], 'subtitle' => ['nullable', 'string', 'max:255'], 'body_html' => ['nullable', 'string', 'max:60000'],
+        $d = $request->validate(['id' => ['nullable', 'uuid'], 'title' => ['required', 'string', 'max:70'], 'subtitle' => ['nullable', 'string', 'max:90'], 'body_html' => ['nullable', 'string', 'max:20000'],
             'author' => ['nullable', 'string', 'max:120'], 'published_on' => ['nullable', 'date_format:Y-m-d'], 'sort_order' => ['nullable', 'integer']], ['title.required' => 'Bitte einen Titel angeben.']);
+        if (mb_strlen(trim(strip_tags((string) ($d['body_html'] ?? '')))) > 1500) {
+            return back()->withErrors(['body_html' => 'Der Text ist zu lang (höchstens 1500 Zeichen). Die Kachel zeigt den Anfang, «Öffnen» den ganzen Text.'])->withInput();
+        }
         $v = ['title' => trim($d['title']), 'subtitle' => trim((string) ($d['subtitle'] ?? '')) ?: null, 'body_html' => self::cleanHtml((string) ($d['body_html'] ?? '')),
             'author' => trim((string) ($d['author'] ?? '')) ?: null, 'published_on' => $d['published_on'] ?? now()->toDateString(), 'is_visible' => $request->boolean('is_visible'),
             'sort_order' => (int) ($d['sort_order'] ?? 0), 'updated_at' => now()];

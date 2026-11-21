@@ -99,4 +99,24 @@ class PortalPagesTest extends TestCase
         $this->actingAs($u)->get('/account')->assertOk()->assertDontSee('Passwort ändern');
         $this->put('/account/password', ['current_password' => 'x', 'password' => 'Neues-Passwort-22', 'password_confirmation' => 'Neues-Passwort-22'])->assertForbidden();
     }
+
+    public function test_overview_has_week_rooms_and_news_tiles_with_modal(): void
+    {
+        $long = str_repeat('Langer Text. ', 40);
+        $id = (string) Str::uuid7();
+        DB::table('portal_news')->insert(['id' => $id, 'title' => 'Kachel-News', 'body_html' => "<p>{$long}</p>", 'is_visible' => true, 'published_on' => today(), 'sort_order' => -999, 'created_at' => now(), 'updated_at' => now()]);
+        $html = $this->get('/overview')->assertOk()->assertSee('Wochenübersicht')->assertSee('Reservierte Räume')->assertSee('Kachel-News')->assertSee('data-news-open="n-'.$id.'"', false)->getContent();
+        $this->assertStringContainsString('<dialog class="news-modal" id="n-'.$id.'"', $html);
+        $this->assertStringContainsString('…', $html);                           // Kachel zeigt gekürzten Text
+        $this->assertLessThan(strpos($html, 'Reservierte Räume'), strpos($html, 'Wochenübersicht'));   // links zuerst die Woche
+    }
+
+    public function test_news_input_limits(): void
+    {
+        $this->actingAs($this->user('admin'));
+        Permissions::flush();
+        $this->post('/admin/news', ['title' => str_repeat('T', 71), 'body_html' => 'x'])->assertSessionHasErrors('title');
+        $this->post('/admin/news', ['title' => 'Ok', 'body_html' => '<p>'.str_repeat('a', 1501).'</p>'])->assertSessionHasErrors('body_html');
+        $this->post('/admin/news', ['title' => 'Ok-'.Str::random(4), 'body_html' => '<p>kurz</p>', 'is_visible' => 1])->assertSessionHasNoErrors();
+    }
 }

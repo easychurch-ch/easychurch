@@ -26,31 +26,65 @@
             @auth<a class="btn btn-dark" href="{{ route('reservations.create') }}">{!! Icon::svg('building', 15) !!}Raum reservieren</a>@endauth
         </div>
     </div>
-    <div class="home-grid">
-        <section class="card">
-            <h2 class="card-head">{!! Icon::svg('info', 16) !!}News</h2>
-            @foreach ($news as $n)
-                <article class="news">
-                    <h3>{{ $n->title }}@if ($n->subtitle)<small>{{ $n->subtitle }}</small>@endif</h3>
-                    <div class="news-body">{!! $n->body_html !!}</div>
-                    <div class="news-meta"><span>{!! Icon::svg('author', 13) !!}{{ $n->author }}</span>@if ($n->published_on)<span>{!! Icon::svg('clock', 13) !!}{{ dt($n->published_on)->format('d.m.Y') }}</span>@endif</div>
-                </article>
-            @endforeach
-            @if ($news->isEmpty())<p class="empty">Keine News.</p>@endif
-        </section>
-        <section class="card card-today">
-            <h2 class="card-head">{!! Icon::svg('cal', 16) !!}Heute</h2>
-            <div class="list-head">Termine heute ({{ $today->format('d.m.y') }})</div>
-            <ul class="ev-list">
-                @foreach ($todayEvents as $ev){!! $item($ev, false) !!}@endforeach
-                @if ($todayEvents->isEmpty())<li class="empty">Heute keine Termine.</li>@endif
-            </ul>
-            <div class="list-head">Termine der nächsten Tage</div>
-            <ul class="ev-list">
-                @foreach ($nextEvents as $ev){!! $item($ev, true) !!}@endforeach
-                @if ($nextEvents->isEmpty())<li class="empty">Keine Termine in den nächsten Tagen.</li>@endif
-            </ul>
+    @php
+        $byDay = $weekEvents->groupBy(fn ($e) => substr($e->starts_at, 0, 10));
+        $resByDay = $weekReservations->groupBy(fn ($r) => substr($r->starts_at, 0, 10));
+    @endphp
+    <div class="ov-top">
+        <section class="card card-week">
+            <h2 class="card-head">{!! Icon::svg('cal', 16) !!}Wochenübersicht <small class="muted">{{ $today->format('d.m.') }} – {{ $today->copy()->addDays(6)->format('d.m.Y') }}</small></h2>
+            @forelse ($byDay as $day => $items)
+                <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
+                <ul class="ev-list">@foreach ($items as $ev){!! $item($ev, false) !!}@endforeach</ul>
+            @empty
+                <p class="empty pad">In den nächsten 7 Tagen keine Termine.</p>
+            @endforelse
             <div class="card-foot"><a href="{{ route('events.index') }}">Alle Termine anzeigen ›</a> · <a href="{{ route('events.ical') }}">{!! Icon::svg('download', 14) !!}iCal</a></div>
         </section>
+        <section class="card card-week">
+            <h2 class="card-head">{!! Icon::svg('building', 16) !!}Reservierte Räume <small class="muted">nächste 7 Tage</small></h2>
+            @forelse ($resByDay as $day => $items)
+                <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
+                <ul class="ev-list">
+                    @foreach ($items as $r)
+                        <li class="ev{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}">
+                            <div class="ev-title">{{ $r->resource_name }}@if ($r->status === 'pending') <span class="tag">Anfrage</span>@endif</div>
+                            <div class="ev-meta"><span>{!! Icon::svg('clock', 13) !!}{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>@if ($r->purpose)<span class="ev-loc">{{ $r->purpose }}</span>@endif</div>
+                        </li>
+                    @endforeach
+                </ul>
+            @empty
+                <p class="empty pad">In den nächsten 7 Tagen sind keine Räume reserviert.</p>
+            @endforelse
+            <div class="card-foot"><a href="{{ route('reservations.index') }}">Alle Reservationen ›</a></div>
+        </section>
     </div>
+
+    <h2 class="section-title">{!! Icon::svg('info', 16) !!}News</h2>
+    <div class="news-grid">
+        @foreach ($news as $n)
+            @php $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '</li>'], ' ', $n->body_html)))));  $cut = mb_strlen($text) > 170; @endphp
+            <article class="news-tile">
+                <header>
+                    <h3>{{ \Illuminate\Support\Str::limit($n->title, 70) }}</h3>
+                    @if ($n->subtitle)<small>{{ \Illuminate\Support\Str::limit($n->subtitle, 90) }}</small>@endif
+                </header>
+                <p class="news-excerpt">{{ \Illuminate\Support\Str::limit($text, 170, '…') }}</p>
+                <footer>
+                    <span class="muted small">{{ $n->author }}{{ $n->author && $n->published_on ? ' · ' : '' }}{{ $n->published_on ? dt($n->published_on)->format('d.m.Y') : '' }}</span>
+                    <button type="button" class="btn btn-light btn-xs" data-news-open="n-{{ $n->id }}">Öffnen {!! Icon::svg('chev-right', 12) !!}</button>
+                </footer>
+            </article>
+            <dialog class="news-modal" id="n-{{ $n->id }}" aria-label="{{ $n->title }}">
+                <form method="dialog" class="news-modal-head"><h3>{{ $n->title }}@if ($n->subtitle)<small>{{ $n->subtitle }}</small>@endif</h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button></form>
+                <div class="news-body">{!! $n->body_html !!}</div>
+                <div class="news-meta"><span>{!! Icon::svg('author', 13) !!}{{ $n->author }}</span>@if ($n->published_on)<span>{!! Icon::svg('clock', 13) !!}{{ dt($n->published_on)->format('d.m.Y') }}</span>@endif</div>
+            </dialog>
+        @endforeach
+        @if ($news->isEmpty())<p class="empty">Keine News.</p>@endif
+    </div>
+    <script>
+        document.querySelectorAll('[data-news-open]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.newsOpen).showModal()));
+        document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+    </script>
 @endsection

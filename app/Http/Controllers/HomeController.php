@@ -67,6 +67,8 @@ class HomeController extends Controller
             'todayEvents' => EventsRepo::between($today, $today->copy()->addDay(), ['published' => $guest]),
             'news' => DB::table('portal_news')->where('is_visible', true)->orderBy('sort_order')->orderByDesc('published_on')->get(),
             'nextEvents' => EventsRepo::between($today->copy()->addDay(), $today->copy()->addDays(8), ['published' => $guest]),
+            'weekEvents' => EventsRepo::between($today, $today->copy()->addDays(7), ['published' => $guest]),
+            'weekReservations' => ReservationsRepo::between($today, $today->copy()->addDays(7)),
         ]);
     }
 }

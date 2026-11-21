@@ -29,8 +29,8 @@
                 <form method="post" action="{{ route('admin.news.save') }}">
                     @csrf
                     <input type="hidden" name="id" value="{{ $n->id ?? '' }}">
-                    <label for="n-title">Titel *</label><input id="n-title" name="title" value="{{ old('title', $n->title ?? '') }}" required>
-                    <label for="n-sub">Untertitel</label><input id="n-sub" name="subtitle" value="{{ old('subtitle', $n->subtitle ?? '') }}">
+                    <label for="n-title">Titel *</label><input id="n-title" name="title" maxlength="70" value="{{ old('title', $n->title ?? '') }}" required>
+                    <label for="n-sub">Untertitel</label><input id="n-sub" name="subtitle" maxlength="90" value="{{ old('subtitle', $n->subtitle ?? '') }}">
                     <label for="n-body">Text <small class="muted">(einfaches HTML erlaubt: &lt;p&gt; &lt;b&gt; &lt;a&gt; &lt;ol&gt; &lt;mark&gt; …)</small></label>
                     <textarea id="n-body" name="body_html" rows="10">{{ old('body_html', $n->body_html ?? '') }}</textarea>
                     <div class="form-grid">
