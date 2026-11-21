@@ -13,6 +13,7 @@ return [
     'none' => 'Keine Personen gefunden.',
     'deleted' => 'Die Person wurde gelöscht.',
     'columns' => [
+        'groups' => 'Gruppen',
         'name' => 'Name',
         'status' => 'Status',
         'household' => 'Haushalt',
@@ -212,5 +213,5 @@ return [
         'new' => 'Neue Person',
         'trash' => 'Papierkorb',
     ],
-    'groups' => ['columns' => ['name' => 'Name', 'parent' => 'Übergeordnet', 'isTeam' => 'Team', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv']],
+    'groups' => ['columns' => ['name' => 'Name', 'parent' => 'Übergeordnet', 'isTeam' => 'Team', 'isSmall' => 'Kleingruppe', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv']],
 ];

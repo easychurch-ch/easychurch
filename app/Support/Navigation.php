@@ -26,7 +26,9 @@ class Navigation
             ['key' => 'overview', 'label' => __('nav.dashboard'), 'icon' => 'home', 'route' => 'overview', 'active' => 'overview', 'who' => 'user', 'children' => []],
             ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle Personen', 'people.index', [], null],
-                ['groups', 'Gruppen', 'people.groups', [], null],
+                ['groups', 'Alle Gruppen', 'people.groups', [], null],
+                ['teams', 'Teams', 'people.groups.teams', [], null],
+                ['small', 'Kleingruppen', 'people.groups.small', [], null],
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
             ]],
             ['key' => 'events', 'label' => 'Termine', 'icon' => 'calendar', 'route' => 'events.index', 'active' => ['events.*', 'finder.*'], 'who' => 'all', 'children' => [

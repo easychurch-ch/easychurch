@@ -41,7 +41,10 @@ class PersonController extends Controller
     {
         $list = $this->list($request);
 
-        return view('people.index', ['list' => $list, 'result' => $list->page()]);
+        $all = \App\Modules\People\GroupTree::all();
+        $flat = fn (string $flag) => $all->filter(fn ($g) => $g->{$flag} && $g->is_active)->sortBy('name')->map(fn ($g) => ['id' => $g->id, 'name' => $g->name, 'members' => $g->members])->values()->all();
+
+        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $flat('is_team'), 'small' => $flat('is_small_group')]);
     }
 
     public function export(Request $request): StreamedResponse

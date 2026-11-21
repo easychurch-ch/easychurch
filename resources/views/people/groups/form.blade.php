@@ -9,7 +9,7 @@
 @section('title', $g ? $g->name : 'Neue Gruppe')
 
 @section('content')
-    <a class="back" href="{{ route('people.groups') }}">← Alle Gruppen</a>
+    <a class="back" href="{{ route('people.groups', $g && $g->parent_id ? ['parent' => $g->parent_id] : []) }}">← Gruppen</a>
     <div class="page-head">
         <h1>{{ $g ? $g->name : 'Neue Gruppe' }} @if ($g && $g->is_team)<small>Team</small>@endif</h1>
     </div>
@@ -38,6 +38,7 @@
                         <textarea name="description" rows="2" maxlength="2000">{{ $val('description') }}</textarea>
                     </label>
                     <label class="chk pf-2"><input type="checkbox" name="is_team" value="1" @checked((bool) $val('is_team', false))> <span><b>Ist ein Team</b><span class="hint">Kann im Dienstplan einem Dienst zugeteilt werden.</span></span></label>
+                    <label class="chk pf-2"><input type="checkbox" name="is_small_group" value="1" @checked((bool) $val('is_small_group', false))> <span><b>Ist eine Kleingruppe</b><span class="hint">Erscheint unter «Kleingruppen» und in der Gruppenauswahl bei den Personen.</span></span></label>
                     <label class="chk pf-2"><input type="checkbox" name="is_active" value="1" @checked((bool) $val('is_active', true))> <span><b>Aktiv</b></span></label>
                 </fieldset>
                 @if ($edit)

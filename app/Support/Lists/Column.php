@@ -2,6 +2,8 @@
 
 namespace App\Support\Lists;
 
+use Closure;
+
 /**
  * Spalte einer Liste (wie ListColumn in myChurchPortal, ADR-0007): Wert als SQL-Ausdruck,
  * damit Sortierung, Filter und Export in der Datenbank laufen.
@@ -28,6 +30,8 @@ final class Column
         public readonly bool $filterable = true,
         // Bezeichnung und Auswahlwerte sind Klartext statt Übersetzungsschlüssel (Zusatzfelder)
         public readonly bool $raw = false,
+        // Eigene Filterbedingung (z. B. Gruppe inkl. Untergruppen): fn (Builder $q, string $wert): void
+        public readonly ?Closure $filter = null,
     ) {}
 
     public function label(): string

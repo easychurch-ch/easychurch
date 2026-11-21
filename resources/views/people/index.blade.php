@@ -1,5 +1,9 @@
 @extends('layouts.app')
 
+
+@section('rightbar')
+    @include('people._groupbar', ['state' => $list->state, 'tree' => $tree, 'teams' => $teams, 'small' => $small])
+@endsection
 @section('title', __('people.title'))
 
 @section('content')

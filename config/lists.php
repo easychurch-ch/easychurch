@@ -17,4 +17,6 @@ return [
     'rota.duties' => ['label' => 'Dienste', 'permission' => ['rota.write']],
     'people.groups' => ['label' => 'Gruppen', 'permission' => ['people.read']],
     'portal.pages' => ['label' => 'Infoseiten', 'permission' => ['portal.pages.manage']],
+    'people.groups.teams' => ['label' => 'Teams', 'permission' => ['people.read']],
+    'people.groups.small' => ['label' => 'Kleingruppen', 'permission' => ['people.read']],
 ];

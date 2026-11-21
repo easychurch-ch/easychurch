@@ -103,6 +103,10 @@ Route::middleware('auth')->group(function () {
         $g = \App\Http\Controllers\People\GroupController::class;
         Route::get('/groups', [$g, 'index'])->name('groups');
         Route::get('/groups/export', [$g, 'export'])->name('groups.export');
+        Route::get('/groups/teams', [$g, 'kind'])->defaults('kind', 'teams')->name('groups.teams');
+        Route::get('/groups/teams/export', [$g, 'export'])->defaults('kind', 'teams')->name('groups.teams.export');
+        Route::get('/groups/small', [$g, 'kind'])->defaults('kind', 'small')->name('groups.small');
+        Route::get('/groups/small/export', [$g, 'export'])->defaults('kind', 'small')->name('groups.small.export');
         Route::get('/groups/new', [$g, 'create'])->name('groups.create');
         Route::post('/groups', [$g, 'store'])->name('groups.store');
         Route::get('/groups/{id}', [$g, 'show'])->name('groups.show');

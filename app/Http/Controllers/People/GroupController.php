@@ -4,6 +4,7 @@ namespace App\Http\Controllers\People;
 
 use App\Http\Controllers\Controller;
 use App\Modules\People\PeopleLists;
+use App\Modules\People\GroupTree;
 use App\Support\Audit;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
@@ -22,23 +23,39 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class GroupController extends Controller
 {
-    private function query(Request $request): ListQuery
+    private function query(Request $request, string $kind): ListQuery
     {
-        $def = PeopleLists::groups();
+        $def = PeopleLists::groups($kind);
 
         return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
     }
 
+    /** Alle Gruppen als Baum mit Drill-down (?parent=ID: eine Ebene tiefer, Dreieck klappt Untergruppen auf). */
     public function index(Request $request): View
     {
-        $list = $this->query($request);
+        $all = GroupTree::all();
+        $parent = $request->query('parent');
+        $current = is_string($parent) && isset($all[$parent]) ? $all[$parent] : null;
 
-        return view('people.groups.index', ['list' => $list, 'result' => $list->page()]);
+        return view('people.groups.tree', [
+            'tree' => GroupTree::tree($current?->id, $all), 'current' => $current,
+            'path' => $current ? GroupTree::path($current->id, $all) : [], 'total' => $all->count(),
+            'memberTotal' => $current ? GroupTree::memberCount($current->id) : null,
+        ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    /** Teams / Kleingruppen als Liste. */
+    public function kind(Request $request, string $kind): View
     {
-        return $this->query($request)->export((string) $request->query('format', 'xlsx'), 'gruppen');
+        abort_unless(in_array($kind, ['teams', 'small'], true), 404);
+        $list = $this->query($request, $kind);
+
+        return view('people.groups.index', ['list' => $list, 'result' => $list->page(), 'kind' => $kind]);
+    }
+
+    public function export(Request $request, string $kind = 'all'): StreamedResponse
+    {
+        return $this->query($request, $kind)->export((string) $request->query('format', 'xlsx'), 'gruppen'.($kind === 'all' ? '' : '-'.$kind));
     }
 
     /** Alle Nachfahren einer Gruppe (für den Schutz vor Zyklen und für Dienste). @return list<string> */
@@ -96,7 +113,7 @@ class GroupController extends Controller
         }
 
         return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
-            'is_team' => $request->boolean('is_team'), 'is_active' => $request->boolean('is_active', true)];
+            'is_team' => $request->boolean('is_team'), 'is_small_group' => $request->boolean('is_small_group'), 'is_active' => $request->boolean('is_active', true)];
     }
 
     public function store(Request $request): RedirectResponse

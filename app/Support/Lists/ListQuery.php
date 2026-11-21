@@ -212,6 +212,11 @@ final class ListQuery
     public static function applyFilter(Builder $q, Column $c, string $value): void
     {
         $v = trim($value);
+        if ($v !== "" && $c->filter) {
+            ($c->filter)($q, $v);
+
+            return;
+        }
         if ($v === '') {
             return;
         }

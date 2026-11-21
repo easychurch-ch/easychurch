@@ -91,6 +91,7 @@ class PeopleLists
                 new Column('country', 'people.columns.country', 'text', self::addressSql('a.country'), defaultVisible: false),
                 new Column('email', 'people.columns.email', 'text', self::contactSql(['email'], $sensitive)),
                 new Column('phone', 'people.columns.phone', 'text', self::contactSql(['mobile', 'phone'], $sensitive)),
+                new Column('groups', 'people.columns.groups', 'text', "(select group_concat(gr.name order by gr.name separator ', ') from people_group_members gmm join people_groups gr on gr.id = gmm.group_id where gmm.person_id = p.id)", defaultVisible: false, sortable: false, filter: self::groupFilter()),
                 new Column('recorded', 'people.columns.recorded', 'timestamp', 'p.created_at', defaultVisible: false),
             ],
         );
@@ -120,27 +121,57 @@ class PeopleLists
         );
     }
 
-    /** Gruppen (wie kOOL): Hierarchie, Team-Kennzeichen, Mitgliederzahl. */
-    public static function groups(): ListDefinition
+    /** Gruppen als Liste (Teams / Kleingruppen / alle): Hierarchie, Art, Mitgliederzahl. $kind: all, teams, small. */
+    public static function groups(string $kind = 'all'): ListDefinition
     {
+        $ids = ['all' => 'people.groups', 'teams' => 'people.groups.teams', 'small' => 'people.groups.small'];
+        $exports = ['all' => 'people.groups.export', 'teams' => 'people.groups.teams.export', 'small' => 'people.groups.small.export'];
+
         return new ListDefinition(
-            id: 'people.groups',
+            id: $ids[$kind],
             permission: 'people.read',
             source: fn () => DB::table('people_groups as g')->leftJoin('people_groups as pg', 'pg.id', '=', 'g.parent_id'),
             idSql: 'g.id',
+            base: function (Builder $q) use ($kind) {
+                if ($kind === 'teams') {
+                    $q->where('g.is_team', true);
+                } elseif ($kind === 'small') {
+                    $q->where('g.is_small_group', true);
+                }
+            },
             search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('g.name', 'like', "%{$t}%")->orWhere('g.description', 'like', "%{$t}%")->orWhere('pg.name', 'like', "%{$t}%")),
             rowUrl: fn ($row) => route('people.groups.show', $row->__id),
-            exportRoute: 'people.groups.export',
+            exportRoute: $exports[$kind],
             defaultSort: 'name',
             columns: [
                 new Column('name', 'people.groups.columns.name', 'text', 'g.name'),
                 new Column('parent', 'people.groups.columns.parent', 'text', 'pg.name'),
                 new Column('isTeam', 'people.groups.columns.isTeam', 'boolean', 'g.is_team'),
+                new Column('isSmall', 'people.groups.columns.isSmall', 'boolean', 'g.is_small_group'),
                 new Column('members', 'people.groups.columns.members', 'number', '(select count(*) from people_group_members m where m.group_id = g.id)'),
                 new Column('description', 'people.groups.columns.description', 'text', 'g.description', defaultVisible: false),
                 new Column('active', 'people.groups.columns.active', 'boolean', 'g.is_active', defaultVisible: false),
             ],
         );
+    }
+
+    /** Filter «Gruppe» der Personenliste: Gruppen-ID(s) mit Untergruppen, oder Text (Gruppenname). */
+    public static function groupFilter(): \Closure
+    {
+        return function (Builder $q, string $v) {
+            $ids = array_values(array_filter(array_map('trim', explode(',', $v)), fn ($x) => \Illuminate\Support\Str::isUuid($x)));
+            if ($ids) {
+                $all = [];
+                foreach ($ids as $id) {
+                    $all = [...$all, ...GroupTree::withDescendants($id)];
+                }
+                $q->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->whereColumn('gm.person_id', 'p.id')->whereIn('gm.group_id', array_unique($all)));
+
+                return;
+            }
+            $q->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->join('people_groups as gg', 'gg.id', '=', 'gm.group_id')->whereColumn('gm.person_id', 'p.id')
+                ->where('gg.name', 'like', '%'.\App\Support\Lists\ListQuery::likeEscape($v).'%'));
+        };
     }
 
     /** Kennzahl für Portal: Personen ohne „ehemalig“/„anonymisiert“, nicht gelöscht. */
