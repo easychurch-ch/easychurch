@@ -40,6 +40,10 @@
                     <input type="text" name="congregation_address" value="{{ $address }}" maxlength="200" placeholder="Strasse Nr, PLZ Ort">
                     <span class="hint">Wird für die Karte bei Terminen verwendet, wenn ein Ort allein nicht gefunden wird.</span>
                 </label>
+                <label class="field">Öffentliche Webseite
+                    <input type="url" name="public_website" value="{{ $website }}" maxlength="255" placeholder="https://www.beispiel.ch/">
+                    <span class="hint">Erscheint als Kachel «Öffentliche Webseite» auf der Anmeldeseite. Leer lassen = keine Kachel.</span>
+                </label>
                 <button class="btn btn-primary" type="submit">{{ __('general.save') }}</button>
             </form>
         </section>

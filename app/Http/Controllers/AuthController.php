@@ -6,6 +6,7 @@ use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -61,6 +62,51 @@ class AuthController extends Controller
         }
 
         return redirect()->intended(route('home'));
+    }
+
+    /**
+     * «Hilfe» auf der Anmeldeseite: Wer seine private E-Mail-Adresse eingibt, bekommt ein E-Mail, ob es dazu ein Login gibt und wie er sich anmeldet.
+     * Die Antwort auf der Seite ist immer dieselbe (verrät nicht, ob die Adresse bekannt ist). Gegen Missbrauch: je IP und je Adresse begrenzt.
+     */
+    public function help(Request $request): RedirectResponse
+    {
+        $email = Str::lower(trim((string) $request->validate(['help_email' => ['required', 'email:rfc', 'max:190']], ['help_email.required' => 'Bitte eine E-Mail-Adresse angeben.', 'help_email.email' => 'Bitte eine gültige E-Mail-Adresse angeben.'])['help_email']));
+        $ipKey = 'login-help-ip:'.$request->ip();
+        $mailKey = 'login-help-mail:'.sha1($email);
+        if (! RateLimiter::tooManyAttempts($ipKey, 5) && ! RateLimiter::tooManyAttempts($mailKey, 1)) {
+            RateLimiter::hit($ipKey, 3600);
+            RateLimiter::hit($mailKey, 6 * 3600);
+            $this->sendHelpMail($email);
+        }
+
+        return redirect()->route('login')->with('help_sent', true);
+    }
+
+    private function sendHelpMail(string $email): void
+    {
+        $site = site_name();
+        $user = \App\Models\User::whereRaw('lower(email) = ?', [$email])->whereNull('locked_at')->first();
+        $person = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [$email])->whereNull('p.deleted_at')
+            ->first(['p.id', 'p.user_id', 'p.first_name']);
+        $user ??= $person && $person->user_id ? \App\Models\User::find($person->user_id) : null;
+        $sso = \App\Support\Oidc::displayName();
+        $login = route('login');
+        $register = \App\Http\Controllers\Admin\AuthSettingsController::get('registration_open') ? "\n\nFalls du noch keinen Zugang hast, kannst du ihn hier anfragen: ".route('register') : '';
+
+        if ($user) {
+            $body = "Ja, mit dieser E-Mail-Adresse gibt es ein Login bei {$site}.\n\nSo meldest du dich an: Öffne {$login} und wähle «Anmelden» (Konto für {$sso}).";
+        } elseif ($person) {
+            $body = "Wir kennen diese E-Mail-Adresse, aber du hast bei {$site} noch kein Login.{$register}\n\nOder melde dich beim Sekretariat.";
+        } else {
+            $body = "Zu dieser E-Mail-Adresse gibt es bei {$site} kein Login.{$register}\n\nWenn du eine andere Adresse verwendet hast, probiere es damit nochmals – oder melde dich beim Sekretariat.";
+        }
+        $body .= "\n\nDu hast diese Nachricht erhalten, weil jemand auf der Anmeldeseite von {$site} diese E-Mail-Adresse eingegeben hat. Wenn du das nicht warst, kannst du sie ignorieren.";
+        try {
+            \Illuminate\Support\Facades\Mail::raw($body, fn ($m) => $m->to($email)->subject("Dein Login bei {$site}"));
+            Audit::log('user', null, 'login_help_sent');   // ohne Adresse protokolliert
+        } catch (\Throwable $e) {
+            Audit::log('user', null, 'login_help_failed', ['error' => ['from' => null, 'to' => mb_substr($e->getMessage(), 0, 120)]]);
+        }
     }
 
     public function logout(Request $request): RedirectResponse

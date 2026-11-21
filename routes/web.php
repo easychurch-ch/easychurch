@@ -18,6 +18,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'show'])->name('login');
     Route::get('/syslogin', [AuthController::class, 'sysLogin'])->name('syslogin');
     Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login/help', [AuthController::class, 'help'])->name('login.help');
     // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
     Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
     Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback'])->name('auth.callback');

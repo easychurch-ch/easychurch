@@ -1204,3 +1204,5 @@ html[data-theme="dark"] .news-modal::backdrop { background: rgba(5, 10, 20, .72)
 .login-logo { display: block; margin: 0 auto 6px; }
 .login-logo.square { height: 84px; border-radius: 20px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
 .login-logo.wide { height: 72px; max-width: 80%; }
+.login-note { background: rgba(255, 255, 255, .14); color: #fff; border-radius: 10px; padding: 10px 16px; max-width: 640px; margin: 0; text-align: center; }
+.login-tiles .app-card p { -webkit-line-clamp: 2; }

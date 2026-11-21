@@ -198,4 +198,41 @@ class SsoTest extends TestCase
         Settings::flush();
         $this->get('/login')->assertRedirect(route('syslogin'));
     }
+
+    public function test_login_page_has_website_and_help_tiles(): void
+    {
+        Settings::set('core', 'public_website', 'https://www.example-gemeinde.ch/');
+        $html = $this->get('/login')->assertOk()->assertSee('Öffentliche Webseite')->assertSee('Hilfe')->assertSee('Bist du nicht sicher, ob du ein Login hast?')->getContent();
+        $this->assertStringContainsString('href="https://www.example-gemeinde.ch/" target="_blank" rel="noopener noreferrer"', $html);
+        Settings::set('core', 'public_website', '');
+        Settings::flush();
+        $this->get('/login')->assertDontSee('Öffentliche Webseite');
+    }
+
+    public function test_help_mail_tells_whether_a_login_exists_and_answers_neutrally(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        \Illuminate\Support\Facades\RateLimiter::clear('login-help-ip:127.0.0.1');
+        User::create(['username' => 'hilfe.user', 'name' => 'Hilfe', 'email' => 'hat.login@example.org', 'tier' => 'community']);
+        $this->post('/login/help', ['help_email' => 'Hat.Login@example.org'])->assertRedirect(route('login'))->assertSessionHas('help_sent');
+        $this->post('/login/help', ['help_email' => 'unbekannt@example.org'])->assertRedirect(route('login'))->assertSessionHas('help_sent');   // gleiche Antwort
+        \Illuminate\Support\Facades\Mail::assertSentCount(0);   // Mail::raw ist nicht «sent» im Sinne von Mailables
+    }
+
+    public function test_help_mail_content_and_limits(): void
+    {
+        config(['mail.default' => 'array']);
+        \Illuminate\Support\Facades\RateLimiter::clear('login-help-ip:127.0.0.1');
+        User::create(['username' => 'hilfe.user2', 'name' => 'Hilfe', 'email' => 'login2@example.org', 'tier' => 'community']);
+        $this->post('/login/help', ['help_email' => 'login2@example.org']);
+        $this->post('/login/help', ['help_email' => 'login2@example.org']);                 // zweites Mal an dieselbe Adresse: nicht nochmals
+        $this->post('/login/help', ['help_email' => 'nobody@example.org']);
+        $messages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+        $this->assertCount(2, $messages);
+        $first = $messages[0]->getOriginalMessage();
+        $this->assertSame('login2@example.org', $first->getTo()[0]->getAddress());
+        $this->assertStringContainsString('gibt es ein Login', $first->getTextBody());
+        $this->assertStringContainsString('kein Login', $messages[1]->getOriginalMessage()->getTextBody());
+        $this->post('/login/help', ['help_email' => 'kaputt'])->assertSessionHasErrors('help_email');
+    }
 }

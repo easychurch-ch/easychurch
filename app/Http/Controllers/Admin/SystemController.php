@@ -79,7 +79,7 @@ class SystemController extends Controller
         Gate::authorize('admin.settings');
 
         return view('admin.settings', [
-            'name' => Settings::congregationName(), 'address' => (string) Settings::get(Settings::CORE, 'congregation_address', ''),
+            'name' => Settings::congregationName(), 'address' => (string) Settings::get(Settings::CORE, 'congregation_address', ''), 'website' => (string) Settings::get(Settings::CORE, 'public_website', ''),
             'cnfName' => config('easychurch.site_name'),
             'kool' => config('database.connections.kool.host'),
             'db' => config('database.connections.mysql.database'),
@@ -92,6 +92,8 @@ class SystemController extends Controller
         Gate::authorize('admin.settings');
         $name = trim($request->validate(['congregation_name' => ['required', 'string', 'max:100']])['congregation_name']);
         Settings::set(Settings::CORE, 'congregation_name', $name);
+        $request->validate(['public_website' => ['nullable', 'url:http,https', 'max:255']], ['public_website.url' => 'Bitte eine gültige Adresse mit http:// oder https:// angeben.']);
+        Settings::set(Settings::CORE, 'public_website', trim((string) $request->input('public_website')));
         Settings::set(Settings::CORE, 'congregation_address', mb_substr(trim((string) $request->input('congregation_address')), 0, 200));
 
         return back()->with('status', 'Gespeichert.');
