@@ -25,6 +25,7 @@ Route::get('/events.ics', [\App\Http\Controllers\Events\EventController::class, 
 Route::get('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'index'])->name('reservations.index');
 Route::get('/', HomeController::class)->name('home');
 Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
 Route::get('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'form'])->name('register');
 Route::post('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'submit'])->name('register.submit')->middleware('throttle:5,10');
 Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
@@ -81,6 +82,10 @@ Route::middleware('auth')->group(function () {
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
     Route::delete('/reservations/{id}', [\App\Http\Controllers\Reservations\ReservationController::class, 'destroy'])->name('reservations.destroy');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    $ac = \App\Http\Controllers\AccountController::class;
+    Route::get('/account', [$ac, 'show'])->name('account');
+    Route::put('/account', [$ac, 'update'])->name('account.update');
+    Route::put('/account/password', [$ac, 'password'])->name('account.password');
 
     $vc = \App\Http\Controllers\ViewController::class;
     Route::post('/views', [$vc, 'store'])->name('views.store');
@@ -148,6 +153,18 @@ Route::middleware('auth')->group(function () {
         Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
         Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
+
+        $pg = \App\Http\Controllers\Admin\PageController::class;
+        Route::get('/pages', [$pg, 'index'])->name('pages');
+        Route::get('/pages/export', [$pg, 'export'])->name('pages.export');
+        Route::get('/pages/new', [$pg, 'create'])->name('pages.create');
+        Route::post('/pages', [$pg, 'save'])->name('pages.store');
+        Route::post('/pages/preview', [$pg, 'preview'])->name('pages.preview');
+        Route::get('/pages/{id}', [$pg, 'edit'])->name('pages.edit');
+        Route::put('/pages/{id}', [$pg, 'save'])->name('pages.update');
+        Route::delete('/pages/{id}', [$pg, 'destroy'])->name('pages.destroy');
+        Route::post('/links', [$pg, 'saveLink'])->name('links.save');
+        Route::delete('/links/{id}', [$pg, 'destroyLink'])->name('links.destroy');
 
         $n = \App\Http\Controllers\Admin\NewsController::class;
         Route::get('/news', [$n, 'index'])->name('news');

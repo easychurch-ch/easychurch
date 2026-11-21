@@ -83,6 +83,7 @@
                         @if ($user)
                             <h3>Angemeldet</h3>
                             <p class="muted">{{ $user->name }} · {{ __("tier.{$user->tier}") }}</p>
+                            <a class="btn btn-light btn-block" href="{{ route('account') }}" style="margin-bottom:8px">{!! Icon::svg('user', 15) !!}Mein Profil</a>
                             <form method="post" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="btn btn-dark btn-block">{!! Icon::svg('logout', 15) !!}{{ __('nav.logout') }}</button>

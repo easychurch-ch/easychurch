@@ -16,4 +16,5 @@ return [
     'rota.rota' => ['label' => 'Dienstplan', 'permission' => []],
     'rota.duties' => ['label' => 'Dienste', 'permission' => ['rota.write']],
     'people.groups' => ['label' => 'Gruppen', 'permission' => ['people.read']],
+    'portal.pages' => ['label' => 'Infoseiten', 'permission' => ['portal.pages.manage']],
 ];

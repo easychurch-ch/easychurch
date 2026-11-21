@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Support\Audit;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+/**
+ * Mein Profil: Konto ansehen, Anzeigename/E-Mail ändern, Passwort ändern.
+ * Passwörter gibt es nur für lokale Konten (Administrator, ADR-0006); Plattform-Konten (SSO) werden dort verwaltet.
+ */
+class AccountController extends Controller
+{
+    private function canChangePassword(object $user): bool
+    {
+        return (bool) $user->is_local || $user->password !== null;
+    }
+
+    public function show(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('account.show', [
+            'user' => $user, 'canPassword' => $this->canChangePassword($user),
+            'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
+            'duties' => DB::table('rota_slots as s')->join('people_persons as p', 'p.id', '=', 's.person_id')->join('events_events as e', 'e.id', '=', 's.event_id')->where('p.user_id', $user->id)->where('e.starts_at', '>=', today())->count(),
+        ]);
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'email' => ['nullable', 'email', 'max:190']], ['name.required' => 'Bitte einen Namen angeben.', 'email.email' => 'Bitte eine gültige E-Mail-Adresse angeben.']);
+        $before = ['name' => $user->name, 'email' => $user->email];
+        $user->forceFill(['name' => trim($d['name']), 'email' => $d['email'] ?: null])->save();
+        if ($diff = Audit::diff($before, ['name' => $user->name, 'email' => $user->email])) {
+            Audit::log('user', (string) $user->id, 'profile_updated', $diff);
+        }
+
+        return back()->with('status', 'Profil gespeichert.');
+    }
+
+    public function password(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($this->canChangePassword($user), 403);
+        $d = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+        ], ['current_password.required' => 'Bitte das aktuelle Passwort eingeben.', 'password.confirmed' => 'Die beiden neuen Passwörter stimmen nicht überein.', 'password.min' => 'Das neue Passwort braucht mindestens 10 Zeichen.']);
+        if (! Hash::check($d['current_password'], (string) $user->password)) {
+            return back()->withErrors(['current_password' => 'Das aktuelle Passwort stimmt nicht.']);
+        }
+        $user->forceFill(['password' => Hash::make($d['password'])])->save();
+        $request->session()->regenerate();
+        Audit::log('user', (string) $user->id, 'password_changed');   // nie das Passwort selbst protokollieren
+
+        return back()->with('status', 'Passwort geändert.');
+    }
+}

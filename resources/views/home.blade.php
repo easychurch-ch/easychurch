@@ -18,9 +18,10 @@
     </section>
 
     <div class="app-grid">
-        @foreach ($cards as [$icon, $name, $desc, $href, $cls, $count, $lock, $chips])
+        @foreach ($cards as $card)
+            @php [$icon, $name, $desc, $href, $cls, $count, $lock, $chips, $ext] = array_pad($card, 9, false); @endphp
             <article class="app-card {{ $cls }}">
-                <a class="app-cover" href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>
+                <a class="app-cover" @if ($ext) target="_blank" rel="noopener noreferrer" @endif href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>
                 <div class="app-top">
                     <span class="app-icon">{!! Icon::svg($icon, 22) !!}</span>
                     @if ($lock)

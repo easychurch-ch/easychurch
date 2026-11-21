@@ -63,6 +63,8 @@ return [
 
     // Infoseiten (News, aus kOOL migriert) und Registrierungen
     'portal_news' => 'data',
+    'portal_pages' => 'config',
+    'portal_links' => 'config',
     'core_registrations' => 'identity',
 
     // Terminfinder: Umfragen und Abwesenheiten der Benutzer

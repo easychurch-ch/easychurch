@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Modules\Events\EventsRepo;
 use App\Modules\Reservations\ReservationsRepo;
 use App\Modules\Rota\RotaRepo;
+use App\Modules\Portal\PortalLists;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -40,6 +41,16 @@ class HomeController extends Controller
             ['finder', 'Terminfinder', 'Gemeinsam einen Termin finden und Abwesenheiten eintragen', route('finder.index'), 'c-finder', null, ! $user,
                 $user ? [[route('finder.index'), 'finder', 'Termin finden'], [route('finder.index', ['view' => 'absences']), 'cal', 'Abwesenheiten']] : []],
         ];
+
+        // Infoseiten (Markdown) und externe Links aus der Verwaltung
+        $pages = PortalLists::pagesFor($user);
+        if ($pages->isNotEmpty()) {
+            $cards[] = ['book', 'Infoseiten', 'Wichtige Informationen und Anleitungen', route('info.show', $pages->first()->slug), 'c-info', [$pages->count(), $pages->count() === 1 ? 'Seite' : 'Seiten'], false,
+                $pages->take(4)->map(fn ($p) => [route('info.show', $p->slug), 'book', $p->title])->all()];
+        }
+        foreach (PortalLists::linksFor($user) as $l) {
+            $cards[] = ['globe', $l->title, $l->description ?: parse_url($l->url, PHP_URL_HOST), $l->url, 'c-link', null, false, [], true];
+        }
 
         return view('home', ['today' => $today, 'cards' => $cards, 'next' => EventsRepo::next($guest), 'user' => $user]);
     }

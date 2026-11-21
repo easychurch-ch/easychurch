@@ -59,7 +59,8 @@ class Navigation
     {
         return [
             'management' => [
-                ['admin.news', 'admin.news*', 'Infoseiten', 'book', 'staff', ['portal.pages.manage']],
+                ['admin.pages', 'admin.pages*', 'Infoseiten', 'book', 'staff', ['portal.pages.manage']],
+                ['admin.news', 'admin.news*', 'News', 'globe', 'staff', ['portal.pages.manage']],
                 ['admin.users', 'admin.users*', __('nav.users'), 'users', 'staff', ['admin.users']],
                 ['admin.registrations', 'admin.registrations*', 'Registrierungen', 'user-plus', 'staff', ['admin.users']],
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', ['admin.roles']],
