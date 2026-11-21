@@ -54,7 +54,7 @@
                             <div class="panel-group">{{ $title }}</div>
                             <ul class="nav">
                                 @foreach ($nav[$group] as $i)
-                                    <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a></li>
+                                    <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if ($i['todo'])<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
                                 @endforeach
                             </ul>
                         @endif
@@ -65,7 +65,7 @@
         <div class="version">
             <span>{{ __('app.version', ['version' => config('easychurch.version')]) }}</span>
             @if ($hasAdmin)
-                <button type="button" class="gear-btn{{ $nav['inAdmin'] ? ' active' : '' }}" id="settings-btn" title="{{ __('nav.admin') }}" aria-label="{{ __('nav.admin') }}" aria-controls="settings-panel" aria-expanded="{{ $nav['inAdmin'] ? 'true' : 'false' }}">{!! Icon::svg('settings', 24) !!}</button>
+                <button type="button" class="gear-btn{{ $nav['inAdmin'] ? ' active' : '' }}" id="settings-btn" title="{{ __('nav.admin') }}" aria-label="{{ __('nav.admin') }}" aria-controls="settings-panel" aria-expanded="{{ $nav['inAdmin'] ? 'true' : 'false' }}">{!! Icon::svg('settings', 24) !!}@if ($nav['todoSummary'] && ! $nav['inAdmin'])<span class="badge badge-{{ $nav['todoSummary']['level'] }}" title="{{ $nav['todoSummary']['count'] }} offene Aufgaben in der Administration">{{ $nav['todoSummary']['count'] }}</span>@endif</button>
             @endif
         </div>
     </aside>
@@ -162,7 +162,7 @@
         <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste', 'finder' => 'Finder', 'overview' => 'Übersicht'][$i['key']] ?? $i['label'] }}</span></a>
     @endforeach
     @if ($user)
-        <a class="{{ $nav['inAdmin'] ? 'active' : '' }}" href="{{ $hasAdmin ? ($nav['management'][0]['url'] ?? $nav['system'][0]['url']) : route('home') }}">{!! Icon::svg('user', 18) !!}<span>{{ $hasAdmin ? 'Admin' : 'Ich' }}</span></a>
+        <a class="{{ $nav['inAdmin'] ? 'active' : '' }}" href="{{ $hasAdmin ? ($nav['management'][0]['url'] ?? $nav['system'][0]['url']) : route('home') }}"><span class="bn-ic">{!! Icon::svg('user', 18) !!}@if ($nav['todoSummary'] && ! $nav['inAdmin'])<span class="badge badge-{{ $nav['todoSummary']['level'] }}">{{ $nav['todoSummary']['count'] }}</span>@endif</span><span>{{ $hasAdmin ? 'Admin' : 'Ich' }}</span></a>
     @else
         <a href="{{ request()->url() }}?login=1" data-open-login>{!! Icon::svg('user', 18) !!}<span>Anmelden</span></a>
     @endif

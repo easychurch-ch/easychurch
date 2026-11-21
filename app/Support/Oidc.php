@@ -27,7 +27,7 @@ class Oidc
     /** Konfiguration des Anbieters (.well-known/openid-configuration), eine Stunde zwischengespeichert. */
     public static function discovery(): array
     {
-        $issuer = rtrim((string) S::get('oidc_issuer'), '/');
+        $issuer = rtrim(preg_replace('#/\.well-known/openid-configuration/?$#', '', (string) S::get('oidc_issuer')), '/');
         $doc = Cache::remember('oidc.discovery.'.md5($issuer), 3600, function () use ($issuer) {
             $r = Http::timeout(10)->acceptJson()->get($issuer.'/.well-known/openid-configuration');
             if (! $r->ok() || ! is_array($r->json())) {
@@ -86,7 +86,7 @@ class Oidc
             throw new RuntimeException('Der Anbieter hat die Anmeldung nicht bestätigt.');
         }
         $claims = self::claims((string) $r->json('id_token'));
-        $issuer = rtrim((string) S::get('oidc_issuer'), '/');
+        $issuer = rtrim(preg_replace('#/\.well-known/openid-configuration/?$#', '', (string) S::get('oidc_issuer')), '/');
         $aud = (array) ($claims['aud'] ?? []);
         if (rtrim((string) ($claims['iss'] ?? ''), '/') !== rtrim((string) ($doc['issuer'] ?? $issuer), '/') && rtrim((string) ($claims['iss'] ?? ''), '/') !== $issuer) {
             throw new RuntimeException('Der Aussteller des Tokens stimmt nicht.');
@@ -140,15 +140,12 @@ class Oidc
         return $data;
     }
 
-    /** Stufe aus den Plattform-Gruppen: Administration > Mitarbeitende > Community; null = kein Zugang. */
+    /** Aus den Plattform-Gruppen: «admin» für die Admin-Gruppe, sonst «community» (Konto angelegt, Stufe aus der Person); null = kein Zugang. */
     public static function tierFor(array $groups): ?string
     {
         $has = fn (?string $g) => $g !== null && $g !== '' && in_array(mb_strtolower($g), array_map('mb_strtolower', $groups), true);
         if ($has(S::get('oidc_admin_group'))) {
             return 'admin';
-        }
-        if ($has(S::get('oidc_staff_group'))) {
-            return 'staff';
         }
         $community = (string) S::get('oidc_community_group');
         if ($community === '' || $has($community)) {

@@ -85,31 +85,29 @@ class SsoController extends Controller
             return $this->fail('Dieses Konto ist gesperrt.');
         }
         $isNew = ! $user->exists;
-        $user->forceFill(['name' => $p['name'], 'email' => $p['email'] ?? $user->email, 'tier' => $tier, 'platform_groups' => $p['groups'], 'last_login_at' => now()])->save();
+        // E-Mail: beim ersten Login vom Anbieter übernehmen. Wer sich über SSO anmeldet, ist vertrauenswürdig, die Adresse gilt als bestätigt. Danach wird sie NICHT überschrieben:
+        // meldet der Anbieter eine andere Adresse als die im Konto, bleibt es bei der Abweichung (sso_email), die die Verwaltung auflöst.
+        $reported = ! empty($p['email']) ? Str::lower(trim((string) $p['email'])) : null;
+        $attrs = ['name' => $p['name'], 'platform_groups' => $p['groups'], 'last_login_at' => now()];
+        $takeEmail = $reported !== null && ! $user->email;
+        if ($takeEmail) {
+            $attrs += ['email' => $reported, 'email_verified_at' => now()];
+        }
+        if ($reported !== null) {
+            $attrs['sso_email'] = $reported;
+        }
+        $user->forceFill($attrs + ($user->email_verified_at ? [] : ['email_verified_at' => now()]))->save();   // SSO-Konten sind vertrauenswürdig
         if ($isNew) {
             Audit::log('user', (string) $user->id, 'created', ['username' => ['from' => null, 'to' => $user->username], 'via' => ['from' => null, 'to' => 'sso']]);
-            $this->linkPerson($user);
         }
+        // Freischaltstufe aus der verknüpften Person (ohne Verknüpfung: Besucher); Administrator nur aus der Plattform-Admin-Gruppe
+        \App\Support\AccessLevel::apply($user, $tier === 'admin');
 
         Auth::login($user);
         $request->session()->regenerate();
         Audit::log('user', (string) $user->id, 'login_sso', ['tier' => ['from' => null, 'to' => $tier]]);
 
         return redirect()->to($flow['back'] ?: route('home'));
-    }
-
-    /** Neues Konto mit einer Person verknüpfen, wenn deren E-Mail-Adresse eindeutig übereinstimmt. */
-    private function linkPerson(User $user): void
-    {
-        if (! $user->email) {
-            return;
-        }
-        $ids = DB::table('people_contacts as c')->join('people_persons as p', 'p.id', '=', 'c.person_id')->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [Str::lower($user->email)])
-            ->whereNull('p.deleted_at')->whereNull('p.user_id')->distinct()->pluck('p.id');
-        if ($ids->count() === 1) {
-            DB::table('people_persons')->where('id', $ids->first())->update(['user_id' => $user->id, 'updated_at' => now()]);
-            Audit::log('people_person', (string) $ids->first(), 'linked_user', ['user' => ['from' => null, 'to' => (string) $user->id]]);
-        }
     }
 
     /** Rücksprungadresse: nur Pfade dieser Anwendung. */

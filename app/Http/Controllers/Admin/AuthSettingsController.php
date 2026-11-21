@@ -47,7 +47,12 @@ class AuthSettingsController extends Controller
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_staff_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
-            Settings::set(self::NS, $k, $d[$k] ?? null);
+            $v = $d[$k] ?? null;
+            if ($k === 'oidc_issuer' && $v) {
+                // Wer die ganze Well-known-Adresse einfügt, meint die Basis davor
+                $v = rtrim(preg_replace('#/\.well-known/openid-configuration/?$#', '', trim($v)), '/');
+            }
+            Settings::set(self::NS, $k, $v);
         }
         if (! empty($d['oidc_client_secret'])) {
             Settings::set(self::NS, 'oidc_client_secret', Crypt::encryptString($d['oidc_client_secret']), sensitive: true); // verschlüsselt, im Protokoll ***

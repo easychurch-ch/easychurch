@@ -35,8 +35,8 @@ class ReservationController extends Controller
             $vars['gridEnd'] = $month->copy()->endOfMonth()->endOfWeek()->addSecond()->startOfDay();
             $vars['items'] = ReservationsRepo::between($vars['gridStart'], $vars['gridEnd']);
         }
-        // Gäste sehen nur Objekt und Zeit, nicht den Zweck
-        if (! auth()->check()) {
+        // Besucher sehen nur Objekt und Zeit, nicht den Zweck
+        if (auth()->user()?->isVisitor()) {
             $vars['items']->each(fn ($r) => $r->purpose = null);
         }
 

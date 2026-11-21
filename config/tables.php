@@ -53,6 +53,8 @@ return [
     'rota_duties' => 'data',
     'people_groups' => 'data',
     'people_group_members' => 'data',
+    'people_small_groups' => 'data',
+    'people_small_group_members' => 'data',
     'rota_duty_groups' => 'data',
     'rota_duty_people' => 'data',
     'rota_duty_event_groups' => 'data',

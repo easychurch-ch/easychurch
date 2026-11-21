@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @php
     use App\Support\Icon;
-    $title = $kind === 'teams' ? 'Teams' : 'Kleingruppen';
+    $title = 'Teams';
 @endphp
 
 @section('title', $title)
@@ -10,7 +10,7 @@
     <div class="page-head">
         <div>
             <h1>{{ $title }}</h1>
-            <p class="muted">{{ $kind === 'teams' ? 'Gruppen, die im Dienstplan einem Dienst zugeteilt werden können.' : 'Kleine Gruppen wie Hauskreise oder Jugendgruppen.' }} Die Art legst du in der Gruppe fest.</p>
+            <p class="muted">Gruppen, die im Dienstplan einem Dienst zugeteilt werden können. Das Team legst du in der Gruppe fest.</p>
         </div>
         @can('people.groups')<a class="btn btn-primary" href="{{ route('people.groups.create') }}">{!! Icon::svg('plus', 15) !!}Neue Gruppe</a>@endcan
     </div>

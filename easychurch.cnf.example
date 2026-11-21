@@ -9,7 +9,7 @@ password = ...
 [site]
 ; Name, den Benutzer sehen (Kopfzeile, Titel, E-Mails)
 name           = Name der Gemeinde
-admin_user     = admin
+admin_user     = root
 admin_password = ...            ; mindestens 12 Zeichen
 
 [deploy]

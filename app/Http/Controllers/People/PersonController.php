@@ -44,7 +44,7 @@ class PersonController extends Controller
         $all = \App\Modules\People\GroupTree::all();
         $flat = fn (string $flag) => $all->filter(fn ($g) => $g->{$flag} && $g->is_active)->sortBy('name')->map(fn ($g) => ['id' => $g->id, 'name' => $g->name, 'members' => $g->members])->values()->all();
 
-        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $flat('is_team'), 'small' => $flat('is_small_group')]);
+        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $flat('is_team'), 'small' => \App\Modules\People\GroupTree::smallGroups()]);
     }
 
     public function export(Request $request): StreamedResponse
@@ -64,6 +64,8 @@ class PersonController extends Controller
         $search = trim((string) $request->query('rel', ''));
 
         return view('people.show', $d + [
+            'accessAdmin' => Gate::allows('admin.users') && $d['person']->status !== 'anonymized',
+            'linkable' => Gate::allows('admin.users') ? DB::table('users')->whereNull('locked_at')->where('is_local', false)->whereNotIn('id', DB::table('people_persons')->whereNotNull('user_id')->where('id', '<>', $id)->pluck('user_id'))->orderBy('name')->get(['id', 'username', 'name']) : collect(),
             'sensitive' => $sensitive,
             'editable' => $editable,
             'search' => $search,
@@ -162,6 +164,40 @@ class PersonController extends Controller
         });
 
         return redirect()->route('people.show', $id)->with('status', 'Gespeichert.');
+    }
+
+    /** Zugang: Freischaltstufe der Person und Verknüpfung mit dem Benutzerkonto (Recht admin.users). Die Stufe geht automatisch aufs Konto über. */
+    public function access(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $p = DB::table('people_persons')->where('id', $id)->whereNull('deleted_at')->first() ?? abort(404);
+        abort_if($p->status === 'anonymized', 422);
+        $d = $request->validate(['level' => ['required', Rule::in(\App\Models\User::LEVELS)], 'user_id' => ['nullable', 'integer', 'exists:users,id']]);
+        $newUser = $d['user_id'] ?? null;
+        if ($newUser !== null) {
+            $u = \App\Models\User::findOrFail($newUser);
+            abort_if($u->is_local, 422, 'Der eingebaute Administrator kann nicht verknüpft werden.');
+            abort_if(DB::table('people_persons')->where('user_id', $newUser)->where('id', '<>', $id)->exists(), 422, 'Dieses Konto ist schon mit einer anderen Person verknüpft.');
+        }
+        $diff = [];
+        if ($p->level !== $d['level']) {
+            $diff['level'] = ['from' => $p->level, 'to' => $d['level']];
+        }
+        if ((int) $p->user_id !== (int) $newUser) {
+            $diff['user'] = ['from' => $p->user_id ? (string) $p->user_id : null, 'to' => $newUser ? (string) $newUser : null];
+        }
+        DB::table('people_persons')->where('id', $id)->update(['level' => $d['level'], 'user_id' => $newUser, 'updated_at' => now()]);
+        if ($diff) {
+            Audit::log('people_person', $id, 'access_changed', $diff);
+        }
+        // Konten neu einstufen: ein abgehängtes fällt auf Besucher zurück, das verknüpfte erhält die Stufe der Person
+        foreach (array_filter([$p->user_id, $newUser]) as $uid) {
+            if ($user = \App\Models\User::find($uid)) {
+                \App\Support\AccessLevel::apply($user);
+            }
+        }
+
+        return back()->with('status', 'Zugang gespeichert.');
     }
 
     /** Löschen = in den Papierkorb. Für Austritte gibt es den Status „Ehemalig“. */

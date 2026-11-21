@@ -23,7 +23,7 @@ class EventController extends Controller
 {
     private static function publishedOnly(): bool
     {
-        return ! auth()->check();
+        return (bool) auth()->user()?->isVisitor();   // Besucher sehen nur veröffentlichte Termine
     }
 
     public function index(Request $request): View

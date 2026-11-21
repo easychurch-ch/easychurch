@@ -213,5 +213,12 @@ return [
         'new' => 'Neue Person',
         'trash' => 'Papierkorb',
     ],
-    'groups' => ['columns' => ['name' => 'Name', 'parent' => 'Übergeordnet', 'isTeam' => 'Team', 'isSmall' => 'Kleingruppe', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv']],
+    'groups' => ['columns' => ['name' => 'Name', 'parent' => 'Übergeordnet', 'isTeam' => 'Team', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv']],
+    'small' => [
+        'columns' => ['name' => 'Name', 'type' => 'Art', 'weekday' => 'Wochentag', 'time' => 'Zeit', 'rhythm' => 'Rhythmus', 'location' => 'Ort', 'region' => 'Region', 'age' => 'Alter',
+            'gender' => 'Geschlecht', 'freePlaces' => 'Freie Plätze', 'members' => 'Mitglieder', 'description' => 'Beschreibung', 'active' => 'Aktiv'],
+        'weekday' => ['monday' => 'Montag', 'tuesday' => 'Dienstag', 'wednesday' => 'Mittwoch', 'thursday' => 'Donnerstag', 'friday' => 'Freitag', 'saturday' => 'Samstag', 'sunday' => 'Sonntag'],
+        'rhythm' => ['weekly' => 'wöchentlich', 'biweekly' => 'alle zwei Wochen', 'monthly' => 'monatlich', 'irregular' => 'unregelmässig'],
+        'gender' => ['mixed' => 'gemischt', 'female' => 'Frauen', 'male' => 'Männer'],
+    ],
 ];

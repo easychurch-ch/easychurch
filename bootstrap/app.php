@@ -11,7 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['tier' => \App\Http\Middleware\RequireTier::class]);
+        $middleware->alias(['tier' => \App\Http\Middleware\RequireTier::class, 'access' => \App\Http\Middleware\EnsureAccess::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         // Wartungsmodus und gesperrte Konten auf allen Seiten
         $middleware->web(append: [\App\Http\Middleware\Maintenance::class, \App\Http\Middleware\LockedAccount::class]);

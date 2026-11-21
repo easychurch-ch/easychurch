@@ -10,3 +10,6 @@ Jede Liste wird wie Personen (Referenz: myChurchPortal `/people`) gebaut – nie
 5. Bei Modul-Listen: Route + Eintrag in `ListPageController` (Termine, Reservationen, Dienstplan als Beispiel).
 
 Spalten-Beschriftungen stehen in `lang/de/*.php` (UI deutsch, Technisches englisch).
+
+## Ampel für offene Aufgaben
+Alles, was jemand erledigen muss (Abweichungen, offene Anfragen, Freigaben …), wird zentral in `App\Support\Todos::tasks()` angemeldet (Routenname, Recht, Stufe orange/rot, Text, Zähler). Die Anzeige ist automatisch: Zahl im Menüpunkt, Summe am Zahnrad (ausserhalb der Administration) und `<x-todo-banner route="…" />` oben auf der Seite; Detailkarten mit Klasse `todo-card todo-orange`. Nie eigene Zähler im Menü bauen.

@@ -16,7 +16,7 @@ class GroupTree
     }
 
     /**
-     * Verschachtelter Baum ab einer Gruppe (null = alle obersten). Jeder Knoten: id, name, is_team, is_small_group, members, children[].
+     * Verschachtelter Baum ab einer Gruppe (null = alle obersten). Jeder Knoten: id, name, is_team, members, children[].
      *
      * @return list<array<string, mixed>>
      */
@@ -26,12 +26,20 @@ class GroupTree
         $byParent = $all->groupBy(fn ($g) => $g->parent_id ?? '');
         $build = function (string $parent) use (&$build, $byParent): array {
             return ($byParent[$parent] ?? collect())->map(fn ($g) => [
-                'id' => $g->id, 'name' => $g->name, 'is_team' => (bool) $g->is_team, 'is_small_group' => (bool) $g->is_small_group, 'is_active' => (bool) $g->is_active,
+                'id' => $g->id, 'name' => $g->name, 'is_team' => (bool) $g->is_team, 'is_active' => (bool) $g->is_active,
                 'members' => $g->members, 'children' => $build($g->id),
             ])->values()->all();
         };
 
         return $build($root ?? '');
+    }
+
+    /** Aktive Kleingruppen für die Gruppenauswahl. @return list<array{id: string, name: string, members: int}> */
+    public static function smallGroups(): array
+    {
+        $counts = DB::table('people_small_group_members as m')->join('people_persons as p', 'p.id', '=', 'm.person_id')->whereNull('p.deleted_at')->groupBy('m.small_group_id')->pluck(DB::raw('count(*)'), 'm.small_group_id');
+
+        return DB::table('people_small_groups')->where('is_active', true)->orderBy('name')->get(['id', 'name'])->map(fn ($g) => ['id' => $g->id, 'name' => $g->name, 'members' => (int) ($counts[$g->id] ?? 0)])->all();
     }
 
     /** Pfad von oben bis zur Gruppe: [[id, name], …] (ohne die Gruppe selbst bei $self = false). @return list<array{0: string, 1: string}> */

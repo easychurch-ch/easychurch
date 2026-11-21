@@ -65,6 +65,7 @@ class RegistrationController extends Controller
         }
         $pw = Str::password(12, symbols: false);
         $user = User::create(['username' => $name, 'name' => trim("{$r->first_name} {$r->last_name}"), 'email' => $r->email, 'password' => $pw, 'tier' => $tier]);
+        $user->forceFill(['email_verified_at' => now(), 'level' => $tier === 'staff' ? 'staff' : 'member'])->save();   // vom Sekretariat geprüft
         DB::table('core_registrations')->where('id', $id)->update(['status' => 'approved', 'user_id' => $user->id, 'decided_by' => $request->user()->id, 'decided_at' => now(), 'updated_at' => now()]);
         Audit::log('core_registration', $id, 'approved', ['username' => ['from' => null, 'to' => $name], 'tier' => ['from' => null, 'to' => $tier]]);
 

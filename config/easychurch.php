@@ -10,12 +10,12 @@ $deploy = easychurch_cnf('easychurch.cnf', 'deploy');
 
 return [
     // Version der Software (im Container von der CI gesetzt, lokal „-dev“)
-    'version' => env('APP_VERSION', '0.1.0-dev'),
+    'version' => env('APP_VERSION', '0.2.0'),
 
     'site_name' => env('EASYCHURCH_SITE_NAME', $site['name'] ?? 'easychurch'),
 
     // Eingebauter Administrator: wird beim Setup angelegt, Passwort nur gehasht gespeichert.
-    'admin_user' => env('EASYCHURCH_ADMIN_USER', $site['admin_user'] ?? 'admin'),
+    'admin_user' => env('EASYCHURCH_ADMIN_USER', $site['admin_user'] ?? 'root'),
     'admin_password' => env('EASYCHURCH_ADMIN_PASSWORD', $site['admin_password'] ?? null),
 
     // Beim Deployment Fachdaten leeren und aus kOOL neu migrieren (Konfiguration und Konten bleiben).

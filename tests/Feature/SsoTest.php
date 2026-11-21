@@ -76,14 +76,17 @@ class SsoTest extends TestCase
         $this->get('/login')->assertDontSee('Konto für Synology');
     }
 
-    public function test_full_login_creates_user_with_tier_from_groups(): void
+    public function test_full_login_creates_visitor_with_trusted_email(): void
     {
         $state = $this->begin();
         $this->fakeProvider();
         $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('home'));
         $u = User::where('oidc_sub', 'sub-1')->first();
         $this->assertNotNull($u);
-        $this->assertSame('staff', $u->tier);
+        $this->assertSame('community', $u->tier);       // Stufe kommt aus der Person, nicht aus den Gruppen (ausser Admin)
+        $this->assertSame('visitor', $u->level);
+        $this->assertNotNull($u->email_verified_at);   // Wer sich über SSO anmeldet, ist vertrauenswürdig: keine Bestätigung nötig
+        $this->assertSame(0, DB::table('core_audit_log')->where('entity_id', (string) $u->id)->where('action', 'verification_sent')->count());
         $this->assertSame('maria.sso', $u->username);
         $this->assertFalse((bool) $u->is_local);
         $this->assertNull($u->password);
@@ -100,8 +103,7 @@ class SsoTest extends TestCase
         $state = $this->begin();
         $this->fakeProvider(info: ['groups' => ['gt-community']]);
         $this->get('/auth/callback?code=abc&state='.$state);
-        $this->assertSame('community', User::where('oidc_sub', 'sub-1')->value('tier'));   // Stufe kommt immer aus den Gruppen
-        $this->assertSame('community', User::where('oidc_sub', 'sub-1')->value('tier'));   // Stufe kommt immer aus den Gruppen
+        $this->assertSame('community', User::where('oidc_sub', 'sub-1')->value('tier'));   // Admin nur, solange die Plattform-Admin-Gruppe stimmt
     }
 
     public function test_no_group_means_no_access(): void
@@ -146,7 +148,64 @@ class SsoTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_new_account_is_linked_to_person_by_unique_email(): void
+    public function test_two_accounts_may_share_an_email_address(): void
+    {
+        // Z. B. «admin» und «rene» auf der Synology mit derselben Adresse: das Konto wird über die Konto-ID des Anbieters erkannt, nicht über die E-Mail
+        User::create(['username' => 'anderes.konto', 'name' => 'Anderes', 'email' => 'maria.sso@example.org', 'tier' => 'community', 'oidc_sub' => 'sub-other']);
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect();
+        $this->assertSame(2, User::where('email', 'maria.sso@example.org')->count());
+        $this->assertSame('maria.sso', User::where('oidc_sub', 'sub-1')->value('username'));
+    }
+
+    public function test_email_is_not_overwritten_at_login_but_flagged_as_mismatch(): void
+    {
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $u = User::where('oidc_sub', 'sub-1')->first();
+        $this->assertSame('maria.sso@example.org', $u->email);
+        $this->assertSame('maria.sso@example.org', $u->sso_email);
+        $this->post('/logout');
+
+        // Der Anbieter meldet später eine andere Adresse: im Konto bleibt die alte, die neue wird als Abweichung gemerkt
+        $state = $this->begin();
+        $this->fakeProvider(info: ['email' => 'neu@example.org']);
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $u = $u->fresh();
+        $this->assertSame('maria.sso@example.org', $u->email);
+        $this->assertNotNull($u->email_verified_at);
+        $this->assertSame('neu@example.org', $u->sso_email);
+
+        // Verwaltung sieht die Abweichung und löst sie
+        $admin = User::create(['username' => 'ad-'.Str::random(6), 'name' => 'Admin', 'tier' => 'admin']);
+        $this->post('/logout');
+        $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('E-Mail-Abweichung');
+        $this->get("/admin/users/{$u->id}")->assertOk()->assertSee('neu@example.org')->assertSee('Adresse vom Anbieter übernehmen');
+        $this->put("/admin/users/{$u->id}/email", ['choice' => 'keep'])->assertRedirect();
+        $this->assertSame('maria.sso@example.org', $u->fresh()->email);
+        $this->assertSame('maria.sso@example.org', $u->fresh()->sso_email);   // erledigt
+        $this->put("/admin/users/{$u->id}/email", ['choice' => 'keep'])->assertStatus(422);   // keine Abweichung mehr
+
+        $u = $u->fresh();
+        $u->forceFill(['sso_email' => 'neu@example.org'])->save();
+        $this->put("/admin/users/{$u->id}/email", ['choice' => 'adopt'])->assertRedirect();
+        $u = $u->fresh();
+        $this->assertSame('neu@example.org', $u->email);
+        $this->assertNotNull($u->email_verified_at);   // Adresse des Anbieters ist vertrauenswürdig
+    }
+
+    public function test_only_user_admins_resolve_email_mismatches(): void
+    {
+        $u = User::create(['username' => 'mm-'.Str::random(6), 'name' => 'X', 'email' => 'a@example.org', 'tier' => 'community']);
+        $u->forceFill(['sso_email' => 'b@example.org'])->save();
+        $staff = User::create(['username' => 'st-'.Str::random(6), 'name' => 'S', 'tier' => 'staff']);
+        $this->actingAs($staff)->put("/admin/users/{$u->id}/email", ['choice' => 'adopt'])->assertForbidden();
+        $this->assertSame('a@example.org', $u->fresh()->email);
+    }
+
+    public function test_no_automatic_link_to_person_by_email(): void
     {
         $p = (string) Str::uuid7();
         DB::table('people_persons')->insert(['id' => $p, 'first_name' => 'Maria', 'last_name' => 'SSO', 'status' => 'member', 'created_at' => now(), 'updated_at' => now()]);
@@ -154,7 +213,8 @@ class SsoTest extends TestCase
         $state = $this->begin();
         $this->fakeProvider();
         $this->get('/auth/callback?code=abc&state='.$state);
-        $this->assertSame(User::where('oidc_sub', 'sub-1')->value('id'), (int) DB::table('people_persons')->where('id', $p)->value('user_id'));
+        $this->assertNull(DB::table('people_persons')->where('id', $p)->value('user_id'));   // Verknüpfen macht das Sekretariat
+        $this->assertSame('visitor', User::where('oidc_sub', 'sub-1')->value('level'));
     }
 
     public function test_sso_start_without_configuration_goes_back_to_login(): void

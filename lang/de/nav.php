@@ -27,5 +27,6 @@ return [
     'fields' => 'Felder',
     'import' => 'Import',
     'migration' => 'Migration',
+    'reset' => 'Werkreset',
     'mainMenu' => 'Hauptmenü',
 ];

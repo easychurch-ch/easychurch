@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Offene Aufgaben («Ampel»): Hinweise, wo etwas zu tun ist. Stufen: orange = zu erledigen, rot = dringend.
+ * Jede Aufgabe gehört zu einer Seite (Routenname) und erscheint als Zahl im Menüpunkt, als Summe am Zahnrad
+ * (wenn man nicht in der Administration ist) und als Hinweis auf der Seite selbst.
+ * Neue Aufgaben: in self::tasks() eine Zeile ergänzen – Routenname, Recht, Text, Stufe und die Zählung.
+ */
+class Todos
+{
+    /** @var array<int, array<string, array{count: int, level: string, label: string, route: string}>> pro Benutzer, pro Request */
+    private static array $cache = [];
+
+    /**
+     * Aufgabenarten: [Routenname, Recht (oder null), Stufe, Text mit :n, Zähler].
+     *
+     * @return list<array{0: string, 1: ?string, 2: string, 3: string, 4: \Closure}>
+     */
+    private static function tasks(): array
+    {
+        return [
+            ['admin.users', 'admin.users', 'orange', ':n Konto mit E-Mail-Abweichung zum SSO-Anbieter|:n Konten mit E-Mail-Abweichung zum SSO-Anbieter',
+                fn () => DB::table('users')->whereNotNull('sso_email')->whereRaw("lower(sso_email) <> lower(coalesce(email, ''))")->count()],
+            ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
+                fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
+            ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
+                fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
+        ];
+    }
+
+    /**
+     * Offene Aufgaben des Benutzers, nach Routenname.
+     *
+     * @return array<string, array{count: int, level: string, label: string, route: string}>
+     */
+    public static function for(?User $user): array
+    {
+        if (! $user) {
+            return [];
+        }
+        if (isset(self::$cache[$user->id])) {
+            return self::$cache[$user->id];
+        }
+        $out = [];
+        foreach (self::tasks() as [$route, $perm, $level, $text, $count]) {
+            if (($perm && ! Gate::forUser($user)->allows($perm)) || ($n = (int) $count()) < 1) {
+                continue;
+            }
+            [$one, $many] = explode('|', $text);
+            $out[$route] = ['count' => $n, 'level' => $level, 'route' => $route, 'label' => str_replace(':n', (string) $n, $n === 1 ? $one : $many)];
+        }
+
+        return self::$cache[$user->id] = $out;
+    }
+
+    /** Aufgabe zu einer Seite (für den Hinweis auf der Seite und das Menü). @return array{count: int, level: string, label: string, route: string}|null */
+    public static function forRoute(?User $user, string $route): ?array
+    {
+        return self::for($user)[$route] ?? null;
+    }
+
+    /** Summe und höchste Stufe über alle Aufgaben (Zahnrad). @return array{count: int, level: string}|null */
+    public static function summary(?User $user): ?array
+    {
+        $all = self::for($user);
+        if (! $all) {
+            return null;
+        }
+
+        return ['count' => array_sum(array_column($all, 'count')), 'level' => in_array('red', array_column($all, 'level'), true) ? 'red' : 'orange'];
+    }
+
+    /** Nach Änderungen und in Tests. */
+    public static function flush(): void
+    {
+        self::$cache = [];
+    }
+}

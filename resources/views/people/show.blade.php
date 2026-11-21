@@ -283,7 +283,33 @@
             @endif
         </section>
 
-        @if ($account)
+        @if ($accessAdmin)
+            <section class="card pad">
+                <h2>Zugang</h2>
+                <p class="muted small">Die Freischaltstufe gilt automatisch für das verknüpfte Benutzerkonto. Ohne Verknüpfung ist ein Konto Besucher (nur öffentlicher Kalender und Raumreservierung).</p>
+                <form method="post" action="{{ route('people.access', $p->id) }}" class="add-row" style="flex-wrap:wrap;margin-bottom:0">
+                    @csrf @method('put')
+                    <label class="field" style="flex:1;min-width:180px">Freischaltstufe
+                        <select name="level">
+                            @foreach (\App\Models\User::LEVELS as $l)
+                                <option value="{{ $l }}" @selected(($p->level ?? 'visitor') === $l)>{{ __("tier.level.$l") }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="field" style="flex:2;min-width:220px">Benutzerkonto
+                        <select name="user_id">
+                            <option value="">– kein Konto verknüpft –</option>
+                            @if ($account)<option value="{{ $account->id }}" selected>{{ $account->username }} (verknüpft)</option>@endif
+                            @foreach ($linkable as $u)
+                                @continue($account && $u->id === $account->id)
+                                <option value="{{ $u->id }}">{{ $u->name }} ({{ $u->username }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <button class="btn btn-dark" type="submit">Speichern</button>
+                </form>
+            </section>
+        @elseif ($account)
             <section class="card pad">
                 <h2>{{ __('people.account') }}</h2>
                 <p>{{ __('people.accountText', ['username' => $account->username]) }}</p>

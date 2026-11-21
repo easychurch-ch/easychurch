@@ -7,7 +7,7 @@
     <div class="page-head">
         <div class="pf-hero">
             <span class="pf-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 2)) }}</span>
-            <div><h1 style="margin:0">{{ $user->name }}</h1><p class="muted" style="margin:2px 0 0">{{ $user->username }} · {{ __("tier.{$user->tier}") }}</p></div>
+            <div><h1 style="margin:0">{{ $user->name }}</h1><p class="muted" style="margin:2px 0 0">{{ $user->username }} · {{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</p></div>
         </div>
     </div>
 
@@ -20,9 +20,9 @@
                 <h2><span class="pf-ic">{!! Icon::svg('user', 16) !!}</span>Profil</h2>
                 <div class="pf-grid">
                     <label class="field pf-2">Anzeigename *<input name="name" value="{{ old('name', $user->name) }}" required maxlength="120"></label>
-                    <label class="field pf-2">E-Mail<input type="email" name="email" value="{{ old('email', $user->email) }}" maxlength="190"></label>
+                    <label class="field pf-2">E-Mail @if ($user->email && ! $user->is_local && ! $user->oidc_sub)<small class="muted">{{ $user->email_verified_at ? '(bestätigt)' : '(nicht bestätigt)' }}</small>@endif<input type="email" name="email" value="{{ old('email', $user->email) }}" maxlength="190">@if (! $user->is_local && ! $user->oidc_sub)<span class="hint">Bei einer neuen Adresse schicken wir einen Bestätigungslink.</span>@endif</label>
                     <label class="field pf-2">Benutzername<input value="{{ $user->username }}" disabled></label>
-                    <label class="field pf-2">Stufe<input value="{{ __("tier.{$user->tier}") }}" disabled></label>
+                    <label class="field pf-2">Stufe<input value="{{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}" disabled></label>
                 </div>
                 @unless ($user->is_local)<p class="hint" style="margin-top:10px">Das Konto ist mit der Plattform verknüpft. Name und Gruppen kommen von dort und werden bei der nächsten Anmeldung abgeglichen.</p>@endunless
                 <div class="actions"><button class="btn btn-primary">Speichern</button></div>

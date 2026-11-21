@@ -46,20 +46,34 @@ class ModulesTest extends TestCase
 
     public function test_portal_und_oeffentliche_seiten_fuer_gaeste(): void
     {
-        $this->get('/')->assertOk()->assertSee('Willkommen')->assertDontSee('Terminfinder')->assertSee('Anmeldung');
-        foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/rota', '/overview', '/events.ics'] as $u) {
+        // Anonym: nur die Anmeldung
+        foreach (['/', '/events', '/reservations', '/rota', '/overview', '/events.ics', '/finder', '/info/x'] as $u) {
+            $this->get($u)->assertRedirect('/login');
+        }
+        $this->get('/login')->assertOk();
+        // Besucher: öffentlicher Kalender und Raumreservierung, sonst nichts
+        $v = User::create(['username' => 'v-'.Str::random(7), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);
+        $this->actingAs($v)->get('/')->assertOk()->assertSee('Termine')->assertSee('Reservationen')->assertDontSee('Dienstplan')->assertDontSee('Personen');
+        foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/events.ics', '/account'] as $u) {
             $this->get($u)->assertOk();
         }
-        $this->get('/finder')->assertRedirect('/login');
-        $this->get('/reservations/new')->assertRedirect('/login');
+        foreach (['/rota', '/overview', '/finder', '/reservations/new', '/events/list', '/info/x', '/people'] as $u) {
+            $this->get($u)->assertForbidden();
+        }
+        // Mitglied (verknüpft): dazu Übersicht und Dienstplan
+        $this->actingAs($this->user('community'));
+        foreach (['/', '/overview', '/rota', '/finder'] as $u) {
+            $this->get($u)->assertOk();
+        }
     }
 
-    public function test_gaeste_sehen_nur_publizierte_termine(): void
+    public function test_besucher_sehen_nur_publizierte_termine(): void
     {
         $this->event(['title' => 'GeheimerAnlass', 'is_published' => false]);
         $this->event(['title' => 'OeffentlicherAnlass', 'is_published' => true]);
         $m = now()->addDay()->format('Y-m');
-        $this->get("/events?m={$m}")->assertSee('OeffentlicherAnlass')->assertDontSee('GeheimerAnlass');
+        $v = User::create(['username' => 'v-'.Str::random(7), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);
+        $this->actingAs($v)->get("/events?m={$m}")->assertSee('OeffentlicherAnlass')->assertDontSee('GeheimerAnlass');
         $this->get('/events.ics')->assertSee('OeffentlicherAnlass')->assertDontSee('GeheimerAnlass');
         $this->actingAs($this->user())->get("/events?m={$m}")->assertSee('GeheimerAnlass');
     }
@@ -175,10 +189,13 @@ class ModulesTest extends TestCase
 
         // Registrierung: erst ausgeschaltet, dann eingeschaltet
         \App\Support\Settings::set('auth', 'registration_open', false);
+        \Illuminate\Support\Facades\Auth::logout();   // das Formular ist nur für Besucher ohne Konto
         $this->post('/register', ['first_name' => 'R', 'last_name' => 'Eg', 'email' => 'reg@example.ch'])->assertNotFound();
-        $this->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'none', 'registration_open' => 1, 'oidc_client_secret' => 'geheim-123'])->assertRedirect();
+        $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'none', 'registration_open' => 1, 'oidc_client_secret' => 'geheim-123'])->assertRedirect();
         \App\Support\Settings::flush();
+        \Illuminate\Support\Facades\Auth::logout();
         $this->post('/register', ['first_name' => 'Reg', 'last_name' => 'Istrant', 'email' => 'reg@example.ch', 'username' => 'regi'])->assertRedirect('/register');
+        $this->actingAs($admin);
         $reg = DB::table('core_registrations')->where('email', 'reg@example.ch')->first();
         $this->post("/admin/registrations/{$reg->id}/approve", ['tier' => 'community'])->assertSessionHas('status');
         $u = User::where('username', 'regi')->firstOrFail();

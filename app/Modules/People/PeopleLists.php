@@ -121,11 +121,45 @@ class PeopleLists
         );
     }
 
-    /** Gruppen als Liste (Teams / Kleingruppen / alle): Hierarchie, Art, Mitgliederzahl. $kind: all, teams, small. */
+    public const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+    public const RHYTHMS = ['weekly', 'biweekly', 'monthly', 'irregular'];
+    public const SMALL_GENDERS = ['mixed', 'female', 'male'];
+
+    /** Kleingruppen (eigener Gruppentyp, nicht verschachtelt): Treffen, Ort, Alter, Mitgliederzahl. */
+    public static function smallGroups(): ListDefinition
+    {
+        return new ListDefinition(
+            id: 'people.groups.small',
+            permission: 'people.read',
+            source: fn () => DB::table('people_small_groups as g'),
+            idSql: 'g.id',
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('g.name', 'like', "%{$t}%")->orWhere('g.description', 'like', "%{$t}%")->orWhere('g.location', 'like', "%{$t}%")->orWhere('g.type', 'like', "%{$t}%")->orWhere('g.region', 'like', "%{$t}%")),
+            rowUrl: fn ($row) => route('people.small.show', $row->__id),
+            exportRoute: 'people.groups.small.export',
+            defaultSort: 'name',
+            columns: [
+                new Column('name', 'people.small.columns.name', 'text', 'g.name'),
+                new Column('type', 'people.small.columns.type', 'text', 'g.type'),
+                new Column('weekday', 'people.small.columns.weekday', 'select', 'g.weekday', ['values' => self::WEEKDAYS, 'labelPrefix' => 'people.small.weekday']),
+                new Column('time', 'people.small.columns.time', 'text', 'g.meeting_time'),
+                new Column('rhythm', 'people.small.columns.rhythm', 'select', 'g.rhythm', ['values' => self::RHYTHMS, 'labelPrefix' => 'people.small.rhythm']),
+                new Column('location', 'people.small.columns.location', 'text', 'g.location'),
+                new Column('region', 'people.small.columns.region', 'text', 'g.region', defaultVisible: false),
+                new Column('age', 'people.small.columns.age', 'text', 'g.age_range', defaultVisible: false),
+                new Column('gender', 'people.small.columns.gender', 'select', 'g.gender', ['values' => self::SMALL_GENDERS, 'labelPrefix' => 'people.small.gender'], defaultVisible: false),
+                new Column('freePlaces', 'people.small.columns.freePlaces', 'number', 'g.free_places', defaultVisible: false),
+                new Column('members', 'people.small.columns.members', 'number', '(select count(*) from people_small_group_members m where m.small_group_id = g.id)'),
+                new Column('description', 'people.small.columns.description', 'text', 'g.description', defaultVisible: false),
+                new Column('active', 'people.small.columns.active', 'boolean', 'g.is_active', defaultVisible: false),
+            ],
+        );
+    }
+
+    /** Gruppen als Liste (Teams / alle): Hierarchie, Art, Mitgliederzahl. $kind: all, teams. */
     public static function groups(string $kind = 'all'): ListDefinition
     {
-        $ids = ['all' => 'people.groups', 'teams' => 'people.groups.teams', 'small' => 'people.groups.small'];
-        $exports = ['all' => 'people.groups.export', 'teams' => 'people.groups.teams.export', 'small' => 'people.groups.small.export'];
+        $ids = ['all' => 'people.groups', 'teams' => 'people.groups.teams'];
+        $exports = ['all' => 'people.groups.export', 'teams' => 'people.groups.teams.export'];
 
         return new ListDefinition(
             id: $ids[$kind],
@@ -135,8 +169,6 @@ class PeopleLists
             base: function (Builder $q) use ($kind) {
                 if ($kind === 'teams') {
                     $q->where('g.is_team', true);
-                } elseif ($kind === 'small') {
-                    $q->where('g.is_small_group', true);
                 }
             },
             search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('g.name', 'like', "%{$t}%")->orWhere('g.description', 'like', "%{$t}%")->orWhere('pg.name', 'like', "%{$t}%")),
@@ -147,7 +179,6 @@ class PeopleLists
                 new Column('name', 'people.groups.columns.name', 'text', 'g.name'),
                 new Column('parent', 'people.groups.columns.parent', 'text', 'pg.name'),
                 new Column('isTeam', 'people.groups.columns.isTeam', 'boolean', 'g.is_team'),
-                new Column('isSmall', 'people.groups.columns.isSmall', 'boolean', 'g.is_small_group'),
                 new Column('members', 'people.groups.columns.members', 'number', '(select count(*) from people_group_members m where m.group_id = g.id)'),
                 new Column('description', 'people.groups.columns.description', 'text', 'g.description', defaultVisible: false),
                 new Column('active', 'people.groups.columns.active', 'boolean', 'g.is_active', defaultVisible: false),
@@ -165,12 +196,16 @@ class PeopleLists
                 foreach ($ids as $id) {
                     $all = [...$all, ...GroupTree::withDescendants($id)];
                 }
-                $q->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->whereColumn('gm.person_id', 'p.id')->whereIn('gm.group_id', array_unique($all)));
+                $q->where(fn ($w) => $w
+                    ->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->whereColumn('gm.person_id', 'p.id')->whereIn('gm.group_id', array_unique($all)))
+                    ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('people_small_group_members as sm')->whereColumn('sm.person_id', 'p.id')->whereIn('sm.small_group_id', $ids)));
 
                 return;
             }
-            $q->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->join('people_groups as gg', 'gg.id', '=', 'gm.group_id')->whereColumn('gm.person_id', 'p.id')
-                ->where('gg.name', 'like', '%'.\App\Support\Lists\ListQuery::likeEscape($v).'%'));
+            $like = '%'.\App\Support\Lists\ListQuery::likeEscape($v).'%';
+            $q->where(fn ($w) => $w
+                ->whereExists(fn ($e) => $e->selectRaw('1')->from('people_group_members as gm')->join('people_groups as gg', 'gg.id', '=', 'gm.group_id')->whereColumn('gm.person_id', 'p.id')->where('gg.name', 'like', $like))
+                ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('people_small_group_members as sm')->join('people_small_groups as sg', 'sg.id', '=', 'sm.small_group_id')->whereColumn('sm.person_id', 'p.id')->where('sg.name', 'like', $like)));
         };
     }
 

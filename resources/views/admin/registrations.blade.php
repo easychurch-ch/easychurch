@@ -5,6 +5,7 @@
 
 @section('content')
     <div class="page-head"><h1>Registrierungen <small>Verwaltung</small></h1></div>
+    <x-todo-banner route="admin.registrations" hint="Unten freischalten oder ablehnen." />
     <section class="card table-wrap">
         <div class="card-tools"><b>Offene Anfragen</b> @if ($pending->count())<span class="badge">{{ $pending->count() }}</span>@endif
             <span class="muted small">{!! $open ? 'Selbst-Registrierung ist eingeschaltet.' : 'Selbst-Registrierung ist ausgeschaltet (einschalten unter Anmeldung &amp; SSO).' !!}</span></div>

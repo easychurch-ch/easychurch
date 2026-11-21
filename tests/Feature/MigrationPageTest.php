@@ -12,6 +12,7 @@ class MigrationPageTest extends TestCase
     {
         $u = new User(['username' => "test-{$tier}", 'name' => 'Test', 'tier' => $tier]);
         $u->id = 999999;
+        $u->forceFill(['email_verified_at' => now(), 'level' => $tier === 'admin' ? 'leadership' : 'staff']);
 
         return $u;
     }

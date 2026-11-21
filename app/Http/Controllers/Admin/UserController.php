@@ -48,6 +48,8 @@ class UserController extends Controller
             'email' => ['nullable', 'email', 'max:190'], 'password' => ['required', 'string', 'min:'.max($min, 8), 'max:200'], 'tier' => ['required', 'in:community,staff'],
         ], ['username.regex' => 'Benutzername: 2–32 Zeichen, Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.', 'username.unique' => 'Dieser Benutzername ist schon vergeben.']);
         $u = User::create(['username' => $d['username'], 'name' => trim($d['name']), 'email' => $d['email'] ?? null, 'password' => $d['password'], 'tier' => $d['tier']]);
+        // Von der Administration angelegt: E-Mail gilt als bestätigt; Stufe passend zur grossen Stufe, danach kommt sie aus der Person
+        $u->forceFill(['email_verified_at' => now(), 'level' => $d['tier'] === 'staff' ? 'staff' : 'member'])->save();
         Audit::log('user', (string) $u->id, 'created', ['username' => ['from' => null, 'to' => $u->username], 'tier' => ['from' => null, 'to' => $d['tier']]]);
 
         return redirect()->route('admin.users.show', $u->id)->with('status', 'Benutzer angelegt.');
@@ -74,20 +76,24 @@ class UserController extends Controller
         ]);
     }
 
-    /** Freischalten (community → staff) oder Zurückstufen. Admins werden nicht hier verwaltet. */
-    public function tier(Request $request, string $id): RedirectResponse
+    /** E-Mail-Abweichung zwischen Konto und SSO-Anbieter lösen: Adresse des Anbieters übernehmen (muss neu bestätigt werden) oder die des Kontos behalten. */
+    public function email(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('admin.users');
         $user = User::findOrFail($id);
-        $data = $request->validate(['tier' => ['required', Rule::in(['community', 'staff'])]]);
-        abort_if($user->tier === 'admin' || $user->is_local, 422, 'Administratoren werden über die Plattform-Admin-Gruppe verwaltet.');
-        if ($user->tier !== $data['tier']) {
-            $before = $user->tier;
-            $user->forceFill(['tier' => $data['tier']])->save();
-            Audit::log('user', (string) $user->id, $data['tier'] === 'staff' ? 'approved' : 'demoted', ['tier' => ['from' => $before, 'to' => $data['tier']]]);
-        }
+        $choice = $request->validate(['choice' => ['required', Rule::in(['adopt', 'keep'])]])['choice'];
+        abort_unless($user->sso_email && mb_strtolower($user->sso_email) !== mb_strtolower((string) $user->email), 422, 'Es gibt keine Abweichung.');
+        if ($choice === 'adopt') {
+            $before = $user->email;
+            $user->forceFill(['email' => $user->sso_email, 'email_verified_at' => $user->email_verified_at ?? now()])->save();   // Adresse des Anbieters ist vertrauenswürdig
+            Audit::log('user', (string) $user->id, 'email_resolved', ['email' => ['from' => '***', 'to' => '***'], 'choice' => ['from' => null, 'to' => 'adopt']]);
 
-        return back()->with('status', 'Gespeichert.');
+            return back()->with('status', 'Adresse vom Anbieter übernommen.');
+        }
+        $user->forceFill(['sso_email' => $user->email])->save();   // Abweichung bewusst akzeptiert
+        Audit::log('user', (string) $user->id, 'email_resolved', ['choice' => ['from' => null, 'to' => 'keep']]);
+
+        return back()->with('status', 'Adresse des Kontos bleibt. Die Abweichung ist erledigt.');
     }
 
     public function lock(Request $request, string $id): RedirectResponse

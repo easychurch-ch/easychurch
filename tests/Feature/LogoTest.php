@@ -22,15 +22,16 @@ class LogoTest extends TestCase
         parent::setUp();
         Permissions::flush();
         Settings::flush();
+        // Das echte Logo der Instanz darf nie angefasst werden: Beim Hochladen/Zurücksetzen löscht die Action das «alte» Logo
+        // aus der Einstellung. Darum in der (zurückgerollten) Transaktion zuerst auf «kein Logo» stellen.
+        Settings::set(Settings::CORE, 'logo', null);
     }
 
     protected function tearDown(): void
     {
-        foreach (glob(public_path('uploads/logo-*')) ?: [] as $f) {
-            $name = basename($f);
-            if (in_array($name, $this->created, true) || filemtime($f) > time() - 120) {
-                @unlink($f);
-            }
+        // Nur Dateien löschen, die dieser Test selbst angelegt hat.
+        foreach ($this->created as $name) {
+            @unlink(public_path('uploads/'.$name));
         }
         parent::tearDown();
     }

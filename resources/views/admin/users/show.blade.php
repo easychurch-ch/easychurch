@@ -7,18 +7,31 @@
     <div class="page-head">
         <div>
             <h1>{{ $user->name }}</h1>
-            <span class="sbadge">{{ __("tier.{$user->tier}") }}</span>
+            <span class="sbadge">{{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</span>
             @if ($user->locked_at)<span class="sbadge" style="color:var(--danger)">{{ __('admin.users.columns.locked') }}</span>@endif
             @if ($user->is_local)<span class="sbadge">Eingebauter Administrator</span>@endif
         </div>
     </div>
+
+    @if ($user->sso_email && mb_strtolower($user->sso_email) !== mb_strtolower((string) $user->email))
+        <section class="card pad todo-card todo-orange" style="margin-bottom:16px">
+            <h2>E-Mail-Abweichung</h2>
+            <p>In easychurch steht <b>{{ $user->email ?? 'keine Adresse' }}</b>, der SSO-Anbieter meldet <b>{{ $user->sso_email }}</b>. Die Adresse wird nie automatisch überschrieben. Bitte entscheiden:</p>
+            <form method="post" action="{{ route('admin.users.email', $user->id) }}" class="actions">
+                @csrf @method('put')
+                <button class="btn btn-primary" name="choice" value="adopt">Adresse vom Anbieter übernehmen</button>
+                <button class="btn" name="choice" value="keep">Adresse im Konto behalten</button>
+            </form>
+            <p class="hint">Die Adresse des SSO-Anbieters gilt als vertrauenswürdig und muss nicht bestätigt werden.</p>
+        </section>
+    @endif
 
     <div class="detail-grid">
         <section class="card pad">
             <h2>Konto</h2>
             <div class="rows">
                 <div><span>{{ __('admin.users.columns.username') }}</span><span><code>{{ $user->username }}</code></span></div>
-                <div><span>{{ __('admin.users.columns.email') }}</span><span>{{ $user->email ?? '–' }}</span></div>
+                <div><span>{{ __('admin.users.columns.email') }}</span><span>{{ $user->email ?? '–' }} @if ($user->email)<small class="muted">{{ $user->email_verified_at ? 'bestätigt' : 'nicht bestätigt' }}</small>@endif</span></div>
                 <div><span>{{ __('admin.users.columns.groups') }}</span><span>{{ implode(', ', (array) $user->platform_groups) ?: '–' }}</span></div>
                 <div><span>{{ __('admin.users.columns.lastLogin') }}</span><span>{{ $user->last_login_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') ?? '–' }}</span></div>
                 <div><span>{{ __('admin.users.columns.created') }}</span><span>{{ $user->created_at?->format('d.m.Y') }}</span></div>
@@ -27,16 +40,6 @@
 
             @if ($user->tier !== 'admin' && ! $user->is_local)
                 <div class="actions">
-                    <form method="post" action="{{ route('admin.users.tier', $user->id) }}">
-                        @csrf @method('put')
-                        @if ($user->tier === 'community')
-                            <input type="hidden" name="tier" value="staff">
-                            <button class="btn btn-primary" type="submit">{{ __('admin.users.approve') }}</button>
-                        @else
-                            <input type="hidden" name="tier" value="community">
-                            <button class="btn" type="submit">{{ __('admin.users.demote') }}</button>
-                        @endif
-                    </form>
                     @if ($user->id !== auth()->id())
                         <form method="post" action="{{ route('admin.users.lock', $user->id) }}">
                             @csrf @method('put')
@@ -45,7 +48,7 @@
                         </form>
                     @endif
                 </div>
-                <p class="hint">Freischalten = Stufe „{{ __('tier.staff') }}“. Sobald SSO eingerichtet ist, kommt die Stufe aus den Plattform-Gruppen.</p>
+                <p class="hint">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto Besucher: Person suchen und dort unter «Zugang» das Konto verknüpfen.@endif</p>
             @else
                 <p class="hint">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
             @endif

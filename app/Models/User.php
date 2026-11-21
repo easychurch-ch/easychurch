@@ -25,6 +25,7 @@ class User extends Authenticatable
         'email',
         'password',
         'tier',
+        'level',
         'platform_groups',
         'is_local',
         'last_login_at',
@@ -32,6 +33,20 @@ class User extends Authenticatable
 
     /** Rangfolge der Stufen (community < staff < admin). */
     public const TIER_RANK = ['community' => 0, 'staff' => 1, 'admin' => 2];
+
+    /** Freischaltstufen (aufsteigend). Kommen aus dem Personendatensatz, sobald das Sekretariat Person und Konto verknüpft hat. */
+    public const LEVELS = ['visitor', 'member', 'staff', 'leader', 'employee', 'leadership'];
+
+    /** Besucher: frisch registriert, nicht (oder noch nicht mit Stufe) als Person verknüpft – nur öffentlicher Kalender und Raumreservierung. */
+    public function isVisitor(): bool
+    {
+        return $this->tier !== 'admin' && ($this->level ?? 'visitor') === 'visitor';
+    }
+
+    public function hasLevel(string $min): bool
+    {
+        return $this->tier === 'admin' || (array_search($this->level ?? 'visitor', self::LEVELS, true) !== false && array_search($this->level ?? 'visitor', self::LEVELS, true) >= array_search($min, self::LEVELS, true));
+    }
 
     public function hasTier(string $min): bool
     {

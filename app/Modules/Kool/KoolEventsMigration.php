@@ -17,7 +17,7 @@ class KoolEventsMigration
     public const ENTITY = [
         'events_groups' => 'events.group', 'events_events' => 'events.event',
         'reservations_groups' => 'reservations.group', 'reservations_resources' => 'reservations.resource', 'reservations_reservations' => 'reservations.reservation',
-        'rota_duties' => 'rota.team', 'people_groups' => 'people.group', 'rota_slots' => 'rota.slot', 'portal_news' => 'portal.news',
+        'rota_duties' => 'rota.team', 'people_groups' => 'people.group', 'people_small_groups' => 'people.small_group', 'rota_slots' => 'rota.slot', 'portal_news' => 'portal.news',
     ];
 
     /** @var array<string, array{created: int, updated: int}> */
@@ -149,24 +149,33 @@ class KoolEventsMigration
         }
     }
 
-    /** ko_kleingruppen (eigenes kOOL-Modul, ohne Mitgliederverknüpfung) → people_groups mit Kennzeichen Kleingruppe; Treffpunkt, Zeit u. a. in der Beschreibung. */
+    /** ko_kleingruppen (eigenes kOOL-Modul, ohne Mitgliederverknüpfung) → people_small_groups mit allen Feldern (Wochentag, Zeit, Rhythmus, Ort, Region, Alter, Geschlecht, freie Plätze). */
     private function smallGroups(): void
     {
-        $days = ['monday' => 'Montag', 'tuesday' => 'Dienstag', 'wednesday' => 'Mittwoch', 'thursday' => 'Donnerstag', 'friday' => 'Freitag', 'saturday' => 'Samstag', 'sunday' => 'Sonntag'];
-        $rhythm = ['weekly' => 'wöchentlich', 'biweekly' => 'alle zwei Wochen', 'monthly' => 'monatlich'];
+        $gender = ['m' => 'male', 'male' => 'male', 'f' => 'female', 'female' => 'female', 'w' => 'female', 'mixed' => 'mixed'];
+        $rhythm = ['weekly' => 'weekly', 'biweekly' => 'biweekly', 'monthly' => 'monthly'];
+        $weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
         foreach ($this->kool->table('ko_kleingruppen')->orderBy('name')->get() as $k) {
-            $lines = array_filter([
-                self::c($k->type ?? '') ?: null,
-                trim(($days[strtolower((string) $k->wochentag)] ?? self::c($k->wochentag ?? '')).' '.self::c($k->zeit ?? '').' '.($rhythm[strtolower((string) $k->treffen)] ?? self::c($k->treffen ?? ''))) ?: null,
-                self::c($k->ort ?? '') ? 'Ort: '.self::c($k->ort) : null,
-                self::c($k->region ?? '') ? 'Region: '.self::c($k->region) : null,
-                self::c($k->alter ?? '') ? 'Alter: '.self::c($k->alter) : null,
-                self::c($k->comments ?? '') ?: null,
+            $wd = strtolower(trim((string) $k->wochentag));
+            $rh = strtolower(trim((string) $k->treffen));
+            $url = self::c($k->url ?? '');
+            $this->upsert('people_small_groups', 'kg'.$k->id, [
+                'name' => self::c($k->name) ?: "Kleingruppe {$k->id}",
+                'type' => self::c($k->type ?? '') ?: null,
+                'weekday' => in_array($wd, $weekdays, true) ? $wd : null,
+                'meeting_time' => self::c($k->zeit ?? '') ?: null,
+                'rhythm' => $rhythm[$rh] ?? ($rh !== '' ? 'irregular' : null),
+                'location' => self::c($k->ort ?? '') ?: null,
+                'region' => self::c($k->region ?? '') ?: null,
+                'age_range' => self::c($k->alter ?? '') ?: null,
+                'gender' => $gender[strtolower(trim((string) $k->geschlecht))] ?? null,
+                'free_places' => isset($k->anz_frei) && (int) $k->anz_frei >= 0 ? (int) $k->anz_frei : null,
+                'url' => preg_match('#^https?://#i', $url) ? $url : null,
+                'description' => self::c($k->comments ?? '') ?: null,
+                'sort_order' => 1000 + (int) $k->id,
             ]);
-            $this->upsert('people_groups', 'kg'.$k->id, ['name' => self::c($k->name) ?: "Kleingruppe {$k->id}", 'description' => implode("\n", $lines) ?: null, 'is_small_group' => true, 'sort_order' => 1000 + (int) $k->id]);
         }
     }
-
     /** ko_groups → people_groups (Hierarchie über pid), Mitglieder aus ko_leute.groups («g000001:g000018:r000001»: letzter Gruppen-Teil, Rolle Leiter bei Rollennamen mit «leit»). */
     private function peopleGroups(): void
     {

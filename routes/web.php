@@ -22,21 +22,30 @@ Route::middleware('guest')->group(function () {
     // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
     Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
     Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback'])->name('auth.callback');
+    Route::get('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'form'])->name('register');
+    Route::post('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'submit'])->name('register.submit')->middleware('throttle:5,10');
 });
 
-// Für alle sichtbar (wie im Prototyp): Termine und Reservationen lesen, iCal-Abo
-Route::get('/events', [\App\Http\Controllers\Events\EventController::class, 'index'])->name('events.index');
-Route::get('/events.ics', [\App\Http\Controllers\Events\EventController::class, 'ical'])->name('events.ical');
-Route::get('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'index'])->name('reservations.index');
-Route::get('/', HomeController::class)->name('home');
-Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
-Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
-Route::get('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'form'])->name('register');
-Route::post('/register', [\App\Http\Controllers\Admin\RegistrationController::class, 'submit'])->name('register.submit')->middleware('throttle:5,10');
-Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
+// Kein anonymer Zugriff: ausser der Anmeldung und dem Dienstplan-Abo (geheimer Token) braucht jede Seite ein Konto.
 Route::get('/rota/ical/{token}.ics', [\App\Http\Controllers\Rota\IcalController::class, 'feed'])->name('rota.ical.feed')->where('token', '[A-Za-z0-9]{40}');
+// Bestätigungslink aus dem E-Mail (signiert, funktioniert auch auf einem anderen Gerät)
+Route::get('/verify-email/{id}/{hash}', [\App\Http\Controllers\EmailVerificationController::class, 'verify'])->middleware(['signed', 'throttle:20,1'])->name('verification.verify');
+Route::middleware(['auth', 'access'])->group(function () {
+    // E-Mail bestätigen (vor dem Zugriff auf die Seiten)
+    $ev = \App\Http\Controllers\EmailVerificationController::class;
+    Route::get('/verify-email', [$ev, 'notice'])->name('verification.notice');
+    Route::post('/verify-email/send', [$ev, 'send'])->name('verification.send');
+    Route::put('/verify-email', [$ev, 'change'])->name('verification.change');
 
-Route::middleware('auth')->group(function () {
+    // Besucher (frisch registriert, noch nicht als Person verknüpft) sehen nur den öffentlichen Kalender und die Raumreservierung (Middleware «access»)
+    Route::get('/events', [\App\Http\Controllers\Events\EventController::class, 'index'])->name('events.index');
+    Route::get('/events.ics', [\App\Http\Controllers\Events\EventController::class, 'ical'])->name('events.ical');
+    Route::get('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'index'])->name('reservations.index');
+    Route::get('/', HomeController::class)->name('home');
+
+    Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+    Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
+    Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
     $rota = \App\Http\Controllers\Rota\RotaController::class;
     Route::post('/rota/assign', [$rota, 'assign'])->name('rota.assign');
@@ -119,8 +128,18 @@ Route::middleware('auth')->group(function () {
         Route::get('/groups/export', [$g, 'export'])->name('groups.export');
         Route::get('/groups/teams', [$g, 'kind'])->defaults('kind', 'teams')->name('groups.teams');
         Route::get('/groups/teams/export', [$g, 'export'])->defaults('kind', 'teams')->name('groups.teams.export');
-        Route::get('/groups/small', [$g, 'kind'])->defaults('kind', 'small')->name('groups.small');
-        Route::get('/groups/small/export', [$g, 'export'])->defaults('kind', 'small')->name('groups.small.export');
+        // Kleingruppen: eigener Gruppentyp (nicht verschachtelt), vor /groups/{id}
+        $sg = \App\Http\Controllers\People\SmallGroupController::class;
+        Route::get('/groups/small', [$sg, 'index'])->name('groups.small');
+        Route::get('/groups/small/export', [$sg, 'export'])->name('groups.small.export');
+        Route::get('/groups/small/new', [$sg, 'create'])->name('small.create');
+        Route::post('/groups/small', [$sg, 'store'])->name('small.store');
+        Route::get('/groups/small/{id}', [$sg, 'show'])->name('small.show');
+        Route::put('/groups/small/{id}', [$sg, 'update'])->name('small.update');
+        Route::delete('/groups/small/{id}', [$sg, 'destroy'])->name('small.destroy');
+        Route::post('/groups/small/{id}/members', [$sg, 'addMember'])->name('small.members.add');
+        Route::put('/groups/small/{id}/members/{person}', [$sg, 'setRole'])->name('small.members.role');
+        Route::delete('/groups/small/{id}/members/{person}', [$sg, 'removeMember'])->name('small.members.remove');
         Route::get('/groups/new', [$g, 'create'])->name('groups.create');
         Route::post('/groups', [$g, 'store'])->name('groups.store');
         Route::get('/groups/{id}', [$g, 'show'])->name('groups.show');
@@ -133,6 +152,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/trash', [PersonController::class, 'trash'])->name('trash');
         Route::get('/trash/export', [PersonController::class, 'trashExport'])->name('trash.export');
         Route::post('/trash/{id}/restore', [PersonController::class, 'restore'])->name('restore');
+        Route::put('/{id}/access', [PersonController::class, 'access'])->name('access');
         Route::get('/{id}', [PersonController::class, 'show'])->name('show');
         Route::get('/{id}/edit', [PersonController::class, 'edit'])->name('edit');
         Route::put('/{id}', [PersonController::class, 'update'])->name('update');
@@ -153,8 +173,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
-        Route::put('/users/{id}/tier', [UserController::class, 'tier'])->name('users.tier');
         Route::put('/users/{id}/lock', [UserController::class, 'lock'])->name('users.lock');
+        Route::put('/users/{id}/email', [UserController::class, 'email'])->name('users.email');
         Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');
 
         Route::get('/roles', [RoleController::class, 'index'])->name('roles');
@@ -243,6 +263,8 @@ Route::middleware('auth')->group(function () {
         Route::middleware('tier:admin')->group(function () {
             Route::get('/migration', [MigrationController::class, 'index'])->name('migration');
             Route::post('/migration', [MigrationController::class, 'run'])->name('migration.run');
+            Route::get('/reset', [\App\Http\Controllers\Admin\FactoryResetController::class, 'index'])->name('reset');
+            Route::post('/reset', [\App\Http\Controllers\Admin\FactoryResetController::class, 'run'])->name('reset.run');
         });
     });
 });

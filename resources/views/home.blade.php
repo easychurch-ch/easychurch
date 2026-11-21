@@ -10,11 +10,9 @@
             <h1>Willkommen</h1>
             <p>Alle Apps von {{ site_name() }} auf einen Blick.@if ($next) Nächster Termin: <b>{{ $next->title }}</b> am {{ EC_WEEKDAYS[dt($next->starts_at)->dayOfWeek] }}, {{ dt($next->starts_at)->format('d.m.') }} um {{ dt($next->starts_at)->format('H:i') }}@endif</p>
         </div>
-        @guest
-            <a class="btn btn-lime" href="{{ request()->url() }}?login=1" data-open-login>{!! Icon::svg('user', 15) !!}Anmelden</a>
-        @else
+        @unless ($user->isVisitor())
             <a class="btn btn-lime" href="{{ route('overview') }}">{!! Icon::svg('home', 15) !!}Zur Übersicht</a>
-        @endguest
+        @endunless
     </section>
 
     <div class="app-grid">

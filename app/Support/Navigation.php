@@ -77,6 +77,7 @@ class Navigation
             'system' => [
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', ['admin.system']],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
+                ['admin.reset', 'admin.reset*', __('nav.reset'), 'database', 'admin', null],
                 ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', ['admin.auth']],
                 ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', ['admin.views']],
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', ['admin.design']],
@@ -95,7 +96,7 @@ class Navigation
             return false;
         }
         if ($who === 'user') {
-            return true;
+            return ! $user->isVisitor();   // Besucher: nur öffentlicher Kalender und Raumreservierung
         }
         if (is_string($who)) {
             return array_key_exists($who, config('permissions')) ? Gate::forUser($user)->allows($who) : $user->hasTier($who);
@@ -124,7 +125,7 @@ class Navigation
         $main = [];
         $section = null;
         foreach (self::main() as $item) {
-            if (! Route::has($item['route']) || ! self::allowed($user, $item['who'])) {
+            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations'], true))) {
                 continue;
             }
             $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4])));
@@ -145,10 +146,14 @@ class Navigation
                 if (! $user || ! Route::has($route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))) {
                     continue;
                 }
-                $groups[$group][] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon];
+                $groups[$group][] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];
             }
         }
 
-        return $groups + ['main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        // Ampel am Zahnrad: Summe der offenen Aufgaben in den sichtbaren Administrationsseiten, höchste Stufe
+        $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
+        $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
+
+        return $groups + ['todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }

@@ -100,9 +100,7 @@ class AdminTest extends TestCase
     {
         $admin = $this->user('admin');
         $u = $this->user('community');
-        $this->actingAs($admin)->put("/admin/users/{$u->id}/tier", ['tier' => 'staff']);
-        $this->assertSame('staff', $u->fresh()->tier);
-        $this->put("/admin/users/{$u->id}/tier", ['tier' => 'admin'])->assertSessionHasErrors('tier');
+        $this->actingAs($admin)->put("/admin/users/{$u->id}/tier", ['tier' => 'staff'])->assertNotFound();   // Stufe kommt aus der Person, nicht per Umschalter
 
         $this->put("/admin/users/{$u->id}/lock", ['locked' => 1]);
         $this->assertNotNull($u->fresh()->locked_at);

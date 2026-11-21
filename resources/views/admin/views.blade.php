@@ -7,6 +7,7 @@
     <div class="page-head"><h1>Ansichten <small>Systemadministration</small></h1></div>
     <p class="muted" style="margin-bottom:16px">Benutzer speichern Spalten, Filter und Sortierung einer Liste als Ansicht. Für alle sichtbar wird eine Ansicht erst, wenn du sie hier bewilligst. Namen: <em>Gegenstand – Zweck</em>, pro Liste eindeutig.</p>
 
+    <x-todo-banner route="admin.views" hint="Unten bewilligen oder ablehnen." />
     <section class="card table-wrap">
         <div class="card-tools"><b>Vorschläge zur Freigabe</b> @if ($pending->count())<span class="badge">{{ $pending->count() }}</span>@endif</div>
         <table class="table">

@@ -26,6 +26,11 @@ class PortalPagesTest extends TestCase
         return User::create(['username' => 'pp-'.Str::random(8), 'name' => 'Test '.Str::random(3), 'tier' => $tier]);
     }
 
+    private function visitor(): User
+    {
+        return User::create(['username' => 'pv-'.Str::random(8), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);
+    }
+
     public function test_page_crud_with_markdown_sanitized(): void
     {
         $slug = 'seite-'.Str::lower(Str::random(6));
@@ -49,11 +54,11 @@ class PortalPagesTest extends TestCase
         $make = fn (string $vis, bool $pub) => tap('p-'.Str::lower(Str::random(6)), fn ($s) => DB::table('portal_pages')->insert(['id' => (string) Str::uuid7(), 'slug' => $s, 'title' => 'T '.$s,
             'visibility' => $vis, 'published' => $pub, 'created_at' => now(), 'updated_at' => now()]));
         [$public, $community, $staff, $draft] = [$make('public', true), $make('community', true), $make('staff', true), $make('public', false)];
-        $this->get("/info/$public")->assertOk();
-        $this->get("/info/$community")->assertNotFound();
-        $this->get("/info/$draft")->assertNotFound();
+        $this->get("/info/$public")->assertRedirect('/login');   // kein anonymer Zugriff mehr
         $this->actingAs($this->user('community'));
+        $this->get("/info/$public")->assertOk();
         $this->get("/info/$community")->assertOk();
+        $this->get("/info/$draft")->assertNotFound();
         $this->get("/info/$staff")->assertNotFound();
         $this->actingAs($this->user('staff'))->get("/info/$staff")->assertOk();
     }
@@ -73,9 +78,11 @@ class PortalPagesTest extends TestCase
         $t = 'Kachel'.Str::random(5);
         DB::table('portal_pages')->insert(['id' => (string) Str::uuid7(), 'slug' => 'k-'.Str::lower(Str::random(5)), 'title' => $t, 'visibility' => 'public', 'published' => true, 'created_at' => now(), 'updated_at' => now()]);
         $l = 'Extern'.Str::random(5);
-        DB::table('portal_links')->insert(['id' => (string) Str::uuid7(), 'title' => $l, 'url' => 'https://example.org', 'visibility' => 'community', 'created_at' => now(), 'updated_at' => now()]);
-        $this->get('/')->assertOk()->assertSee($t)->assertDontSee($l);
-        $this->actingAs($this->user('community'))->get('/')->assertSee($l)->assertSee('target="_blank"', false);
+        DB::table('portal_links')->insert(['id' => (string) Str::uuid7(), 'title' => $l, 'url' => 'https://example.org', 'visibility' => 'staff', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($this->user('community'))->get('/')->assertOk()->assertSee($t)->assertDontSee($l);
+        $this->actingAs($this->user('staff'))->get('/')->assertSee($l)->assertSee('target="_blank"', false);
+        // Besucher sehen weder Infoseiten noch Links
+        $this->actingAs($this->visitor())->get('/')->assertOk()->assertDontSee($t)->assertDontSee($l);
     }
 
     public function test_profile_update_and_password_change(): void
@@ -83,8 +90,10 @@ class PortalPagesTest extends TestCase
         $u = $this->user('community');
         $u->forceFill(['password' => Hash::make('Altes-Passwort-1')])->save();
         $this->actingAs($u)->get('/account')->assertOk()->assertSee('Passwort ändern');
-        $this->put('/account', ['name' => 'Neuer Name', 'email' => 'neu@example.org'])->assertRedirect();
+        $this->put('/account', ['name' => 'Neuer Name', 'email' => 'neu@example.org'])->assertRedirect(route('verification.notice'));
         $this->assertSame('Neuer Name', $u->fresh()->name);
+        $this->assertNull($u->fresh()->email_verified_at);   // neue Adresse: erst bestätigen
+        $u->forceFill(['email_verified_at' => now()])->save();
         $this->put('/account/password', ['current_password' => 'falsch', 'password' => 'Neues-Passwort-22', 'password_confirmation' => 'Neues-Passwort-22'])->assertSessionHasErrors('current_password');
         $this->put('/account/password', ['current_password' => 'Altes-Passwort-1', 'password' => 'kurz', 'password_confirmation' => 'kurz'])->assertSessionHasErrors('password');
         $this->put('/account/password', ['current_password' => 'Altes-Passwort-1', 'password' => 'Neues-Passwort-22', 'password_confirmation' => 'Neues-Passwort-22'])->assertRedirect();
@@ -105,7 +114,7 @@ class PortalPagesTest extends TestCase
         $long = str_repeat('Langer Text. ', 40);
         $id = (string) Str::uuid7();
         DB::table('portal_news')->insert(['id' => $id, 'title' => 'Kachel-News', 'body_html' => "<p>{$long}</p>", 'is_visible' => true, 'published_on' => today(), 'sort_order' => -999, 'created_at' => now(), 'updated_at' => now()]);
-        $html = $this->get('/')->assertOk()->assertSee('Kachel-News')->assertSee('data-news-open="n-'.$id.'"', false)->getContent();
+        $html = $this->actingAs($this->user('community'))->get('/')->assertOk()->assertSee('Kachel-News')->assertSee('data-news-open="n-'.$id.'"', false)->getContent();
         $this->assertStringContainsString('<dialog class="news-modal" id="n-'.$id.'"', $html);
         $this->assertMatchesRegularExpression('/app-card c-n\d/', $html);
         $this->assertStringContainsString('…', $html);                           // Kachel zeigt gekürzten Text
@@ -123,11 +132,10 @@ class PortalPagesTest extends TestCase
         DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'O99 Testraum', 'color' => '#aa3300', 'floor' => 'Obergeschoss', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $rid, 'starts_at' => now()->addDay()->setTime(14, 0), 'ends_at' => now()->addDay()->setTime(15, 0), 'purpose' => 'Sitzung Vorstand',
             'contact_name' => 'Hans Geheim', 'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now()]);
-        $guest = $this->get('/overview')->assertOk()->assertSee('Übersicht-Termin')->assertSee('ev-badge', false)->assertSee('data-ev-open="e-'.$e.'"', false)
+        $guest = $this->actingAs($this->user('community'))->get('/overview')->assertOk()->assertSee('Übersicht-Termin')->assertSee('ev-badge', false)->assertSee('data-ev-open="e-'.$e.'"', false)
             ->assertSee('Alle Details hier')->assertSee('Obergeschoss')->assertSee('Beschreibung: Sitzung Vorstand')->getContent();
-        $this->assertStringNotContainsString('Hans Geheim', $guest);             // Name der reservierenden Person nur für Angemeldete
         $this->assertLessThan(strpos($guest, 'Reservierte Räume'), strpos($guest, 'Nächste 2 Wochen'));
-        $this->actingAs($this->user('community'))->get('/overview')->assertSee('Reserviert von: Hans Geheim');
+        $this->assertStringContainsString('Reserviert von: Hans Geheim', $guest);
     }
 
     public function test_news_input_limits(): void

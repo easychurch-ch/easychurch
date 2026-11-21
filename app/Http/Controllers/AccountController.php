@@ -37,7 +37,17 @@ class AccountController extends Controller
         $user = $request->user();
         $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'email' => ['nullable', 'email', 'max:190']], ['name.required' => 'Bitte einen Namen angeben.', 'email.email' => 'Bitte eine gültige E-Mail-Adresse angeben.']);
         $before = ['name' => $user->name, 'email' => $user->email];
-        $user->forceFill(['name' => trim($d['name']), 'email' => $d['email'] ?: null])->save();
+        $email = $d['email'] ? \Illuminate\Support\Str::lower(trim($d['email'])) : null;
+        $emailChanged = $email !== ($user->email ? \Illuminate\Support\Str::lower($user->email) : null);
+        // Bestätigen muss nur, wer sich selbst registriert hat; Konten vom SSO-Anbieter und der eingebaute Administrator sind vertrauenswürdig
+        $needsConfirm = $emailChanged && $email && ! $user->is_local && ! $user->oidc_sub;
+        $user->forceFill(['name' => trim($d['name']), 'email' => $email] + ($needsConfirm ? ['email_verified_at' => null] : []))->save();
+        if ($needsConfirm) {
+            \App\Http\Controllers\EmailVerificationController::sendMail($user);
+            \Illuminate\Support\Facades\RateLimiter::hit('verify-min:'.$user->id, 60);
+
+            return redirect()->route('verification.notice')->with('sent', true);
+        }
         if ($diff = Audit::diff($before, ['name' => $user->name, 'email' => $user->email])) {
             Audit::log('user', (string) $user->id, 'profile_updated', $diff);
         }

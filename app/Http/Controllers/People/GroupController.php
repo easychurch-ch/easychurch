@@ -44,10 +44,10 @@ class GroupController extends Controller
         ]);
     }
 
-    /** Teams / Kleingruppen als Liste. */
+    /** Teams als Liste (Kleingruppen sind ein eigener Gruppentyp: SmallGroupController). */
     public function kind(Request $request, string $kind): View
     {
-        abort_unless(in_array($kind, ['teams', 'small'], true), 404);
+        abort_unless($kind === 'teams', 404);
         $list = $this->query($request, $kind);
 
         return view('people.groups.index', ['list' => $list, 'result' => $list->page(), 'kind' => $kind]);
@@ -113,7 +113,7 @@ class GroupController extends Controller
         }
 
         return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
-            'is_team' => $request->boolean('is_team'), 'is_small_group' => $request->boolean('is_small_group'), 'is_active' => $request->boolean('is_active', true)];
+            'is_team' => $request->boolean('is_team'), 'is_active' => $request->boolean('is_active', true)];
     }
 
     public function store(Request $request): RedirectResponse

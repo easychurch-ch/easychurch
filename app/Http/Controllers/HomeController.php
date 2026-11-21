@@ -20,10 +20,11 @@ class HomeController extends Controller
     {
         $user = auth()->user();
         $today = today();
-        $guest = ! $user;
+        $guest = $user->isVisitor();   // Besucher sehen nur veröffentlichte Termine
+        $member = ! $guest;
         $events = fn ($a, $b) => EventsRepo::between($a, $b, ['published' => $guest]);
 
-        $staff = $user && Gate::allows('people.read') && $user->hasTier('staff');
+        $staff = $member && Gate::allows('people.read') && $user->hasTier('staff');
         $cards = [
             ['home', 'Übersicht', 'News, heutige Termine und dein persönlicher Überblick', route('overview'), 'c-home', [$events($today, $today->copy()->addDay())->count(), 'Termine heute'], false,
                 []],
@@ -33,15 +34,21 @@ class HomeController extends Controller
                 $staff ? [[route('people.groups'), 'users', 'Alle'], [route('people.groups.teams'), 'person', 'Teams'], [route('people.groups.small'), 'home', 'Kleingruppen']] : []],
             ['calendar', 'Termine', 'Kalender, Terminliste und Publikation auf der Webseite', route('events.index'), 'c-events', [$events($today, $today->copy()->addDays(8))->count(), 'Termine in 7 Tagen'], false,
                 array_values(array_filter([[route('events.index'), 'list', 'Terminliste'], [route('events.index', ['view' => 'month']), 'cal', 'Kalender'],
-                    $user ? [route('finder.index'), 'finder', 'Termin finden'] : null, $user ? [route('finder.index', ['view' => 'absences']), 'week', 'Abwesenheiten'] : null]))],
+                    $member ? [route('finder.index'), 'finder', 'Termin finden'] : null, $member ? [route('finder.index', ['view' => 'absences']), 'week', 'Abwesenheiten'] : null]))],
             ['building', 'Reservationen', 'Räume und Material reservieren, Belegung im Blick', route('reservations.index'), 'c-res', [ReservationsRepo::resourceCount(), 'Räume & Material'], false,
                 array_values(array_filter([[route('reservations.index'), 'cal', 'Kalender'], [route('reservations.index', ['view' => 'plan']), 'week', 'Belegungsplan'], [route('reservations.index', ['view' => 'list']), 'list', 'Liste'],
-                    $user ? [route('reservations.create'), 'plus', 'Reservation erfassen'] : null]))],
+                    $member ? [route('reservations.create'), 'plus', 'Reservation erfassen'] : null]))],
             ['list', 'Dienstplan', 'Predigt, Technik, Begrüssung, Cafeteria, Kinderdienst …', route('rota.index', RotaRepo::startParams()), 'c-rota', [RotaRepo::openServices(14), 'offene Dienste (14 Tage)'], false,
                 array_values(array_filter([[route('rota.index'), 'globe', 'Öffentlicher Dienstplan'],
-                    $user && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
-                    $user ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
+                    $member && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
+                    $member ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
         ];
+
+        if ($guest) {
+            $cards = array_values(array_filter($cards, fn ($c) => in_array($c[1], ['Termine', 'Reservationen'], true)));
+
+            return view('home', ['today' => $today, 'cards' => $cards, 'next' => EventsRepo::next(true), 'user' => $user]);
+        }
 
         // News als farbige Kacheln (Titel, gekürzter Text; «Öffnen» zeigt die ganze News)
         $news = DB::table('portal_news')->where('is_visible', true)->orderBy('sort_order')->orderByDesc('published_on')->get();
@@ -68,7 +75,7 @@ class HomeController extends Controller
     public function overview(): View
     {
         $today = today();
-        $guest = ! auth()->check();
+        $guest = auth()->user()->isVisitor();
 
         return view('overview', [
             'today' => $today,
