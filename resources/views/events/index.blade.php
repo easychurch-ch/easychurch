@@ -9,7 +9,7 @@
 
 @section('title', 'Termine')
 
-@section('sidebar')
+@section('rightbar')
     <div class="side-filter" data-filter-scope="ev">
         <div class="side-title">Termingruppen</div>
         <div class="side-links"><a href="#" data-filter-all>Alle</a><a href="#" data-filter-none>Keine</a></div>

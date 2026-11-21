@@ -123,6 +123,7 @@
             </details>
         @endif
 
+        <div class="{{ View::hasSection('rightbar') ? 'with-rightbar' : '' }}">
         <main id="main" role="main" class="main">
             @if (session('status'))
                 <div class="flash flash-ok" role="status">{{ session('status') }}</div>
@@ -132,6 +133,13 @@
             @endif
             @yield('content')
         </main>
+        @hasSection('rightbar')
+            {{-- Rechte Navigationsleiste (z. B. Termingruppen, Nur publizierte); auf dem Handy als Block über dem Inhalt --}}
+            <aside class="rightbar" aria-label="Filter">
+                <div class="rightbar-card filter-body">@yield('rightbar')</div>
+            </aside>
+        @endif
+        </div>
 
         <footer class="footer">
             {{ site_name() }} · {{ __('app.version', ['version' => config('easychurch.version')]) }}

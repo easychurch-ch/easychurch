@@ -975,3 +975,19 @@ input[type="file"] { padding: 5px; }
 .md-preview { border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-height: 200px; }
 .c-info { background: linear-gradient(150deg, #0f766e 0%, #14b8a6 100%); } .c-info { --sh: rgba(15, 118, 110, .6); }
 .c-link { background: linear-gradient(150deg, #334155 0%, #64748b 100%); } .c-link { --sh: rgba(51, 65, 85, .6); }
+
+/* Rechte Navigationsleiste (Termingruppen, Nur publizierte …) */
+.with-rightbar { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; }
+.with-rightbar > .main { min-width: 0; }
+.rightbar { position: sticky; top: 16px; padding: 24px 24px 24px 0; }
+.rightbar-card { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px 16px; color: var(--ink); }
+.rightbar .side-filter { margin: 0; padding: 0; }
+.rightbar .side-title { color: var(--muted); }
+.rightbar .side-links a { color: var(--link, var(--teal)); }
+.rightbar .checks input, .rightbar .check-plain input { accent-color: var(--navy); }
+.rightbar .check-plain { color: var(--ink); }
+.rightbar hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+@media (max-width: 1023px) {
+  .with-rightbar { display: flex; flex-direction: column-reverse; }
+  .rightbar { position: static; padding: 16px 16px 0; }
+}
