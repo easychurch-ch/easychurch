@@ -7,7 +7,7 @@
 @php
     $mm = $month->format('Y-m');
     $planData = [
-        'absent' => (object) $absent, 'planned' => (object) $planned,
+        'absent' => (object) $absent, 'planned' => (object) $planned, 'consensus' => (object) $consensus,
         'assign' => route('rota.assign'), 'month' => $mm,
     ];
     $json = json_encode($planData, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
@@ -97,7 +97,7 @@
 
     <aside class="plan-side" data-plan-side>
         <div class="plan-ctx" data-plan-ctx>Fahre über einen Termin, um Abwesenheiten zu sehen.</div>
-        <div class="plan-legend"><span class="pchip absent">rot</span> abwesend &nbsp; <span class="pchip warn">!</span> schon eingeplant</div>
+        <div class="plan-legend"><span class="pchip absent">rot</span> abwesend &nbsp; <span class="pchip warn">!</span> schon eingeplant<br><span class="pchip c-yes">grün</span> kann <span class="pchip c-maybe">gelb</span> vielleicht <span class="pchip c-no">grau</span> kann nicht (Konsensus)</div>
         @foreach ($dutiesInPlan as $d)
             @php $cand = $candidates[$d->id] ?? []; $teams = $dutyTeams[$d->id] ?? []; @endphp
             <details class="plan-side-duty" data-duty="{{ $d->id }}" open>
@@ -136,7 +136,7 @@
         const others = (pid, date, ev, duty) => (P.planned[date]?.[pid] || []).filter((x) => !(x.event === ev && x.duty === duty));
 
         function mark() {
-            document.querySelectorAll('.pchip[data-person]').forEach((c) => c.classList.remove('absent', 'warn', 'done'));
+            document.querySelectorAll('.pchip[data-person]').forEach((c) => c.classList.remove('absent', 'warn', 'done', 'c-yes', 'c-maybe', 'c-no'));
             document.querySelectorAll('.pmark').forEach((m) => (m.textContent = ''));
             if (!ctx) return;
             const date = ctx.dataset.date, ev = ctx.dataset.event;
@@ -147,9 +147,15 @@
                 const slotEv = c.closest('.plan-ev');
                 if (slotEv && slotEv !== ctx) return;           // eingeteilte Chips nur im markierten Termin bewerten
                 const abs = absentOn(pid, date), oth = others(pid, date, ev, duty);
+                const ans = P.consensus[ev]?.[duty]?.[pid]; if (ans) c.classList.add('c-' + ans);
                 if (abs) { c.classList.add('absent'); c.title = 'Abwesend' + (abs.reason ? ': ' + abs.reason : '') + ' (' + abs.from + ' – ' + abs.to + ')'; }
                 if (oth.length && !abs) { c.classList.add('warn'); c.querySelector('.pmark').textContent = '!'; c.title = 'Am selben Tag schon in ' + oth.length + ' anderem Dienst eingeplant'; }
                 if (!slotEv && ctx.querySelector('.plan-drop[data-duty="' + duty + '"] .slot[data-person="' + pid + '"]')) c.classList.add('done');
+            });
+            // Antworten sortieren: Ja, Vielleicht, offen, Nein, abwesend (stabil nach Name)
+            const w = (c) => (c.classList.contains('absent') ? 4 : c.classList.contains('c-no') ? 3 : c.classList.contains('c-yes') ? 0 : c.classList.contains('c-maybe') ? 1 : 2);
+            document.querySelectorAll('.plan-people').forEach((box) => {
+                [...box.children].filter((c) => c.classList.contains('pchip')).map((c, i) => [c, Number(c.dataset.i ??= i)]).sort((a, b) => w(a[0]) - w(b[0]) || a[1] - b[1]).forEach(([c]) => box.appendChild(c));
             });
         }
         function setCtx(card) { if (card === ctx) return; ctx = card; cards.forEach((x) => x.classList.toggle('ctx', x === card)); mark(); }

@@ -43,6 +43,7 @@ class Navigation
                 ['public', 'Öffentlicher Dienstplan', 'rota.index', [], null],
                 ['edit', 'Einteilen', 'rota.index', ['view' => 'edit'], 'rota.write'],
                 ['mine', 'Meine Dienste', 'rota.index', ['view' => 'mine'], 'user'],
+                ['consensus', 'Verfügbarkeit', 'rota.consensus', [], 'user'],
                 ['list', 'Liste', 'rota.list', [], 'user'],
                 ['duties', 'Dienste', 'rota.duties', [], 'rota.write'],
             ]],

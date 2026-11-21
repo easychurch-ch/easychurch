@@ -39,6 +39,7 @@ class KoolEventsMigration
         $this->resources();
         $this->reservations();
         $this->rota();
+        $this->consensus();
         $this->news();
 
         return $this->stats;
@@ -192,7 +193,7 @@ class KoolEventsMigration
     private function rota(): void
     {
         foreach ($this->kool->table('ko_rota_teams')->orderBy('sort')->orderBy('id')->get() as $t) {
-            $d0 = $this->upsert('rota_duties', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort]);
+            $d0 = $this->upsert('rota_duties', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort, 'allow_consensus' => (int) $t->allow_consensus > 0, 'consensus_description' => self::c($t->consensus_description) ?: null]);
             $duty = $d0;
             DB::table('rota_duty_groups')->where('duty_id', $duty)->delete();
             DB::table('rota_duty_event_groups')->where('duty_id', $duty)->delete();
@@ -221,6 +222,30 @@ class KoolEventsMigration
                 $pid = $this->local('people_persons', $who, KoolPeopleMigration::ENTITY['people_persons']);
                 $name = $pid ? DB::table('people_persons')->where('id', $pid)->selectRaw("trim(concat_ws(' ', first_name, last_name)) n")->value('n') : "Person {$who}";
                 $this->upsert('rota_slots', $key, ['event_id' => $event, 'duty_id' => $team, 'person_id' => $pid, 'assignee_name' => $name]);
+            }
+        }
+    }
+
+    /** ko_rota_consensus (1 ja, 2 vielleicht, 3 nein) und ko_rota_consensus_comment → rota_consensus(_comments). */
+    private function consensus(): void
+    {
+        $this->stats['rota_consensus'] ??= ['created' => 0, 'updated' => 0];
+        $answers = [1 => 'yes', 2 => 'maybe', 3 => 'no'];
+        $now = now();
+        foreach ($this->kool->table('ko_rota_consensus')->get() as $r) {
+            $duty = $this->local('rota_duties', (string) $r->team_id);
+            $event = $this->local('events_events', (string) $r->event_id);
+            $person = $this->local('people_persons', (string) $r->person_id, KoolPeopleMigration::ENTITY['people_persons']);
+            if ($duty && $event && $person && isset($answers[(int) $r->answer])) {
+                DB::table('rota_consensus')->updateOrInsert(['event_id' => $event, 'duty_id' => $duty, 'person_id' => $person], ['answer' => $answers[(int) $r->answer], 'updated_at' => $now, 'created_at' => $now]);
+                $this->stats['rota_consensus']['created']++;
+            }
+        }
+        foreach ($this->kool->table('ko_rota_consensus_comment')->get() as $r) {
+            $duty = $this->local('rota_duties', (string) $r->team_id);
+            $person = $this->local('people_persons', (string) $r->person_id, KoolPeopleMigration::ENTITY['people_persons']);
+            if ($duty && $person && self::c($r->comment) !== '') {
+                DB::table('rota_consensus_comments')->updateOrInsert(['duty_id' => $duty, 'person_id' => $person], ['comment' => self::c($r->comment), 'updated_at' => $now, 'created_at' => $now]);
             }
         }
     }

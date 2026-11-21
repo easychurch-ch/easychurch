@@ -53,6 +53,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/events/list/export', [$lp, 'export'])->defaults('key', 'events')->name('events.list.export');
     Route::get('/reservations/list', [$lp, 'show'])->defaults('key', 'reservations')->name('reservations.list');
     Route::get('/reservations/list/export', [$lp, 'export'])->defaults('key', 'reservations')->name('reservations.list.export');
+    $cc = \App\Http\Controllers\Rota\ConsensusController::class;
+    Route::get('/rota/consensus', [$cc, 'index'])->name('rota.consensus');
+    Route::post('/rota/consensus', [$cc, 'answer'])->name('rota.consensus.answer');
+    Route::post('/rota/consensus/comment', [$cc, 'comment'])->name('rota.consensus.comment');
     $dc = \App\Http\Controllers\Rota\DutyController::class;
     Route::get('/rota/duties', [$dc, 'index'])->name('rota.duties');
     Route::get('/rota/duties/export', [$dc, 'export'])->name('rota.duties.export');

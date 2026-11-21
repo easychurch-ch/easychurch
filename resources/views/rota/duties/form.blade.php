@@ -48,6 +48,14 @@
                 </section>
 
                 <section class="card pf-section">
+                    <h2><span class="pf-ic">{!! Icon::svg('check', 16) !!}</span>Konsensus (Verfügbarkeit)</h2>
+                    <label class="chk"><input type="checkbox" name="allow_consensus" value="1" @checked(old('allow_consensus', $d->allow_consensus ?? false))> <span><b>Mitarbeitende melden ihre Verfügbarkeit</b><span class="hint">Die Vorgesehenen geben unter Dienstplan → Verfügbarkeit pro Termin Ja / Vielleicht / Nein an; beim Einteilen erscheinen die Antworten farbig.</span></span></label>
+                    <label class="field" style="margin-top:10px">Hinweis für die Mitarbeitenden
+                        <textarea name="consensus_description" rows="2" maxlength="1000" placeholder="z. B. Vor allem Termine, die nicht gehen, mit «Nein» markieren.">{{ old('consensus_description', $d->consensus_description ?? '') }}</textarea>
+                    </label>
+                </section>
+
+                <section class="card pf-section">
                     <h2><span class="pf-ic">{!! Icon::svg('cal', 16) !!}</span>Standardmässig bei diesen Termingruppen</h2>
                     <p class="hint" style="margin-bottom:10px">Bei Terminen dieser Gruppen erscheint der Dienst automatisch. Bei einzelnen Terminen lässt er sich abwählen, bei anderen ad hoc ergänzen.</p>
                     <div class="pf-checks">

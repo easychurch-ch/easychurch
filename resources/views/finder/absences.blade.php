@@ -12,6 +12,12 @@
             <form method="post" action="{{ route('finder.absences.store') }}">
                 @csrf
                 <div class="form-grid">
+                    @if ($isAdmin)
+                        <div class="form-row wide"><label>Für wen? <small class="muted">(leer = für mich; als Dienstplan-Verantwortliche/r auch für andere)</small></label>
+                            <div class="picker" data-person-picker data-url="{{ route('people.lookup') }}">
+                                <input type="search" placeholder="Person suchen …" autocomplete="off"><input type="hidden" name="person_id"><ul class="picker-list" hidden></ul>
+                            </div></div>
+                    @endif
                     <div class="form-row"><label for="ab-s">Von *</label><input id="ab-s" type="date" name="starts_on" value="{{ old('starts_on') }}" required></div>
                     <div class="form-row"><label for="ab-e">Bis</label><input id="ab-e" type="date" name="ends_on" value="{{ old('ends_on') }}"></div>
                     <div class="form-row wide"><label for="ab-r">Grund <small class="muted">(optional, für alle sichtbar)</small></label><input id="ab-r" name="reason" value="{{ old('reason') }}" placeholder="z. B. Ferien"></div>

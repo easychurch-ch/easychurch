@@ -22,9 +22,9 @@ class FinderController extends Controller
         $uid = $request->user()->id;
         if ($request->query('view') === 'absences') {
             return view('finder.absences', [
-                'mine' => DB::table('finder_absences')->where('user_id', $uid)->where('ends_on', '>=', today())->orderBy('starts_on')->get(),
+                'mine' => DB::table('finder_absences')->where(fn ($w) => $w->where('user_id', $uid)->orWhere('person_id', DB::table('people_persons')->where('user_id', $uid)->value('id')))->where('ends_on', '>=', today())->orderBy('starts_on')->get(),
                 'all' => DB::table('finder_absences')->where('ends_on', '>=', today())->orderBy('starts_on')->orderBy('person_name')->limit(300)->get(),
-                'isAdmin' => $request->user()->tier === 'admin',
+                'isAdmin' => \Illuminate\Support\Facades\Gate::allows('rota.write'),
             ]);
         }
         if ($pid = $request->query('poll')) {
@@ -167,8 +167,18 @@ class FinderController extends Controller
             return back()->withErrors(['ends_on' => 'Bitte gültige Daten angeben (bis nach von).'])->withInput();
         }
         $id = (string) Str::uuid7();
-        DB::table('finder_absences')->insert(['id' => $id, 'user_id' => $request->user()->id, 'person_name' => $request->user()->name, 'starts_on' => $d['starts_on'], 'ends_on' => $end,
+        $user = $request->user();
+        $personId = DB::table('people_persons')->where('user_id', $user->id)->value('id');
+        $name = $user->name;
+        $uid = $user->id;
+        // Wer Dienste verwaltet (rota.write), darf Absenzen für andere erfassen
+        if ($request->filled('person_id') && \Illuminate\Support\Facades\Gate::allows('rota.write')) {
+            $p = DB::table('people_persons')->where('id', $request->input('person_id'))->whereNull('deleted_at')->first(['id', 'first_name', 'last_name', 'user_id']) ?? abort(422, 'Person nicht gefunden.');
+            [$personId, $name, $uid] = [$p->id, trim("{$p->first_name} {$p->last_name}"), $p->user_id];
+        }
+        DB::table('finder_absences')->insert(['id' => $id, 'user_id' => $uid, 'person_id' => $personId, 'person_name' => $name, 'starts_on' => $d['starts_on'], 'ends_on' => $end,
             'reason' => $d['reason'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
+        Audit::log('finder_absence', $id, 'created', ['person' => ['from' => null, 'to' => $name], 'starts_on' => ['from' => null, 'to' => $d['starts_on']]]);
 
         return redirect()->route('finder.index', ['view' => 'absences'])->with('status', 'Abwesenheit eingetragen.');
     }
@@ -176,7 +186,7 @@ class FinderController extends Controller
     public function deleteAbsence(Request $request, string $id): RedirectResponse
     {
         $a = DB::table('finder_absences')->where('id', $id)->first() ?? abort(404);
-        abort_unless($a->user_id === $request->user()->id || $request->user()->tier === 'admin', 403);
+        abort_unless($a->user_id === $request->user()->id || $request->user()->tier === 'admin' || \Illuminate\Support\Facades\Gate::allows('rota.write'), 403);
         DB::table('finder_absences')->where('id', $id)->delete();
 
         return redirect()->route('finder.index', ['view' => 'absences'])->with('status', 'Abwesenheit gelöscht.');

@@ -64,7 +64,7 @@ class RotaController extends Controller
             $candidates[$d->id] = array_values(RotaRepo::candidates($d->id));
             $teams[$d->id] = RotaRepo::dutyTeams($d->id);
         }
-        // Abwesenheiten stehen als Name (Terminfinder) – je Person über den vollen Namen zugeordnet
+        // Abwesenheiten gelten für die verknüpfte Person; ältere Einträge ohne Verknüpfung werden über den vollen Namen zugeordnet
         $names = [];
         foreach ($candidates as $list) {
             foreach ($list as $c) {
@@ -72,9 +72,10 @@ class RotaController extends Controller
             }
         }
         $absent = [];
-        $abs = DB::table('finder_absences')->where('ends_on', '>=', $month->format('Y-m-01'))->where('starts_on', '<', $month->copy()->addMonth()->format('Y-m-d'))->get(['person_name', 'starts_on', 'ends_on', 'reason']);
+        $abs = DB::table('finder_absences')->where('ends_on', '>=', $month->format('Y-m-01'))->where('starts_on', '<', $month->copy()->addMonth()->format('Y-m-d'))->get(['person_id', 'person_name', 'starts_on', 'ends_on', 'reason']);
         foreach ($abs as $a) {
-            foreach ($names[mb_strtolower(trim($a->person_name))] ?? [] as $pid) {
+            $targets = $a->person_id ? [$a->person_id] : ($names[mb_strtolower(trim($a->person_name))] ?? []);
+            foreach ($targets as $pid) {
                 $absent[$pid][] = ['from' => $a->starts_on, 'to' => $a->ends_on, 'reason' => $a->reason];
             }
         }
@@ -89,7 +90,12 @@ class RotaController extends Controller
             }
         }
 
-        return ['groups' => EventsRepo::groups(), 'candidates' => $candidates, 'dutyTeams' => $teams, 'absent' => $absent, 'planned' => $planned, 'planDuties' => $dutyIds];
+        $consensus = [];
+        foreach (DB::table('rota_consensus')->whereIn('event_id', array_keys($events))->get(['event_id', 'duty_id', 'person_id', 'answer']) as $c) {
+            $consensus[$c->event_id][$c->duty_id][$c->person_id] = $c->answer;
+        }
+
+        return ['groups' => EventsRepo::groups(), 'candidates' => $candidates, 'dutyTeams' => $teams, 'absent' => $absent, 'planned' => $planned, 'consensus' => $consensus, 'planDuties' => $dutyIds];
     }
 
     /** Person (oder freien Namen) einem Dienst an einem Termin zuteilen. JSON-Antwort für Drag & Drop. */

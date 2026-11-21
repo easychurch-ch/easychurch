@@ -938,3 +938,17 @@ input[type="file"] { padding: 5px; }
 .plan-teams, .plan-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rota-na { background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(0,0,0,.03) 6px, rgba(0,0,0,.03) 12px); }
 @media (max-width: 1023px) { .plan { grid-template-columns: 1fr; } .plan-side { position: static; max-height: none; order: -1; } .plan-duty { grid-template-columns: 1fr; } }
+
+/* Konsensus */
+.cons-btns { display: inline-flex; gap: 6px; }
+.cons-btn { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s; }
+.cons-btn:hover { background: var(--soft); }
+.cons-btn.on.cons-yes { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cons-btn.on.cons-maybe { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+.cons-btn.on.cons-no { background: #dc2626; border-color: #dc2626; color: #fff; }
+.cons-abs td { background: rgba(220, 38, 38, .06); }
+.cons-comment { gap: 8px; margin: 8px 0 12px; }
+.tag-red { background: #fee2e2; color: #991b1b; }
+.pchip.c-yes { border-color: #16a34a; background: #dcfce7; }
+.pchip.c-maybe { border-color: #f59e0b; background: #fef3c7; }
+.pchip.c-no { border-color: #fca5a5; background: #fff; color: #9ca3af; text-decoration: line-through; }
