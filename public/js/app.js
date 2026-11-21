@@ -226,4 +226,22 @@
     new MutationObserver(function () { clearTimeout(t); t = setTimeout(fit, 30); }).observe(document.body, { attributes: true, attributeFilter: ['data-hidden'], subtree: true });
     fit(); setTimeout(fit, 300);
   })();
+
+  // Tooltips: Elemente mit data-tip zeigen beim Darüberfahren einen Hinweis (mehrzeilig, nur Text)
+  (function () {
+    var tip = document.createElement('div'); tip.className = 'ec-tip'; tip.hidden = true; document.body.appendChild(tip);
+    function place(e) {
+      var x = e.clientX + 14, y = e.clientY + 16, w = tip.offsetWidth, h = tip.offsetHeight;
+      if (x + w > window.innerWidth - 8) x = window.innerWidth - w - 8;
+      if (y + h > window.innerHeight - 8) y = e.clientY - h - 12;
+      tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
+    }
+    document.addEventListener('mouseover', function (e) {
+      var el = e.target.closest ? e.target.closest('[data-tip]') : null;
+      if (!el) { tip.hidden = true; return; }
+      tip.textContent = el.getAttribute('data-tip'); tip.hidden = false; place(e);
+    });
+    document.addEventListener('mousemove', function (e) { if (!tip.hidden) place(e); });
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget || !(e.relatedTarget.closest && e.relatedTarget.closest('[data-tip]'))) tip.hidden = true; });
+  })();
 })();

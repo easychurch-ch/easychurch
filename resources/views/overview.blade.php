@@ -1,19 +1,12 @@
 @extends('layouts.app')
 @php
     use App\Support\Icon;
-    $item = function ($ev, bool $withDay) {
-        ob_start(); ?>
-        <li class="ev" style="--c: <?= e($ev->color) ?>">
-            <?php if ($withDay): ?><div class="ev-day"><?= e(EC_WEEKDAYS[dt($ev->starts_at)->dayOfWeek]) ?>, <?= e(dt($ev->starts_at)->format('d.m.')) ?>: <?= e($ev->group_name ?? '') ?></div><?php endif; ?>
-            <div class="ev-title"><?= e($ev->title) ?></div>
-            <div class="ev-meta">
-                <span><?= Icon::svg('clock', 13) ?><?= e(time_range($ev)) ?></span>
-                <?php if (! $withDay && $ev->group_name): ?><span><i class="dot"></i><?= e($ev->group_name) ?></span><?php endif; ?>
-                <?php if ($ev->location): ?><span class="ev-loc"><?= Icon::svg('building', 13) ?><?= e($ev->location) ?></span><?php endif; ?>
-            </div>
-        </li>
-        <?php return ob_get_clean();
-    };
+    use Illuminate\Support\Str;
+    $address = (string) \App\Support\Settings::get(\App\Support\Settings::CORE, 'congregation_address', '');
+    $plain = fn ($html) => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '</li>'], ' ', (string) $html)))));
+    $byDay = $weekEvents->groupBy(fn ($e) => substr($e->starts_at, 0, 10));
+    $resByDay = $weekReservations->groupBy(fn ($r) => substr($r->starts_at, 0, 10));
+    $floorOrder = ['Obergeschoss' => 1, 'Erdgeschoss' => 2, 'Untergeschoss' => 3];
 @endphp
 
 @section('title', 'Übersicht')
@@ -26,10 +19,7 @@
             @auth<a class="btn btn-dark" href="{{ route('reservations.create') }}">{!! Icon::svg('building', 15) !!}Raum reservieren</a>@endauth
         </div>
     </div>
-    @php
-        $byDay = $weekEvents->groupBy(fn ($e) => substr($e->starts_at, 0, 10));
-        $resByDay = $weekReservations->groupBy(fn ($r) => substr($r->starts_at, 0, 10));
-    @endphp
+
     <div class="ov-top">
         <section class="card card-week">
             <h2 class="card-head">{!! Icon::svg('cal', 16) !!}Wochenübersicht <small class="muted">{{ $today->format('d.m.') }} – {{ $today->copy()->addDays(6)->format('d.m.Y') }}</small></h2>
@@ -37,12 +27,16 @@
                 <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
                 <div class="ev-tiles">
                     @foreach ($items as $ev)
-                        <div class="ev-tile" style="--c: {{ $ev->color }}">
-                            <div class="ev-tile-time">{!! Icon::svg('clock', 12) !!}{{ time_range($ev) }}</div>
+                        @php $desc = $plain($ev->description); @endphp
+                        <div class="ev-tile" style="--c: {{ $ev->color }}" @if ($desc) data-tip="{{ Str::limit($desc, 360) }}" @endif>
+                            <div class="ev-tile-top">
+                                <span class="ev-tile-time">{!! Icon::svg('clock', 12) !!}{{ time_range($ev) }}</span>
+                                @if ($ev->group_name)<span class="ev-badge" style="--c: {{ $ev->color }}">{{ $ev->group_name }}</span>@endif
+                            </div>
                             <b>{{ $ev->title }}</b>
-                            <div class="ev-tile-meta">
-                                @if ($ev->group_name)<span><i class="dot" style="--c: {{ $ev->color }}"></i>{{ $ev->group_name }}</span>@endif
-                                @if ($ev->location)<span>{!! Icon::svg('building', 12) !!}{{ $ev->location }}</span>@endif
+                            <div class="ev-tile-bottom">
+                                <button type="button" class="btn btn-light btn-xs" data-ev-open="e-{{ $ev->id }}">Details</button>
+                                @if ($ev->location)<span class="ev-loc">{!! Icon::svg('building', 12) !!}{{ $ev->location }}</span>@endif
                             </div>
                         </div>
                     @endforeach
@@ -52,27 +46,32 @@
             @endforelse
             <div class="card-foot"><a href="{{ route('events.index') }}">Alle Termine anzeigen ›</a> · <a href="{{ route('events.ical') }}">{!! Icon::svg('download', 14) !!}iCal</a></div>
         </section>
-        @php
-            // Reservationen je Geschoss: Obergeschoss, Erdgeschoss, Untergeschoss, dann weitere; Räume ohne Geschoss unter ihrer Gruppe (z. B. Infrastruktur)
-            $order = ['Obergeschoss' => 1, 'Erdgeschoss' => 2, 'Untergeschoss' => 3];
-            $floors = $weekReservations->groupBy(fn ($r) => $r->floor ?: ($r->group_name ?: 'Weitere'))
-                ->sortBy(fn ($items, $name) => [$order[$name] ?? 9, $name]);
-        @endphp
+
         <section class="card card-week">
             <h2 class="card-head">{!! Icon::svg('building', 16) !!}Reservierte Räume <small class="muted">nächste 7 Tage</small></h2>
-            @forelse ($floors as $floor => $items)
-                <div class="floor-row">
-                    <div class="floor-name">{{ $floor }}</div>
-                    <div class="floor-items">
-                        @foreach ($items as $r)
-                            <div class="res-chip{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $r->resource_name }}{{ $r->purpose ? ' · '.$r->purpose : '' }}{{ $r->status === 'pending' ? ' (Anfrage)' : '' }}">
-                                <span class="res-when">{{ mb_substr(EC_WEEKDAYS[dt($r->starts_at)->dayOfWeek], 0, 2) }} {{ dt($r->starts_at)->format('d.m.') }} · {{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>
-                                <b>{{ \Illuminate\Support\Str::before($r->resource_name, ' ') }}</b>
-                                <span class="muted">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::after($r->resource_name, ' ') ?: $r->purpose, 26) }}</span>
-                            </div>
-                        @endforeach
+            @forelse ($resByDay as $day => $items)
+                <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
+                @php
+                    $floors = $items->groupBy(fn ($r) => $r->floor ?: ($r->group_name ?: 'Weitere'))->sortBy(fn ($list, $name) => [$floorOrder[$name] ?? 9, $name]);
+                @endphp
+                @foreach ($floors as $floor => $list)
+                    <div class="floor-row">
+                        <div class="floor-name">{{ $floor }}</div>
+                        <div class="floor-items">
+                            @foreach ($list as $r)
+                                @php
+                                    $tip = collect([$r->resource_name, dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').($r->status === 'pending' ? ' (Anfrage)' : ''),
+                                        $r->purpose ? 'Beschreibung: '.$r->purpose : null, ($r->contact_name && auth()->check()) ? 'Reserviert von: '.$r->contact_name : null])->filter()->implode("\n");
+                                @endphp
+                                <div class="res-chip{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-tip="{{ $tip }}">
+                                    <span class="res-when">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>
+                                    <b>{{ Str::before($r->resource_name, ' ') }}</b>
+                                    @if (Str::contains($r->resource_name, ' '))<span class="muted">{{ Str::limit(Str::after($r->resource_name, ' '), 40) }}</span>@endif
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
-                </div>
+                @endforeach
             @empty
                 <p class="empty pad">In den nächsten 7 Tagen sind keine Räume reserviert.</p>
             @endforelse
@@ -80,31 +79,36 @@
         </section>
     </div>
 
-    <h2 class="section-title">{!! Icon::svg('info', 16) !!}News</h2>
-    <div class="news-grid">
-        @foreach ($news as $n)
-            @php $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '</li>'], ' ', $n->body_html)))));  $cut = mb_strlen($text) > 170; @endphp
-            <article class="news-tile">
-                <header>
-                    <h3>{{ \Illuminate\Support\Str::limit($n->title, 70) }}</h3>
-                    @if ($n->subtitle)<small>{{ \Illuminate\Support\Str::limit($n->subtitle, 90) }}</small>@endif
-                </header>
-                <p class="news-excerpt">{{ \Illuminate\Support\Str::limit($text, 170, '…') }}</p>
-                <footer>
-                    <span class="muted small">{{ $n->author }}{{ $n->author && $n->published_on ? ' · ' : '' }}{{ $n->published_on ? dt($n->published_on)->format('d.m.Y') : '' }}</span>
-                    <button type="button" class="btn btn-light btn-xs" data-news-open="n-{{ $n->id }}">Öffnen {!! Icon::svg('chev-right', 12) !!}</button>
-                </footer>
-            </article>
-            <dialog class="news-modal" id="n-{{ $n->id }}" aria-label="{{ $n->title }}">
-                <form method="dialog" class="news-modal-head"><h3>{{ $n->title }}@if ($n->subtitle)<small>{{ $n->subtitle }}</small>@endif</h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button></form>
-                <div class="news-body">{!! $n->body_html !!}</div>
-                <div class="news-meta"><span>{!! Icon::svg('author', 13) !!}{{ $n->author }}</span>@if ($n->published_on)<span>{!! Icon::svg('clock', 13) !!}{{ dt($n->published_on)->format('d.m.Y') }}</span>@endif</div>
-            </dialog>
-        @endforeach
-        @if ($news->isEmpty())<p class="empty">Keine News.</p>@endif
-    </div>
+    @foreach ($weekEvents as $ev)
+        <dialog class="news-modal ev-modal" id="e-{{ $ev->id }}" aria-label="{{ $ev->title }}" data-q="{{ $ev->location }}" data-fallback="{{ $address }}">
+            <form method="dialog" class="news-modal-head">
+                <h3>{{ $ev->title }}<small>{{ EC_WEEKDAYS[dt($ev->starts_at)->dayOfWeek] }}, {{ dt($ev->starts_at)->format('d.m.Y') }} · {{ time_range($ev) }}</small></h3>
+                <button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button>
+            </form>
+            <div class="ev-detail-meta">
+                @if ($ev->group_name)<span class="ev-badge" style="--c: {{ $ev->color }}">{{ $ev->group_name }}</span>@endif
+                @if ($ev->location)<span class="ev-loc">{!! Icon::svg('building', 13) !!}{{ $ev->location }}</span>@endif
+                @if ($ev->url)<a href="{{ $ev->url }}" target="_blank" rel="noopener noreferrer">{!! Icon::svg('globe', 13) !!}Webseite</a>@endif
+            </div>
+            @if ($ev->location || $address)<div class="ev-map" data-map><span class="muted small">Karte wird geladen …</span></div>@endif
+            @if ($plain($ev->description))<div class="ev-desc">{!! nl2br(e(trim((string) $ev->description))) !!}</div>@else<p class="muted">Keine weitere Beschreibung.</p>@endif
+        </dialog>
+    @endforeach
+
     <script>
-        document.querySelectorAll('[data-news-open]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.newsOpen).showModal()));
-        document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+        (() => {
+            // Details-Dialog; die Karte wird erst beim Öffnen geladen (OpenStreetMap, Ort über Nominatim gesucht)
+            const mapFor = async (dlg) => {
+                const box = dlg.querySelector('[data-map]'); if (!box || box.dataset.done) return; box.dataset.done = '1';
+                const find = async (q) => { if (!q) return null; try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(q)); const j = await r.json(); return j[0] || null; } catch (e) { return null; } };
+                const hit = (await find(dlg.dataset.q)) || (await find(dlg.dataset.fallback));
+                if (!hit) { box.innerHTML = '<span class="muted small">Keine Karte gefunden.</span>'; return; }
+                const lat = +hit.lat, lon = +hit.lon, d = 0.004;
+                box.innerHTML = '<iframe title="Karte" loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=' + [lon - d, lat - d * 0.7, lon + d, lat + d * 0.7].join('%2C') + '&layer=mapnik&marker=' + lat + '%2C' + lon + '"></iframe>'
+                    + '<a class="small" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=17/' + lat + '/' + lon + '">Grössere Karte</a>';
+            };
+            document.querySelectorAll('[data-ev-open]').forEach((b) => b.addEventListener('click', () => { const d = document.getElementById(b.dataset.evOpen); d.showModal(); mapFor(d); }));
+            document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+        })();
     </script>
 @endsection

@@ -17,6 +17,10 @@
                     <input type="text" name="congregation_name" value="{{ $name }}" required maxlength="100">
                     <span class="hint">Erscheint in Kopfzeile, Anmeldung, Browser-Titel und E-Mails. Standard aus easychurch.cnf: „{{ $cnfName }}“.</span>
                 </label>
+                <label class="field">Adresse der Gemeinde
+                    <input type="text" name="congregation_address" value="{{ $address }}" maxlength="200" placeholder="Strasse Nr, PLZ Ort">
+                    <span class="hint">Wird für die Karte bei Terminen verwendet, wenn ein Ort allein nicht gefunden wird.</span>
+                </label>
                 <button class="btn btn-primary" type="submit">{{ __('general.save') }}</button>
             </form>
         </section>

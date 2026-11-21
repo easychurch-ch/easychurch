@@ -19,12 +19,14 @@
 
     <div class="app-grid">
         @foreach ($cards as $card)
-            @php [$icon, $name, $desc, $href, $cls, $count, $lock, $chips, $ext] = array_pad($card, 9, false); @endphp
+            @php [$icon, $name, $desc, $href, $cls, $count, $lock, $chips, $ext, $newsItem] = array_pad($card, 10, false); @endphp
             <article class="app-card {{ $cls }}">
-                <a class="app-cover" @if ($ext) target="_blank" rel="noopener noreferrer" @endif href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>
+                @if ($newsItem)<button type="button" class="app-cover app-cover-btn" data-news-open="n-{{ $newsItem["id"] }}" aria-label="{{ $name }} öffnen"></button>@else<a class="app-cover" @if ($ext) target="_blank" rel="noopener noreferrer" @endif href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>@endif
                 <div class="app-top">
                     <span class="app-icon">{!! Icon::svg($icon, 22) !!}</span>
-                    @if ($lock)
+                    @if ($newsItem)
+                        <span class="lock-badge news-badge">{!! Icon::svg('megaphone', 12) !!}News{{ $newsItem['date'] ? ' · '.$newsItem['date'] : '' }}</span>
+                    @elseif ($lock)
                         <span class="lock-badge">{!! Icon::svg('lock', 12) !!}Anmeldung</span>
                     @elseif ($count)
                         <span class="app-count"><b>{{ $count[0] }}</b><small>{{ $count[1] }}</small></span>
@@ -41,4 +43,18 @@
             </article>
         @endforeach
     </div>
+    @foreach ($cards as $card)
+        @if (! empty($card[9]))
+            @php $n = $card[9]; @endphp
+            <dialog class="news-modal" id="n-{{ $n['id'] }}" aria-label="{{ $n['title'] }}">
+                <form method="dialog" class="news-modal-head"><h3>{{ $n['title'] }}@if ($n['subtitle'])<small>{{ $n['subtitle'] }}</small>@endif</h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button></form>
+                <div class="news-body">{!! $n['html'] !!}</div>
+                <div class="news-meta"><span>{!! Icon::svg('author', 13) !!}{{ $n['author'] }}</span>@if ($n['date'])<span>{!! Icon::svg('clock', 13) !!}{{ $n['date'] }}</span>@endif</div>
+            </dialog>
+        @endif
+    @endforeach
+    <script>
+        document.querySelectorAll('[data-news-open]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.newsOpen).showModal()));
+        document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+    </script>
 @endsection

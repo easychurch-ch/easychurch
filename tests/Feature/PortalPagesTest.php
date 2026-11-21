@@ -100,15 +100,34 @@ class PortalPagesTest extends TestCase
         $this->put('/account/password', ['current_password' => 'x', 'password' => 'Neues-Passwort-22', 'password_confirmation' => 'Neues-Passwort-22'])->assertForbidden();
     }
 
-    public function test_overview_has_week_rooms_and_news_tiles_with_modal(): void
+    public function test_news_are_colored_tiles_on_portal_with_modal(): void
     {
         $long = str_repeat('Langer Text. ', 40);
         $id = (string) Str::uuid7();
         DB::table('portal_news')->insert(['id' => $id, 'title' => 'Kachel-News', 'body_html' => "<p>{$long}</p>", 'is_visible' => true, 'published_on' => today(), 'sort_order' => -999, 'created_at' => now(), 'updated_at' => now()]);
-        $html = $this->get('/overview')->assertOk()->assertSee('Wochenübersicht')->assertSee('Reservierte Räume')->assertSee('Kachel-News')->assertSee('data-news-open="n-'.$id.'"', false)->getContent();
+        $html = $this->get('/')->assertOk()->assertSee('Kachel-News')->assertSee('data-news-open="n-'.$id.'"', false)->getContent();
         $this->assertStringContainsString('<dialog class="news-modal" id="n-'.$id.'"', $html);
+        $this->assertMatchesRegularExpression('/app-card c-n\d/', $html);
         $this->assertStringContainsString('…', $html);                           // Kachel zeigt gekürzten Text
-        $this->assertLessThan(strpos($html, 'Reservierte Räume'), strpos($html, 'Wochenübersicht'));   // links zuerst die Woche
+        $this->assertStringNotContainsString('Kachel-News', $this->get('/overview')->getContent());   // News nicht mehr auf der Übersicht
+    }
+
+    public function test_overview_week_tiles_rooms_by_day_and_floor(): void
+    {
+        $g = (string) Str::uuid7();
+        DB::table('events_groups')->insert(['id' => $g, 'name' => 'ÜGruppe', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        $e = (string) Str::uuid7();
+        DB::table('events_events')->insert(['id' => $e, 'group_id' => $g, 'title' => 'Übersicht-Termin', 'starts_at' => now()->addDay()->setTime(10, 0), 'ends_at' => now()->addDay()->setTime(11, 0), 'location' => 'Kirche Waldau',
+            'description' => 'Alle Details hier', 'is_published' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $rid = (string) Str::uuid7();
+        DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'O99 Testraum', 'color' => '#aa3300', 'floor' => 'Obergeschoss', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $rid, 'starts_at' => now()->addDay()->setTime(14, 0), 'ends_at' => now()->addDay()->setTime(15, 0), 'purpose' => 'Sitzung Vorstand',
+            'contact_name' => 'Hans Geheim', 'status' => 'confirmed', 'created_at' => now(), 'updated_at' => now()]);
+        $guest = $this->get('/overview')->assertOk()->assertSee('Übersicht-Termin')->assertSee('ev-badge', false)->assertSee('data-ev-open="e-'.$e.'"', false)
+            ->assertSee('Alle Details hier')->assertSee('Obergeschoss')->assertSee('Beschreibung: Sitzung Vorstand')->getContent();
+        $this->assertStringNotContainsString('Hans Geheim', $guest);             // Name der reservierenden Person nur für Angemeldete
+        $this->assertLessThan(strpos($guest, 'Reservierte Räume'), strpos($guest, 'Wochenübersicht'));
+        $this->actingAs($this->user('community'))->get('/overview')->assertSee('Reserviert von: Hans Geheim');
     }
 
     public function test_news_input_limits(): void

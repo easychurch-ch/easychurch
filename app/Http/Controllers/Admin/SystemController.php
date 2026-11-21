@@ -79,7 +79,7 @@ class SystemController extends Controller
         Gate::authorize('admin.settings');
 
         return view('admin.settings', [
-            'name' => Settings::congregationName(),
+            'name' => Settings::congregationName(), 'address' => (string) Settings::get(Settings::CORE, 'congregation_address', ''),
             'cnfName' => config('easychurch.site_name'),
             'kool' => config('database.connections.kool.host'),
             'db' => config('database.connections.mysql.database'),
@@ -92,6 +92,7 @@ class SystemController extends Controller
         Gate::authorize('admin.settings');
         $name = trim($request->validate(['congregation_name' => ['required', 'string', 'max:100']])['congregation_name']);
         Settings::set(Settings::CORE, 'congregation_name', $name);
+        Settings::set(Settings::CORE, 'congregation_address', mb_substr(trim((string) $request->input('congregation_address')), 0, 200));
 
         return back()->with('status', 'Gespeichert.');
     }

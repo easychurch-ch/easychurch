@@ -171,7 +171,7 @@ class ModulesTest extends TestCase
         $this->assertStringNotContainsString('script', $body);
         $this->assertStringNotContainsString('onclick', $body);
         $this->assertStringNotContainsString('javascript:', $body);
-        $this->get('/overview')->assertSee('Test-News QZ');
+        $this->get('/')->assertSee('Test-News QZ');
 
         // Registrierung: erst ausgeschaltet, dann eingeschaltet
         $this->post('/register', ['first_name' => 'R', 'last_name' => 'Eg', 'email' => 'reg@example.ch'])->assertNotFound();
