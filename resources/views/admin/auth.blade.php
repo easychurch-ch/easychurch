@@ -7,6 +7,7 @@
     <div class="page-head"><h1>Anmeldung &amp; SSO <small>Systemadministration</small></h1></div>
     @if ($errors->any())<div class="flash flash-err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
     <form method="post" action="{{ route('admin.auth.save') }}" class="admin-grid">
+        @method('put')
         @csrf
         <section class="card pad">
             <h2 class="h2">{!! Icon::svg('key', 16) !!}Anmeldung</h2>

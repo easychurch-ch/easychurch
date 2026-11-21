@@ -171,4 +171,13 @@ class SsoTest extends TestCase
         parse_str(parse_url($this->get('/auth/sso')->headers->get('Location'), PHP_URL_QUERY), $q);
         $this->assertSame('openid email groups', $q['scope']);   // ohne «profile»
     }
+
+    public function test_admin_settings_form_submits_with_put(): void
+    {
+        $admin = User::create(['username' => 'sa-'.Str::random(8), 'name' => 'Admin', 'tier' => 'admin']);
+        $html = $this->actingAs($admin)->get('/admin/auth')->assertOk()->getContent();
+        $this->assertStringContainsString('name="_method" value="put"', $html);           // das Formular schickt PUT, nicht POST
+        $this->post('/admin/auth', [])->assertStatus(405);
+        $this->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => 'x', 'oidc_groups_claim' => 'groups'])->assertRedirect();
+    }
 }
