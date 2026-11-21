@@ -74,8 +74,8 @@ class CatalogController extends Controller
     {
         Gate::authorize('reservations.resources');
         $d = $request->validate(['id' => ['nullable', 'uuid'], 'name' => ['required', 'string', 'max:190'], 'color' => self::COLOR, 'group_id' => ['nullable', 'exists:reservations_groups,id'],
-            'capacity' => ['nullable', 'integer', 'min:0'], 'description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
-        $v = ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'group_id' => $d['group_id'] ?? null, 'capacity' => $d['capacity'] ?? null, 'description' => $d['description'] ?? null,
+            'capacity' => ['nullable', 'integer', 'min:0'], 'floor' => ['nullable', 'string', 'max:40'], 'description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
+        $v = ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'group_id' => $d['group_id'] ?? null, 'capacity' => $d['capacity'] ?? null, 'floor' => trim((string) ($d['floor'] ?? '')) ?: null, 'description' => $d['description'] ?? null,
             'sort_order' => (int) ($d['sort_order'] ?? 0), 'is_active' => $request->boolean('is_active'), 'updated_at' => now()];
         if (! empty($d['id'])) {
             DB::table('reservations_resources')->where('id', $d['id'])->update($v);

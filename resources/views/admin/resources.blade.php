@@ -16,6 +16,7 @@
                         <input type="color" name="color" value="{{ $r->color }}" style="width:44px;padding:2px" aria-label="Farbe">
                         <input name="name" value="{{ $r->name }}" required style="flex:1;min-width:140px" aria-label="Name">
                         <select name="group_id" class="inline-select" aria-label="Gruppe"><option value="">ohne Gruppe</option>@foreach ($groups as $g)<option value="{{ $g->id }}" @selected($r->group_id === $g->id)>{{ $g->name }}</option>@endforeach</select>
+                        <input name="floor" value="{{ $r->floor }}" list="floors" placeholder="Geschoss" style="width:130px" aria-label="Geschoss">
                         <input type="number" name="capacity" value="{{ $r->capacity }}" placeholder="Plätze" style="width:80px" aria-label="Plätze">
                         <input type="number" name="sort_order" value="{{ $r->sort_order }}" style="width:70px" aria-label="Reihenfolge">
                         <label class="check-inline"><input type="checkbox" name="is_active" value="1" @checked($r->is_active)> aktiv</label>
@@ -38,6 +39,7 @@
                         <div class="form-row"><label>Farbe</label><input type="color" name="color" value="#3281be"></div>
                         <div class="form-row"><label>Gruppe</label><select name="group_id"><option value="">ohne Gruppe</option>@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></div>
                         <div class="form-row"><label>Plätze</label><input type="number" name="capacity" min="0"></div>
+                        <div class="form-row"><label>Geschoss</label><input name="floor" list="floors" placeholder="z. B. Erdgeschoss" maxlength="40"></div>
                     </div>
                     <input type="hidden" name="is_active" value="1">
                     <div class="form-actions start"><button class="btn btn-dark">Anlegen</button></div>
@@ -50,4 +52,5 @@
             </section>
         </div>
     </div>
+    <datalist id="floors"><option value="Obergeschoss"><option value="Erdgeschoss"><option value="Untergeschoss"></datalist>
 @endsection

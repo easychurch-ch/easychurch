@@ -34,11 +34,11 @@ class ReservationsRepo
 
     public static function between(\DateTimeInterface $from, \DateTimeInterface $to): Collection
     {
-        return DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')
+        return DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')
             ->where('r.status', '<>', 'rejected')
             ->where('r.starts_at', '<', $to->format('Y-m-d H:i:s'))->where('r.ends_at', '>=', $from->format('Y-m-d H:i:s'))
             ->orderBy('r.starts_at')->orderBy('s.name')->orderBy('r.id')
-            ->get(['r.*', 's.name as resource_name', 's.color']);
+            ->get(['r.*', 's.name as resource_name', 's.color', 's.floor', 'g.name as group_name']);
     }
 
     /** Offene Anfragen (für das Sekretariat). */

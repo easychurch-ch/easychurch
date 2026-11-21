@@ -35,24 +35,44 @@
             <h2 class="card-head">{!! Icon::svg('cal', 16) !!}Wochenübersicht <small class="muted">{{ $today->format('d.m.') }} – {{ $today->copy()->addDays(6)->format('d.m.Y') }}</small></h2>
             @forelse ($byDay as $day => $items)
                 <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
-                <ul class="ev-list">@foreach ($items as $ev){!! $item($ev, false) !!}@endforeach</ul>
+                <div class="ev-tiles">
+                    @foreach ($items as $ev)
+                        <div class="ev-tile" style="--c: {{ $ev->color }}">
+                            <div class="ev-tile-time">{!! Icon::svg('clock', 12) !!}{{ time_range($ev) }}</div>
+                            <b>{{ $ev->title }}</b>
+                            <div class="ev-tile-meta">
+                                @if ($ev->group_name)<span><i class="dot" style="--c: {{ $ev->color }}"></i>{{ $ev->group_name }}</span>@endif
+                                @if ($ev->location)<span>{!! Icon::svg('building', 12) !!}{{ $ev->location }}</span>@endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
             @empty
                 <p class="empty pad">In den nächsten 7 Tagen keine Termine.</p>
             @endforelse
             <div class="card-foot"><a href="{{ route('events.index') }}">Alle Termine anzeigen ›</a> · <a href="{{ route('events.ical') }}">{!! Icon::svg('download', 14) !!}iCal</a></div>
         </section>
+        @php
+            // Reservationen je Geschoss: Obergeschoss, Erdgeschoss, Untergeschoss, dann weitere; Räume ohne Geschoss unter ihrer Gruppe (z. B. Infrastruktur)
+            $order = ['Obergeschoss' => 1, 'Erdgeschoss' => 2, 'Untergeschoss' => 3];
+            $floors = $weekReservations->groupBy(fn ($r) => $r->floor ?: ($r->group_name ?: 'Weitere'))
+                ->sortBy(fn ($items, $name) => [$order[$name] ?? 9, $name]);
+        @endphp
         <section class="card card-week">
             <h2 class="card-head">{!! Icon::svg('building', 16) !!}Reservierte Räume <small class="muted">nächste 7 Tage</small></h2>
-            @forelse ($resByDay as $day => $items)
-                <div class="list-head">{{ EC_WEEKDAYS[dt($day)->dayOfWeek] }}, {{ dt($day)->format('d.m.') }}{{ $day === $today->format('Y-m-d') ? ' · heute' : '' }}</div>
-                <ul class="ev-list">
-                    @foreach ($items as $r)
-                        <li class="ev{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}">
-                            <div class="ev-title">{{ $r->resource_name }}@if ($r->status === 'pending') <span class="tag">Anfrage</span>@endif</div>
-                            <div class="ev-meta"><span>{!! Icon::svg('clock', 13) !!}{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>@if ($r->purpose)<span class="ev-loc">{{ $r->purpose }}</span>@endif</div>
-                        </li>
-                    @endforeach
-                </ul>
+            @forelse ($floors as $floor => $items)
+                <div class="floor-row">
+                    <div class="floor-name">{{ $floor }}</div>
+                    <div class="floor-items">
+                        @foreach ($items as $r)
+                            <div class="res-chip{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $r->resource_name }}{{ $r->purpose ? ' · '.$r->purpose : '' }}{{ $r->status === 'pending' ? ' (Anfrage)' : '' }}">
+                                <span class="res-when">{{ mb_substr(EC_WEEKDAYS[dt($r->starts_at)->dayOfWeek], 0, 2) }} {{ dt($r->starts_at)->format('d.m.') }} · {{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>
+                                <b>{{ \Illuminate\Support\Str::before($r->resource_name, ' ') }}</b>
+                                <span class="muted">{{ \Illuminate\Support\Str::limit(\Illuminate\Support\Str::after($r->resource_name, ' ') ?: $r->purpose, 26) }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
             @empty
                 <p class="empty pad">In den nächsten 7 Tagen sind keine Räume reserviert.</p>
             @endforelse
