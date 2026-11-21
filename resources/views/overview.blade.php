@@ -81,7 +81,7 @@
 
     @foreach ($weekEvents as $ev)
         <dialog class="news-modal ev-modal" id="e-{{ $ev->id }}" aria-label="{{ $ev->title }}" data-q="{{ $ev->location }}" data-fallback="{{ $address }}">
-            <form method="dialog" class="news-modal-head">
+            <form method="dialog" class="news-modal-head" style="background: {{ $ev->color }}">
                 <h3>{{ $ev->title }}<small>{{ EC_WEEKDAYS[dt($ev->starts_at)->dayOfWeek] }}, {{ dt($ev->starts_at)->format('d.m.Y') }} · {{ time_range($ev) }}</small></h3>
                 <button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button>
             </form>

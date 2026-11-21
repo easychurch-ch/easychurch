@@ -1154,3 +1154,16 @@ details[open] > summary > .gtri { transform: rotate(90deg); }
 .ev-map { margin-bottom: 14px; }
 .ev-map iframe { width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 10px; display: block; margin-bottom: 4px; }
 .ev-desc { line-height: 1.6; }
+
+/* Dialoge: farbige Titelleiste, hellerer Hintergrund (auch im dunklen Design gut vom Hintergrund abgesetzt) */
+.news-modal { padding: 0 0 22px; overflow: auto; border: 1px solid var(--line); }
+html[data-theme="dark"] .news-modal { background: #2e3a4f; border-color: rgba(255, 255, 255, .22); box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 28px 70px rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .news-modal::backdrop { background: rgba(5, 10, 20, .72); }
+.news-modal-head { margin: 0 0 16px; padding: 16px 20px 16px 24px; color: #fff; align-items: center; }
+.news-modal-head:not([class*="c-n"]):not([style]) { background: var(--navy); }
+.news-modal-head h3 { color: #fff; }
+.news-modal-head small { color: rgba(255, 255, 255, .82); margin-top: 2px; }
+.news-modal-head .btn { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .45); color: #fff; box-shadow: none; }
+.news-modal-head .btn:hover { background: rgba(255, 255, 255, .32); }
+.news-modal > :not(.news-modal-head) { margin-left: 24px; margin-right: 24px; }
+.news-modal > .news-meta { margin-top: 16px; }

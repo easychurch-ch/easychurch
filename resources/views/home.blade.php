@@ -47,7 +47,7 @@
         @if (! empty($card[9]))
             @php $n = $card[9]; @endphp
             <dialog class="news-modal" id="n-{{ $n['id'] }}" aria-label="{{ $n['title'] }}">
-                <form method="dialog" class="news-modal-head"><h3>{{ $n['title'] }}@if ($n['subtitle'])<small>{{ $n['subtitle'] }}</small>@endif</h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button></form>
+                <form method="dialog" class="news-modal-head {{ $card[4] }}"><h3>{{ $n['title'] }}@if ($n['subtitle'])<small>{{ $n['subtitle'] }}</small>@endif</h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button></form>
                 <div class="news-body">{!! $n['html'] !!}</div>
                 <div class="news-meta"><span>{!! Icon::svg('author', 13) !!}{{ $n['author'] }}</span>@if ($n['date'])<span>{!! Icon::svg('clock', 13) !!}{{ $n['date'] }}</span>@endif</div>
             </dialog>
