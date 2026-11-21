@@ -50,6 +50,7 @@ class ModulesTest extends TestCase
         foreach (['/', '/events', '/reservations', '/rota', '/overview', '/events.ics', '/finder', '/info/x'] as $u) {
             $this->get($u)->assertRedirect('/login');
         }
+        $this->enableSso();
         $this->get('/login')->assertOk();
         // Besucher: öffentlicher Kalender und Raumreservierung, sonst nichts
         $v = User::create(['username' => 'v-'.Str::random(7), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);

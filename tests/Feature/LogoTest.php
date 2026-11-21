@@ -50,6 +50,7 @@ class LogoTest extends TestCase
     {
         Settings::set(Settings::CORE, 'logo', null);   // unabhängig vom Stand der lokalen Datenbank
         $this->assertFalse(logo_info()['custom']);
+        $this->enableSso();
         $this->get('/login')->assertOk()->assertSee('img/easychurch-logo.webp', false);
         $this->assertFileExists(public_path('img/easychurch-logo.webp'));
         $this->actingAs($this->admin())->get('/')->assertSee('img/easychurch-logo.webp', false);

@@ -40,6 +40,7 @@ class AccessLevelTest extends TestCase
         foreach (['/', '/events', '/reservations', '/rota', '/overview', '/people', '/account', '/verify-email'] as $u) {
             $this->get($u)->assertRedirect('/login');
         }
+        $this->enableSso();
         $this->get('/login')->assertOk();
         $this->get('/rota/ical/'.str_repeat('a', 40).'.ics')->assertNotFound();   // Dienstplan-Abo: geheimer Token, kein Login
     }

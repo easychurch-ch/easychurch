@@ -3,7 +3,9 @@
 namespace Tests;
 
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Crypt;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -23,5 +25,15 @@ abstract class TestCase extends BaseTestCase
                 $u->level = ['staff' => 'staff', 'admin' => 'leadership'][$u->tier] ?? 'member';
             }
         });
+    }
+
+    /** SSO als eingerichtet annehmen (die Anmeldeseite leitet sonst zur System-Anmeldung um). Tests dürfen nicht vom Stand der lokalen Datenbank abhängen. */
+    protected function enableSso(): void
+    {
+        foreach (['sso_provider' => 'oidc', 'oidc_issuer' => 'https://sso.example.test', 'oidc_client_id' => 'test-client'] as $k => $v) {
+            Settings::set('auth', $k, $v);
+        }
+        Settings::set('auth', 'oidc_client_secret', Crypt::encryptString('geheim'), sensitive: true);
+        Settings::flush();
     }
 }
