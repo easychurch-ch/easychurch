@@ -14,9 +14,16 @@ use Illuminate\View\View;
 /** Anmeldung mit Benutzername und Passwort (vorerst nur der eingebaute Admin; SSO folgt). */
 class AuthController extends Controller
 {
-    public function show(): View
+    /** Anmeldeseite: nur Single Sign-On. Ist SSO nicht eingerichtet, geht es direkt zur System-Anmeldung. */
+    public function show(): View|RedirectResponse
     {
-        return view('auth.login');
+        return \App\Support\Oidc::enabled() ? view('auth.login') : redirect()->route('syslogin');
+    }
+
+    /** System-Anmeldung (Benutzername und Passwort) für den eingebauten Administrator und Notfälle – nicht für Mitarbeitende. */
+    public function sysLogin(): View
+    {
+        return view('auth.syslogin');
     }
 
     public function login(Request $request): RedirectResponse

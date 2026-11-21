@@ -174,6 +174,7 @@ class ModulesTest extends TestCase
         $this->get('/')->assertSee('Test-News QZ');
 
         // Registrierung: erst ausgeschaltet, dann eingeschaltet
+        \App\Support\Settings::set('auth', 'registration_open', false);
         $this->post('/register', ['first_name' => 'R', 'last_name' => 'Eg', 'email' => 'reg@example.ch'])->assertNotFound();
         $this->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'none', 'registration_open' => 1, 'oidc_client_secret' => 'geheim-123'])->assertRedirect();
         \App\Support\Settings::flush();

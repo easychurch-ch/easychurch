@@ -180,4 +180,22 @@ class SsoTest extends TestCase
         $this->post('/admin/auth', [])->assertStatus(405);
         $this->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => self::ISSUER, 'oidc_client_id' => 'x', 'oidc_groups_claim' => 'groups'])->assertRedirect();
     }
+
+    public function test_login_page_is_sso_only_with_small_system_login_link(): void
+    {
+        $html = $this->get('/login')->assertOk()->assertSee('Mit Synology anmelden')->assertSee('System-Anmeldung')->getContent();
+        $this->assertStringNotContainsString('name="password"', $html);            // keine Passwortmaske auf /login
+        $this->assertStringContainsString('href="'.route('syslogin').'"', $html);
+        $sys = $this->get('/syslogin')->assertOk()->assertSee('Nicht für Mitarbeiter')->assertSee('name="password"', false)->getContent();
+        $this->assertStringNotContainsString('Pfimi', strip_tags(explode('<h1>', $sys)[1] ?? ''));   // Titel ist «System-Anmeldung», nicht der Gemeindename
+        $this->assertStringContainsString('<h1>System-Anmeldung</h1>', $sys);
+        $this->assertStringNotContainsString('Mit Synology anmelden', $sys);
+    }
+
+    public function test_without_sso_login_goes_straight_to_system_login(): void
+    {
+        Settings::set('auth', 'sso_provider', 'none');
+        Settings::flush();
+        $this->get('/login')->assertRedirect(route('syslogin'));
+    }
 }

@@ -1180,3 +1180,5 @@ html[data-theme="dark"] .news-modal::backdrop { background: rgba(5, 10, 20, .72)
 .ov-top { align-items: start; }
 .ov-top .card-week { height: auto !important; max-height: none; overflow: visible; display: block; }
 .ov-top .card-week .ov-body { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.login-sys { position: fixed; right: 14px; bottom: 10px; font-size: 11px; color: var(--muted); opacity: .75; }
+.login-sys:hover { opacity: 1; }

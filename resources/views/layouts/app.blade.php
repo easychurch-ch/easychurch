@@ -89,21 +89,29 @@
                                 <button type="submit" class="btn btn-dark btn-block">{!! Icon::svg('logout', 15) !!}{{ __('nav.logout') }}</button>
                             </form>
                         @else
-                            <form method="post" action="{{ url('/login') }}" class="login-form">
-                                @csrf
-                                <input type="hidden" name="back" value="{{ request()->getRequestUri() }}">
-                                <h3>Anmelden</h3>
-                                <p class="muted">Für Personen, Dienstplan und das Bearbeiten von Terminen.</p>
-                                @error('username')<p class="form-error">{{ $message }}</p>@enderror
-                                <label for="login-user">Benutzer</label>
-                                <input id="login-user" name="username" type="text" autocomplete="username" value="{{ old('username') }}">
-                                <label for="login-pass">Passwort</label>
-                                <input id="login-pass" name="password" type="password" autocomplete="current-password">
-                                <button type="submit" class="btn btn-dark btn-block">Anmelden</button>
-                                @if (\App\Http\Controllers\Admin\AuthSettingsController::get('registration_open'))<p class="hint"><a href="{{ route('register') }}">Noch kein Zugang? Registrieren ›</a></p>@endif
-                                @if (\App\Support\Oidc::enabled())<a class="btn btn-light btn-block" href="{{ route('auth.sso', ['back' => request()->getRequestUri()]) }}" style="margin-top:8px">Mit {{ \App\Support\Oidc::displayName() }} anmelden</a>@endif
-                                <p class="hint">Zugang für Mitarbeitende und Administration. Fragen? Bitte an das Sekretariat wenden.</p>
-                            </form>
+                            @if (\App\Support\Oidc::enabled())
+                                <div class="login-form">
+                                    <h3>Anmelden</h3>
+                                    <p class="muted">Für Personen, Dienstplan und das Bearbeiten von Terminen.</p>
+                                    @error('username')<p class="form-error">{{ $message }}</p>@enderror
+                                    <a class="btn btn-dark btn-block" href="{{ route('auth.sso', ['back' => request()->getRequestUri()]) }}">Mit {{ \App\Support\Oidc::displayName() }} anmelden</a>
+                                    @if (\App\Http\Controllers\Admin\AuthSettingsController::get('registration_open'))<p class="hint"><a href="{{ route('register') }}">Noch kein Zugang? Registrieren ›</a></p>@endif
+                                    <p class="hint">Fragen? Bitte an das Sekretariat wenden. <a href="{{ route('syslogin') }}">System-Anmeldung</a></p>
+                                </div>
+                            @else
+                                <form method="post" action="{{ url('/login') }}" class="login-form">
+                                    @csrf
+                                    <input type="hidden" name="back" value="{{ request()->getRequestUri() }}">
+                                    <h3>System-Anmeldung</h3>
+                                    @error('username')<p class="form-error">{{ $message }}</p>@enderror
+                                    <label for="login-user">Benutzer</label>
+                                    <input id="login-user" name="username" type="text" autocomplete="username" value="{{ old('username') }}">
+                                    <label for="login-pass">Passwort</label>
+                                    <input id="login-pass" name="password" type="password" autocomplete="current-password">
+                                    <button type="submit" class="btn btn-dark btn-block">Anmelden</button>
+                                    @if (\App\Http\Controllers\Admin\AuthSettingsController::get('registration_open'))<p class="hint"><a href="{{ route('register') }}">Noch kein Zugang? Registrieren ›</a></p>@endif
+                                </form>
+                            @endif
                         @endif
                     </div>
                 </div>
