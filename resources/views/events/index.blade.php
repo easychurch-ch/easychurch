@@ -78,23 +78,22 @@
             @if ($events->isEmpty())<p class="empty pad">Keine Termine in diesem Monat.</p>@endif
         </section>
     @else
-        <section class="card cal" data-filter-target="ev">
+        <section class="card cal cal-fit" data-filter-target="ev">
             <div class="cal-head">@foreach (['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as $wd)<div>{{ $wd }}</div>@endforeach</div>
             <div class="cal-grid">
                 @php $byDay = $gridEvents->groupBy(fn ($e) => substr($e->starts_at, 0, 10)); @endphp
                 @for ($d = $gridStart->copy(); $d < $gridEnd; $d->addDay())
                     @php $key = $d->format('Y-m-d'); $dayItems = $byDay[$key] ?? collect(); @endphp
-                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}">
+                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}" data-more="{{ route('events.index', ['m' => $d->format('Y-m')]) }}">
                         @if ($canEdit)
                             <a class="cal-num{{ $key === $todayStr ? ' today' : '' }}" href="{{ route('events.create', ['date' => $key]) }}" title="Termin am {{ $d->format('d.m.Y') }} erfassen">{{ $d->day }}</a>
                         @else
                             <span class="cal-num{{ $key === $todayStr ? ' today' : '' }}">{{ $d->day }}</span>
                         @endif
-                        @foreach ($dayItems->take(4) as $ev)
+                        @foreach ($dayItems->take(40) as $ev)
                             <a class="cal-ev" style="--c: {{ $ev->color }}" data-g="{{ $ev->group_id }}" data-pub="{{ (int) $ev->is_published }}"
                                href="{{ $canEdit ? route('events.edit', $ev->id) : route('events.index', ['m' => $d->format('Y-m')]) }}" title="{{ $ev->title }}"><span class="t">{{ dt($ev->starts_at)->format('H:i') }} </span>{{ $ev->title }}</a>
                         @endforeach
-                        @if ($dayItems->count() > 4)<a class="cal-more" href="{{ route('events.index', ['m' => $d->format('Y-m')]) }}">+{{ $dayItems->count() - 4 }} weitere</a>@endif
                     </div>
                 @endfor
             </div>

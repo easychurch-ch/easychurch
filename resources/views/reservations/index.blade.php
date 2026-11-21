@@ -66,20 +66,19 @@
     </div>
 
     @if ($view === 'month')
-        <section class="card cal" data-filter-target="res">
+        <section class="card cal cal-fit" data-filter-target="res">
             <div class="cal-head">@foreach (['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as $wd)<div>{{ $wd }}</div>@endforeach</div>
             <div class="cal-grid">
                 @php $byDay = $items->groupBy(fn ($r) => substr($r->starts_at, 0, 10)); @endphp
                 @for ($d = $gridStart->copy(); $d < $gridEnd; $d->addDay())
                     @php $key = $d->format('Y-m-d'); $dayItems = $byDay[$key] ?? collect(); @endphp
-                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}">
+                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}" data-more="{{ route('reservations.index', ['view' => 'week', 'd' => $key]) }}">
                         @auth
                             <a class="cal-num{{ $key === $todayStr ? ' today' : '' }}" href="{{ route('reservations.create', ['date' => $key]) }}" title="Reservation am {{ $d->format('d.m.Y') }} erfassen">{{ $d->day }}</a>
                         @else
                             <span class="cal-num{{ $key === $todayStr ? ' today' : '' }}">{{ $d->day }}</span>
                         @endauth
-                        @foreach ($dayItems->take(4) as $r){!! $entry($r) !!}@endforeach
-                        @if ($dayItems->count() > 4)<a class="cal-more" href="{{ route('reservations.index', ['view' => 'week', 'd' => $key]) }}">+{{ $dayItems->count() - 4 }} weitere</a>@endif
+                        @foreach ($dayItems->take(40) as $r){!! $entry($r) !!}@endforeach
                     </div>
                 @endfor
             </div>
@@ -87,7 +86,7 @@
         <p class="legend">Schraffiert = Anfrage noch nicht bestätigt.</p>
 
     @elseif ($view === 'week')
-        <section class="card week" data-filter-target="res">
+        <section class="card week cal-fit" data-filter-target="res">
             @for ($i = 0; $i < 7; $i++)
                 @php $d = $weekStart->copy()->addDays($i); $key = $d->format('Y-m-d'); $dayItems = $items->filter(fn ($r) => substr($r->starts_at, 0, 10) === $key); @endphp
                 <div class="week-day{{ $key === $todayStr ? ' is-today' : '' }}">
@@ -107,7 +106,7 @@
         <p class="legend">Schraffiert = Anfrage noch nicht bestätigt.</p>
 
     @elseif ($view === 'plan')
-        <section class="card plan-wrap" data-filter-target="res">
+        <section class="card plan-wrap fit-scroll" data-filter-target="res">
             <table class="plan">
                 <thead><tr><th>Objekt</th>
                     @for ($i = 0; $i < 7; $i++)@php $d = $weekStart->copy()->addDays($i); @endphp<th class="{{ $d->format('Y-m-d') === $todayStr ? 'is-today' : '' }}">{{ EC_WEEKDAYS_SHORT[$d->dayOfWeek] }} {{ $d->format('d.m.') }}</th>@endfor

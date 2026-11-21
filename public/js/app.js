@@ -189,4 +189,41 @@
     });
     document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
   });
+
+  // Monats-/Wochen-/Planansicht: Höhe bis zum unteren Bildschirmrand, zu viele Einträge werden zu «+N weitere»
+  (function () {
+    var boxes = $$('.cal-fit, .fit-scroll');
+    if (!boxes.length) return;
+    function height() {
+      boxes.forEach(function (b) {
+        if (window.innerWidth < 1024 && b.classList.contains('week')) { b.style.height = ''; return; }
+        b.style.height = '';
+        var h = window.innerHeight - b.getBoundingClientRect().top - 28;
+        b.style.height = Math.max(h, b.classList.contains('cal') ? 440 : 300) + 'px';
+      });
+    }
+    function fitBox(box, sel, moreHref) {
+      var old = $('.cal-more', box); if (old) old.remove();
+      var items = $$(sel, box);
+      items.forEach(function (i) { i.classList.remove('fit-hide'); });
+      if (box.classList.contains('open')) return;
+      var visible = items.filter(function (i) { return !i.hasAttribute('data-hidden'); });
+      if (box.scrollHeight <= box.clientHeight + 1) return;
+      var more = document.createElement(moreHref ? 'a' : 'button');
+      more.className = 'cal-more'; if (moreHref) more.href = moreHref; else more.type = 'button';
+      box.appendChild(more);
+      var n = visible.length;
+      while (n > 1 && box.scrollHeight > box.clientHeight + 1) { visible[--n].classList.add('fit-hide'); more.textContent = '+' + (visible.length - n) + ' weitere'; }
+      if (n === visible.length) more.remove();
+      else if (!moreHref) more.addEventListener('click', function () { box.classList.add('open'); more.remove(); items.forEach(function (i) { i.classList.remove('fit-hide'); }); });
+    }
+    function fit() {
+      height();
+      $$('.cal-fit .cal-cell').forEach(function (c) { fitBox(c, '.cal-ev, .res-ev', c.getAttribute('data-more')); });
+      $$('.cal-fit .week-items').forEach(function (c) { fitBox(c, '.week-item', null); });
+    }
+    var t; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 80); });
+    new MutationObserver(function () { clearTimeout(t); t = setTimeout(fit, 30); }).observe(document.body, { attributes: true, attributeFilter: ['data-hidden'], subtree: true });
+    fit(); setTimeout(fit, 300);
+  })();
 })();

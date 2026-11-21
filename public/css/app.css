@@ -896,7 +896,7 @@ input[type="file"] { padding: 5px; }
 .rota-duties { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; margin-bottom: 8px; }
 
 /* Planungsansicht Einteilen */
-.plan { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+div.plan { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 .plan-toolbar { gap: 12px; flex-wrap: wrap; }
 .plan-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .plan-filter select { width: auto; }
@@ -937,7 +937,7 @@ input[type="file"] { padding: 5px; }
 .plan-side-duty summary { cursor: pointer; display: flex; justify-content: space-between; }
 .plan-teams, .plan-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rota-na { background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(0,0,0,.03) 6px, rgba(0,0,0,.03) 12px); }
-@media (max-width: 1023px) { .plan { grid-template-columns: 1fr; } .plan-side { position: static; max-height: none; order: -1; } .plan-duty { grid-template-columns: 1fr; } }
+@media (max-width: 1023px) { div.plan { grid-template-columns: 1fr; } .plan-side { position: static; max-height: none; order: -1; } .plan-duty { grid-template-columns: 1fr; } }
 
 /* Konsensus */
 .cons-btns { display: inline-flex; gap: 6px; }
@@ -992,3 +992,22 @@ input[type="file"] { padding: 5px; }
   .rightbar { position: static; padding: 16px 16px 0; }
 }
 .rightbar .side-sub { color: var(--muted); margin: 12px 0 2px; }
+
+/* Monat/Woche/Plan füllen genau den Bildschirm; zu viele Einträge werden mit «+N weitere» abgekürzt */
+.cal-fit { display: flex; flex-direction: column; overflow: hidden; }
+.cal-fit .cal-head { flex: none; }
+.cal-fit .cal-grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+.cal-fit .cal-cell { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cal-fit .cal-cell > .cal-num { align-self: flex-start; flex: none; }
+.cal-fit .cal-cell.open { overflow: auto; }
+.cal-fit.week { display: grid; }
+.cal-fit .week-day { display: flex; flex-direction: column; min-height: 0; }
+.cal-fit .week-items { flex: 1; min-height: 0; overflow: hidden; }
+.cal-fit .week-items.open { overflow: auto; }
+.fit-hide { display: none !important; }
+.cal-more { flex: none; background: none; border: 0; cursor: pointer; text-align: left; font: inherit; }
+.fit-scroll { overflow: auto; }
+.fit-scroll thead th { position: sticky; top: 0; z-index: 2; }
+@media (max-width: 1023px) { .cal-fit .cal-cell { min-height: 0; } .cal-fit.week { display: block; height: auto !important; } .cal-fit .week-items { overflow: visible; } }
+.cal-fit .cal-ev, .cal-fit .res-ev, .cal-fit .week-item { flex: none; }
+.cal-fit .week-items { display: flex; flex-direction: column; }
