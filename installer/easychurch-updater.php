@@ -343,6 +343,12 @@ if (! is_file($keyFile)) {
 }
 $expectedKey = (string) (include $keyFile);
 
+// Der Fortschritt in der Sitzung gehört zu genau diesem Lauf (= dieser Schlüsseldatei). Stammt er von einem früheren Versuch,
+// wird alles verworfen, auch die Anmeldung: Ein neuer Lauf beginnt immer bei null und verlangt den Schlüssel.
+if (($S["run"] ?? null) !== hash("sha256", $expectedKey)) {
+    $S = ["run" => hash("sha256", $expectedKey)];
+}
+
 if (empty($S['auth'])) {
     $e = null;
     if (($_POST['action'] ?? '') === 'auth') {
