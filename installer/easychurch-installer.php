@@ -194,27 +194,198 @@ function csrf(): string
     return $_SESSION['ec_csrf'];
 }
 
-function page(string $title, int $step, string $body): never
+/** Kopf der Seite bis und mit Schritt-Anzeige (auch für die Live-Ausgabe der Einrichtung). */
+function page_head(string $title, int $step): string
 {
     $steps = [1 => 'Datenbank', 2 => 'Dateien', 3 => 'Konfiguration', 4 => 'Fertig'];
     $nav = '';
     foreach ($steps as $n => $label) {
         $nav .= '<li class="'.($n === $step ? 'on' : ($n < $step ? 'done' : '')).'">'.$n.'. '.h($label).'</li>';
     }
-    header('Content-Type: text/html; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.h($title).' – easychurch Installer</title><link rel="icon" href="data:image/webp;base64,'.EC_LOGO.'"><style>'
+
+    return '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.h($title).' – easychurch Installer</title><link rel="icon" href="data:image/webp;base64,'.EC_LOGO.'"><style>'
         .'body{font:15px/1.5 system-ui,sans-serif;background:#f3f5f7;color:#283241;margin:0}main{max-width:680px;margin:24px auto;padding:0 16px}'
         .'h1{font-size:22px;margin:0 0 4px}.card{background:#fff;border-radius:12px;padding:22px;box-shadow:0 1px 4px #0002;margin:14px 0}'
         .'ol.steps{display:flex;gap:6px;list-style:none;padding:0;margin:14px 0;font-size:13px}ol.steps li{flex:1;padding:6px 8px;border-radius:8px;background:#e3e8ec;text-align:center}'
         .'ol.steps li.on{background:#367591;color:#fff;font-weight:600}ol.steps li.done{background:#c9e0c0}'
         .'label{display:block;margin:12px 0 4px;font-weight:600}input[type=text],input[type=password],input[type=number]{width:100%;box-sizing:border-box;padding:9px;border:1px solid #b8c0c8;border-radius:8px;font:inherit}'
-        .'.hint{font-size:13px;color:#5b6674;margin:3px 0 0}.btn{margin-top:18px;padding:10px 18px;border:0;border-radius:8px;background:#367591;color:#fff;font:inherit;font-weight:600;cursor:pointer}'
+        .'.hint{font-size:13px;color:#5b6674;margin:3px 0 0}.btn{display:inline-block;margin-top:18px;padding:10px 18px;border:0;border-radius:8px;background:#367591;color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}'
         .'.btn.sec{background:#e3e8ec;color:#283241}table{width:100%;border-collapse:collapse}td{padding:5px 4px;border-bottom:1px solid #e3e8ec}'
         .'.ok{color:#2a7d3a;font-weight:600}.bad{color:#b42318;font-weight:600}.warn{color:#b26a00;font-weight:600}.err{background:#fde8e6;border-left:4px solid #b42318;padding:10px 12px;border-radius:6px;margin:10px 0}'
         .'.note{background:#fff4dc;border-left:4px solid #b26a00;padding:10px 12px;border-radius:6px;margin:10px 0}code{background:#eef1f4;padding:1px 5px;border-radius:4px}'
+        .'.bar{background:#e3e8ec;border-radius:8px;height:14px;overflow:hidden}#bar{height:100%;width:0;background:#367591;transition:width .3s}'
+        .'#con{background:#1f2733;color:#d7dee6;border-radius:8px;padding:12px;height:230px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;margin:12px 0 0}#con div{white-space:pre-wrap}#con .ok{color:#8fd19e;font-weight:400}#con .bad{color:#ff9b93;font-weight:400}'
         .'.row{display:flex;gap:12px}.row>div{flex:1}.head{display:flex;align-items:center;gap:16px;margin-bottom:6px}.head img{width:72px;height:72px}.head h1{font-size:24px;margin:0}.sub{color:#5b6674;margin:0}</style></head><body><main><div class="head"><img src="data:image/webp;base64,'.EC_LOGO.'" alt="easychurch"><div><h1>easychurch installieren</h1><p class="sub">Gemeindeverwaltung – Installation in wenigen Schritten</p></div></div>'
-        .($step > 0 ? '<ol class="steps">'.$nav.'</ol>' : '').$body.'</main></body></html>';
+        .($step > 0 ? '<ol class="steps">'.$nav.'</ol>' : '');
+}
+
+function page(string $title, int $step, string $body): never
+{
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo page_head($title, $step).$body.'</main></body></html>';
+    exit;
+}
+
+// ------------------------------------------------------------------ Live-Ausgabe (Balken und Konsole)
+
+/** Ausgabe ohne Zwischenspeicher, damit der Browser den Fortschritt sofort sieht. */
+function stream_start(): void
+{
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Accel-Buffering: no');
+    @ini_set('zlib.output_compression', '0');
+    @ini_set('implicit_flush', '1');
+    if (function_exists('apache_setenv')) {
+        @apache_setenv('no-gzip', '1');
+    }
+    while (ob_get_level() > 0) {
+        @ob_end_flush();
+    }
+    ignore_user_abort(true);
+}
+
+function emit(string $js): void
+{
+    // Das Auffüllen sorgt dafür, dass auch Webserver mit Puffer die Zeile sofort weitergeben
+    echo '<script>'.$js.'</script>'."\n".'<!--'.str_repeat(' ', 1800).'-->'."\n";
+    @ob_flush();
+    flush();
+}
+
+function jstr(string $s): string
+{
+    return (string) json_encode($s, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+function elog(string $text, string $class = ''): void
+{
+    emit('ecLog('.jstr($text).','.jstr($class).')');
+}
+
+function ebar(int $percent, string $label = ''): void
+{
+    emit('ecBar('.min(100, max(0, $percent)).','.jstr($label).')');
+}
+
+/** Datenbank aufbauen und Konfiguration schreiben – mit Balken und Konsolenausgabe. Beendet das Skript. */
+function run_setup(string $dir, array &$S, string $name, string $admin, string $pw, string $url): never
+{
+    stream_start();
+    echo page_head('Einrichtung', 3);
+    echo '<div class="card"><h2>3. Einrichtung läuft …</h2><div class="bar"><div id="bar"></div></div><p class="hint" id="lbl">Starte …</p><div id="con" role="log" aria-live="polite"></div><div id="res"></div></div>'
+        .'<script>var con=document.getElementById("con"),bar=document.getElementById("bar"),lbl=document.getElementById("lbl");'
+        .'function ecLog(t,c){var d=document.createElement("div");d.textContent=t;if(c)d.className=c;con.appendChild(d);con.scrollTop=con.scrollHeight;}'
+        .'function ecBar(p,t){bar.style.width=p+"%";if(t)lbl.textContent=t;}'
+        .'function ecDone(u){ecBar(100,"Fertig – die Installation wird geprüft …");setTimeout(function(){location.href=u;},900);}'
+        .'function ecFail(m,u){document.getElementById("res").innerHTML="<div class=\"err\"></div><a class=\"btn\"></a>";document.querySelector("#res .err").textContent=m;var a=document.querySelector("#res .btn");a.href=u;a.textContent="← Zurück zur Konfiguration";lbl.textContent="Abgebrochen";bar.style.background="#b42318";}</script>'
+        .'<!--'.str_repeat(' ', 2000).'-->'."\n";
+    @ob_flush();
+    flush();
+
+    try {
+        ebar(3, 'Angaben prüfen');
+        elog('Prüfe die Angaben …');
+        if (empty($S['db']) || ! is_file($dir.'/vendor/autoload.php')) {
+            $S['step'] = empty($S['db']) ? 1 : 2;
+            throw new RuntimeException('Die Angaben aus den vorigen Schritten sind nicht mehr vorhanden (Sitzung abgelaufen oder Dateien fehlen). Bitte ab Schritt '.$S['step'].' wiederholen.');
+        }
+        $d = $S['db'];
+        $appKey = 'base64:'.base64_encode(random_bytes(32));
+        $hash = password_hash($pw, PASSWORD_BCRYPT);
+
+        // 1. Datenbank aufbauen und Administrator anlegen – mit Werten nur aus dem Speicher, noch ohne Dateien zu schreiben.
+        //    So bleibt bei einem Fehler nichts Halbfertiges zurück und der Installer lässt sich wiederholen.
+        foreach (['DB_CONNECTION' => 'mysql', 'DB_HOST' => $d['host'], 'DB_PORT' => (string) $d['port'], 'DB_DATABASE' => $d['name'], 'DB_USERNAME' => $d['user'], 'DB_PASSWORD' => $d['pass'],
+            'APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey,
+            'EASYCHURCH_ADMIN_USER' => $admin, 'EASYCHURCH_ADMIN_PASSWORD' => $hash, 'EASYCHURCH_SITE_NAME' => $name] as $k => $v) {
+            put_env($k, $v);
+        }
+        ebar(8, 'easychurch starten');
+        elog('Starte easychurch …');
+        chdir($dir);
+        require $dir.'/vendor/autoload.php';
+        $app = require $dir.'/bootstrap/app.php';
+        $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+
+        $total = max(1, count(glob($dir.'/database/migrations/*.php') ?: []));
+        $done = 0;
+        elog('Baue die Datenbank «'.$d['name'].'» auf ('.$total.' Migrationen) …');
+        ebar(12, 'Datenbank aufbauen');
+        $stream = new class(function (string $msg) use (&$done, $total): void {
+            foreach (preg_split('/\R/', preg_replace('/\e\[[0-9;]*m/', '', strip_tags($msg))) as $line) {
+                $line = trim((string) preg_replace('/\s*\.{3,}\s*/', '  ', $line));
+                if ($line === '') {
+                    continue;
+                }
+                $ok = str_ends_with($line, 'DONE');
+                $fail = str_ends_with($line, 'FAIL');
+                if ($ok) {
+                    $done++;
+                    ebar(12 + (int) (78 * min($done, $total) / $total), 'Datenbank aufbauen: '.min($done, $total).' von '.$total);
+                }
+                elog($line, $ok ? 'ok' : ($fail ? 'bad' : ''));
+            }
+        }) extends Symfony\Component\Console\Output\Output {
+            private string $buf = '';
+
+            public function __construct(private Closure $cb)
+            {
+                parent::__construct();
+            }
+
+            /** Laravel schreibt eine Migration in zwei Teilen (Name …, dann Zeit und DONE): erst bei Zeilenende melden. */
+            protected function doWrite(string $message, bool $newline): void
+            {
+                $this->buf .= $message;
+                if ($newline) {
+                    ($this->cb)($this->buf);
+                    $this->buf = '';
+                }
+            }
+        };
+        if ($kernel->call('migrate', ['--force' => true], $stream) !== 0) {
+            throw new RuntimeException('Die Datenbank konnte nicht aufgebaut werden (siehe Ausgabe oben).');
+        }
+
+        ebar(92, 'Administrator anlegen');
+        elog('Lege den Administrator «'.$admin.'» an …');
+        $out = new Symfony\Component\Console\Output\BufferedOutput;
+        $kernel->call('easychurch:setup', [], $out);
+        elog(trim(strip_tags($out->fetch())) ?: 'Administrator angelegt.', 'ok');
+
+        // 2. Erst jetzt die Konfigurationsdateien schreiben (zuerst als .tmp, dann umbenennen)
+        ebar(95, 'Konfiguration schreiben');
+        elog('Schreibe easychurch.cnf und .env …');
+        $env = is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '';
+        foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey, 'LOG_LEVEL' => 'warning'] as $k => $v) {
+            $env = set_env_line($env, $k, $v);
+        }
+        $cnf = "; easychurch – Konfiguration der Instanz (vom Installer erzeugt)\n[database]\nhost     = ".ini_value($d['host'])."\nport     = {$d['port']}\nname     = ".ini_value($d['name'])."\nuser     = ".ini_value($d['user'])."\npassword = ".ini_value($d['pass'])."\n\n"
+            ."[site]\nname           = ".ini_value($name)."\nadmin_user     = ".ini_value($admin)."\n; Das Passwort ist als Hash gespeichert (kann durch ein neues Klartext-Passwort ersetzt werden; wird beim nächsten Login übernommen)\nadmin_password = ".$hash."\n\n"
+            ."[deploy]\nreset_on_deploy = 0\n\n[update]\nrepo  = ".ini_value($S['repo'] ?? EC_DEFAULT_REPO)."\ntoken = ".ini_value($S['token'] ?? '')."\n";
+        foreach (['easychurch.cnf' => $cnf, '.env' => $env] as $file => $content) {
+            $tmp = $dir.'/'.$file.'.tmp';
+            if (@file_put_contents($tmp, $content) === false || ! @rename($tmp, $dir.'/'.$file)) {
+                @unlink($tmp);
+                throw new RuntimeException("Die Datei {$file} konnte nicht geschrieben werden (Schreibrechte im Ordner {$dir}?). Die Datenbank ist aber fertig aufgebaut.");
+            }
+            elog($file.' geschrieben.', 'ok');
+        }
+
+        $S['app_url'] = $url;
+        $S['admin_user'] = $admin;
+        $S['done'] = true;
+        $S['step'] = 4;
+        session_write_close();
+        elog('Fertig. Die Installation wird jetzt geprüft …', 'ok');
+        emit('ecDone('.jstr((string) $_SERVER['SCRIPT_NAME']).')');
+    } catch (Throwable $e) {
+        elog('FEHLER: '.$e->getMessage(), 'bad');
+        emit('ecFail('.jstr($e->getMessage()).','.jstr((string) $_SERVER['SCRIPT_NAME']).')');
+    }
+    echo '</main></body></html>';
     exit;
 }
 
@@ -529,55 +700,7 @@ if ($action === 'config' && $step >= 3) {
     } elseif (! preg_match('#^https?://[^\s"\']+$#', $url)) {
         $error = 'Bitte die Adresse mit http:// oder https:// angeben.';
     } else {
-        try {
-            if (empty($S['db']) || ! is_file($dir.'/vendor/autoload.php')) {
-                $S['step'] = $step = empty($S['db']) ? 1 : 2;
-                throw new RuntimeException('Die Angaben aus den vorigen Schritten sind nicht mehr vorhanden (Sitzung abgelaufen oder Dateien fehlen). Bitte ab Schritt '.$step.' wiederholen.');
-            }
-            $d = $S['db'];
-            $appKey = 'base64:'.base64_encode(random_bytes(32));
-            $hash = password_hash($pw, PASSWORD_BCRYPT);
-
-            // 1. Datenbank aufbauen und Administrator anlegen – mit Werten nur aus dem Speicher, noch ohne Dateien zu schreiben.
-            //    So bleibt bei einem Fehler nichts Halbfertiges zurück und der Installer lässt sich wiederholen.
-            foreach (['DB_CONNECTION' => 'mysql', 'DB_HOST' => $d['host'], 'DB_PORT' => (string) $d['port'], 'DB_DATABASE' => $d['name'], 'DB_USERNAME' => $d['user'], 'DB_PASSWORD' => $d['pass'],
-                'APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey,
-                'EASYCHURCH_ADMIN_USER' => $admin, 'EASYCHURCH_ADMIN_PASSWORD' => $hash, 'EASYCHURCH_SITE_NAME' => $name] as $k => $v) {
-                put_env($k, $v);
-            }
-            chdir($dir);
-            require $dir.'/vendor/autoload.php';
-            $app = require $dir.'/bootstrap/app.php';
-            $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
-            $out = new Symfony\Component\Console\Output\BufferedOutput;
-            $code = $kernel->call('migrate', ['--force' => true], $out);
-            if ($code !== 0) {
-                throw new RuntimeException("Die Datenbank konnte nicht aufgebaut werden:\n".$out->fetch());
-            }
-            $kernel->call('easychurch:setup', [], $out);
-
-            // 2. Erst jetzt die Konfigurationsdateien schreiben (zuerst als .tmp, dann umbenennen)
-            $env = is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '';
-            foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey, 'LOG_LEVEL' => 'warning'] as $k => $v) {
-                $env = set_env_line($env, $k, $v);
-            }
-            $cnf = "; easychurch – Konfiguration der Instanz (vom Installer erzeugt)\n[database]\nhost     = ".ini_value($d['host'])."\nport     = {$d['port']}\nname     = ".ini_value($d['name'])."\nuser     = ".ini_value($d['user'])."\npassword = ".ini_value($d['pass'])."\n\n"
-                ."[site]\nname           = ".ini_value($name)."\nadmin_user     = ".ini_value($admin)."\n; Das Passwort ist als Hash gespeichert (kann durch ein neues Klartext-Passwort ersetzt werden; wird beim nächsten Login übernommen)\nadmin_password = ".$hash."\n\n"
-                ."[deploy]\nreset_on_deploy = 0\n\n[update]\nrepo  = ".ini_value($S['repo'] ?? EC_DEFAULT_REPO)."\ntoken = ".ini_value($S['token'] ?? '')."\n";
-            foreach (['easychurch.cnf' => $cnf, '.env' => $env] as $file => $content) {
-                $tmp = $dir.'/'.$file.'.tmp';
-                if (@file_put_contents($tmp, $content) === false || ! @rename($tmp, $dir.'/'.$file)) {
-                    @unlink($tmp);
-                    throw new RuntimeException("Die Datei {$file} konnte nicht geschrieben werden (Schreibrechte im Ordner {$dir}?). Die Datenbank ist aber fertig aufgebaut.");
-                }
-            }
-            $S['app_url'] = $url;
-            $S['admin_user'] = $admin;
-            $S['done'] = true;
-            $S['step'] = $step = 4;
-        } catch (Throwable $e) {
-            $error = $e->getMessage();
-        }
+        run_setup($dir, $S, $name, $admin, $pw, $url);
     }
 }
 
