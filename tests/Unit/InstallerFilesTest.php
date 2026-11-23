@@ -9,7 +9,7 @@ class InstallerFilesTest extends TestCase
 {
     public function test_dateien_sind_gueltiges_php(): void
     {
-        foreach (['easychurch-installer.php', 'easychurch-updater.php'] as $f) {
+        foreach (['index.php', 'easychurch-installer.php', 'easychurch-updater.php'] as $f) {
             $path = dirname(__DIR__, 2).'/installer/'.$f;
             $this->assertFileExists($path);
             $this->assertNotEmpty(token_get_all((string) file_get_contents($path), TOKEN_PARSE), $f);
@@ -21,6 +21,23 @@ class InstallerFilesTest extends TestCase
         $src = (string) file_get_contents(dirname(__DIR__, 2).'/installer/easychurch-updater.php');
         foreach (['.env', 'easychurch.cnf', '.kooldb.cnf', "'storage'"] as $protected) {
             $this->assertStringContainsString($protected, $src);
+        }
+    }
+
+    public function test_bootstrap_enthaelt_kein_token_und_ist_eingebettet(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__, 2).'/installer/index.php');
+        // Ein Token im Repository wäre dauerhaft lesbar: das Feld muss leer sein, die Kopie auf dem Server wird lokal ausgefüllt.
+        $this->assertStringContainsString("const EC_TOKEN = '';", $src);
+        $this->assertDoesNotMatchRegularExpression('/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/', $src);
+        $this->assertMatchesRegularExpression("/const EC_LOGO = '[A-Za-z0-9+\/=]{1000,}';/", $src);
+        $this->assertStringContainsString("const EC_BOOTSTRAP = 'easychurch-bootstrap'", $src);
+    }
+
+    public function test_keine_geheimnisse_in_installer_dateien(): void
+    {
+        foreach (glob(dirname(__DIR__, 2).'/installer/*.php') as $f) {
+            $this->assertDoesNotMatchRegularExpression('/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/', (string) file_get_contents($f), basename($f));
         }
     }
 }

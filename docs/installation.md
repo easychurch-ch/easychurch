@@ -11,18 +11,25 @@ Installiert wird mit **einer einzigen Datei**: `easychurch-installer.php`. Sie l
 
 ## Installieren
 
-1. Auf GitHub unter *Releases* des neuesten Releases die Datei `easychurch-installer.php` herunterladen.
-2. Einen leeren Ordner im Webbereich anlegen, zum Beispiel `/volume1/web/easychurch/`, und die Datei dort ablegen.
-3. Im Browser aufrufen, z. B. `https://nas.beispiel.ch/easychurch/easychurch-installer.php`.
-4. **Schlüssel:** Der Installer legt die Datei `easychurch-installer.key.php` im Ordner an. Den Schlüssel darin (File Station → Datei ansehen) auf der Seite eingeben. So kann niemand sonst die Installation übernehmen.
-5. Die Schritte nacheinander:
+Am einfachsten mit der Datei `index.php` (Bootstrap). Sie lädt den Installer selbst herunter.
+
+1. Auf GitHub (Repository `installer/index.php` oder unter *Releases* die Datei `index.php`) herunterladen.
+2. **Nur bei privatem Repository:** die Datei in einem Texteditor öffnen und beim Eintrag `EC_TOKEN` das GitHub-Token einsetzen, **in deiner lokalen Kopie, nie im Repository**. Ohne Eintrag fragt die Seite nach dem Token.
+3. Einen leeren Ordner im Webbereich anlegen, zum Beispiel `/volume1/web/easychurch/`, und die Datei dort als `index.php` ablegen.
+4. Den Ordner im Browser aufrufen, z. B. `https://nas.beispiel.ch/easychurch/`. Die Seite prüft kurz die Voraussetzungen und lädt auf Knopfdruck den Installer vom neuesten Release. Token und Repository werden an den Installer weitergegeben.
+5. **Schlüssel:** Der Installer legt die Datei `easychurch-installer.key.php` im Ordner an. Den Schlüssel darin (File Station → Datei ansehen) auf der Seite eingeben. So kann niemand sonst die Installation übernehmen.
+6. Die Schritte nacheinander:
    1. **Datenbank:** Voraussetzungen werden geprüft. Dann Datenbank-Server (`127.0.0.1`, Port `3306`), Administrator-Zugang und die Namen für die neue Datenbank und den Benutzer eingeben. Das Administrator-Passwort wird nur für diesen Schritt verwendet und nicht gespeichert. Auf Wunsch kann auch eine bestehende leere Datenbank verwendet werden.
-   2. **Dateien:** Repository (vorbelegt) und Token eingeben. Der Installer lädt das Release, prüft die Prüfsumme und legt die Dateien aus.
+   2. **Dateien:** Der Installer lädt das Release, prüft die Prüfsumme und legt die Dateien aus.
    3. **Konfiguration:** Name der Gemeinde, Administrator (Benutzername und Passwort) und die Adresse, unter der easychurch erreichbar ist. Der Installer schreibt `.env` und `easychurch.cnf`, baut die Datenbank auf und legt den Administrator an.
-   4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, `easychurch.cnf` vorhanden, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und `.env`/`easychurch.cnf` sind aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich selbst.
+   4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, `easychurch.cnf` vorhanden, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und `.env`/`easychurch.cnf` sind aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich und die `index.php`.
 
    Die Konfigurationsdateien werden erst geschrieben, wenn die Datenbank erfolgreich aufgebaut ist. Bricht ein Schritt ab, bleibt nichts Halbfertiges zurück, und der Installer lässt sich wiederholen.
-6. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → Anmeldung & SSO die Synology-Anmeldung einrichten.
+7. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → Anmeldung & SSO die Synology-Anmeldung einrichten.
+
+Statt `index.php` kann auch direkt `easychurch-installer.php` (ebenfalls am Release) in den Ordner gelegt und aufgerufen werden.
+
+**Hinweis zum Token in `index.php`:** Das Token liegt im Klartext in der Datei auf dem Server, bis die Installation fertig ist und sich die Datei löscht. Verwende ein Token nur mit Leserecht auf dieses eine Repository und mit kurzer Laufzeit; nach der Installation steht es noch in `easychurch.cnf` (für die Update-Prüfung).
 
 ### Webserver
 

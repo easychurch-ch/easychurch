@@ -74,6 +74,7 @@ jobs:
           files: |
             dist/easychurch-${{ env.VERSION }}.zip
             dist/easychurch-${{ env.VERSION }}.zip.sha256
+            installer/index.php
             installer/easychurch-installer.php
             installer/easychurch-updater.php
           generate_release_notes: true

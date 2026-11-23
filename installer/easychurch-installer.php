@@ -341,6 +341,11 @@ function verify_install(string $dir, string $url): array
 function self_delete(string $dir): void
 {
     @unlink($dir.'/'.EC_KEY_FILE);
+    // Die Bootstrap-Datei index.php (nur wenn sie wirklich die von easychurch ist) wird nicht mehr gebraucht
+    $boot = $dir.'/index.php';
+    if (is_file($boot) && str_contains((string) file_get_contents($boot), "const EC_BOOTSTRAP = 'easychurch-bootstrap'")) {
+        @unlink($boot);
+    }
     @unlink(__FILE__);
 }
 
@@ -453,7 +458,8 @@ if ($action === 'db') {
 // Schritt 2: Release laden und auslegen
 if ($action === 'download' && $step >= 2) {
     $repo = trim((string) ($_POST['repo'] ?? EC_DEFAULT_REPO));
-    $token = trim((string) ($_POST['token'] ?? ''));
+    // Token aus dem Formular, sonst das aus index.php (Bootstrap) übernommene
+    $token = trim((string) ($_POST['token'] ?? '')) ?: trim((string) ($_SESSION['ec_boot']['token'] ?? ''));
     [$rel, $e] = latest_release($repo, $token ?: null);
     if ($e) {
         $error = $e;
@@ -605,9 +611,11 @@ if ($step <= 1) {
 if ($step === 2) {
     page('Dateien', 2, err_box($error)
         .'<div class="card"><h2>2. Dateien von GitHub laden</h2><p>Die Datenbank ist eingerichtet. Jetzt wird das neueste Release heruntergeladen, die Prüfsumme kontrolliert und in <code>'.h($dir).'</code> ausgelegt. Das kann eine Minute dauern.</p>'
-        .form_open('download').'<label>GitHub-Repository</label><input type="text" name="repo" value="'.h((string) ($_POST['repo'] ?? EC_DEFAULT_REPO)).'">'
-        .'<label>GitHub-Token (bei privatem Repository)</label><input type="password" name="token" autocomplete="off" value="'.h((string) ($_POST['token'] ?? '')).'">'
-        .'<p class="hint">Fine-grained Token, nur für dieses Repository, Berechtigung «Contents: Read-only». Es wird auch für die Update-Prüfung in <code>easychurch.cnf</code> gespeichert.</p>'
+        .form_open('download').'<label>GitHub-Repository</label><input type="text" name="repo" value="'.h((string) ($_POST['repo'] ?? ($_SESSION['ec_boot']['repo'] ?? EC_DEFAULT_REPO))).'">'
+        .(! empty($_SESSION['ec_boot']['token'])
+            ? '<p class="ok">✓ GitHub-Token aus index.php übernommen.</p><input type="hidden" name="token" value="">'
+            : '<label>GitHub-Token (bei privatem Repository)</label><input type="password" name="token" autocomplete="off" value="'.h((string) ($_POST['token'] ?? '')).'">'
+                .'<p class="hint">Fine-grained Token, nur für dieses Repository, Berechtigung «Contents: Read-only». Es wird auch für die Update-Prüfung in <code>easychurch.cnf</code> gespeichert.</p>')
         .'<button class="btn">Herunterladen und installieren →</button></form></div>');
 }
 
