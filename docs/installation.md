@@ -31,6 +31,21 @@ Statt `index.php` kann auch direkt `easychurch-installer.php` (ebenfalls am Rele
 
 **Hinweis zum Token in `index.php`:** Das Token liegt im Klartext in der Datei auf dem Server, bis die Installation fertig ist und sich die Datei löscht. Verwende ein Token nur mit Leserecht auf dieses eine Repository und mit kurzer Laufzeit; nach der Installation steht es noch in `easychurch.cnf` (für die Update-Prüfung).
 
+### Neu installieren mit vorhandener Konfiguration
+
+Liegen im Ordner schon `easychurch.cnf` und `.env` (und gegebenenfalls `.kooldb.cnf`), startet der Installer trotzdem. Diese Dateien werden **nie überschrieben**, der Installer übernimmt ihre Werte:
+
+- **Schritt 1:** Statt Datenbank-Administrator und Zugangsdaten zeigt er die Datenbank aus `easychurch.cnf` und prüft die Verbindung (ohne Root-Passwort). Enthält die Datenbank schon Tabellen, kannst du wählen:
+  - **Behalten:** Vorhandene Tabellen und Daten bleiben, es werden nur fehlende Tabellen und Änderungen ergänzt.
+  - **Alle Tabellen löschen und neu aufbauen:** Die Datenbank selbst bleibt bestehen, nur ihre Tabellen werden gelöscht. Dafür braucht es kein Root-Recht. Zur Sicherheit muss `LÖSCHEN` eingetippt werden. Alle Daten gehen verloren.
+- **Schritt 2:** Repository und Token kommen aus `easychurch.cnf` (`[update]`).
+- **Schritt 3:** Name, Administrator und Adresse stehen schon in den Dateien. Gefragt wird nur nach einem Administrator-Passwort, und nur, wenn in `easychurch.cnf` keines steht und noch kein Administrator in der Datenbank existiert (zum Beispiel nach dem Löschen der Tabellen).
+
+Liegt nur eine der beiden Dateien vor, schreibt der Installer die fehlende neu und lässt die vorhandene unverändert.
+
+### Lange Schritte und Zeitlimits
+
+Download, Auslegen der Dateien und Datenbankaufbau laufen nicht in einer einzigen Anfrage, sondern in vielen kurzen von je etwa 15 Sekunden, mit Balken und Konsole. Bricht eine Anfrage ab (zum Beispiel «Gateway Timeout» eines Proxys), wiederholt die Seite sie automatisch und macht an derselben Stelle weiter; beim Download mit einem Teilabruf (HTTP Range). Das gilt auch für den Updater. Nach einem Fehler führt «Erneut versuchen» (oder das Neuladen der Seite) an der Stelle weiter.
 ### Webserver
 
 - **Apache** (Web Station mit Apache, Laragon): Die mitgelieferte `.htaccess` im Projektordner leitet auf `public/` und sperrt Konfigurationsdateien. Es ist nichts weiter einzustellen, easychurch läuft im Unterverzeichnis (`/easychurch`) oder auf einer eigenen Domain.

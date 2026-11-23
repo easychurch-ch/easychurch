@@ -40,4 +40,12 @@ class InstallerFilesTest extends TestCase
             $this->assertDoesNotMatchRegularExpression('/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/', (string) file_get_contents($f), basename($f));
         }
     }
+
+    public function test_erzeugte_dateien_sind_aktuell(): void
+    {
+        // installer/src/ ist die Quelle; die drei Einzeldateien werden daraus mit `php installer/build.php` erzeugt
+        $cmd = escapeshellarg(PHP_BINARY).' '.escapeshellarg(dirname(__DIR__, 2).'/installer/build.php').' --check 2>&1';
+        exec($cmd, $out, $code);
+        $this->assertSame(0, $code, implode("\n", $out));
+    }
 }

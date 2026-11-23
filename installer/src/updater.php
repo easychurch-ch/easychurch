@@ -1,0 +1,460 @@
+<?php
+/**
+ * easychurch-updater.php – Einzeldatei-Updater.
+ *
+ * Diese Datei in den Ordner von easychurch legen (dorthin, wo `artisan` liegt) und im Browser aufrufen.
+ * Der Updater prüft, ob auf GitHub eine neuere Version freigegeben ist, und spielt sie ein:
+ *   Wartungsmodus an → Datenbank-Backup → Release laden und prüfen → Dateien austauschen (alte Version bleibt gesichert)
+ *   → Datenbank aktualisieren → Wartungsmodus aus.
+ * Nicht angetastet werden .env, easychurch.cnf, .kooldb.cnf, storage/ und public/uploads/.
+ * Am Ende löscht sich der Updater selbst; für das nächste Update die Datei neu herunterladen.
+ *
+ * Lange Schritte laufen in vielen kurzen Anfragen mit Balken und Konsole, damit kein Zeitlimit von Webserver oder Proxy greift.
+ *
+ * Zugang: Schlüssel aus der Datei easychurch-updater.key.php (nur im Dateisystem lesbar, nicht über das Web).
+ *
+ * Diese Datei wird aus installer/src/ erzeugt (php installer/build.php). Änderungen bitte dort machen.
+ */
+
+declare(strict_types=1);
+
+const EC_TOOL = 'Updater';
+const EC_HEADLINE = 'easychurch aktualisieren';
+const EC_SUB = 'Gemeindeverwaltung – Update auf die neueste Version';
+const EC_STEPS = [1 => 'Prüfen', 2 => 'Aktualisieren', 3 => 'Fertig'];
+const EC_DEFAULT_REPO = 'zimmerlis/easychurch';
+const EC_KEY_FILE = 'easychurch-updater.key.php';
+
+$dir = __DIR__;
+@set_time_limit(0);
+@ini_set('display_errors', '0');
+@ini_set('memory_limit', '512M');
+if (! @session_start()) {
+    @session_save_path(sys_get_temp_dir());
+    session_start();
+}
+$S = &$_SESSION['ecu'];
+$S = $S ?? [];
+
+// @@COMMON@@
+
+register_task_shutdown();
+
+// ------------------------------------------------------------------ Updater-Funktionen
+
+function self_delete(string $dir): void
+{
+    @unlink($dir.'/'.EC_KEY_FILE);
+    @unlink(__FILE__);
+}
+
+/** @return array<string,array<string,string>> */
+function read_cnf(string $dir): array
+{
+    $f = $dir.'/easychurch.cnf';
+
+    return is_file($f) ? (parse_ini_file($f, true, INI_SCANNER_RAW) ?: []) : [];
+}
+
+function env_value(string $dir, string $key): ?string
+{
+    if (is_file($dir.'/.env') && preg_match('/^'.preg_quote($key, '/').'=(.*)$/m', (string) file_get_contents($dir.'/.env'), $m)) {
+        return trim($m[1], " \t\"'");
+    }
+
+    return null;
+}
+
+/** Die installierte Anwendung im selben Prozess starten (mit ihrer eigenen .env und easychurch.cnf). */
+function boot_installed(string $dir): Illuminate\Contracts\Console\Kernel
+{
+    chdir($dir);
+    require_once $dir.'/vendor/autoload.php';
+    $GLOBALS['ec_app'] = $app = require $dir.'/bootstrap/app.php';
+    $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+    $kernel->bootstrap();
+
+    return $kernel;
+}
+
+/** Ausgabe von Artisan-Befehlen zeilenweise in die Konsole der Seite. */
+function line_output(): Symfony\Component\Console\Output\Output
+{
+    return new class extends Symfony\Component\Console\Output\Output
+    {
+        private string $buf = '';
+
+        /** Laravel schreibt eine Migration in zwei Teilen (Name …, dann Zeit und DONE): erst bei Zeilenende melden. */
+        protected function doWrite(string $message, bool $newline): void
+        {
+            $this->buf .= $message;
+            if (! $newline) {
+                return;
+            }
+            foreach (preg_split('/\R/', (string) preg_replace('/\e\[[0-9;]*m/', '', strip_tags($this->buf))) as $line) {
+                $line = trim((string) preg_replace('/\s*\.{3,}\s*/', '  ', $line));
+                if ($line !== '') {
+                    tlog($line, str_ends_with($line, 'DONE') ? 'ok' : (str_ends_with($line, 'FAIL') ? 'bad' : ''));
+                }
+            }
+            $this->buf = '';
+        }
+    };
+}
+
+function maintenance(string $dir, bool $on): void
+{
+    $file = $dir.'/storage/framework/down';
+    if ($on) {
+        @file_put_contents($file, json_encode(['except' => [], 'redirect' => null, 'retry' => 60, 'refresh' => null, 'secret' => null, 'status' => 503, 'template' => null]));
+    } else {
+        @unlink($file);
+        @unlink($dir.'/storage/framework/maintenance.php');
+    }
+}
+
+/** Dateien austauschen; alte Version nach $backup verschieben. Bei Fehler zurückrollen. @return string Fehlertext oder '' */
+function swap_files(string $dir, string $new, string $backup): string
+{
+    $protected = ['.env', 'easychurch.cnf', '.kooldb.cnf', 'storage', 'easychurch-updater.php', 'easychurch-updater.key.php', 'easychurch-installer.php'];
+    @mkdir($backup, 0775, true);
+    $done = [];
+    try {
+        foreach (array_diff(scandir($new) ?: [], ['.', '..']) as $e) {
+            if (in_array($e, $protected, true)) {
+                continue;
+            }
+            $old = $dir.'/'.$e;
+            if (file_exists($old) || is_link($old)) {
+                if (! @rename($old, $backup.'/'.$e)) {
+                    throw new RuntimeException("Nicht verschiebbar: {$e} (Schreibrechte?)");
+                }
+            }
+            $done[] = $e;
+            if (! @rename($new.'/'.$e, $old)) {
+                throw new RuntimeException("Nicht einspielbar: {$e}");
+            }
+            if ($e === 'public' && is_dir($backup.'/public/uploads')) {
+                if (is_dir($old.'/uploads')) {
+                    rrmdir($old.'/uploads');
+                }
+                @rename($backup.'/public/uploads', $old.'/uploads');
+            }
+        }
+        foreach (['storage/logs', 'storage/app/backups', 'storage/framework/cache', 'storage/framework/sessions', 'storage/framework/views', 'bootstrap/cache', 'public/uploads'] as $d) {
+            @mkdir($dir.'/'.$d, 0775, true);
+        }
+
+        return '';
+    } catch (Throwable $ex) {
+        foreach (array_reverse($done) as $e) {
+            $cur = $dir.'/'.$e;
+            if ($e === 'public' && is_dir($cur.'/uploads') && ! is_dir($backup.'/public/uploads')) {
+                @mkdir($backup.'/public', 0775, true);
+                @rename($cur.'/uploads', $backup.'/public/uploads');
+            }
+            if (file_exists($cur) && file_exists($backup.'/'.$e)) {
+                rrmdir($cur);
+            }
+            if (file_exists($backup.'/'.$e)) {
+                @rename($backup.'/'.$e, $cur);
+            }
+        }
+
+        return $ex->getMessage().' – die alte Version wurde wiederhergestellt.';
+    }
+}
+
+/** Folgen von Aufgaben: Überschrift, Schritt, Aufgaben (Name, Beschriftung, Gewicht). */
+function runner_def(): array
+{
+    return ['Update läuft', 2, [['down', 'Wartungsmodus einschalten', 1], ['backup', 'Datenbank sichern', 10], ['fetch', 'Release ermitteln', 2], ['download', 'Release herunterladen', 28], ['verify', 'Prüfsumme prüfen', 3],
+        ['extract', 'Dateien auslegen', 25], ['swap', 'Dateien austauschen', 4], ['migrate', 'Datenbank aktualisieren', 22], ['finish', 'Abschliessen', 5]]];
+}
+
+function run_update_task(string $task, string $dir, array &$S): never
+{
+    $GLOBALS['ec_in_task'] = true;
+    $tmpDir = $dir.'/storage/app/update-tmp';
+    $zip = $tmpDir.'/release.zip';
+    $new = $tmpDir.'/new';
+    $cnf = read_cnf($dir);
+    $repo = trim((string) ($cnf['update']['repo'] ?? '')) ?: EC_DEFAULT_REPO;
+    $token = trim(trim((string) ($cnf['update']['token'] ?? '')), " \t\"'") ?: null;
+    $upd = $S['upd'] ?? [];
+    try {
+        switch ($task) {
+            case 'down':
+                @mkdir($new, 0775, true);
+                maintenance($dir, true);
+                tlog('Wartungsmodus ist eingeschaltet.', 'ok');
+                task_ok(100, true);
+
+            case 'backup':
+                if (! empty($upd['backup'])) {
+                    task_ok(100, true);
+                }
+                $kernel = boot_installed($dir);
+                $out = line_output();
+                if ($kernel->call('easychurch:backup', ['kind' => 'pre-update'], $out) !== 0) {
+                    task_fail('Das Datenbank-Backup ist fehlgeschlagen.');
+                }
+                $backups = glob($dir.'/storage/app/backups/pre-update-*.sql.gz') ?: [];
+                rsort($backups);
+                $S['upd']['backup'] = $backups ? basename($backups[0]) : '(nicht gefunden)';
+                tlog('Backup: '.$S['upd']['backup'], 'ok');
+                task_ok(100, true);
+
+            case 'fetch':
+                [$rel, $e] = latest_release($repo, $token);
+                if ($e) {
+                    task_fail($e);
+                }
+                if (! $rel['sha']) {
+                    task_fail('Das Release enthält keine Prüfsumme (.sha256).');
+                }
+                [$ss, $sb] = http_get($rel['sha'], $token, 'application/octet-stream');
+                $want = strtolower(substr(trim($sb), 0, 64));
+                if ($ss !== 200 || ! preg_match('/^[0-9a-f]{64}$/', $want)) {
+                    task_fail('Die Prüfsumme konnte nicht gelesen werden (Status '.$ss.').');
+                }
+                if (($S['rel']['version'] ?? null) !== $rel['version']) {
+                    @unlink($zip);
+                    $S['ex_i'] = 0;
+                    $S['dl_stall'] = 0;
+                }
+                $S['rel'] = $rel + ['sha256' => $want];
+                tlog('Version '.$rel['version'].' gefunden ('.($rel['size'] ? round($rel['size'] / 1048576, 1).' MB' : 'Grösse unbekannt').')', 'ok');
+                task_ok(100, true);
+
+            case 'download':
+                $rel = $S['rel'] ?? task_fail('Release unbekannt – bitte «Erneut versuchen».');
+                $size = (int) $rel['size'];
+                $have = is_file($zip) ? (int) filesize($zip) : 0;
+                if ($size > 0 && $have >= $size) {
+                    task_ok(100, true);
+                }
+                @mkdir($tmpDir, 0775, true);
+                $r = http_download($rel['zip'], $token, $zip, $have, budget());
+                if ($r['status'] >= 400) {
+                    task_fail('Download fehlgeschlagen (Status '.$r['status'].').');
+                }
+                if ($r['errno'] !== 0 && $r['errno'] !== 28) {
+                    task_fail('Download unterbrochen: '.$r['error']);
+                }
+                $now = $r['size'];
+                $S['dl_stall'] = $now <= $have ? ($S['dl_stall'] ?? 0) + 1 : 0;
+                if (($S['dl_stall'] ?? 0) >= 4) {
+                    task_fail('Der Download kommt nicht voran (Status '.$r['status'].').');
+                }
+                $done = $size > 0 ? $now >= $size : $r['errno'] === 0;
+                tlog(sprintf('%.1f%s MB heruntergeladen', $now / 1048576, $size ? ' von '.sprintf('%.1f', $size / 1048576) : ''));
+                task_ok($size ? 100 * $now / $size : ($done ? 100 : 50), $done);
+
+            case 'verify':
+                if (! is_file($zip)) {
+                    task_fail('Das heruntergeladene Archiv fehlt – bitte «Erneut versuchen».');
+                }
+                if (! hash_equals((string) ($S['rel']['sha256'] ?? ''), hash_file('sha256', $zip))) {
+                    @unlink($zip);
+                    $S['ex_i'] = 0;
+                    task_fail('Die Prüfsumme stimmt nicht – der Download war beschädigt. «Erneut versuchen» lädt die Datei neu.');
+                }
+                tlog('Prüfsumme stimmt überein.', 'ok');
+                task_ok(100, true);
+
+            case 'extract':
+                @mkdir($new, 0775, true);
+                $i = (int) ($S['ex_i'] ?? 0);
+                $total = 0;
+                if ($err = extract_batch($zip, $new, $i, microtime(true) + budget(), $total)) {
+                    task_fail($err);
+                }
+                $S['ex_i'] = $i;
+                $done = $i >= $total;
+                if ($done && (! is_file($new.'/artisan') || ! is_file($new.'/VERSION'))) {
+                    task_fail('Das Archiv enthält keine vollständige easychurch-Version.');
+                }
+                tlog($i.' von '.$total.' Dateien ausgelegt');
+                task_ok(100 * $i / max(1, $total), $done);
+
+            case 'swap':
+                if (! empty($S['upd']['swapped'])) {
+                    task_ok(100, true);
+                }
+                $installed = trim((string) file_get_contents($dir.'/VERSION'));
+                $backupDir = $dir.'/storage/app/update-backup/'.$installed.'-'.date('Ymd-His');
+                if ($sw = swap_files($dir, $new, $backupDir)) {
+                    task_fail($sw);
+                }
+                $S['upd']['swapped'] = true;
+                $S['upd']['files_backup'] = 'storage/app/update-backup/'.basename($backupDir);
+                rrmdir($tmpDir);
+                // nur die letzten zwei gesicherten Versionen behalten
+                $old = glob($dir.'/storage/app/update-backup/*', GLOB_ONLYDIR) ?: [];
+                sort($old);
+                foreach (array_slice($old, 0, max(0, count($old) - 2)) as $o) {
+                    rrmdir($o);
+                }
+                tlog('Die alte Version liegt gesichert in '.$S['upd']['files_backup'].'.', 'ok');
+                task_ok(100, true);
+
+            case 'migrate':
+                if (function_exists('opcache_reset')) {
+                    @opcache_reset();
+                }
+                $deadline = microtime(true) + budget();
+                $kernel = boot_installed($dir);
+                $files = glob($dir.'/database/migrations/*.php') ?: [];
+                sort($files);
+                $names = array_map(fn ($f) => basename($f, '.php'), $files);
+                $db = $GLOBALS['ec_app']->make('db')->connection();
+                $ran = $db->getSchemaBuilder()->hasTable('migrations') ? $db->table('migrations')->pluck('migration')->all() : [];
+                $pending = array_values(array_diff($names, $ran));
+                $total = max(1, count($names));
+                $out = line_output();
+                $n = 0;
+                foreach ($pending as $name) {
+                    if ($n > 0 && microtime(true) > $deadline) {
+                        break;
+                    }
+                    if ($kernel->call('migrate', ['--force' => true, '--path' => 'database/migrations/'.$name.'.php'], $out) !== 0) {
+                        tlog('Zurück zur alten Version: Dateien aus '.($S['upd']['files_backup'] ?? 'storage/app/update-backup/').' zurückkopieren und das Backup '.($S['upd']['backup'] ?? '').' (storage/app/backups/) einspielen.');
+                        task_fail('Die Datenbank konnte nicht aktualisiert werden (siehe Ausgabe oben). easychurch bleibt im Wartungsmodus.');
+                    }
+                    $n++;
+                }
+                $left = count($pending) - $n;
+                $pendingCount = count($pending);
+                if ($pendingCount === 0) {
+                    tlog('Die Datenbank ist auf dem neuesten Stand.', 'ok');
+                }
+                task_ok($pendingCount ? 100 * ($pendingCount - $left) / $pendingCount : 100, $left === 0, $pendingCount ? 'Datenbank aktualisieren: '.($pendingCount - $left).' von '.$pendingCount : '');
+
+            case 'finish':
+                $kernel = boot_installed($dir);
+                $kernel->call('optimize:clear', [], $out = line_output());
+                maintenance($dir, false);
+                $S['upd']['done'] = true;
+                $S['upd']['to'] = trim((string) file_get_contents($dir.'/VERSION'));
+                $S['runner'] = null;
+                tlog('Wartungsmodus ist ausgeschaltet.', 'ok');
+                task_ok(100, true);
+
+            default:
+                task_fail('Unbekannte Aufgabe: '.$task);
+        }
+    } catch (Throwable $e) {
+        task_fail($e->getMessage());
+    }
+}
+
+// ------------------------------------------------------------------ Schutz
+
+if (! is_file($dir.'/artisan') || ! is_file($dir.'/.env') || ! is_file($dir.'/VERSION')) {
+    page('Keine Installation', 0, '<div class="card"><h2>Hier ist kein easychurch installiert</h2><p>Der Updater muss im Ordner von easychurch liegen (dort, wo <code>artisan</code>, <code>.env</code> und <code>VERSION</code> liegen).</p></div>');
+}
+
+$keyFile = $dir.'/'.EC_KEY_FILE;
+if (! is_file($keyFile)) {
+    $k = bin2hex(random_bytes(12));
+    if (@file_put_contents($keyFile, "<?php /* easychurch Updater-Schlüssel */\nreturn '{$k}';\n") === false) {
+        page('Ordner nicht beschreibbar', 0, '<div class="card"><h2>Der Ordner ist nicht beschreibbar</h2><p>Der Webserver-Benutzer muss in <code>'.h($dir).'</code> schreiben dürfen.</p></div>');
+    }
+}
+$expectedKey = (string) (include $keyFile);
+
+// Der Fortschritt in der Sitzung gehört zu genau diesem Lauf (= dieser Schlüsseldatei). Stammt er von einem früheren Versuch,
+// wird alles verworfen, auch die Anmeldung: Ein neuer Lauf beginnt immer bei null und verlangt den Schlüssel.
+if (($S['run'] ?? null) !== hash('sha256', $expectedKey)) {
+    $S = ['run' => hash('sha256', $expectedKey)];
+}
+
+if (empty($S['auth'])) {
+    $e = null;
+    if (($_POST['action'] ?? '') === 'auth') {
+        if (hash_equals($expectedKey, trim((string) ($_POST['key'] ?? '')))) {
+            $S['auth'] = true;
+            redirect($_SERVER['SCRIPT_NAME']);
+        }
+        $e = 'Der Schlüssel stimmt nicht.';
+    }
+    if (isset($_POST['task'])) {
+        task_reply(['ok' => false, 'error' => 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden und den Schlüssel erneut eingeben.']);
+    }
+    page('Anmelden', 0, '<div class="card"><h2>Zugang zum Updater</h2><p>Öffne die Datei <code>'.h(EC_KEY_FILE).'</code> in diesem Ordner (Synology: File Station oder SSH) und trage den Schlüssel ein.</p>'
+        .err_box($e).form_open('auth').'<label>Schlüssel</label><input type="text" name="key" autocomplete="off" autofocus><button class="btn">Weiter</button></form></div>');
+}
+
+// ------------------------------------------------------------------ Ablauf
+
+$installed = trim((string) file_get_contents($dir.'/VERSION'));
+$cnf = read_cnf($dir);
+$repo = trim((string) ($cnf['update']['repo'] ?? '')) ?: EC_DEFAULT_REPO;
+$token = trim(trim((string) ($cnf['update']['token'] ?? '')), " \t\"'") ?: null;
+$appUrl = rtrim((string) env_value($dir, 'APP_URL'), '/');
+$error = null;
+$post = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($post && ! hash_equals(csrf(), (string) ($_POST['csrf'] ?? ''))) {
+    if (isset($_POST['task'])) {
+        task_reply(['ok' => false, 'error' => 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden.']);
+    }
+    $post = false;
+    $error = 'Die Sitzung ist abgelaufen. Bitte die Seite neu laden.';
+}
+if ($post && isset($_POST['task'])) {
+    run_update_task((string) $_POST['task'], $dir, $S);
+}
+$action = $post ? (string) ($_POST['action'] ?? '') : '';
+
+if ($action === 'finish') {
+    $_SESSION = [];
+    self_delete($dir);
+    redirect($appUrl.'/admin/system');
+}
+
+if (isset($_GET['abort']) && empty($S['upd']['swapped'])) {   // vor dem Austausch der Dateien: abbrechen und Wartungsmodus aufheben
+    maintenance($dir, false);
+    rrmdir($dir.'/storage/app/update-tmp');
+    $S['runner'] = null;
+    $S['upd'] = null;
+    redirect($_SERVER['SCRIPT_NAME']);
+}
+
+if ($action === 'update') {
+    [$rel, $relErr] = latest_release($repo, $token);
+    if ($rel && version_compare($rel['version'], $installed, '>')) {
+        $S['upd'] = ['from' => $installed, 'to' => $rel['version']];
+        $S['rel'] = null;
+        $S['ex_i'] = 0;
+        $S['dl_stall'] = 0;
+        $S['runner'] = 'update';
+        redirect($_SERVER['SCRIPT_NAME']);
+    }
+    $error = $relErr ?: 'Es ist keine neuere Version verfügbar.';
+}
+
+if (! empty($S['runner'])) {
+    [$heading, $rstep, $tasks] = runner_def();
+    runner_page($heading, $rstep, $heading, $tasks, $_SERVER['SCRIPT_NAME'], empty($S['upd']['swapped']) ? $_SERVER['SCRIPT_NAME'].'?abort=1' : null);
+}
+
+if (! empty($S['upd']['done'])) {
+    $info = $S['upd'];
+    page('Fertig', 3, '<div class="card"><h2>Update abgeschlossen ✓</h2><p>easychurch läuft jetzt in Version <b>'.h((string) $info['to']).'</b> (vorher '.h((string) $info['from']).').</p>'
+        .'<p class="hint">Die vorherige Version liegt gesichert in <code>'.h((string) ($info['files_backup'] ?? 'storage/app/update-backup/')).'</code>, das Datenbank-Backup unter Administration → System (<code>'.h((string) ($info['backup'] ?? '')).'</code>).</p>'
+        .form_open('finish').'<button class="btn">Updater löschen und zu easychurch →</button></form></div>');
+}
+
+[$rel, $relErr] = latest_release($repo, $token);
+$newer = $rel && version_compare($rel['version'], $installed, '>');
+$body = err_box($error ?: $relErr).'<div class="card"><h2>Update</h2><table>'
+    .'<tr><td>Installiert</td><td><b>'.h($installed).'</b></td></tr>'
+    .'<tr><td>Neueste Version</td><td><b>'.h($rel['version'] ?? '–').'</b></td></tr><tr><td>Quelle</td><td>'.h($repo).'</td></tr></table>';
+if ($rel && $newer) {
+    $body .= '<p>Eine neuere Version ist verfügbar. Beim Update ist easychurch kurz im Wartungsmodus. Vorher wird ein Datenbank-Backup erstellt, die alte Version bleibt gesichert. Der Fortschritt wird angezeigt.</p>'
+        .form_open('update').'<button class="btn">Auf Version '.h($rel['version']).' aktualisieren →</button></form>';
+} elseif ($rel) {
+    $body .= '<p class="ok">✓ easychurch ist auf dem neuesten Stand.</p>'.form_open('finish').'<button class="btn sec">Updater löschen</button></form>';
+}
+page('Update', 1, $body.'</div>');
