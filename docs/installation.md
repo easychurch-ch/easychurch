@@ -19,7 +19,9 @@ Installiert wird mit **einer einzigen Datei**: `easychurch-installer.php`. Sie l
    1. **Datenbank:** Voraussetzungen werden geprüft. Dann Datenbank-Server (`127.0.0.1`, Port `3306`), Administrator-Zugang und die Namen für die neue Datenbank und den Benutzer eingeben. Das Administrator-Passwort wird nur für diesen Schritt verwendet und nicht gespeichert. Auf Wunsch kann auch eine bestehende leere Datenbank verwendet werden.
    2. **Dateien:** Repository (vorbelegt) und Token eingeben. Der Installer lädt das Release, prüft die Prüfsumme und legt die Dateien aus.
    3. **Konfiguration:** Name der Gemeinde, Administrator (Benutzername und Passwort) und die Adresse, unter der easychurch erreichbar ist. Der Installer schreibt `.env` und `easychurch.cnf`, baut die Datenbank auf und legt den Administrator an.
-   4. **Fertig:** Der Installer prüft, dass `.env` und `easychurch.cnf` aus dem Web nicht abrufbar sind, und löscht sich dann selbst.
+   4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, `easychurch.cnf` vorhanden, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und `.env`/`easychurch.cnf` sind aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich selbst.
+
+   Die Konfigurationsdateien werden erst geschrieben, wenn die Datenbank erfolgreich aufgebaut ist. Bricht ein Schritt ab, bleibt nichts Halbfertiges zurück, und der Installer lässt sich wiederholen.
 6. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → Anmeldung & SSO die Synology-Anmeldung einrichten.
 
 ### Webserver

@@ -22,6 +22,19 @@ const EC_KEY_FILE = 'easychurch-installer.key.php';
 $dir = __DIR__;
 @set_time_limit(0);
 @ini_set('display_errors', '0');
+@ini_set('memory_limit', '512M');
+// Schwere Fehler (die sonst nur eine leere Seite ergäben) sichtbar machen
+register_shutdown_function(function (): void {
+    $e = error_get_last();
+    if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_COMPILE_ERROR, E_CORE_ERROR], true)) {
+        if (! headers_sent()) {
+            header('Content-Type: text/html; charset=utf-8');
+        }
+        echo '<div style="font:15px system-ui;margin:24px;padding:14px;border-left:4px solid #b42318;background:#fde8e6"><b>Der Installer ist abgestürzt:</b><br>'
+            .htmlspecialchars($e['message'].' ('.basename($e['file']).':'.$e['line'].')', ENT_QUOTES, 'UTF-8')
+            .'<br><br>Mögliche Ursachen: zu wenig Speicher oder Zeit im PHP-Profil, oder eine fehlende PHP-Erweiterung. Die Seite neu laden und es erneut versuchen.</div>';
+    }
+});
 if (! @session_start()) {
     @session_save_path(sys_get_temp_dir());
     session_start();
@@ -214,6 +227,117 @@ function err_box(?string $e): string
     return $e ? '<div class="err" role="alert">'.nl2br(h($e)).'</div>' : '';
 }
 
+/** Wert nur für diesen Prozess setzen (Laravel liest Umgebungsvariablen vor der .env). */
+function put_env(string $k, string $v): void
+{
+    putenv("{$k}={$v}");
+    $_ENV[$k] = $v;
+    $_SERVER[$k] = $v;
+}
+
+/** Letzte Zeilen des Anwendungs-Logs (für die Fehleranzeige). */
+function log_tail(string $dir, int $lines = 12): string
+{
+    $f = $dir.'/storage/logs/laravel.log';
+    if (! is_file($f) || ! is_readable($f)) {
+        return '';
+    }
+    $size = filesize($f);
+    $h = fopen($f, 'rb');
+    fseek($h, max(0, $size - 12000));
+    $txt = (string) stream_get_contents($h);
+    fclose($h);
+    // Von der letzten Fehlerzeile an; Stacktrace-Zeilen (#12 …) weglassen
+    $all = preg_split('/\R/', $txt);
+    $start = 0;
+    foreach ($all as $i => $l) {
+        if (preg_match('/^\[\d{4}-\d{2}-\d{2} .*\] \w+\.ERROR/', $l)) {
+            $start = $i;
+        }
+    }
+    $out = array_filter(array_slice($all, $start), fn ($l) => ! preg_match('/^#\d+ /', $l));
+
+    return mb_substr(implode("\n", array_slice($out, 0, $lines)), 0, 3000);
+}
+
+/**
+ * Prüft die fertige Installation ausdrücklich nach.
+ *
+ * @return list<array{0:string,1:string,2:string}> Bezeichnung, Zustand (ok|warn|bad), Detail
+ */
+function verify_install(string $dir, string $url): array
+{
+    $r = [];
+
+    // .env
+    $envFile = $dir.'/.env';
+    if (! is_file($envFile)) {
+        $r[] = ['Datei .env', 'bad', 'fehlt'];
+    } elseif (! is_readable($envFile)) {
+        $r[] = ['Datei .env', 'bad', 'vorhanden, aber nicht lesbar (Rechte)'];
+    } else {
+        $txt = (string) file_get_contents($envFile);
+        $hasKey = (bool) preg_match('/^APP_KEY=base64:[A-Za-z0-9+\/=]{40,}\s*$/m', $txt);
+        $r[] = ['Datei .env', $hasKey ? 'ok' : 'bad', $hasKey ? 'vorhanden, lesbar, Schlüssel gesetzt' : 'vorhanden, aber APP_KEY fehlt oder ist leer'];
+    }
+
+    // easychurch.cnf
+    $cnfFile = $dir.'/easychurch.cnf';
+    $cnf = null;
+    if (! is_file($cnfFile)) {
+        $r[] = ['Datei easychurch.cnf', 'bad', 'fehlt'];
+    } elseif (! is_readable($cnfFile)) {
+        $r[] = ['Datei easychurch.cnf', 'bad', 'vorhanden, aber nicht lesbar (Rechte)'];
+    } else {
+        $cnf = @parse_ini_file($cnfFile, true, INI_SCANNER_RAW);
+        $ok = is_array($cnf) && ! empty($cnf['database']['name']) && ! empty($cnf['database']['user']);
+        $r[] = ['Datei easychurch.cnf', $ok ? 'ok' : 'bad', $ok ? 'vorhanden, lesbar, Datenbank-Zugang eingetragen' : 'vorhanden, aber nicht auswertbar'];
+    }
+
+    // Datenbank mit den Zugangsdaten aus der cnf (so wie die Anwendung sie später liest)
+    if (is_array($cnf) && ! empty($cnf['database'])) {
+        $c = array_map(fn ($v) => trim((string) $v, " \t\"'"), $cnf['database']);
+        try {
+            $pdo = new PDO("mysql:host={$c['host']};port={$c['port']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 8]);
+            $tables = (int) $pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '.$pdo->quote($c['name']))->fetchColumn();
+            $admins = (int) $pdo->query('SELECT COUNT(*) FROM users WHERE is_local = 1')->fetchColumn();
+            $r[] = ['Datenbank', ($tables > 20 && $admins > 0) ? 'ok' : 'bad', "{$tables} Tabellen, ".($admins > 0 ? 'Administrator angelegt' : 'Administrator fehlt')];
+        } catch (Throwable $e) {
+            $r[] = ['Datenbank', 'bad', mb_substr($e->getMessage(), 0, 200)];
+        }
+    }
+
+    // Webseite tatsächlich aufrufen
+    [$st, $body, $cerr] = http_get($url.'/login', null, 'text/html', null, 12);
+    if ($st >= 200 && $st < 400) {
+        $r[] = ['Webseite aufrufen ('.$url.'/login)', 'ok', 'antwortet mit Status '.$st];
+    } elseif ($st === 0) {
+        $r[] = ['Webseite aufrufen ('.$url.'/login)', 'warn', 'vom Server aus nicht erreichbar ('.($cerr ?: 'keine Antwort').'). Bitte selbst im Browser öffnen.'];
+    } else {
+        $tail = log_tail($dir);
+        $r[] = ['Webseite aufrufen ('.$url.'/login)', 'bad', 'Status '.$st.($tail !== '' ? " – Fehler aus storage/logs/laravel.log:\n".$tail : ' (kein Eintrag in storage/logs/laravel.log; ist storage/ beschreibbar?)')];
+    }
+
+    // Konfigurationsdateien dürfen nicht abrufbar sein
+    $exposed = [];
+    $unchecked = 0;
+    foreach (['.env', 'easychurch.cnf', 'vendor/autoload.php'] as $f) {
+        [$s2, $b2] = http_get($url.'/'.$f, null, '*/*', null, 6);
+        if ($s2 === 200 && $b2 !== '') {
+            $exposed[] = $f;
+        } elseif ($s2 === 0) {
+            $unchecked++;
+        }
+    }
+    if ($exposed) {
+        $r[] = ['Konfiguration aus dem Web geschützt', 'bad', 'ABRUFBAR: '.implode(', ', $exposed).'. Der Webserver muss auf den Ordner public/ zeigen oder die mitgelieferte .htaccess (Apache) auswerten.'];
+    } else {
+        $r[] = ['Konfiguration aus dem Web geschützt', $unchecked ? 'warn' : 'ok', $unchecked ? 'nicht prüfbar – bitte im Browser '.$url.'/.env öffnen: es muss ein Fehler (403/404) erscheinen' : '.env, easychurch.cnf und vendor/ sind nicht abrufbar'];
+    }
+
+    return $r;
+}
+
 function self_delete(string $dir): void
 {
     @unlink($dir.'/'.EC_KEY_FILE);
@@ -222,7 +346,7 @@ function self_delete(string $dir): void
 
 // ------------------------------------------------------------------ Schutz
 
-if (is_file($dir.'/artisan') && is_file($dir.'/.env')) {
+if (is_file($dir.'/artisan') && is_file($dir.'/.env') && empty($S['done'])) {
     page('Bereits installiert', 0, '<div class="card"><h2>easychurch ist hier schon installiert</h2><p>Der Installer läuft nur in einem leeren Ordner. Für neue Versionen gibt es den <code>easychurch-updater.php</code>. Diese Datei (<code>easychurch-installer.php</code>) bitte löschen.</p></div>');
 }
 
@@ -393,22 +517,21 @@ if ($action === 'config' && $step >= 3) {
         $error = 'Bitte die Adresse mit http:// oder https:// angeben.';
     } else {
         try {
-            $envFile = $dir.'/.env';
-            $env = is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '';
-            foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => 'base64:'.base64_encode(random_bytes(32)), 'LOG_LEVEL' => 'warning'] as $k => $v) {
-                $env = set_env_line($env, $k, $v);
+            if (empty($S['db']) || ! is_file($dir.'/vendor/autoload.php')) {
+                $S['step'] = $step = empty($S['db']) ? 1 : 2;
+                throw new RuntimeException('Die Angaben aus den vorigen Schritten sind nicht mehr vorhanden (Sitzung abgelaufen oder Dateien fehlen). Bitte ab Schritt '.$step.' wiederholen.');
             }
             $d = $S['db'];
-            $cnf = "; easychurch – Konfiguration der Instanz (vom Installer erzeugt)\n[database]\nhost     = ".ini_value($d['host'])."\nport     = {$d['port']}\nname     = ".ini_value($d['name'])."\nuser     = ".ini_value($d['user'])."\npassword = ".ini_value($d['pass'])."\n\n"
-                ."[site]\nname           = ".ini_value($name)."\nadmin_user     = ".ini_value($admin)."\n; Das Passwort ist als Hash gespeichert (kann durch ein neues Klartext-Passwort ersetzt werden; wird beim nächsten Login übernommen)\nadmin_password = ".password_hash($pw, PASSWORD_BCRYPT)."\n\n"
-                ."[deploy]\nreset_on_deploy = 0\n\n[update]\nrepo  = ".ini_value($S['repo'] ?? EC_DEFAULT_REPO)."\ntoken = ".ini_value($S['token'] ?? '')."\n";
-            if (file_put_contents($envFile, $env) === false || file_put_contents($dir.'/easychurch.cnf', $cnf) === false) {
-                throw new RuntimeException('Konfigurationsdateien nicht schreibbar.');
-            }
-            @chmod($envFile, 0640);
-            @chmod($dir.'/easychurch.cnf', 0640);
+            $appKey = 'base64:'.base64_encode(random_bytes(32));
+            $hash = password_hash($pw, PASSWORD_BCRYPT);
 
-            // Datenbank aufbauen und Administrator anlegen (Laravel im selben Prozess starten)
+            // 1. Datenbank aufbauen und Administrator anlegen – mit Werten nur aus dem Speicher, noch ohne Dateien zu schreiben.
+            //    So bleibt bei einem Fehler nichts Halbfertiges zurück und der Installer lässt sich wiederholen.
+            foreach (['DB_CONNECTION' => 'mysql', 'DB_HOST' => $d['host'], 'DB_PORT' => (string) $d['port'], 'DB_DATABASE' => $d['name'], 'DB_USERNAME' => $d['user'], 'DB_PASSWORD' => $d['pass'],
+                'APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey,
+                'EASYCHURCH_ADMIN_USER' => $admin, 'EASYCHURCH_ADMIN_PASSWORD' => $hash, 'EASYCHURCH_SITE_NAME' => $name] as $k => $v) {
+                put_env($k, $v);
+            }
             chdir($dir);
             require $dir.'/vendor/autoload.php';
             $app = require $dir.'/bootstrap/app.php';
@@ -416,12 +539,28 @@ if ($action === 'config' && $step >= 3) {
             $out = new Symfony\Component\Console\Output\BufferedOutput;
             $code = $kernel->call('migrate', ['--force' => true], $out);
             if ($code !== 0) {
-                throw new RuntimeException("Migration fehlgeschlagen:\n".$out->fetch());
+                throw new RuntimeException("Die Datenbank konnte nicht aufgebaut werden:\n".$out->fetch());
             }
             $kernel->call('easychurch:setup', [], $out);
-            $S['setup'] = trim($out->fetch());
+
+            // 2. Erst jetzt die Konfigurationsdateien schreiben (zuerst als .tmp, dann umbenennen)
+            $env = is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '';
+            foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $url, 'APP_KEY' => $appKey, 'LOG_LEVEL' => 'warning'] as $k => $v) {
+                $env = set_env_line($env, $k, $v);
+            }
+            $cnf = "; easychurch – Konfiguration der Instanz (vom Installer erzeugt)\n[database]\nhost     = ".ini_value($d['host'])."\nport     = {$d['port']}\nname     = ".ini_value($d['name'])."\nuser     = ".ini_value($d['user'])."\npassword = ".ini_value($d['pass'])."\n\n"
+                ."[site]\nname           = ".ini_value($name)."\nadmin_user     = ".ini_value($admin)."\n; Das Passwort ist als Hash gespeichert (kann durch ein neues Klartext-Passwort ersetzt werden; wird beim nächsten Login übernommen)\nadmin_password = ".$hash."\n\n"
+                ."[deploy]\nreset_on_deploy = 0\n\n[update]\nrepo  = ".ini_value($S['repo'] ?? EC_DEFAULT_REPO)."\ntoken = ".ini_value($S['token'] ?? '')."\n";
+            foreach (['easychurch.cnf' => $cnf, '.env' => $env] as $file => $content) {
+                $tmp = $dir.'/'.$file.'.tmp';
+                if (@file_put_contents($tmp, $content) === false || ! @rename($tmp, $dir.'/'.$file)) {
+                    @unlink($tmp);
+                    throw new RuntimeException("Die Datei {$file} konnte nicht geschrieben werden (Schreibrechte im Ordner {$dir}?). Die Datenbank ist aber fertig aufgebaut.");
+                }
+            }
             $S['app_url'] = $url;
             $S['admin_user'] = $admin;
+            $S['done'] = true;
             $S['step'] = $step = 4;
         } catch (Throwable $e) {
             $error = $e->getMessage();
@@ -485,20 +624,18 @@ if ($step === 3) {
         .'<button class="btn">Einrichten →</button></form></div>');
 }
 
-// Schritt 4: Fertig – Sicherheitsprüfung der Webadresse
+// Schritt 4: Fertig – die Installation ausdrücklich nachprüfen
 $url = (string) ($S['app_url'] ?? app_url_guess());
-$exposed = [];
-$unchecked = 0;
-foreach (['.env', 'easychurch.cnf', 'vendor/autoload.php'] as $f) {
-    [$st, $body] = http_get($url.'/'.$f, null, '*/*', null, 5);
-    if ($st === 200 && $body !== '') {
-        $exposed[] = $f;
-    } elseif ($st === 0) {
-        $unchecked++;
-    }
+$checks = verify_install($dir, $url);
+$bad = count(array_filter($checks, fn ($c) => $c[1] === 'bad'));
+$rows = '';
+foreach ($checks as [$label, $state, $detail]) {
+    $rows .= '<tr><td>'.h($label).'</td><td class="'.$state.'">'.['ok' => '✓', 'warn' => '!', 'bad' => '✗'][$state].'</td><td>'.nl2br(h($detail)).'</td></tr>';
 }
-page('Fertig', 4, '<div class="card"><h2>easychurch ist eingerichtet ✓</h2>'
-    .'<p>Version '.h((string) ($S['version'] ?? '')).'. Melde dich unter <code>'.h($url).'/login</code> mit der «System-Anmeldung» an (Benutzer <code>'.h((string) ($S['admin_user'] ?? 'root')).'</code>).</p>'
-    .($exposed ? '<div class="err"><b>Sicherheitswarnung:</b> Diese Dateien sind aus dem Web abrufbar: <code>'.h(implode(', ', $exposed)).'</code>. Der Webserver muss auf den Ordner <code>public/</code> zeigen oder die mitgelieferte <code>.htaccess</code> (Apache) auswerten. Bitte beheben, bevor du easychurch benutzt.</div>' : ($unchecked ? '<p class="warn">! Konnte nicht prüfen, ob die Konfigurationsdateien aus dem Web abrufbar sind. Bitte selbst im Browser prüfen: <code>'.h($url).'/.env</code> muss einen Fehler (403/404) zeigen.</p>' : '<p class="ok">✓ Konfigurationsdateien sind aus dem Web nicht abrufbar.</p>'))
+$head = $bad
+    ? '<h2 class="bad">Eingerichtet, aber die Prüfung meldet Fehler</h2><div class="err">Die Installation ist nicht vollständig in Ordnung. Details siehe unten. Wenn der Fehler behoben ist, auf «Erneut prüfen» klicken.</div>'
+    : '<h2>easychurch ist eingerichtet ✓</h2><p>Version '.h((string) ($S['version'] ?? '')).'. Melde dich unter <code>'.h($url).'/login</code> mit der «System-Anmeldung» an (Benutzer <code>'.h((string) ($S['admin_user'] ?? 'root')).'</code>).</p>';
+page('Fertig', 4, '<div class="card">'.$head.'<table>'.$rows.'</table>'
     .'<p><b>Nächste Schritte:</b></p><ol><li>Unter Administration → Anmeldung &amp; SSO die Synology-Anmeldung einrichten.</li><li>Den Aufgabenplaner einrichten (jede Minute <code>php artisan schedule:run</code>), siehe <code>docs/installation.md</code>.</li></ol>'
-    .form_open('finish').'<button class="btn">Installer löschen und zur Anmeldung →</button></form></div>');
+    .'<form method="get" style="display:inline"><button class="btn sec">Erneut prüfen</button></form> '
+    .form_open('finish').'<button class="btn" style="margin-left:6px">Installer löschen und zur Anmeldung →</button></form></div>');
