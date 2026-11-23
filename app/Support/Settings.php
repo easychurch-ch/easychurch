@@ -51,7 +51,7 @@ class Settings
         self::$cache = [];
     }
 
-    /** Name der Instanz: Einstellung „Name der Gemeinde“, sonst [site] name aus easychurch.cnf. */
+    /** Name der Instanz: Einstellung „Name der Gemeinde“, sonst EASYCHURCH_SITE_NAME aus der .env (Standard: easychurch). */
     public static function congregationName(): string
     {
         return (string) (self::get(self::CORE, 'congregation_name') ?: config('easychurch.site_name'));

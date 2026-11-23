@@ -40,7 +40,7 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['username' => 'Zu viele Versuche. Bitte in '.RateLimiter::availableIn($key).' Sekunden nochmals.']);
         }
 
-        \App\Support\LocalAdmin::syncFromConfig($data['username']);   // Passwort aus easychurch.cnf übernehmen und dort leeren
+        \App\Support\LocalAdmin::syncFromConfig($data['username']);   // Passwort aus der .env übernehmen und dort leeren
         if (! Auth::attempt(['username' => $data['username'], 'password' => $data['password']])) {
             RateLimiter::hit($key, 60);
             Audit::log('user', null, 'login_failed', ['username' => $data['username']]);

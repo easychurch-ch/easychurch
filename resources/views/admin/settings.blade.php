@@ -34,7 +34,7 @@
                 @csrf @method('put')
                 <label class="field">{{ __('setup.congregationName') }}
                     <input type="text" name="congregation_name" value="{{ $name }}" required maxlength="100">
-                    <span class="hint">Erscheint in Kopfzeile, Anmeldung, Browser-Titel und E-Mails. Standard aus easychurch.cnf: „{{ $cnfName }}“.</span>
+                    <span class="hint">Erscheint in Kopfzeile, Anmeldung, Browser-Titel und E-Mails. Standard: „{{ $cnfName }}“.</span>
                 </label>
                 <label class="field">Adresse der Gemeinde
                     <input type="text" name="congregation_address" value="{{ $address }}" maxlength="200" placeholder="Strasse Nr, PLZ Ort">
@@ -56,7 +56,7 @@
                 <dt>Zurücksetzen beim Deployment</dt><dd>{{ $resetOnDeploy ? 'ja' : 'nein' }}</dd>
                 <dt>Zeitzone</dt><dd>{{ config('app.timezone') }}</dd>
             </dl>
-            <p class="hint">Diese Werte stehen in <code>easychurch.cnf</code> bzw. <code>.kooldb.cnf</code> im Projektordner.</p>
+            <p class="hint">Diese Werte stehen in der <code>.env</code> bzw. in <code>.kooldb.cnf</code> (kOOL) im Projektordner.</p>
         </section>
     </div>
 @endsection

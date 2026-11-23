@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Hash;
 
 /**
  * Eingebauter Administrator (wie localadmin in myChurchPortal): einziges Konto mit lokalem Passwort,
- * Name und Startpasswort aus easychurch.cnf [site]. Das Passwort wird nur gehasht gespeichert;
- * ein Passwort in der cnf wird beim nächsten Login übernommen und dort geleert.
+ * Name und Startpasswort aus der .env (EASYCHURCH_ADMIN_USER / EASYCHURCH_ADMIN_PASSWORD). Das Passwort wird nur gehasht gespeichert;
+ * ein Passwort in der .env wird beim nächsten Login übernommen und dort geleert.
  */
 class LocalAdmin
 {
@@ -50,9 +50,10 @@ class LocalAdmin
     }
 
     /**
-     * Beim Login des eingebauten Administrators: Steht in easychurch.cnf ein Passwort, wird es übernommen
-     * (als Hash in der Datenbank) und der Eintrag in der cnf geleert. So lässt sich das Admin-Passwort zurücksetzen:
-     * neues Passwort in die cnf schreiben, beim nächsten Login wird es übernommen. Ein fertiger bcrypt-Hash ist ebenfalls erlaubt.
+     * Beim Login des eingebauten Administrators: Steht in der .env (EASYCHURCH_ADMIN_PASSWORD) ein Passwort, wird es übernommen
+     * (als Hash in der Datenbank) und der Eintrag dort geleert. So lässt sich das Admin-Passwort zurücksetzen:
+     * neues Passwort in die .env schreiben, beim nächsten Login wird es übernommen. Ein fertiger bcrypt-Hash ist ebenfalls erlaubt.
+     * Ältere Installationen haben das Passwort noch in easychurch.cnf ([site] admin_password); dort wird es genauso geleert.
      */
     public static function syncFromConfig(string $username): void
     {
@@ -66,12 +67,29 @@ class LocalAdmin
         }
         $user->forceFill(['password' => self::isHash($configured) ? $configured : Hash::make($configured)])->save();
         Audit::log('user', (string) $user->id, 'password_reset', null, null);   // das Passwort selbst wird nie protokolliert
-        if (! env('EASYCHURCH_ADMIN_PASSWORD') && self::clearInCnf()) {
+        if (self::clearInEnv() || self::clearInCnf()) {
             config(['easychurch.admin_password' => '']);
         }
     }
 
-    /** Leert die Zeile admin_password in easychurch.cnf. */
+    /** Leert EASYCHURCH_ADMIN_PASSWORD in der .env, falls dort ein Wert steht (aus der echten Umgebung, z. B. im Container, lässt sich nichts leeren). */
+    private static function clearInEnv(): bool
+    {
+        $path = (string) config('easychurch.env_file');
+        if ($path === '' || ! is_file($path) || ! is_writable($path)) {
+            return false;
+        }
+        $text = (string) file_get_contents($path);
+        // Nur leeren, wenn wirklich ein Wert dasteht (nicht leer und nicht nur '' bzw. "")
+        if (! preg_match('/^EASYCHURCH_ADMIN_PASSWORD=[ \t]*(?!\r?$|["\']{2}[ \t]*\r?$)\S/m', $text)) {
+            return false;
+        }
+        $new = preg_replace('/^EASYCHURCH_ADMIN_PASSWORD=.*$/m', 'EASYCHURCH_ADMIN_PASSWORD=', $text, 1, $n);
+
+        return $n === 1 && file_put_contents($path, $new, LOCK_EX) !== false;
+    }
+
+    /** Leert die Zeile admin_password in easychurch.cnf (ältere Installationen). */
     private static function clearInCnf(): bool
     {
         $path = base_path('easychurch.cnf');

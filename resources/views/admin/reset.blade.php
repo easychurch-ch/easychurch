@@ -33,6 +33,6 @@
     <pre><code>php artisan easychurch:factory-reset --drop
 php artisan migrate
 php artisan easychurch:setup</code></pre>
-    <p class="hint">Das Passwort des eingebauten Administrators muss dafür wieder in <code>easychurch.cnf</code> (<code>admin_password</code>) stehen.</p>
+    <p class="hint">Das Passwort des eingebauten Administrators muss dafür wieder in der <code>.env</code> (<code>EASYCHURCH_ADMIN_PASSWORD</code>) stehen.</p>
 </section>
 @endsection

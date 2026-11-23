@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('email')->nullable()->unique();
             // Stufe aus Plattform-Gruppen (community / staff / admin), nie manuell setzen – ausser eingebauter Admin
             $table->string('tier', 16)->default('community');
-            // Eingebauter Admin aus easychurch.cnf: einziges Konto mit lokalem Passwort
+            // Eingebauter Admin aus der .env: einziges Konto mit lokalem Passwort
             $table->boolean('is_local')->default(false);
             $table->timestamp('last_login_at')->nullable();
             $table->timestamp('email_verified_at')->nullable();

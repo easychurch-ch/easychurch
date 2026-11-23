@@ -56,32 +56,43 @@ function self_delete(string $dir): void
 }
 
 /**
- * Vorhandene Konfiguration (easychurch.cnf und .env) im Ordner. Diese Dateien werden nie überschrieben:
- * der Installer übernimmt ihre Werte und lässt sie unverändert (ebenso .kooldb.cnf).
+ * Vorhandene Konfiguration im Ordner: die .env, bei älteren Installationen zusätzlich easychurch.cnf. Diese Dateien werden nie
+ * überschrieben: der Installer übernimmt ihre Werte und lässt sie unverändert (ebenso .kooldb.cnf).
+ * Eine .env ohne Schlüssel und ohne Datenbank-Passwort (zum Beispiel eine Kopie von .env.example) gilt als nicht eingerichtet.
  *
- * @return array{db:array,name:string,admin:string,has_admin_password:bool,url:string,has_key:bool,kool:bool,repo:string,token:string}|null
+ * @return array{db:array,name:string,admin:string,has_admin_password:bool,url:string,has_key:bool,kool:bool,legacy:bool,repo:string,token:string}|null
  */
 function existing_config(string $dir): ?array
 {
-    if (! is_file($dir.'/easychurch.cnf') || ! is_file($dir.'/.env')) {
+    if (! is_file($dir.'/.env')) {
         return null;
     }
-    $cnf = @parse_ini_file($dir.'/easychurch.cnf', true, INI_SCANNER_RAW);
-    $v = fn (string $sec, string $k): string => is_array($cnf) ? trim((string) ($cnf[$sec][$k] ?? ''), " \t\"'") : '';
-    if ($v('database', 'name') === '' || $v('database', 'user') === '') {
+    $env = env_read($dir.'/.env');
+    $legacy = is_file($dir.'/easychurch.cnf');
+    $cnf = $legacy ? @parse_ini_file($dir.'/easychurch.cnf', true, INI_SCANNER_RAW) : null;
+    $pick = function (string $envKey, string $sec, string $key, string $default = '') use ($env, $cnf): string {
+        if (($env[$envKey] ?? '') !== '') {
+            return $env[$envKey];
+        }
+        $v = is_array($cnf) ? trim((string) ($cnf[$sec][$key] ?? ''), " \t\"'") : '';
+
+        return $v !== '' ? $v : $default;
+    };
+    $db = ['host' => $pick('DB_HOST', 'database', 'host', '127.0.0.1'), 'port' => (int) $pick('DB_PORT', 'database', 'port', '3306'),
+        'name' => $pick('DB_DATABASE', 'database', 'name'), 'user' => $pick('DB_USERNAME', 'database', 'user'), 'pass' => $pick('DB_PASSWORD', 'database', 'password')];
+    $key = (string) ($env['APP_KEY'] ?? '');
+    $hasKey = str_starts_with($key, 'base64:') && strlen($key) > 20;
+    if ($db['name'] === '' || $db['user'] === '' || (! $hasKey && $db['pass'] === '')) {
         return null;
     }
-    $env = (string) file_get_contents($dir.'/.env');
-    preg_match('/^APP_URL=(.*)$/m', $env, $mu);
 
     return [
-        'db' => ['host' => $v('database', 'host') ?: '127.0.0.1', 'port' => (int) ($v('database', 'port') ?: 3306), 'name' => $v('database', 'name'), 'user' => $v('database', 'user'), 'pass' => $v('database', 'password')],
-        'name' => $v('site', 'name'), 'admin' => $v('site', 'admin_user') ?: 'root', 'has_admin_password' => $v('site', 'admin_password') !== '',
-        'url' => rtrim(trim($mu[1] ?? '', " \t\"'"), '/'), 'has_key' => (bool) preg_match('/^APP_KEY=base64:\S{20,}/m', $env),
-        'kool' => is_file($dir.'/.kooldb.cnf'), 'repo' => $v('update', 'repo'), 'token' => $v('update', 'token'),
+        'db' => $db, 'name' => $pick('EASYCHURCH_SITE_NAME', 'site', 'name'), 'admin' => $pick('EASYCHURCH_ADMIN_USER', 'site', 'admin_user', 'root'),
+        'has_admin_password' => $pick('EASYCHURCH_ADMIN_PASSWORD', 'site', 'admin_password') !== '', 'url' => rtrim((string) ($env['APP_URL'] ?? ''), '/'),
+        'has_key' => $hasKey, 'kool' => is_file($dir.'/.kooldb.cnf'), 'legacy' => $legacy,
+        'repo' => $pick('EASYCHURCH_UPDATE_REPO', 'update', 'repo'), 'token' => $pick('EASYCHURCH_UPDATE_TOKEN', 'update', 'token'),
     ];
 }
-
 /** Alle Tabellen (und Ansichten) der Datenbank löschen, die Datenbank selbst bleibt – dafür braucht es kein Root-Recht. @return int Anzahl */
 function drop_all_tables(PDO $pdo, string $db): int
 {
@@ -145,7 +156,7 @@ function boot_app(string $dir, array $S): Illuminate\Contracts\Console\Kernel
         throw new RuntimeException('Die Angaben aus den vorigen Schritten sind nicht mehr vorhanden (Sitzung abgelaufen oder Dateien fehlen). Bitte ab Schritt 1 wiederholen.');
     }
     if (! empty($c['existing'])) {
-        // Vorhandene .env und easychurch.cnf: Laravel liest sie selbst. Nur ein neu eingegebenes Administrator-Passwort kommt dazu.
+        // Vorhandene .env (und easychurch.cnf): Laravel liest sie selbst. Nur ein neu eingegebenes Administrator-Passwort kommt dazu.
         if (! empty($c['hash'])) {
             put_env('EASYCHURCH_ADMIN_USER', $c['admin']);
             put_env('EASYCHURCH_ADMIN_PASSWORD', $c['hash']);
@@ -306,53 +317,58 @@ function run_install_task(string $task, string $dir, array &$S): never
             case 'admin':
                 $kernel = boot_app($dir, $S);
                 $kernel->call('easychurch:setup', [], $out = line_output());
-                if ($GLOBALS['ec_app']->make('db')->connection()->table('users')->where('is_local', 1)->count() === 0) {
-                    task_fail('Es gibt noch keinen Administrator: In easychurch.cnf steht kein Passwort für «'.$S['cfg']['admin'].'». Bitte mit «← Zurück» ein Passwort eingeben.');
+                $db = $GLOBALS['ec_app']->make('db')->connection();
+                if ($db->table('users')->where('is_local', 1)->count() === 0) {
+                    task_fail('Es gibt noch keinen Administrator: In der .env steht kein EASYCHURCH_ADMIN_PASSWORD für «'.$S['cfg']['admin'].'». Bitte mit «← Zurück» ein Passwort eingeben.');
                 }
                 tlog('Administrator «'.$S['cfg']['admin'].'» ist vorhanden.', 'ok');
+                // Name der Gemeinde: als Einstellung in der Datenbank (nur wenn dort noch keiner steht)
+                $nm = (string) ($S['cfg']['name'] ?? '');
+                if ($nm !== '' && ! $db->table('core_settings')->where(['namespace' => 'core', 'key' => 'congregation_name'])->exists()) {
+                    $now = date('Y-m-d H:i:s');
+                    $db->table('core_settings')->insert(['namespace' => 'core', 'key' => 'congregation_name', 'value' => json_encode($nm, JSON_UNESCAPED_UNICODE), 'created_at' => $now, 'updated_at' => $now]);
+                    tlog('Name der Gemeinde «'.$nm.'» gespeichert.', 'ok');
+                }
                 task_ok(100, true);
 
             case 'write':
                 $c = $S['cfg'];
                 $d = $S['db'];
-                if (! empty($c['existing'])) {   // vorhandene Dateien nie anfassen
-                    $ex = existing_config($dir);
-                    if (! $ex || ! $ex['has_key']) {
-                        task_fail('In der vorhandenen .env fehlt der Anwendungsschlüssel (APP_KEY). Bitte in der .env eine Zeile APP_KEY=base64:… eintragen oder die Datei löschen und den Installer neu starten.');
+                $envFile = $dir.'/.env';
+                $cur = env_read($envFile);
+                $hasKey = str_starts_with((string) ($cur['APP_KEY'] ?? ''), 'base64:') && strlen((string) $cur['APP_KEY']) > 20;
+                if (! empty($c['existing'])) {   // vorhandene Konfiguration: nie überschreiben, höchstens einen fehlenden Schlüssel ergänzen
+                    if (! $hasKey) {
+                        $text = set_env_line((string) file_get_contents($envFile), 'APP_KEY', 'base64:'.base64_encode(random_bytes(32)));
+                        if (@file_put_contents($envFile.'.tmp', $text) === false || ! @rename($envFile.'.tmp', $envFile)) {
+                            @unlink($envFile.'.tmp');
+                            task_fail('In der vorhandenen .env fehlt der Anwendungsschlüssel (APP_KEY) und die Datei lässt sich nicht ergänzen. Bitte eine Zeile APP_KEY=base64:… eintragen.');
+                        }
+                        tlog('In der .env fehlte der Anwendungsschlüssel (APP_KEY); er wurde ergänzt. Alles andere blieb unverändert.', 'warn');
+                    } else {
+                        tlog('Die vorhandene .env bleibt unverändert.', 'ok');
                     }
-                    tlog('Die vorhandenen Dateien easychurch.cnf und .env bleiben unverändert.', 'ok');
-                    if ($ex['kool']) {
+                    if (is_file($dir.'/easychurch.cnf')) {
+                        tlog('easychurch.cnf (älteres Format) bleibt unverändert; der Updater übernimmt sie später in die .env.', 'ok');
+                    }
+                    if (is_file($dir.'/.kooldb.cnf')) {
                         tlog('.kooldb.cnf bleibt unverändert.', 'ok');
                     }
-                    $S['app_url'] = $c['url'] ?: app_url_guess();
-                    $S['admin_user'] = $c['admin'];
-                    $S['done'] = true;
-                    $S['step'] = 4;
-                    $S['runner'] = null;
-                    unset($S['cfg']['hash']);
-                    task_ok(100, true);
-                }
-                $env = is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '';
-                foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $c['url'], 'APP_KEY' => $c['key'], 'LOG_LEVEL' => 'warning'] as $k => $v) {
-                    $env = set_env_line($env, $k, $v);
-                }
-                $cnf = "; easychurch – Konfiguration der Instanz (vom Installer erzeugt)\n[database]\nhost     = ".ini_value($d['host'])."\nport     = {$d['port']}\nname     = ".ini_value($d['name'])."\nuser     = ".ini_value($d['user'])."\npassword = ".ini_value($d['pass'])."\n\n"
-                    ."[site]\nname           = ".ini_value($c['name'])."\nadmin_user     = ".ini_value($c['admin'])."\n; Das Passwort ist als Hash gespeichert (kann durch ein neues Klartext-Passwort ersetzt werden; wird beim nächsten Login übernommen)\nadmin_password = ".$c['hash']."\n\n"
-                    ."[deploy]\nreset_on_deploy = 0\n\n[update]\nrepo  = ".ini_value($S['repo'] ?? EC_DEFAULT_REPO)."\ntoken = ".ini_value($S['token'] ?? '')."\n";
-                foreach (['easychurch.cnf' => $cnf, '.env' => $env] as $file => $content) {
-                    if (is_file($dir.'/'.$file)) {   // nie überschreiben
-                        tlog($file.' ist schon vorhanden und bleibt unverändert.');
-
-                        continue;
+                } else {
+                    // Neu einrichten: die .env aus der Vorlage (oder eine noch leere .env) füllen; alle anderen Zeilen bleiben. Ein vorhandener Schlüssel bleibt.
+                    $text = is_file($envFile) ? (string) file_get_contents($envFile) : (is_file($dir.'/.env.example') ? (string) file_get_contents($dir.'/.env.example') : '');
+                    foreach (['APP_ENV' => 'production', 'APP_DEBUG' => 'false', 'APP_URL' => $c['url'], 'APP_KEY' => $hasKey ? $cur['APP_KEY'] : $c['key'], 'LOG_LEVEL' => 'warning',
+                        'DB_CONNECTION' => 'mysql', 'DB_HOST' => $d['host'], 'DB_PORT' => (string) $d['port'], 'DB_DATABASE' => $d['name'], 'DB_USERNAME' => $d['user'], 'DB_PASSWORD' => $d['pass'],
+                        'EASYCHURCH_ADMIN_USER' => $c['admin'], 'EASYCHURCH_UPDATE_REPO' => (string) ($S['repo'] ?? EC_DEFAULT_REPO), 'EASYCHURCH_UPDATE_TOKEN' => (string) ($S['token'] ?? '')] as $k => $v) {
+                        $text = set_env_line($text, $k, $v);   // das Administrator-Passwort steht bewusst nicht in der .env (es ist schon gehasht in der Datenbank)
                     }
-                    $t = $dir.'/'.$file.'.tmp';
-                    if (@file_put_contents($t, $content) === false || ! @rename($t, $dir.'/'.$file)) {
-                        @unlink($t);
-                        task_fail("Die Datei {$file} konnte nicht geschrieben werden (Schreibrechte im Ordner {$dir}?). Die Datenbank ist aber fertig aufgebaut.");
+                    if (@file_put_contents($envFile.'.tmp', $text) === false || ! @rename($envFile.'.tmp', $envFile)) {
+                        @unlink($envFile.'.tmp');
+                        task_fail("Die Datei .env konnte nicht geschrieben werden (Schreibrechte im Ordner {$dir}?). Die Datenbank ist aber fertig aufgebaut.");
                     }
-                    tlog($file.' geschrieben.', 'ok');
+                    tlog('.env geschrieben.', 'ok');
                 }
-                $S['app_url'] = $c['url'];
+                $S['app_url'] = ($c['url'] ?? '') ?: app_url_guess();
                 $S['admin_user'] = $c['admin'];
                 $S['done'] = true;
                 $S['step'] = 4;
@@ -384,29 +400,21 @@ function verify_install(string $dir, string $url): array
     } elseif (! is_readable($envFile)) {
         $r[] = ['Datei .env', 'bad', 'vorhanden, aber nicht lesbar (Rechte)'];
     } else {
-        $txt = (string) file_get_contents($envFile);
-        $hasKey = (bool) preg_match('/^APP_KEY=base64:[A-Za-z0-9+\/=]{40,}\s*$/m', $txt);
+        $key = (string) (env_read($envFile)['APP_KEY'] ?? '');
+        $hasKey = str_starts_with($key, 'base64:') && strlen($key) > 20;
         $r[] = ['Datei .env', $hasKey ? 'ok' : 'bad', $hasKey ? 'vorhanden, lesbar, Schlüssel gesetzt' : 'vorhanden, aber APP_KEY fehlt oder ist leer'];
     }
 
-    // easychurch.cnf
-    $cnfFile = $dir.'/easychurch.cnf';
-    $cnf = null;
-    if (! is_file($cnfFile)) {
-        $r[] = ['Datei easychurch.cnf', 'bad', 'fehlt'];
-    } elseif (! is_readable($cnfFile)) {
-        $r[] = ['Datei easychurch.cnf', 'bad', 'vorhanden, aber nicht lesbar (Rechte)'];
+    // Datenbank-Zugang (so wie die Anwendung ihn später liest) und Datenbank
+    $ec = existing_config($dir);
+    $viaEnv = ($env = env_read($envFile))['DB_DATABASE'] ?? '';
+    if (! $ec) {
+        $r[] = ['Datenbank-Zugang', 'bad', 'fehlt: DB_DATABASE, DB_USERNAME (und DB_PASSWORD) in der .env eintragen'];
     } else {
-        $cnf = @parse_ini_file($cnfFile, true, INI_SCANNER_RAW);
-        $ok = is_array($cnf) && ! empty($cnf['database']['name']) && ! empty($cnf['database']['user']);
-        $r[] = ['Datei easychurch.cnf', $ok ? 'ok' : 'bad', $ok ? 'vorhanden, lesbar, Datenbank-Zugang eingetragen' : 'vorhanden, aber nicht auswertbar'];
-    }
-
-    // Datenbank mit den Zugangsdaten aus der cnf (so wie die Anwendung sie später liest)
-    if (is_array($cnf) && ! empty($cnf['database'])) {
-        $c = array_map(fn ($v) => trim((string) $v, " \t\"'"), $cnf['database']);
+        $r[] = ['Datenbank-Zugang', 'ok', $viaEnv !== '' ? 'in der .env eingetragen' : 'noch in easychurch.cnf (älteres Format; der Updater übernimmt es in die .env)'];
+        $c = $ec['db'];
         try {
-            $pdo = new PDO("mysql:host={$c['host']};port={$c['port']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 8]);
+            $pdo = new PDO("mysql:host={$c['host']};port={$c['port']};dbname={$c['name']};charset=utf8mb4", $c['user'], $c['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 8]);
             $tables = (int) $pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '.$pdo->quote($c['name']))->fetchColumn();
             $admins = (int) $pdo->query('SELECT COUNT(*) FROM users WHERE is_local = 1')->fetchColumn();
             $r[] = ['Datenbank', ($tables > 20 && $admins > 0) ? 'ok' : 'bad', "{$tables} Tabellen, ".($admins > 0 ? 'Administrator angelegt' : 'Administrator fehlt')];
@@ -414,7 +422,6 @@ function verify_install(string $dir, string $url): array
             $r[] = ['Datenbank', 'bad', mb_substr($e->getMessage(), 0, 200)];
         }
     }
-
     // Webseite tatsächlich aufrufen
     [$st, , $cerr] = http_get($url.'/login', null, 'text/html', null, 10);
     if ($st >= 200 && $st < 400) {
@@ -429,7 +436,7 @@ function verify_install(string $dir, string $url): array
     // Konfigurationsdateien dürfen nicht abrufbar sein
     $exposed = [];
     $unchecked = 0;
-    foreach (['.env', 'easychurch.cnf', 'vendor/autoload.php'] as $f) {
+    foreach (array_merge(['.env', 'vendor/autoload.php'], is_file($dir.'/easychurch.cnf') ? ['easychurch.cnf'] : []) as $f) {
         [$s2, $b2] = http_get($url.'/'.$f, null, '*/*', null, 5);
         if ($s2 === 200 && $b2 !== '') {
             $exposed[] = $f;
@@ -440,7 +447,7 @@ function verify_install(string $dir, string $url): array
     if ($exposed) {
         $r[] = ['Konfiguration aus dem Web geschützt', 'bad', 'ABRUFBAR: '.implode(', ', $exposed).'. Der Webserver muss auf den Ordner public/ zeigen oder die mitgelieferte .htaccess (Apache) auswerten.'];
     } else {
-        $r[] = ['Konfiguration aus dem Web geschützt', $unchecked ? 'warn' : 'ok', $unchecked ? 'nicht prüfbar – bitte im Browser '.$url.'/.env öffnen: es muss ein Fehler (403/404) erscheinen' : '.env, easychurch.cnf und vendor/ sind nicht abrufbar'];
+        $r[] = ['Konfiguration aus dem Web geschützt', $unchecked ? 'warn' : 'ok', $unchecked ? 'nicht prüfbar – bitte im Browser '.$url.'/.env öffnen: es muss ein Fehler (403/404) erscheinen' : 'Konfigurationsdateien und vendor/ sind nicht abrufbar'];
     }
 
     return $r;
@@ -656,17 +663,17 @@ if ($step <= 1) {
     $v = fn ($k, $d = '') => h((string) ($_POST[$k] ?? $d));
     $hint = '';
     if (is_file($dir.'/artisan')) {
-        $hint = '<div class="note">Hier liegt schon eine easychurch-Installation. Der Installer lädt die Programmdateien neu und ersetzt sie; <code>.env</code>, <code>easychurch.cnf</code> und <code>.kooldb.cnf</code> werden nie überschrieben.</div>';
+        $hint = '<div class="note">Hier liegt schon eine easychurch-Installation. Der Installer lädt die Programmdateien neu und ersetzt sie; <code>.env</code> (und <code>easychurch.cnf</code>, <code>.kooldb.cnf</code>, falls vorhanden) werden nie überschrieben.</div>';
     }
 
     // Vorhandene Konfiguration: übernehmen, nie überschreiben; Datenbank ohne Root verwenden
     if ($ex = existing_config($dir)) {
         $d = $ex['db'];
         $tables = count_tables($d);
-        $files = '<code>easychurch.cnf</code>, <code>.env</code>'.($ex['kool'] ? ', <code>.kooldb.cnf</code>' : '');
+        $files = '<code>.env</code>'.($ex['legacy'] ? ', <code>easychurch.cnf</code>' : '').($ex['kool'] ? ', <code>.kooldb.cnf</code>' : '');
         $dbBox = is_int($tables)
             ? '<p class="ok">✓ Verbindung zur Datenbank «'.h($d['name']).'» mit dem Benutzer «'.h($d['user']).'» ('.h($d['host']).':'.$d['port'].') funktioniert. Die Datenbank enthält '.$tables.' Tabellen.</p>'
-            : '<div class="err">Die Datenbank aus easychurch.cnf ist nicht erreichbar: '.h($tables).'<br>Bitte die Zugangsdaten in <code>easychurch.cnf</code> korrigieren und die Seite neu laden.</div>';
+            : '<div class="err">Die Datenbank aus der Konfiguration ist nicht erreichbar: '.h($tables).'<br>Bitte die Zugangsdaten (<code>DB_*</code>) in der <code>.env</code> korrigieren und die Seite neu laden.</div>';
         $wipeBox = (is_int($tables) && $tables > 0)
             ? '<label><input type="radio" name="wipe" value="0" checked> Vorhandene Tabellen und Daten <b>behalten</b> – es werden nur fehlende Tabellen und Änderungen ergänzt</label>'
                 .'<label><input type="radio" name="wipe" value="1"> <b>Alle Tabellen löschen</b> und neu aufbauen – alle Daten gehen verloren (die Datenbank selbst bleibt, dafür braucht es kein Root-Passwort)</label>'
@@ -688,7 +695,7 @@ if ($step <= 1) {
         .'<div class="row"><div><label>Admin-Benutzer der Datenbank</label><input type="text" name="root_user" value="'.$v('root_user', 'root').'"></div><div><label>Passwort des Admin-Benutzers</label><input type="password" name="root_pass" autocomplete="off"></div></div>'
         .'<p class="hint">Nur nötig für «neu anlegen». Wird nicht gespeichert.</p>'
         .'<div class="row"><div><label>Name der Datenbank</label><input type="text" name="db" value="'.$v('db', 'easychurch').'"></div><div><label>Benutzer für easychurch</label><input type="text" name="user" value="'.$v('user', 'easychurch').'"></div></div>'
-        .'<label>Passwort dieses Benutzers (mind. 12 Zeichen)</label><input type="text" name="pass" value="'.$v('pass', $pass).'" autocomplete="off"><p class="hint">Vorschlag vom Installer; wird in <code>easychurch.cnf</code> gespeichert.</p>'
+        .'<label>Passwort dieses Benutzers (mind. 12 Zeichen)</label><input type="text" name="pass" value="'.$v('pass', $pass).'" autocomplete="off"><p class="hint">Vorschlag vom Installer; wird in der <code>.env</code> gespeichert (<code>DB_PASSWORD</code>).</p>'
         .'<label>Zugriff von (Rechnername des Benutzers)</label><input type="text" name="from" value="'.$v('from', 'localhost').'"><p class="hint">Normalerweise <code>localhost</code>, wenn Datenbank und Webserver auf demselben Gerät laufen.</p>'
         .'<button class="btn"'.($blocked ? ' disabled' : '').'>Datenbank einrichten →</button></form></div>');
 }
@@ -699,9 +706,9 @@ if ($step === 2) {
         .(($S['wiped'] ?? 0) ? '<p class="warn">Alle '.(int) $S['wiped'].' Tabellen der Datenbank wurden gelöscht. Sie werden in Schritt 3 neu aufgebaut.</p>' : '')
         .form_open('download').'<label>GitHub-Repository</label><input type="text" name="repo" value="'.h((string) ($_POST['repo'] ?? ($_SESSION['ec_boot']['repo'] ?? (existing_config($dir)['repo'] ?? '') ?: EC_DEFAULT_REPO))).'">'
         .((! empty($_SESSION['ec_boot']['token']) || ! empty(existing_config($dir)['token']))
-            ? '<p class="ok">✓ GitHub-Token '.(! empty($_SESSION['ec_boot']['token']) ? 'aus index.php' : 'aus easychurch.cnf').' übernommen.</p><input type="hidden" name="token" value="">'
+            ? '<p class="ok">✓ GitHub-Token '.(! empty($_SESSION['ec_boot']['token']) ? 'aus index.php' : 'aus der .env').' übernommen.</p><input type="hidden" name="token" value="">'
             : '<label>GitHub-Token (bei privatem Repository)</label><input type="password" name="token" autocomplete="off" value="'.h((string) ($_POST['token'] ?? '')).'">'
-                .'<p class="hint">Fine-grained Token, nur für dieses Repository, Berechtigung «Contents: Read-only». Es wird auch für die Update-Prüfung in <code>easychurch.cnf</code> gespeichert.</p>')
+                .'<p class="hint">Fine-grained Token, nur für dieses Repository, Berechtigung «Contents: Read-only». Es wird auch für die Update-Prüfung in der <code>.env</code> gespeichert (<code>EASYCHURCH_UPDATE_TOKEN</code>).</p>')
         .'<button class="btn">Herunterladen und installieren →</button></form></div>');
 }
 
@@ -712,7 +719,7 @@ if ($step === 3 && ! empty($S['existing']) && ($ex = existing_config($dir))) {
         .'<table><tr><td>Name der Gemeinde</td><td>'.h($ex['name'] ?: '–').'</td></tr><tr><td>Administrator</td><td>'.h($ex['admin']).'</td></tr><tr><td>Adresse</td><td>'.h($ex['url'] ?: '–').'</td></tr>'
         .'<tr><td>Datenbank</td><td>'.h($ex['db']['name']).' ('.h($ex['db']['user']).')</td></tr></table>'
         .form_open('config')
-        .'<p class="hint">'.($needPw ? 'In <code>easychurch.cnf</code> steht kein Administrator-Passwort. <b>Falls noch kein Administrator in der Datenbank existiert</b> (zum Beispiel nach dem Löschen der Tabellen), hier eines eingeben:' : 'Nur nötig, wenn ein anderes Administrator-Passwort gelten soll als das in <code>easychurch.cnf</code>. Sonst leer lassen:').'</p>'
+        .'<p class="hint">'.($needPw ? 'In der <code>.env</code> steht kein Administrator-Passwort. <b>Falls noch kein Administrator in der Datenbank existiert</b> (zum Beispiel nach dem Löschen der Tabellen), hier eines eingeben:' : 'Nur nötig, wenn ein anderes Administrator-Passwort gelten soll als das in der <code>.env</code>. Sonst leer lassen:').'</p>'
         .'<div class="row"><div><label>Passwort des Administrators (mind. 12 Zeichen)</label><input type="password" name="admin_pass" autocomplete="new-password"></div><div><label>Passwort wiederholen</label><input type="password" name="admin_pass2" autocomplete="new-password"></div></div>'
         .'<button class="btn">Einrichten →</button></form></div>');
 }

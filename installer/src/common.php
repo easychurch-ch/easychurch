@@ -203,12 +203,50 @@ function rrmdir(string $p): void
     @rmdir($p);
 }
 
+/** Wert für die .env: einfach, in einfachen Anführungszeichen (Sonderzeichen wie $ # Leerzeichen) oder in doppelten mit Maskierung. */
+function env_quote(string $value): string
+{
+    $value = str_replace(["\r", "\n"], '', $value);
+    if ($value === '' || preg_match('/^[A-Za-z0-9_.:\/@+=-]+$/', $value)) {
+        return $value;
+    }
+    if (! str_contains($value, "'") && ! str_contains($value, '\\')) {
+        return "'".$value."'";
+    }
+
+    return '"'.preg_replace('/(["\\\\$])/', '\\\\$1', $value).'"';
+}
+
 function set_env_line(string $text, string $key, string $value): string
 {
-    $line = $key.'='.(preg_match('/^[A-Za-z0-9_.:\/@+=-]*$/', $value) ? $value : '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"');
+    $line = $key.'='.env_quote($value);
     $re = '/^'.preg_quote($key, '/').'=.*$/m';
 
     return preg_match($re, $text) ? (string) preg_replace_callback($re, fn () => $line, $text) : rtrim($text)."\n".$line."\n";
+}
+
+/** .env lesen: Schlüssel → Wert (Anführungszeichen entfernt, Kommentare und Leerzeilen ignoriert). @return array<string,string> */
+function env_read(string $file): array
+{
+    $out = [];
+    foreach (is_file($file) ? (file($file, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+        if (! preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/', $line, $m)) {
+            continue;
+        }
+        $v = $m[2];
+        if (strlen($v) >= 2 && ($v[0] === '"' || $v[0] === "'") && substr($v, -1) === $v[0]) {
+            $q = $v[0];
+            $v = substr($v, 1, -1);
+            if ($q === '"') {
+                $v = (string) preg_replace_callback('/\\\\(["\\\\$])/', fn ($x) => $x[1], $v);
+            }
+        } else {
+            $v = trim((string) preg_replace('/\s+#.*$/', '', $v));
+        }
+        $out[$m[1]] = $v;
+    }
+
+    return $out;
 }
 
 function ini_value(string $v): string

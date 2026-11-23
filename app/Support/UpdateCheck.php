@@ -9,7 +9,7 @@ use Throwable;
 /**
  * Prüft, ob auf GitHub eine neuere Version freigegeben (veröffentlichtes Release, kein Entwurf/Vorabversion) ist.
  * Das Ergebnis liegt in core_settings (core.update_check), damit die Ampel ohne Netzzugriff antworten kann.
- * Konfiguration: [update] repo / token in easychurch.cnf.
+ * Konfiguration: EASYCHURCH_UPDATE_REPO / EASYCHURCH_UPDATE_TOKEN in der .env.
  */
 class UpdateCheck
 {
@@ -51,7 +51,7 @@ class UpdateCheck
     {
         $repo = self::repo();
         if (! preg_match('#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo)) {
-            return self::store(['error' => $repo === '' ? 'Kein Repository eingetragen ([update] repo in easychurch.cnf).' : 'Ungültiges Repository: '.$repo]);
+            return self::store(['error' => $repo === '' ? 'Kein Repository eingetragen (EASYCHURCH_UPDATE_REPO in der .env).' : 'Ungültiges Repository: '.$repo]);
         }
         try {
             $req = Http::timeout(10)->acceptJson()->withHeaders(['X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'easychurch-update-check']);

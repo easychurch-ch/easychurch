@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * Werkreset: System auf den Zustand nach der ersten Einrichtung zurücksetzen.
  *
  *  - clear: alle Tabellen leeren (ausser migrations). Behalten werden der eingebaute Administrator (mit gehashtem Passwort,
- *    da das Klartext-Passwort in easychurch.cnf nach dem ersten Login geleert wird) und auf Wunsch die Einstellungen
+ *    da das Klartext-Passwort in der .env nach dem ersten Login geleert wird) und auf Wunsch die Einstellungen
  *    (SSO-Anbieter, Name der Gemeinde, Design, Logo). Danach ist keine Einrichtung nötig.
  *  - drop: alle Tabellen löschen. Danach `php artisan migrate` und `php artisan easychurch:setup` – Einrichtung von null.
  *

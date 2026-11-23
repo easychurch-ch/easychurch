@@ -19,7 +19,7 @@ class InstallerFilesTest extends TestCase
     public function test_updater_schuetzt_konfiguration_und_daten(): void
     {
         $src = (string) file_get_contents(dirname(__DIR__, 2).'/installer/easychurch-updater.php');
-        foreach (['.env', 'easychurch.cnf', '.kooldb.cnf', "'storage'"] as $protected) {
+        foreach (['.env', '.kooldb.cnf', "'storage'"] as $protected) {
             $this->assertStringContainsString($protected, $src);
         }
     }

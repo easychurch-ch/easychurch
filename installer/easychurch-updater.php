@@ -241,12 +241,50 @@ function rrmdir(string $p): void
     @rmdir($p);
 }
 
+/** Wert für die .env: einfach, in einfachen Anführungszeichen (Sonderzeichen wie $ # Leerzeichen) oder in doppelten mit Maskierung. */
+function env_quote(string $value): string
+{
+    $value = str_replace(["\r", "\n"], '', $value);
+    if ($value === '' || preg_match('/^[A-Za-z0-9_.:\/@+=-]+$/', $value)) {
+        return $value;
+    }
+    if (! str_contains($value, "'") && ! str_contains($value, '\\')) {
+        return "'".$value."'";
+    }
+
+    return '"'.preg_replace('/(["\\\\$])/', '\\\\$1', $value).'"';
+}
+
 function set_env_line(string $text, string $key, string $value): string
 {
-    $line = $key.'='.(preg_match('/^[A-Za-z0-9_.:\/@+=-]*$/', $value) ? $value : '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"');
+    $line = $key.'='.env_quote($value);
     $re = '/^'.preg_quote($key, '/').'=.*$/m';
 
     return preg_match($re, $text) ? (string) preg_replace_callback($re, fn () => $line, $text) : rtrim($text)."\n".$line."\n";
+}
+
+/** .env lesen: Schlüssel → Wert (Anführungszeichen entfernt, Kommentare und Leerzeilen ignoriert). @return array<string,string> */
+function env_read(string $file): array
+{
+    $out = [];
+    foreach (is_file($file) ? (file($file, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+        if (! preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/', $line, $m)) {
+            continue;
+        }
+        $v = $m[2];
+        if (strlen($v) >= 2 && ($v[0] === '"' || $v[0] === "'") && substr($v, -1) === $v[0]) {
+            $q = $v[0];
+            $v = substr($v, 1, -1);
+            if ($q === '"') {
+                $v = (string) preg_replace_callback('/\\\\(["\\\\$])/', fn ($x) => $x[1], $v);
+            }
+        } else {
+            $v = trim((string) preg_replace('/\s+#.*$/', '', $v));
+        }
+        $out[$m[1]] = $v;
+    }
+
+    return $out;
 }
 
 function ini_value(string $v): string
@@ -473,6 +511,62 @@ function env_value(string $dir, string $key): ?string
     return null;
 }
 
+/** Repository und Token der Update-Prüfung: .env zuerst, sonst das ältere easychurch.cnf. @return array{0:string,1:?string} */
+function update_settings(string $dir): array
+{
+    $env = env_read($dir.'/.env');
+    $cnf = read_cnf($dir);
+    $repo = trim((($env['EASYCHURCH_UPDATE_REPO'] ?? '') ?: (string) ($cnf['update']['repo'] ?? ''))) ?: EC_DEFAULT_REPO;
+    $token = trim(trim((($env['EASYCHURCH_UPDATE_TOKEN'] ?? '') ?: (string) ($cnf['update']['token'] ?? ''))), " \t\"'") ?: null;
+
+    return [$repo, $token];
+}
+
+/**
+ * Ältere Installationen: Werte aus easychurch.cnf in die .env übernehmen und die cnf als easychurch-alt.cnf beiseitelegen.
+ * Nur wenn die .env noch keine Datenbank-Angaben hat; vorhandene Werte der .env bleiben. Bei jedem Zweifel passiert nichts.
+ */
+function migrate_legacy_cnf(string $dir): void
+{
+    $cnfFile = $dir.'/easychurch.cnf';
+    $envFile = $dir.'/.env';
+    if (! is_file($cnfFile) || ! is_file($envFile) || ! is_writable($envFile) || ! is_writable($dir)) {
+        return;
+    }
+    $env = env_read($envFile);
+    $cnf = @parse_ini_file($cnfFile, true, INI_SCANNER_RAW);
+    if (($env['DB_DATABASE'] ?? '') !== '' || ! is_array($cnf) || empty($cnf['database']['name']) || empty($cnf['database']['user'])) {
+        return;
+    }
+    $v = fn (string $sec, string $k): string => trim((string) ($cnf[$sec][$k] ?? ''), " \t\"'");
+    $map = ['DB_HOST' => $v('database', 'host'), 'DB_PORT' => $v('database', 'port'), 'DB_DATABASE' => $v('database', 'name'), 'DB_USERNAME' => $v('database', 'user'), 'DB_PASSWORD' => $v('database', 'password'),
+        'EASYCHURCH_ADMIN_USER' => $v('site', 'admin_user'), 'EASYCHURCH_ADMIN_PASSWORD' => $v('site', 'admin_password'), 'EASYCHURCH_SITE_NAME' => $v('site', 'name'),
+        'EASYCHURCH_UPDATE_REPO' => $v('update', 'repo'), 'EASYCHURCH_UPDATE_TOKEN' => $v('update', 'token'), 'EASYCHURCH_RESET_ON_DEPLOY' => $v('deploy', 'reset_on_deploy')];
+    $text = (string) file_get_contents($envFile);
+    $moved = [];
+    foreach ($map as $k => $val) {
+        if ($val === '' || ($env[$k] ?? '') !== '') {
+            continue;   // nichts zu übernehmen, oder die .env hat den Wert schon
+        }
+        $text = set_env_line($text, $k, $val);
+        $moved[] = $k;
+    }
+    if (@file_put_contents($envFile.'.tmp', $text) === false || ! @rename($envFile.'.tmp', $envFile)) {
+        @unlink($envFile.'.tmp');
+        tlog('Die Werte aus easychurch.cnf konnten nicht in die .env übernommen werden (Schreibrechte). Alles bleibt wie es war.', 'warn');
+
+        return;
+    }
+    // Gegenprobe: liest die .env jetzt dieselben Zugangsdaten?
+    $back = env_read($envFile);
+    if (($back['DB_DATABASE'] ?? '') !== $v('database', 'name') || ($back['DB_USERNAME'] ?? '') !== $v('database', 'user') || ($back['DB_PASSWORD'] ?? '') !== $v('database', 'password')) {
+        tlog('Die Übernahme in die .env hat die Zugangsdaten verändert – easychurch.cnf bleibt deshalb liegen.', 'warn');
+
+        return;
+    }
+    @rename($cnfFile, $dir.'/easychurch-alt.cnf');
+    tlog('Einstellungen aus easychurch.cnf in die .env übernommen ('.count($moved).' Werte). Die alte Datei liegt jetzt als easychurch-alt.cnf da und kann gelöscht werden.', 'ok');
+}
 /** Die installierte Anwendung im selben Prozess starten (mit ihrer eigenen .env und easychurch.cnf). */
 function boot_installed(string $dir): Illuminate\Contracts\Console\Kernel
 {
@@ -586,9 +680,7 @@ function run_update_task(string $task, string $dir, array &$S): never
     $tmpDir = $dir.'/storage/app/update-tmp';
     $zip = $tmpDir.'/release.zip';
     $new = $tmpDir.'/new';
-    $cnf = read_cnf($dir);
-    $repo = trim((string) ($cnf['update']['repo'] ?? '')) ?: EC_DEFAULT_REPO;
-    $token = trim(trim((string) ($cnf['update']['token'] ?? '')), " \t\"'") ?: null;
+    [$repo, $token] = update_settings($dir);
     $upd = $S['upd'] ?? [];
     try {
         switch ($task) {
@@ -740,6 +832,7 @@ function run_update_task(string $task, string $dir, array &$S): never
                 task_ok($pendingCount ? 100 * ($pendingCount - $left) / $pendingCount : 100, $left === 0, $pendingCount ? 'Datenbank aktualisieren: '.($pendingCount - $left).' von '.$pendingCount : '');
 
             case 'finish':
+                migrate_legacy_cnf($dir);
                 $kernel = boot_installed($dir);
                 $kernel->call('optimize:clear', [], $out = line_output());
                 maintenance($dir, false);
@@ -797,9 +890,7 @@ if (empty($S['auth'])) {
 // ------------------------------------------------------------------ Ablauf
 
 $installed = trim((string) file_get_contents($dir.'/VERSION'));
-$cnf = read_cnf($dir);
-$repo = trim((string) ($cnf['update']['repo'] ?? '')) ?: EC_DEFAULT_REPO;
-$token = trim(trim((string) ($cnf['update']['token'] ?? '')), " \t\"'") ?: null;
+[$repo, $token] = update_settings($dir);
 $appUrl = rtrim((string) env_value($dir, 'APP_URL'), '/');
 $error = null;
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';

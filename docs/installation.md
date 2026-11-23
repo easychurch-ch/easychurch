@@ -21,35 +21,54 @@ Am einfachsten mit der Datei `index.php` (Bootstrap). Sie lädt den Installer se
 6. Die Schritte nacheinander:
    1. **Datenbank:** Voraussetzungen werden geprüft. Dann Datenbank-Server (`127.0.0.1`, Port `3306`), Administrator-Zugang und die Namen für die neue Datenbank und den Benutzer eingeben. Das Administrator-Passwort wird nur für diesen Schritt verwendet und nicht gespeichert. Auf Wunsch kann auch eine bestehende leere Datenbank verwendet werden.
    2. **Dateien:** Der Installer lädt das Release, prüft die Prüfsumme und legt die Dateien aus.
-   3. **Konfiguration:** Name der Gemeinde, Administrator (Benutzername und Passwort) und die Adresse, unter der easychurch erreichbar ist. Der Installer schreibt `.env` und `easychurch.cnf`, baut die Datenbank auf und legt den Administrator an.
-   4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, `easychurch.cnf` vorhanden, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und `.env`/`easychurch.cnf` sind aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich und die `index.php`.
+   3. **Konfiguration:** Name der Gemeinde, Administrator (Benutzername und Passwort) und die Adresse, unter der easychurch erreichbar ist. Der Installer baut die Datenbank auf, legt den Administrator an, speichert den Namen der Gemeinde in den Einstellungen und schreibt zuletzt die `.env` (die einzige Konfigurationsdatei).
+   4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, Datenbank-Zugang eingetragen, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und die `.env` ist aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich und die `index.php`.
 
-   Die Konfigurationsdateien werden erst geschrieben, wenn die Datenbank erfolgreich aufgebaut ist. Bricht ein Schritt ab, bleibt nichts Halbfertiges zurück, und der Installer lässt sich wiederholen.
+   Die `.env` wird erst geschrieben, wenn die Datenbank erfolgreich aufgebaut ist. Bricht ein Schritt ab, bleibt nichts Halbfertiges zurück, und der Installer lässt sich wiederholen.
 7. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → Anmeldung & SSO die Synology-Anmeldung einrichten.
 
 Statt `index.php` kann auch direkt `easychurch-installer.php` (ebenfalls am Release) in den Ordner gelegt und aufgerufen werden.
 
-**Hinweis zum Token in `index.php`:** Das Token liegt im Klartext in der Datei auf dem Server, bis die Installation fertig ist und sich die Datei löscht. Verwende ein Token nur mit Leserecht auf dieses eine Repository und mit kurzer Laufzeit; nach der Installation steht es noch in `easychurch.cnf` (für die Update-Prüfung).
+**Hinweis zum Token in `index.php`:** Das Token liegt im Klartext in der Datei auf dem Server, bis die Installation fertig ist und sich die Datei löscht. Verwende ein Token nur mit Leserecht auf dieses eine Repository und mit kurzer Laufzeit; nach der Installation steht es noch in der `.env` (`EASYCHURCH_UPDATE_TOKEN`, für die Update-Prüfung).
 
 ### Neu installieren mit vorhandener Konfiguration
 
-Liegen im Ordner schon `easychurch.cnf` und `.env` (und gegebenenfalls `.kooldb.cnf`), startet der Installer trotzdem. Diese Dateien werden **nie überschrieben**, der Installer übernimmt ihre Werte:
+Liegt im Ordner schon eine eingerichtete `.env` (mit Anwendungsschlüssel oder Datenbank-Passwort; bei älteren Installationen auch `easychurch.cnf`, dazu gegebenenfalls `.kooldb.cnf`), startet der Installer trotzdem. Diese Dateien werden **nie überschrieben**, der Installer übernimmt ihre Werte:
 
-- **Schritt 1:** Statt Datenbank-Administrator und Zugangsdaten zeigt er die Datenbank aus `easychurch.cnf` und prüft die Verbindung (ohne Root-Passwort). Enthält die Datenbank schon Tabellen, kannst du wählen:
+- **Schritt 1:** Statt Datenbank-Administrator und Zugangsdaten zeigt er die Datenbank aus der `.env` (`DB_*`) und prüft die Verbindung (ohne Root-Passwort). Enthält die Datenbank schon Tabellen, kannst du wählen:
   - **Behalten:** Vorhandene Tabellen und Daten bleiben, es werden nur fehlende Tabellen und Änderungen ergänzt.
   - **Alle Tabellen löschen und neu aufbauen:** Die Datenbank selbst bleibt bestehen, nur ihre Tabellen werden gelöscht. Dafür braucht es kein Root-Recht. Zur Sicherheit muss `LÖSCHEN` eingetippt werden. Alle Daten gehen verloren.
-- **Schritt 2:** Repository und Token kommen aus `easychurch.cnf` (`[update]`).
-- **Schritt 3:** Name, Administrator und Adresse stehen schon in den Dateien. Gefragt wird nur nach einem Administrator-Passwort, und nur, wenn in `easychurch.cnf` keines steht und noch kein Administrator in der Datenbank existiert (zum Beispiel nach dem Löschen der Tabellen).
+- **Schritt 2:** Repository und Token kommen aus der `.env` (`EASYCHURCH_UPDATE_REPO`, `EASYCHURCH_UPDATE_TOKEN`).
+- **Schritt 3:** Name, Administrator und Adresse stehen schon in den Dateien. Gefragt wird nur nach einem Administrator-Passwort, und nur, wenn in der `.env` keines steht (`EASYCHURCH_ADMIN_PASSWORD`) und noch kein Administrator in der Datenbank existiert (zum Beispiel nach dem Löschen der Tabellen).
 
-Liegt nur eine der beiden Dateien vor, schreibt der Installer die fehlende neu und lässt die vorhandene unverändert.
+Eine `.env` ohne Schlüssel und ohne Datenbank-Passwort (zum Beispiel eine Kopie von `.env.example`) gilt als nicht eingerichtet: Der Installer füllt sie aus und lässt alle anderen Zeilen unverändert. Fehlt in einer eingerichteten `.env` nur der Schlüssel `APP_KEY`, ergänzt er ihn und meldet das in der Konsole.
 
 ### Lange Schritte und Zeitlimits
 
 Download, Auslegen der Dateien und Datenbankaufbau laufen nicht in einer einzigen Anfrage, sondern in vielen kurzen von je etwa 15 Sekunden, mit Balken und Konsole. Bricht eine Anfrage ab (zum Beispiel «Gateway Timeout» eines Proxys), wiederholt die Seite sie automatisch und macht an derselben Stelle weiter; beim Download mit einem Teilabruf (HTTP Range). Das gilt auch für den Updater. Nach einem Fehler führt «Erneut versuchen» (oder das Neuladen der Seite) an der Stelle weiter.
+### Konfiguration: eine Datei, die `.env`
+
+Alle Einstellungen der Instanz stehen in der `.env` im Projektordner (nie im Web abrufbar, nie im Repository):
+
+| Eintrag | Bedeutung |
+|---|---|
+| `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG` | Adresse, Anwendungsschlüssel (nie ändern: Sitzungen und gespeicherte Geheimnisse hängen daran), Betriebsart |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | eigene Datenbank |
+| `EASYCHURCH_ADMIN_USER`, `EASYCHURCH_ADMIN_PASSWORD` | eingebauter Administrator (Passwort-Reset siehe unten) |
+| `EASYCHURCH_UPDATE_REPO`, `EASYCHURCH_UPDATE_TOKEN` | Quelle der Update-Prüfung |
+| `EASYCHURCH_SITE_NAME` | optional: Standardname; der Name der Gemeinde steht sonst unter Administration → Einstellungen |
+| `EASYCHURCH_RESET_ON_DEPLOY` | nur Testumgebung |
+| `MAIL_*` | E-Mail-Versand (SMTP) |
+
+Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EASYCHURCH_ADMIN_PASSWORD='Mein Passwort #1'`).
+
+**Administrator-Passwort zurücksetzen** (zum Beispiel auf einer Synology ohne SSH): In der `.env` bei `EASYCHURCH_ADMIN_PASSWORD=` ein neues Passwort eintragen (mind. 12 Zeichen). Beim nächsten Login des Administrators wird es übernommen (gehasht in der Datenbank gespeichert) und der Eintrag in der `.env` geleert.
+
+**Ältere Installationen** (bis 0.3.3) hatten zusätzlich `easychurch.cnf`. Diese Datei wird weiter gelesen. Der Updater übernimmt ihre Werte beim nächsten Update in die `.env` und legt sie als `easychurch-alt.cnf` beiseite (kann gelöscht werden). Die kOOL-Datenbank für die Migration steht weiterhin getrennt in `.kooldb.cnf`.
 ### Webserver
 
 - **Apache** (Web Station mit Apache, Laragon): Die mitgelieferte `.htaccess` im Projektordner leitet auf `public/` und sperrt Konfigurationsdateien. Es ist nichts weiter einzustellen, easychurch läuft im Unterverzeichnis (`/easychurch`) oder auf einer eigenen Domain.
-- **Nginx:** `.htaccess` wird ignoriert. Dann muss der Dokumentenstamm auf `<Ordner>/public` zeigen, sonst wären `.env` und `easychurch.cnf` abrufbar. Der Installer warnt in Schritt 4, falls das so ist.
+- **Nginx:** `.htaccess` wird ignoriert. Dann muss der Dokumentenstamm auf `<Ordner>/public` zeigen, sonst wäre die `.env` abrufbar. Der Installer warnt in Schritt 4, falls das so ist.
 
 ### Geplante Aufgaben (nach der Installation)
 
@@ -63,7 +82,7 @@ Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und di
 
 ## Update
 
-Die Update-Prüfung steht unter Administration → System und erscheint als orange Zahl am Zahnrad, sobald eine neuere Version freigegeben ist (nur mit dem Recht «System»). Sie braucht in `easychurch.cnf` den Abschnitt `[update]` mit `repo` (und bei privatem Repository `token`); der Installer trägt beides ein.
+Die Update-Prüfung steht unter Administration → System und erscheint als orange Zahl am Zahnrad, sobald eine neuere Version freigegeben ist (nur mit dem Recht «System»). Sie braucht in der `.env` `EASYCHURCH_UPDATE_REPO` (und bei privatem Repository `EASYCHURCH_UPDATE_TOKEN`); der Installer trägt beides ein.
 
 1. Die Datei `easychurch-updater.php` vom Release herunterladen und in den Ordner von easychurch legen (dorthin, wo `artisan` liegt).
 2. Im Browser aufrufen, z. B. `https://nas.beispiel.ch/easychurch/easychurch-updater.php`, und den Schlüssel aus `easychurch-updater.key.php` eingeben.
@@ -74,7 +93,7 @@ Die Update-Prüfung steht unter Administration → System und erscheint als oran
    - aktualisiert die Datenbank (`migrate`), leert die Zwischenspeicher und schaltet den Wartungsmodus aus,
    - löscht sich am Ende selbst.
 
-Nicht angetastet werden `.env`, `easychurch.cnf`, `.kooldb.cnf`, `storage/` und `public/uploads/`. Schlägt das Austauschen der Dateien fehl, stellt der Updater die alte Version selbst wieder her.
+Nicht angetastet werden `.env`, `.kooldb.cnf`, `storage/` und `public/uploads/`. Schlägt das Austauschen der Dateien fehl, stellt der Updater die alte Version selbst wieder her.
 
 **Zurück zur alten Version** (wenn nach dem Austausch etwas nicht stimmt): Ordner aus `storage/app/update-backup/<version>-<zeit>/` zurück in den Projektordner verschieben und das Backup `pre-update-…` aus `storage/app/backups/` einspielen. Migrationen laufen nur vorwärts, ein Zurückdrehen der Datenbank ist nur über das Backup möglich.
 

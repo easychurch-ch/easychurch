@@ -14,7 +14,7 @@
             <label class="check-inline"><input type="checkbox" name="registration_open" value="1" @checked(old('registration_open', $s['registration_open']))> Selbst-Registrierung erlauben (Anfragen erscheinen unter Registrierungen)</label>
             <p class="muted small">Das Formular steht unter <a href="{{ route('register') }}">{{ route('register') }}</a>.</p>
             <label for="a-min">Mindestlänge Passwort</label><input id="a-min" type="number" min="8" max="64" name="password_min" value="{{ old('password_min', $s['password_min'] ?: 10) }}">
-            <p class="muted small">Der eingebaute Administrator aus <code>easychurch.cnf</code> kann sich immer anmelden, auch wenn SSO nicht funktioniert.</p>
+            <p class="muted small">Der eingebaute Administrator aus der <code>.env</code> kann sich immer anmelden, auch wenn SSO nicht funktioniert.</p>
         </section>
         <section class="card pad">
             <h2 class="h2">Single Sign-On (OIDC)</h2>
