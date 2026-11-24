@@ -17,11 +17,7 @@
 <main class="login-choose">
     <header>
         @php $logo = logo_info(); @endphp
-@if ($website !== '')
-            <a href="{{ $website }}" target="_blank" rel="noopener noreferrer" title="Öffentliche Webseite ({{ parse_url($website, PHP_URL_HOST) }})" aria-label="Öffentliche Webseite"><img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt=""></a>
-        @else
-            <img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt="">
-        @endif
+<img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt="">
         <h1>{{ site_name() }}</h1>
         <p>Willkommen – wie möchtest du weitermachen?</p>
     </header>
@@ -52,6 +48,15 @@
             <p>Nicht sicher, ob du ein Login hast?</p>
             <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
         </article>
+        @if ($website !== '')
+            <article class="app-card c-n4">
+                <a class="app-cover" href="{{ $website }}" target="_blank" rel="noopener noreferrer" aria-label="Öffentliche Webseite"></a>
+                <div class="app-top"><span class="app-icon">{!! Icon::svg('globe', 22) !!}</span></div>
+                <h2>Öffentliche Webseite</h2>
+                <p>{{ parse_url($website, PHP_URL_HOST) }}</p>
+                <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
+            </article>
+        @endif
     </div>
     @if (session('help_sent'))
         <p class="login-note" role="status">Danke! Wir haben dir ein E-Mail geschickt. Falls nichts ankommt, schau bitte auch im Spam-Ordner nach.</p>
