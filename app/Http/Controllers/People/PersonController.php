@@ -117,6 +117,16 @@ class PersonController extends Controller
             'marital_status' => ['nullable', Rule::in(PeopleLists::MARITAL)],
             'letter_salutation' => ['nullable', 'string', 'max:60'],
             'household_role' => ['nullable', Rule::in(PeopleLists::ROLES)],
+            'company' => ['nullable', 'string', 'max:120'],
+            'department' => ['nullable', 'string', 'max:120'],
+            'key_codes' => ['nullable', 'string', 'max:255'],
+            'monthly_mailing' => ['boolean'],
+            'mailing_items' => ['nullable', 'string', 'max:255'],
+            'export_address' => ['nullable', Rule::in(PeopleLists::EXPORT_ADDRESS)],
+            'joined_on' => ['nullable', 'date_format:Y-m-d'],
+            'left_on' => ['nullable', 'date_format:Y-m-d'],
+            'baptized_on' => ['nullable', 'date_format:Y-m-d'],
+            'died_on' => ['nullable', 'date_format:Y-m-d'],
             'mailing_preference' => ['nullable', Rule::in(PeopleLists::MAILING)],
             // "" = kein Haushalt, "new" = neuen anlegen, sonst ID
             'household' => ['nullable', 'string', 'max:40'],
@@ -126,6 +136,7 @@ class PersonController extends Controller
             'last_name.required' => 'Nachname fehlt.',
             'birth_date.before_or_equal' => 'Geburtsdatum liegt in der Zukunft.',
         ]);
+        $data['monthly_mailing'] = $request->boolean('monthly_mailing');
         $household = $data['household'] ?? '';
         $householdName = trim((string) ($data['household_name'] ?? ''));
         unset($data['household'], $data['household_name']);

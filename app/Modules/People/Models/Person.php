@@ -23,7 +23,7 @@ class Person extends Model
 
     protected function casts(): array
     {
-        return ['birth_date' => 'date'];
+        return ['birth_date' => 'date', 'joined_on' => 'date', 'left_on' => 'date', 'baptized_on' => 'date', 'died_on' => 'date', 'monthly_mailing' => 'boolean'];
     }
 
     public function household(): BelongsTo

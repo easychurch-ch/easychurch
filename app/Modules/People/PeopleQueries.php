@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 class PeopleQueries
 {
     /** Sensible Personenfelder: ohne Recht people.fields.sensitive nie anzeigen, nie ändern, im Protokoll nur ***. */
-    public const SENSITIVE_FIELDS = ['birth_date', 'notes'];
+    public const SENSITIVE_FIELDS = ['birth_date', 'notes', 'key_codes'];
 
     /** Aktuelle Adresse = ohne valid_to, die jüngste zuerst. */
     public static function current(Collection $addresses): ?object

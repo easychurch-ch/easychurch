@@ -14,6 +14,8 @@ class PersonTarget extends PeopleTargetBase
         'salutation' => 'salutation', 'firstName' => 'first_name', 'lastName' => 'last_name', 'birthDate' => 'birth_date',
         'gender' => 'gender', 'status' => 'status', 'maritalStatus' => 'marital_status', 'letterSalutation' => 'letter_salutation',
         'householdRole' => 'household_role', 'mailingPreference' => 'mailing_preference', 'notes' => 'notes', 'household' => 'household_id',
+        'company' => 'company', 'department' => 'department', 'keyCodes' => 'key_codes', 'monthlyMailing' => 'monthly_mailing', 'mailingItems' => 'mailing_items',
+        'exportAddress' => 'export_address', 'joinedOn' => 'joined_on', 'leftOn' => 'left_on', 'baptizedOn' => 'baptized_on', 'diedOn' => 'died_on',
     ];
 
     /** Kontaktfelder direkt an der Person (einfache Listen); je Typ der erste Kontakt. */
@@ -49,6 +51,16 @@ class PersonTarget extends PeopleTargetBase
             ['key' => 'letterSalutation', 'label' => self::l('letterSalutation'), 'type' => 'text'],
             $sel('householdRole', PeopleLists::ROLES),
             $sel('mailingPreference', PeopleLists::MAILING),
+            ['key' => 'company', 'label' => self::l('company'), 'type' => 'text'],
+            ['key' => 'department', 'label' => self::l('department'), 'type' => 'text'],
+            ['key' => 'keyCodes', 'label' => self::l('keyCodes'), 'type' => 'text'],
+            ['key' => 'monthlyMailing', 'label' => self::l('monthlyMailing'), 'type' => 'boolean'],
+            ['key' => 'mailingItems', 'label' => self::l('mailingItems'), 'type' => 'text'],
+            $sel('exportAddress', PeopleLists::EXPORT_ADDRESS),
+            ['key' => 'joinedOn', 'label' => self::l('joinedOn'), 'type' => 'date'],
+            ['key' => 'leftOn', 'label' => self::l('leftOn'), 'type' => 'date'],
+            ['key' => 'baptizedOn', 'label' => self::l('baptizedOn'), 'type' => 'date'],
+            ['key' => 'diedOn', 'label' => self::l('diedOn'), 'type' => 'date'],
             ['key' => 'notes', 'label' => self::l('notes'), 'type' => 'text'],
             ['key' => 'household', 'label' => self::l('household'), 'type' => 'ref', 'ref' => 'people.household'],
             ['key' => 'deleted', 'label' => self::l('deleted'), 'type' => 'boolean'],

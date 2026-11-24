@@ -58,6 +58,16 @@
                 @if ($p->marital_status)<div><span>{{ __('people.fields.maritalStatus') }}</span><span>{{ __("people.maritalStatus.{$p->marital_status}") }}</span></div>@endif
                 @if ($p->letter_salutation)<div><span>{{ __('people.fields.letterSalutation') }}</span><span>{{ $p->letter_salutation }}</span></div>@endif
                 @if ($p->mailing_preference)<div><span>{{ __('people.fields.mailingPreference') }}</span><span>{{ __("people.mailingPreference.{$p->mailing_preference}") }}</span></div>@endif
+                @if ($p->joined_on)<div><span>{{ __('people.fields.joinedOn') }}</span><span>{{ $p->joined_on->format('d.m.Y') }}</span></div>@endif
+                @if ($p->left_on)<div><span>{{ __('people.fields.leftOn') }}</span><span>{{ $p->left_on->format('d.m.Y') }}</span></div>@endif
+                @if ($p->baptized_on)<div><span>{{ __('people.fields.baptizedOn') }}</span><span>{{ $p->baptized_on->format('d.m.Y') }}</span></div>@endif
+                @if ($p->died_on)<div><span>{{ __('people.fields.diedOn') }}</span><span>{{ $p->died_on->format('d.m.Y') }}</span></div>@endif
+                @if ($p->company)<div><span>{{ __('people.fields.company') }}</span><span>{{ $p->company }}</span></div>@endif
+                @if ($p->department)<div><span>{{ __('people.fields.department') }}</span><span>{{ $p->department }}</span></div>@endif
+                @if ($p->monthly_mailing)<div><span>{{ __('people.fields.monthlyMailing') }}</span><span>Ja</span></div>@endif
+                @if ($p->mailing_items)<div><span>{{ __('people.fields.mailingItems') }}</span><span>{{ $p->mailing_items }}</span></div>@endif
+                @if ($p->export_address)<div><span>{{ __('people.fields.exportAddress') }}</span><span>{{ __("people.exportAddress.{$p->export_address}") }}</span></div>@endif
+                @if ($sensitive && $p->key_codes)<div><span>{{ __('people.fields.keyCodes') }} {!! $lock !!}</span><span>{{ $p->key_codes }}</span></div>@endif
                 @if ($household && $p->household_role)<div><span>{{ __('people.fields.householdRole') }}</span><span>{{ __("people.householdRole.{$p->household_role}") }}</span></div>@endif
             </div>
             <x-custom-field-values entity="people.person" :record="$p->id" :sensitive="$sensitive" />

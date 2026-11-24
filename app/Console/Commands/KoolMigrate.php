@@ -29,9 +29,15 @@ class KoolMigrate extends Command
         if ($r['reset']) {
             $this->line("Fachdaten geleert: {$r['deleted']} Zeilen");
         }
+        $stats = $r['stats'];
+        $warnings = $stats['log_warnings']['created'] ?? 0;
+        unset($stats['log_warnings']);
         $this->table(['Tabelle', 'neu', 'aktualisiert'], array_map(
-            fn ($t, $s) => [$t, $s['created'], $s['updated']], array_keys($r['stats']), $r['stats'],
+            fn ($t, $s) => [$t, $s['created'], $s['updated']], array_keys($stats), $stats,
         ));
+        if ($warnings > 0) {
+            $this->warn("{$warnings} Angaben nicht übernommen – siehe storage/logs/kool-migration.log");
+        }
         $this->info($r['dry_run'] ? 'Probelauf – nichts gespeichert.' : 'Migration abgeschlossen.');
 
         return self::SUCCESS;

@@ -34,6 +34,10 @@ class KoolPeopleMigration
 
     private const ROLE = ['husband' => 'partner', 'wife' => 'partner', 'child' => 'child'];
 
+    private const EXPORT = ['standard' => 'default', 'ja' => 'yes', 'nein' => 'no'];
+
+    public const LOG_FILE = 'logs/kool-migration.log';
+
     private const MAILING = ['email' => 'email', 'briefpost' => 'letter', 'whatsapp' => 'whatsapp', 'sms' => 'sms'];
 
     private const COUNTRY = [
@@ -46,6 +50,8 @@ class KoolPeopleMigration
 
     /** @var array<string, array{created: int, updated: int}> */
     private array $stats = [];
+
+    private int $warnings = 0;
 
     /** @var array<string, string> Cache kOOL-ID → lokale ID je Entität */
     private array $ids = [];
@@ -72,6 +78,9 @@ class KoolPeopleMigration
         $this->people($leute, $famIds);
         $this->contacts($leute);
         $this->relationships($leute);
+        if ($this->warnings > 0) {
+            $this->stats['log_warnings'] = ['created' => $this->warnings, 'updated' => 0];
+        }
 
         return $this->stats;
     }
@@ -124,6 +133,16 @@ class KoolPeopleMigration
                 'household_role' => $inHousehold ? (self::ROLE[strtolower(self::clean($p['famfunction']))] ?? null) : null,
                 'mailing_preference' => self::MAILING[strtolower(self::clean($p['versandtype']))] ?? null,
                 'notes' => self::nullable(implode("\n\n", array_filter([self::clean($p['memo1']), self::clean($p['memo2'])]))),
+                'company' => self::nullable($p['firm']),
+                'department' => self::nullable($p['department']),
+                'key_codes' => self::nullable($p['givenkeys']),
+                'monthly_mailing' => self::clean($p['versand']) === '1',
+                'mailing_items' => self::nullable($p['versandobj']),
+                'export_address' => self::EXPORT[mb_strtolower(self::clean($p['ZusatzFeld01']))] ?? null,
+                'joined_on' => $this->date($kid, 'Eintritt (ZusatzFeld09)', $p['ZusatzFeld09']),
+                'left_on' => $this->date($kid, 'Austritt (ZusatzFeld10)', $p['ZusatzFeld10']),
+                'baptized_on' => $this->date($kid, 'Taufe (ZusatzFeld13)', $p['ZusatzFeld13']),
+                'died_on' => $this->date($kid, 'Todestag (ZusatzFeld14)', $p['ZusatzFeld14']),
                 'deleted_at' => $deleted ? (self::isoDate($p['lastchange']) ?? now()->toDateString()) : null,
             ]);
 
@@ -262,6 +281,37 @@ class KoolPeopleMigration
         $s = self::clean($v);
 
         return $s === '' ? null : $s;
+    }
+
+    /**
+     * Datumsfeld aus kOOL: akzeptiert 2025-05-18, 18.05.2025, 18.5.25. Alles andere (Freitext wie «im Kindesalter») wird
+     * nicht übernommen und in storage/logs/kool-migration.log festgehalten, damit das Sekretariat es nachtragen kann.
+     */
+    private function date(string $kid, string $field, mixed $v): ?string
+    {
+        $s = self::clean($v);
+        if ($s === '') {
+            return null;
+        }
+        if ($iso = self::isoDate($s)) {
+            return $iso;
+        }
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/', $s, $m)) {
+            $y = (int) $m[3] < 100 ? ((int) $m[3] > (int) date('y') ? 1900 : 2000) + (int) $m[3] : (int) $m[3];
+            if (checkdate((int) $m[2], (int) $m[1], $y)) {
+                return sprintf('%04d-%02d-%02d', $y, $m[2], $m[1]);
+            }
+        }
+        $this->warn("kOOL-Person {$kid}: {$field} nicht als Datum lesbar: «{$s}»");
+
+        return null;
+    }
+
+    /** Meldung ins Migrationsprotokoll (eine Zeile). */
+    private function warn(string $message): void
+    {
+        $this->warnings++;
+        @file_put_contents(storage_path(self::LOG_FILE), '['.now()->format('Y-m-d H:i:s').'] '.$message.PHP_EOL, FILE_APPEND | LOCK_EX);
     }
 
     public static function isoDate(mixed $v): ?string

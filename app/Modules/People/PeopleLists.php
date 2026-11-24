@@ -22,6 +22,9 @@ class PeopleLists
 
     public const MAILING = ['email', 'letter', 'sms', 'whatsapp'];
 
+    /** Adresse für Export: Standard / immer / nie (kOOL «Adresse für Export»). */
+    public const EXPORT_ADDRESS = ['default', 'yes', 'no'];
+
     /** Kontaktwert (bevorzugt, sonst ältester) – sensible nur mit Recht. */
     private static function contactSql(array $types, bool $sensitive): string
     {
@@ -81,6 +84,14 @@ class PeopleLists
                 new Column('birthDate', 'people.fields.birthDate', 'date', 'p.birth_date', defaultVisible: false, permission: 'people.fields.sensitive'),
                 new Column('maritalStatus', 'people.fields.maritalStatus', 'select', 'p.marital_status', ['values' => self::MARITAL, 'labelPrefix' => 'people.maritalStatus'], defaultVisible: false),
                 new Column('letterSalutation', 'people.fields.letterSalutation', 'text', 'p.letter_salutation', defaultVisible: false),
+                new Column('company', 'people.fields.company', 'text', 'p.company', defaultVisible: false),
+                new Column('department', 'people.fields.department', 'text', 'p.department', defaultVisible: false),
+                new Column('joinedOn', 'people.fields.joinedOn', 'date', 'p.joined_on', defaultVisible: false),
+                new Column('leftOn', 'people.fields.leftOn', 'date', 'p.left_on', defaultVisible: false),
+                new Column('baptizedOn', 'people.fields.baptizedOn', 'date', 'p.baptized_on', defaultVisible: false),
+                new Column('diedOn', 'people.fields.diedOn', 'date', 'p.died_on', defaultVisible: false),
+                new Column('mailingItems', 'people.fields.mailingItems', 'text', 'p.mailing_items', defaultVisible: false),
+                new Column('keyCodes', 'people.fields.keyCodes', 'text', 'p.key_codes', defaultVisible: false, permission: 'people.fields.sensitive'),
                 new Column('household', 'people.columns.household', 'text', 'h.name'),
                 new Column('householdRole', 'people.fields.householdRole', 'select', 'p.household_role', ['values' => self::ROLES, 'labelPrefix' => 'people.householdRole'], defaultVisible: false),
                 new Column('mailingPreference', 'people.fields.mailingPreference', 'select', 'p.mailing_preference', ['values' => self::MAILING, 'labelPrefix' => 'people.mailingPreference'], defaultVisible: false),

@@ -6,7 +6,7 @@
     $fmt = fn ($n) => number_format((int) $n, 0, '.', "'");
     $label = fn ($t) => $tables[$t] ?? $t;
     // Reihenfolge wie im Menü der Bereiche (MySQL sortiert JSON-Schlüssel um)
-    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), $stats));
+    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, 'log_warnings')));
 @endphp
 
 @section('content')
@@ -32,6 +32,9 @@
                     @endforeach
                     </tbody>
                 </table>
+                @if ($w = ($r['stats']['log_warnings']['created'] ?? 0))
+                    <p>{{ $fmt($w) }} Angaben konnten nicht übernommen werden (z. B. Datumsfelder mit Freitext). Sie stehen in <code>storage/logs/kool-migration.log</code> und können vom Sekretariat nachgetragen werden.</p>
+                @endif
             </div>
         @else
             <div class="alert alert-danger" role="alert">

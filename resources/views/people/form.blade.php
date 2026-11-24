@@ -104,6 +104,55 @@
             </section>
 
             <section class="card pf-section">
+                <h2><span class="pf-ic">{!! Icon::svg('user', 16) !!}</span>Mitgliedschaft & Lebensdaten</h2>
+                <div class="pf-grid">
+                    <label class="field pf-2">{{ __('people.fields.joinedOn') }}
+                        <input type="date" name="joined_on" value="{{ old('joined_on', $p?->joined_on?->format('Y-m-d')) }}">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.leftOn') }}
+                        <input type="date" name="left_on" value="{{ old('left_on', $p?->left_on?->format('Y-m-d')) }}">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.baptizedOn') }}
+                        <input type="date" name="baptized_on" value="{{ old('baptized_on', $p?->baptized_on?->format('Y-m-d')) }}">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.diedOn') }}
+                        <input type="date" name="died_on" value="{{ old('died_on', $p?->died_on?->format('Y-m-d')) }}">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.company') }}
+                        <input type="text" name="company" value="{{ $v('company') }}" maxlength="120">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.department') }}
+                        <input type="text" name="department" value="{{ $v('department') }}" maxlength="120">
+                    </label>
+                    @if ($sensitive)
+                        <label class="field pf-4">{{ __('people.fields.keyCodes') }} {!! $lock !!}
+                            <input type="text" name="key_codes" value="{{ $v('key_codes') }}" maxlength="255" autocomplete="off">
+                        </label>
+                    @endif
+                </div>
+            </section>
+
+            <section class="card pf-section">
+                <h2><span class="pf-ic">{!! Icon::svg('mail', 16) !!}</span>Versand</h2>
+                <div class="pf-grid">
+                    <div class="field pf-2">
+                        <label class="pf-chip"><input type="checkbox" name="monthly_mailing" value="1" @checked(old('monthly_mailing', $p?->monthly_mailing))><span>{{ __('people.fields.monthlyMailing') }}</span></label>
+                    </div>
+                    <label class="field pf-2">{{ __('people.fields.mailingItems') }}
+                        <input type="text" name="mailing_items" value="{{ $v('mailing_items') }}" maxlength="255" placeholder="z. B. Dienstplan">
+                    </label>
+                    <label class="field pf-2">{{ __('people.fields.exportAddress') }}
+                        <select name="export_address">
+                            <option value="">–</option>
+                            @foreach (\App\Modules\People\PeopleLists::EXPORT_ADDRESS as $m)
+                                <option value="{{ $m }}" @selected($v('export_address') === $m)>{{ __("people.exportAddress.$m") }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                </div>
+            </section>
+
+            <section class="card pf-section">
                 <h2><span class="pf-ic">{!! Icon::svg('home', 16) !!}</span>{{ __('people.fields.household') }}</h2>
                 <div class="pf-grid">
                     <label class="field pf-2">{{ __('people.fields.household') }}
