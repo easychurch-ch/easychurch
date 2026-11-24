@@ -1228,3 +1228,12 @@ html[data-theme="dark"] .todo-banner.todo-red { background: #3d1a17; border-colo
 
 .login-tiles .app-card:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 9px); }
 @media (max-width: 640px) { .login-tiles .app-card:last-child:nth-child(odd) { width: 100%; } }
+
+/* Master-Matrix der Freischaltstufen */
+.mx-wrap { overflow-x: auto; }
+.mx-wrap h3 { margin: 22px 0 6px; }
+table.mx { min-width: 760px; margin-bottom: 8px; }
+table.mx th.mx-c, table.mx td.mx-c { text-align: center; width: 92px; }
+table.mx tr.mx-group th { background: transparent; color: var(--text); font-size: 13px; padding-top: 14px; border-bottom: 2px solid var(--line); }
+.mx-x { font-weight: 700; color: var(--accent, #2f6fb3); }
+.mx-o { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }

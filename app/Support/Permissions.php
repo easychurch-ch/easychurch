@@ -32,7 +32,7 @@ class Permissions
             }
         }
 
-        return false;
+        return FieldAccess::legacy($user, $key);
     }
 
     /** @return list<array{key: string, scope_type: ?string, scope_id: ?string}> */
@@ -50,10 +50,16 @@ class Permissions
             ->merge($groups ? DB::table('core_group_roles')->whereIn('platform_group', $groups)->pluck('role_id') : [])
             ->unique()->values()->all();
 
-        return self::$cache[$id] = $roleIds === [] ? [] : DB::table('core_role_permissions')
+        $fromRoles = $roleIds === [] ? [] : DB::table('core_role_permissions')
             ->whereIn('role_id', $roleIds)
             ->get(['permission_key as key', 'scope_type', 'scope_id'])
             ->map(fn ($r) => (array) $r)->all();
+        // Rechte, Menüpunkte und Felder der Freischaltstufe (Matrix unter Rollen & Rechte)
+        $held = array_unique(array_merge([$user->level ?? 'visitor'], AccessLevel::held($id)));   // Rollen addieren sich
+        $fromLevel = DB::table('core_level_grants')->whereIn('level', $held)->pluck('key')->unique()
+            ->map(fn ($k) => ['key' => $k, 'scope_type' => null, 'scope_id' => null])->all();
+
+        return self::$cache[$id] = array_merge($fromRoles, $fromLevel);
     }
 
     /** Nach Änderungen an Rollen (und in Tests). */

@@ -3,6 +3,7 @@
 @php
     /** @var \App\Modules\People\Models\Person $person */
     $p = $person;
+    $fr = fn ($f) => \App\Support\FieldAccess::read('people.person', $f);
     $lock = '<span class="lock" title="'.e(__('people.sensitiveHint')).'" aria-label="'.e(__('people.sensitiveHint')).'">🔒</span>';
     $icons = ['email' => '✉', 'mobile' => '📱', 'phone' => '☎', 'fax' => '📠', 'web' => '🌐', 'other' => '•'];
     $href = function ($k) {
@@ -47,27 +48,26 @@
         <section class="card pad">
             <h2>{{ __('people.basicData') }}</h2>
             <div class="rows">
-                <div><span>{{ __('people.fields.gender') }}</span><span>{{ $p->gender ? __("people.gender.{$p->gender}") : __('people.unknown') }}</span></div>
-                <div><span>{{ __('people.fields.birthDate') }} {!! $lock !!}</span>
+                @if ($fr('gender'))<div><span>{{ __('people.fields.gender') }}</span><span>{{ $p->gender ? __("people.gender.{$p->gender}") : __('people.unknown') }}</span></div>@endif
+                @if ($fr('birth_date'))<div><span>{{ __('people.fields.birthDate') }} {!! $lock !!}</span>
                     <span>
-                        @if (! $sensitive)<span class="muted">{{ __('people.hidden') }}</span>
-                        @elseif ($p->birth_date){{ $p->birth_date->format('d.m.Y') }} · {{ __('people.age', ['n' => $p->birth_date->age]) }}
+                        @if ($p->birth_date){{ $p->birth_date->format('d.m.Y') }} · {{ __('people.age', ['n' => $p->birth_date->age]) }}
                         @else{{ __('people.unknown') }}@endif
                     </span>
-                </div>
-                @if ($p->marital_status)<div><span>{{ __('people.fields.maritalStatus') }}</span><span>{{ __("people.maritalStatus.{$p->marital_status}") }}</span></div>@endif
-                @if ($p->letter_salutation)<div><span>{{ __('people.fields.letterSalutation') }}</span><span>{{ $p->letter_salutation }}</span></div>@endif
-                @if ($p->mailing_preference)<div><span>{{ __('people.fields.mailingPreference') }}</span><span>{{ __("people.mailingPreference.{$p->mailing_preference}") }}</span></div>@endif
-                @if ($p->joined_on)<div><span>{{ __('people.fields.joinedOn') }}</span><span>{{ $p->joined_on->format('d.m.Y') }}</span></div>@endif
-                @if ($p->left_on)<div><span>{{ __('people.fields.leftOn') }}</span><span>{{ $p->left_on->format('d.m.Y') }}</span></div>@endif
-                @if ($p->baptized_on)<div><span>{{ __('people.fields.baptizedOn') }}</span><span>{{ $p->baptized_on->format('d.m.Y') }}</span></div>@endif
-                @if ($p->died_on)<div><span>{{ __('people.fields.diedOn') }}</span><span>{{ $p->died_on->format('d.m.Y') }}</span></div>@endif
-                @if ($p->company)<div><span>{{ __('people.fields.company') }}</span><span>{{ $p->company }}</span></div>@endif
-                @if ($p->department)<div><span>{{ __('people.fields.department') }}</span><span>{{ $p->department }}</span></div>@endif
-                @if ($p->monthly_mailing)<div><span>{{ __('people.fields.monthlyMailing') }}</span><span>Ja</span></div>@endif
-                @if ($p->mailing_items)<div><span>{{ __('people.fields.mailingItems') }}</span><span>{{ $p->mailing_items }}</span></div>@endif
-                @if ($p->export_address)<div><span>{{ __('people.fields.exportAddress') }}</span><span>{{ __("people.exportAddress.{$p->export_address}") }}</span></div>@endif
-                @if ($sensitive && $p->key_codes)<div><span>{{ __('people.fields.keyCodes') }} {!! $lock !!}</span><span>{{ $p->key_codes }}</span></div>@endif
+                </div>@endif
+                @if ($fr('marital_status') && $p->marital_status)<div><span>{{ __('people.fields.maritalStatus') }}</span><span>{{ __("people.maritalStatus.{$p->marital_status}") }}</span></div>@endif
+                @if ($fr('letter_salutation') && $p->letter_salutation)<div><span>{{ __('people.fields.letterSalutation') }}</span><span>{{ $p->letter_salutation }}</span></div>@endif
+                @if ($fr('mailing_preference') && $p->mailing_preference)<div><span>{{ __('people.fields.mailingPreference') }}</span><span>{{ __("people.mailingPreference.{$p->mailing_preference}") }}</span></div>@endif
+                @if ($fr('joined_on') && $p->joined_on)<div><span>{{ __('people.fields.joinedOn') }}</span><span>{{ $p->joined_on->format('d.m.Y') }}</span></div>@endif
+                @if ($fr('left_on') && $p->left_on)<div><span>{{ __('people.fields.leftOn') }}</span><span>{{ $p->left_on->format('d.m.Y') }}</span></div>@endif
+                @if ($fr('baptized_on') && $p->baptized_on)<div><span>{{ __('people.fields.baptizedOn') }}</span><span>{{ $p->baptized_on->format('d.m.Y') }}</span></div>@endif
+                @if ($fr('died_on') && $p->died_on)<div><span>{{ __('people.fields.diedOn') }}</span><span>{{ $p->died_on->format('d.m.Y') }}</span></div>@endif
+                @if ($fr('company') && $p->company)<div><span>{{ __('people.fields.company') }}</span><span>{{ $p->company }}</span></div>@endif
+                @if ($fr('department') && $p->department)<div><span>{{ __('people.fields.department') }}</span><span>{{ $p->department }}</span></div>@endif
+                @if ($fr('monthly_mailing') && $p->monthly_mailing)<div><span>{{ __('people.fields.monthlyMailing') }}</span><span>Ja</span></div>@endif
+                @if ($fr('mailing_items') && $p->mailing_items)<div><span>{{ __('people.fields.mailingItems') }}</span><span>{{ $p->mailing_items }}</span></div>@endif
+                @if ($fr('export_address') && $p->export_address)<div><span>{{ __('people.fields.exportAddress') }}</span><span>{{ __("people.exportAddress.{$p->export_address}") }}</span></div>@endif
+                @if ($fr('key_codes') && $p->key_codes)<div><span>{{ __('people.fields.keyCodes') }} {!! $lock !!}</span><span>{{ $p->key_codes }}</span></div>@endif
                 @if ($household && $p->household_role)<div><span>{{ __('people.fields.householdRole') }}</span><span>{{ __("people.householdRole.{$p->household_role}") }}</span></div>@endif
             </div>
             <x-custom-field-values entity="people.person" :record="$p->id" :sensitive="$sensitive" />
@@ -75,7 +75,7 @@
                 <div><span>{{ __('people.fields.recorded') }}</span><span>{{ $p->created_at?->format('d.m.Y') }}</span></div>
                 <div><span>{{ __('people.fields.updated') }}</span><span>{{ $p->updated_at?->format('d.m.Y') }}</span></div>
             </div>
-            @if ($sensitive && $p->notes)
+            @if ($fr('notes') && $p->notes)
                 <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px">
                     <div class="muted">{{ __('people.fields.notes') }} {!! $lock !!}</div>
                     <p style="white-space:pre-wrap;margin:4px 0 0">{{ $p->notes }}</p>

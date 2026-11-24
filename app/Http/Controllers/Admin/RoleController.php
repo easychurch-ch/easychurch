@@ -32,9 +32,26 @@ class RoleController extends Controller
             ]),
             'defs' => collect(config('permissions'))->map(fn ($d, $k) => ['key' => $k] + $d)->groupBy('module'),
             'isAdmin' => request()->user()->tier === 'admin',
+            'matrix' => \App\Support\LevelMatrix::catalog(),
+            'grants' => \App\Support\LevelMatrix::grants(),
+            'levels' => \App\Support\LevelMatrix::levels(),
+            'levelGroups' => \App\Support\LevelMatrix::groupsByLevel(),
         ]);
     }
 
+    /** Master-Matrix speichern: nur Administratoren. Änderungen je Stufe kommen ins Protokoll. */
+    public function matrix(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403, 'Die Matrix darf nur ein Administrator ändern.');
+        $selected = (array) $request->input('grant', []);
+        $changes = \App\Support\LevelMatrix::save(array_map(fn ($keys) => array_map('strval', (array) $keys), $selected));
+        foreach ($changes as $level => $diff) {
+            Audit::log('core_level_matrix', $level, 'updated', ['added' => ['from' => null, 'to' => $diff['added']], 'removed' => ['from' => null, 'to' => $diff['removed']]]);
+        }
+
+        return redirect()->to(route('admin.roles').'#matrix')->with('status', $changes ? 'Matrix gespeichert ('.count($changes).' Stufe(n) geändert).' : 'Keine Änderungen.');
+    }
     public function store(Request $request): RedirectResponse
     {
         return $this->save($request, null);

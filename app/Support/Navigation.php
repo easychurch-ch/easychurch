@@ -87,6 +87,31 @@ class Navigation
         ];
     }
 
+    /** Alle Menüpunkte für die Matrix: Gruppe → [key, label]. Schlüssel: menu.<haupt>, menu.<haupt>.<unter>, menu.<route> (Administration). */
+    public static function catalog(): array
+    {
+        $out = [];
+        foreach (self::main() as $item) {
+            $out[$item['label']][] = ['key' => 'menu.'.$item['key'], 'label' => $item['label']];
+            foreach ($item['children'] as $c) {
+                $out[$item['label']][] = ['key' => 'menu.'.$item['key'].'.'.$c[0], 'label' => '– '.$c[1]];
+            }
+        }
+        foreach (self::admin() as $group => $items) {
+            foreach ($items as [$route, , $label]) {
+                $out['Administration – '.($group === 'management' ? 'Verwaltung' : 'System')][] = ['key' => 'menu.'.$route, 'label' => $label];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Menüpunkt für die Stufe des Benutzers freigegeben (Matrix). Administratoren und nicht angemeldete Besucher sehen alles, was sonst erlaubt ist. */
+    private static function visible(?User $user, string $key): bool
+    {
+        return ! $user || Permissions::can($user, $key);
+    }
+
     private static function allowed(?User $user, mixed $who): bool
     {
         if ($who === 'all' || $who === null) {
@@ -125,10 +150,10 @@ class Navigation
         $main = [];
         $section = null;
         foreach (self::main() as $item) {
-            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations'], true))) {
+            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ! self::visible($user, 'menu.'.$item['key']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations'], true))) {
                 continue;
             }
-            $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4])));
+            $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4]) && self::visible($user, 'menu.'.$item['key'].'.'.$c[0])));
             $active = request()->routeIs(...(array) $item["active"]) && ! (isset($item["except"]) && request()->routeIs($item["except"]));
             if ($active) {
                 $section = $item['key'];
@@ -143,7 +168,7 @@ class Navigation
         $groups = ['management' => [], 'system' => []];
         foreach (self::admin() as $group => $items) {
             foreach ($items as [$route, $active, $label, $icon, $tier, $perms]) {
-                if (! $user || ! Route::has($route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))) {
+                if (! $user || ! Route::has($route) || ! self::visible($user, 'menu.'.$route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))) {
                     continue;
                 }
                 $groups[$group][] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];

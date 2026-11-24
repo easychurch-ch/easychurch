@@ -6,13 +6,56 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Freischaltstufe eines Kontos aus dem Personendatensatz: Besucher, Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung.
- * Ohne verknüpfte Person ist ein Konto Besucher. Die grobe Stufe (tier) folgt daraus: Besucher/Mitglied → community, ab Mitarbeiter → staff.
+ * Freischaltstufe eines Kontos: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung.
+ * Die Rollen ab Mitglied kommen aus dem Personendatensatz und aus Gruppen/Teams, die eine Rolle erteilen (people_groups.grants_level);
+ * mehrere Rollen addieren sich. Die höchste bestimmt die grobe Stufe. Ohne verknüpfte Person ist ein Konto nur registriert. Die grobe Stufe (tier) folgt daraus: Besucher/Mitglied → community, ab Mitarbeiter → staff.
  * Administrator (admin) kommt nur aus der Plattform-Admin-Gruppe (SSO) bzw. ist der eingebaute Administrator.
  */
 class AccessLevel
 {
     public const TIER = ['visitor' => 'community', 'member' => 'community', 'staff' => 'staff', 'leader' => 'staff', 'employee' => 'staff', 'leadership' => 'staff'];
+
+    /**
+     * Alle Rollen eines Kontos: Stufe der verknüpften Person plus Rollen der Gruppen/Teams, in denen die Person Mitglied ist.
+     *
+     * @return list<string>
+     */
+    public static function held(int $userId): array
+    {
+        $person = DB::table('people_persons')->where('user_id', $userId)->whereNull('deleted_at')->first(['id', 'level']);
+        if (! $person) {
+            return ['visitor'];
+        }
+        $levels = DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')
+            ->where('m.person_id', $person->id)->where('g.is_active', true)->whereNotNull('g.grants_level')->pluck('g.grants_level')->all();
+        $levels[] = $person->level ?: 'visitor';
+
+        return array_values(array_unique(array_filter($levels, fn ($l) => in_array($l, User::LEVELS, true))));
+    }
+
+    /** Höchste der Rollen (bestimmt die grobe Stufe). @param list<string> $levels */
+    public static function highest(array $levels): string
+    {
+        usort($levels, fn ($a, $b) => array_search($b, User::LEVELS, true) <=> array_search($a, User::LEVELS, true));
+
+        return $levels[0] ?? 'visitor';
+    }
+
+    /** Stufe der Konten neu bestimmen, wenn sich Mitglieder oder die Rolle einer Gruppe ändern. @param list<string> $personIds */
+    public static function reapplyPersons(array $personIds): void
+    {
+        foreach (DB::table('people_persons')->whereIn('id', $personIds)->whereNotNull('user_id')->pluck('user_id') as $uid) {
+            if ($user = User::find($uid)) {
+                self::apply($user);
+            }
+        }
+    }
+
+    /** Stufe aller Mitglieder einer Gruppe neu bestimmen. */
+    public static function reapplyGroup(string $groupId): void
+    {
+        self::reapplyPersons(DB::table('people_group_members')->where('group_id', $groupId)->pluck('person_id')->all());
+    }
 
     /**
      * Stufe aus der verknüpften Person übernehmen.
@@ -24,8 +67,7 @@ class AccessLevel
         if ($user->is_local) {
             return;
         }
-        $level = (string) (DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('level') ?: 'visitor');
-        $level = in_array($level, User::LEVELS, true) ? $level : 'visitor';
+        $level = self::highest(self::held($user->id));
         $admin = $platformAdmin ?? ($user->tier === 'admin');
         $tier = $admin ? 'admin' : self::TIER[$level];
         if ($user->level === $level && $user->tier === $tier) {

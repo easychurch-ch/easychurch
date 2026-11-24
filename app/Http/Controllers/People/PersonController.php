@@ -140,9 +140,10 @@ class PersonController extends Controller
         $household = $data['household'] ?? '';
         $householdName = trim((string) ($data['household_name'] ?? ''));
         unset($data['household'], $data['household_name']);
-        if (! $sensitive) {
-            foreach (PeopleQueries::SENSITIVE_FIELDS as $f) {
-                unset($data[$f]);
+        // Felder, die die Freischaltstufe nicht ändern darf (Matrix unter Rollen & Rechte), bleiben unangetastet
+        foreach (array_keys(\App\Support\FieldAccess::fields('people.person')) as $field) {
+            if (! \App\Support\FieldAccess::write('people.person', $field)) {
+                unset($data[$field]);
             }
         }
 

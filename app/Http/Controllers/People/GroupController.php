@@ -112,8 +112,15 @@ class GroupController extends Controller
             abort(422, 'Eine Gruppe kann nicht in sich selbst oder in ihre Untergruppe verschoben werden.');
         }
 
-        return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
+        $out = ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
             'is_team' => $request->boolean('is_team'), 'is_active' => $request->boolean('is_active', true)];
+        // Rolle erteilen: Rechte vergeben darf nur ein Administrator; für alle anderen bleibt der Wert unverändert
+        if ($request->user()->tier === 'admin') {
+            $lv = $request->validate(['grants_level' => ['nullable', 'in:'.implode(',', array_slice(\App\Models\User::LEVELS, 1))]])['grants_level'] ?? null;
+            $out['grants_level'] = $lv ?: null;
+        }
+
+        return $out;
     }
 
     public function store(Request $request): RedirectResponse
@@ -122,6 +129,9 @@ class GroupController extends Controller
         $v = $this->data($request, null);
         $id = (string) Str::uuid7();
         DB::table('people_groups')->insert(['id' => $id] + $v + ['sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        if (! empty($v['grants_level'])) {
+            Audit::log('people_group', $id, 'updated', ['grants_level' => ['from' => null, 'to' => $v['grants_level']]]);
+        }
         Audit::log('people_group', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
 
         return redirect()->route('people.groups.show', $id)->with('status', "Gruppe «{$v['name']}» angelegt. Jetzt Mitglieder hinzufügen.");
@@ -142,6 +152,9 @@ class GroupController extends Controller
         if ($diff) {
             Audit::log('people_group', $id, 'updated', $diff);
         }
+        if (isset($diff['grants_level']) || isset($diff['is_active'])) {
+            \App\Support\AccessLevel::reapplyGroup($id);   // Mitglieder erhalten bzw. verlieren die Rolle sofort
+        }
 
         return back()->with('status', 'Gruppe gespeichert.');
     }
@@ -151,7 +164,9 @@ class GroupController extends Controller
         Gate::authorize('people.groups');
         $g = DB::table('people_groups')->where('id', $id)->first() ?? abort(404);
         abort_if(DB::table('rota_duty_groups')->where('group_id', $id)->exists(), 422, 'Die Gruppe ist noch einem Dienst zugeteilt.');
+        $members = DB::table('people_group_members')->where('group_id', $id)->pluck('person_id')->all();
         DB::table('people_groups')->where('id', $id)->delete();
+        \App\Support\AccessLevel::reapplyPersons($members);
         Audit::log('people_group', $id, 'deleted', ['name' => ['from' => $g->name, 'to' => null]]);
 
         return redirect()->route('people.groups')->with('status', "Gruppe «{$g->name}» gelöscht (Untergruppen sind jetzt oberste Gruppen).");
@@ -164,6 +179,9 @@ class GroupController extends Controller
         $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
+        if ($g->grants_level) {
+            \App\Support\AccessLevel::reapplyPersons([$d['person_id']]);
+        }
 
         return back()->with('status', "Person zur Gruppe «{$g->name}» hinzugefügt.");
     }
@@ -182,6 +200,7 @@ class GroupController extends Controller
         Gate::authorize('people.groups');
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->delete();
         Audit::log('people_group', $id, 'member_removed', ['person' => ['from' => $person, 'to' => null]]);
+        \App\Support\AccessLevel::reapplyPersons([$person]);
 
         return back()->with('status', 'Person aus der Gruppe entfernt.');
     }

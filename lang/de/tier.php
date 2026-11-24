@@ -6,7 +6,7 @@ return [
     'staff' => 'Mitarbeitende',
     'admin' => 'Administration',
     'level' => [
-        'visitor' => 'Besucher',
+        'visitor' => 'Registriert',
         'member' => 'Mitglied',
         'staff' => 'Mitarbeiter',
         'leader' => 'Leiter',

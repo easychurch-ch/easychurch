@@ -31,3 +31,5 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Zusatzrechte für Teammitarbeiter, Teamleiter (mit/ohne Dienst), Kleingruppenleiter (aus Gruppenrollen ableiten)
 - [ ] Registrierformular («Registrieren») und Freischalten mit vorläufigem Passwort überdenken: Konten kommen jetzt per SSO; Besucher ohne Synology-Konto brauchen einen anderen Weg
 - [ ] E-Mail-Versand einrichten (SMTP in .env): Bestätigungs-E-Mail und Hilfe-Mail gehen sonst nur ins Log
+- [x] Master-Matrix der Freischaltstufen (Rechte, Menüpunkte, Personenfelder) unter Rollen & Rechte; Rollen aus Gruppen/Teams, kumulativ – erledigt 24.11.2026
+- [ ] Matrix erweitern: Felder von Kontakten, Adressen, Haushalten und Zusatzfeldern; Kleingruppen als Rollengeber; Entscheid, ob höhere Rollen die niedrigeren einschliessen (heute: nur Vereinigung der gehaltenen Rollen)

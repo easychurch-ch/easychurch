@@ -4,6 +4,8 @@
     use App\Support\Icon;
     /** @var \App\Modules\People\Models\Person|null $person */
     $p = $person;
+    $fr = fn ($f) => \App\Support\FieldAccess::read('people.person', $f);
+    $fw = fn ($f) => \App\Support\FieldAccess::write('people.person', $f);
     $v = fn (string $field, $default = '') => old($field, $p?->{$field} ?? $default);
     $birth = old('birth_date', $p?->birth_date?->format('Y-m-d'));
     $lock = '<span class="lock" title="'.e(__('people.sensitiveHint')).'" aria-label="'.e(__('people.sensitiveHint')).'">🔒</span>';
@@ -46,21 +48,25 @@
                     <label class="field pf-2">{{ __('people.fields.lastName') }} *
                         <input type="text" name="last_name" id="last_name" value="{{ $v('last_name') }}" required maxlength="80" autocomplete="off">
                     </label>
+                    @if ($fr('salutation'))
                     <label class="field pf-1">{{ __('people.fields.salutation') }}
-                        <input type="text" name="salutation" value="{{ $v('salutation') }}" list="salutations" maxlength="30" placeholder="Frau / Herr">
+                        <input type="text" name="salutation" @disabled(! $fw('salutation')) value="{{ $v('salutation') }}" list="salutations" maxlength="30" placeholder="Frau / Herr">
                         <datalist id="salutations"><option value="Frau"><option value="Herr"></datalist>
                     </label>
+                    @endif
+                    @if ($fr('gender'))
                     <label class="field pf-1">{{ __('people.fields.gender') }}
-                        <select name="gender">
+                        <select name="gender" @disabled(! $fw('gender'))>
                             <option value="">{{ __('people.unknown') }}</option>
                             @foreach (\App\Modules\People\PeopleLists::GENDERS as $g)
                                 <option value="{{ $g }}" @selected($v('gender') === $g)>{{ __("people.gender.$g") }}</option>
                             @endforeach
                         </select>
                     </label>
-                    @if ($sensitive)
+                    @endif
+                    @if ($fr('birth_date'))
                         <label class="field pf-2">{{ __('people.fields.birthDate') }} {!! $lock !!}
-                            <input type="date" name="birth_date" value="{{ $birth }}" max="{{ now()->toDateString() }}">
+                            <input type="date" name="birth_date" @disabled(! $fw('birth_date')) value="{{ $birth }}" max="{{ now()->toDateString() }}">
                         </label>
                     @endif
                     <div class="field pf-4">
@@ -77,56 +83,74 @@
             <section class="card pf-section">
                 <h2><span class="pf-ic">{!! Icon::svg('mail', 16) !!}</span>Anrede & Post</h2>
                 <div class="pf-grid">
+                    @if ($fr('letter_salutation'))
                     <label class="field pf-2">{{ __('people.fields.letterSalutation') }}
-                        <input type="text" name="letter_salutation" value="{{ $v('letter_salutation') }}" list="letterSalutations" maxlength="60">
+                        <input type="text" name="letter_salutation" @disabled(! $fw('letter_salutation')) value="{{ $v('letter_salutation') }}" list="letterSalutations" maxlength="60">
                         <span class="hint">{{ __('people.letterSalutationHint') }}</span>
                         <datalist id="letterSalutations">
                             @foreach (['Liebe', 'Lieber', 'Sehr geehrte Frau', 'Sehr geehrter Herr'] as $o)<option value="{{ $o }}">@endforeach
                         </datalist>
                     </label>
+                    @endif
+                    @if ($fr('mailing_preference'))
                     <label class="field pf-2">{{ __('people.fields.mailingPreference') }}
-                        <select name="mailing_preference">
+                        <select name="mailing_preference" @disabled(! $fw('mailing_preference'))>
                             <option value="">–</option>
                             @foreach (\App\Modules\People\PeopleLists::MAILING as $m)
                                 <option value="{{ $m }}" @selected($v('mailing_preference') === $m)>{{ __("people.mailingPreference.$m") }}</option>
                             @endforeach
                         </select>
                     </label>
+                    @endif
+                    @if ($fr('marital_status'))
                     <label class="field pf-2">{{ __('people.fields.maritalStatus') }}
-                        <select name="marital_status">
+                        <select name="marital_status" @disabled(! $fw('marital_status'))>
                             <option value="">{{ __('people.unknown') }}</option>
                             @foreach (\App\Modules\People\PeopleLists::MARITAL as $m)
                                 <option value="{{ $m }}" @selected($v('marital_status') === $m)>{{ __("people.maritalStatus.$m") }}</option>
                             @endforeach
                         </select>
                     </label>
+                    @endif
                 </div>
             </section>
 
             <section class="card pf-section">
                 <h2><span class="pf-ic">{!! Icon::svg('user', 16) !!}</span>Mitgliedschaft & Lebensdaten</h2>
                 <div class="pf-grid">
+                    @if ($fr('joined_on'))
                     <label class="field pf-2">{{ __('people.fields.joinedOn') }}
-                        <input type="date" name="joined_on" value="{{ old('joined_on', $p?->joined_on?->format('Y-m-d')) }}">
+                        <input type="date" name="joined_on" @disabled(! $fw('joined_on')) value="{{ old('joined_on', $p?->joined_on?->format('Y-m-d')) }}">
                     </label>
+                    @endif
+                    @if ($fr('left_on'))
                     <label class="field pf-2">{{ __('people.fields.leftOn') }}
-                        <input type="date" name="left_on" value="{{ old('left_on', $p?->left_on?->format('Y-m-d')) }}">
+                        <input type="date" name="left_on" @disabled(! $fw('left_on')) value="{{ old('left_on', $p?->left_on?->format('Y-m-d')) }}">
                     </label>
+                    @endif
+                    @if ($fr('baptized_on'))
                     <label class="field pf-2">{{ __('people.fields.baptizedOn') }}
-                        <input type="date" name="baptized_on" value="{{ old('baptized_on', $p?->baptized_on?->format('Y-m-d')) }}">
+                        <input type="date" name="baptized_on" @disabled(! $fw('baptized_on')) value="{{ old('baptized_on', $p?->baptized_on?->format('Y-m-d')) }}">
                     </label>
+                    @endif
+                    @if ($fr('died_on'))
                     <label class="field pf-2">{{ __('people.fields.diedOn') }}
-                        <input type="date" name="died_on" value="{{ old('died_on', $p?->died_on?->format('Y-m-d')) }}">
+                        <input type="date" name="died_on" @disabled(! $fw('died_on')) value="{{ old('died_on', $p?->died_on?->format('Y-m-d')) }}">
                     </label>
+                    @endif
+                    @if ($fr('company'))
                     <label class="field pf-2">{{ __('people.fields.company') }}
-                        <input type="text" name="company" value="{{ $v('company') }}" maxlength="120">
+                        <input type="text" name="company" @disabled(! $fw('company')) value="{{ $v('company') }}" maxlength="120">
                     </label>
+                    @endif
+                    @if ($fr('department'))
                     <label class="field pf-2">{{ __('people.fields.department') }}
-                        <input type="text" name="department" value="{{ $v('department') }}" maxlength="120">
+                        <input type="text" name="department" @disabled(! $fw('department')) value="{{ $v('department') }}" maxlength="120">
                     </label>
-                    @if ($sensitive)
+                    @endif
+                    @if ($fr('key_codes'))
                         <label class="field pf-4">{{ __('people.fields.keyCodes') }} {!! $lock !!}
-                            <input type="text" name="key_codes" value="{{ $v('key_codes') }}" maxlength="255" autocomplete="off">
+                            <input type="text" name="key_codes" @disabled(! $fw('key_codes')) value="{{ $v('key_codes') }}" maxlength="255" autocomplete="off">
                         </label>
                     @endif
                 </div>
@@ -135,20 +159,26 @@
             <section class="card pf-section">
                 <h2><span class="pf-ic">{!! Icon::svg('mail', 16) !!}</span>Versand</h2>
                 <div class="pf-grid">
+                    @if ($fr('monthly_mailing'))
                     <div class="field pf-2">
-                        <label class="pf-chip"><input type="checkbox" name="monthly_mailing" value="1" @checked(old('monthly_mailing', $p?->monthly_mailing))><span>{{ __('people.fields.monthlyMailing') }}</span></label>
+                        <label class="pf-chip"><input type="checkbox" name="monthly_mailing" value="1" @disabled(! $fw('monthly_mailing')) @checked(old('monthly_mailing', $p?->monthly_mailing))><span>{{ __('people.fields.monthlyMailing') }}</span></label>
                     </div>
+                    @endif
+                    @if ($fr('mailing_items'))
                     <label class="field pf-2">{{ __('people.fields.mailingItems') }}
-                        <input type="text" name="mailing_items" value="{{ $v('mailing_items') }}" maxlength="255" placeholder="z. B. Dienstplan">
+                        <input type="text" name="mailing_items" @disabled(! $fw('mailing_items')) value="{{ $v('mailing_items') }}" maxlength="255" placeholder="z. B. Dienstplan">
                     </label>
+                    @endif
+                    @if ($fr('export_address'))
                     <label class="field pf-2">{{ __('people.fields.exportAddress') }}
-                        <select name="export_address">
+                        <select name="export_address" @disabled(! $fw('export_address'))>
                             <option value="">–</option>
                             @foreach (\App\Modules\People\PeopleLists::EXPORT_ADDRESS as $m)
                                 <option value="{{ $m }}" @selected($v('export_address') === $m)>{{ __("people.exportAddress.$m") }}</option>
                             @endforeach
                         </select>
                     </label>
+                    @endif
                 </div>
             </section>
 
@@ -165,25 +195,27 @@
                         </select>
                         <span class="hint">{{ __('people.householdHint') }}</span>
                     </label>
+                    @if ($fr('household_role'))
                     <label class="field pf-2">{{ __('people.fields.householdRole') }}
-                        <select name="household_role">
+                        <select name="household_role" @disabled(! $fw('household_role'))>
                             <option value="">–</option>
                             @foreach (\App\Modules\People\PeopleLists::ROLES as $r)
                                 <option value="{{ $r }}" @selected($v('household_role') === $r)>{{ __("people.householdRole.$r") }}</option>
                             @endforeach
                         </select>
                     </label>
+                    @endif
                     <label class="field pf-4" id="household-name" @if ($hh !== 'new') hidden @endif>{{ __('people.fields.householdName') }}
                         <input type="text" name="household_name" value="{{ old('household_name') }}" maxlength="120" placeholder="Familie {{ $v('last_name') ?: '…' }}">
                     </label>
                 </div>
             </section>
 
-            @if ($sensitive)
+            @if ($fr('notes'))
                 <section class="card pf-section">
                     <h2><span class="pf-ic">{!! Icon::svg('lock', 16) !!}</span>{{ __('people.fields.notes') }} {!! $lock !!}</h2>
                     <label class="field">
-                        <textarea name="notes" rows="4" maxlength="5000" placeholder="Nur für Berechtigte sichtbar">{{ $v('notes') }}</textarea>
+                        <textarea name="notes" @disabled(! $fw('notes')) rows="4" maxlength="5000" placeholder="Nur für Berechtigte sichtbar">{{ $v('notes') }}</textarea>
                     </label>
                 </section>
             @endif

@@ -180,6 +180,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');
 
         Route::get('/roles', [RoleController::class, 'index'])->name('roles');
+        Route::post('/roles/matrix', [RoleController::class, 'matrix'])->name('roles.matrix');
         Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
         Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
         Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');

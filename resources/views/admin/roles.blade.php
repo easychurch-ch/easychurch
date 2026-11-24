@@ -12,13 +12,17 @@
     <div class="page-head">
         <div>
             <h1>{{ __('admin.roles.title') }}</h1>
-            <p class="muted">Rollen bündeln Rechte. Benutzer erhalten Rollen direkt (Administration → Benutzer) oder über ihre Plattform-Gruppen. Stufe Administration hat immer alle Rechte.</p>
+            <p class="muted">Die Matrix legt fest, was jede Freischaltstufe sehen und tun darf. Die Stufe Administration hat immer alles.</p>
         </div>
     </div>
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
 
+    @include('admin.partials.level-matrix')
+
+    <h2 style="margin:28px 0 6px">Zusätzliche Rollen</h2>
+    <p class="muted">Rollen vergeben zusätzliche Rechte an einzelne Benutzer oder an Plattform-Gruppen – über die Rechte der Stufe hinaus. Sie sind optional.</p>
     <div class="grid">
         @foreach ($roles as $r)
             <section class="card pad" id="role-{{ $r->id }}">
