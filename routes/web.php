@@ -181,6 +181,9 @@ Route::middleware(['auth', 'access'])->group(function () {
 
         Route::get('/roles', [RoleController::class, 'index'])->name('roles');
         Route::post('/roles/matrix', [RoleController::class, 'matrix'])->name('roles.matrix');
+        Route::post('/roles/special', [RoleController::class, 'specialAdd'])->name('roles.special.add');
+        Route::put('/roles/special/{id}', [RoleController::class, 'specialSave'])->name('roles.special.save');
+        Route::delete('/roles/special/{id}', [RoleController::class, 'specialRemove'])->name('roles.special.remove');
         Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
         Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
         Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');

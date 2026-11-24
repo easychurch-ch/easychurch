@@ -53,6 +53,7 @@ return [
     'reservations_reservations' => 'data',
     'rota_duties' => 'data',
     'people_groups' => 'data',
+    'people_group_grants' => 'data',
     'people_group_members' => 'data',
     'people_small_groups' => 'data',
     'people_small_group_members' => 'data',

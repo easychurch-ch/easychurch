@@ -7,13 +7,14 @@ use App\Modules\People\Models\Person;
 use App\Support\AccessLevel;
 use App\Support\FieldAccess;
 use App\Support\LevelMatrix;
+use App\Support\Navigation;
 use App\Support\Permissions;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Master-Matrix: Rechte, Menüpunkte und Felder je Freischaltstufe; Rollen aus Gruppen, kumulativ. */
+/** Standardrollen-Matrix (vererbt nach rechts), Menüpunkte, Felder und Spezialrechte von Gruppen. */
 class LevelMatrixTest extends TestCase
 {
     use DatabaseTransactions;
@@ -32,34 +33,59 @@ class LevelMatrixTest extends TestCase
         return $u;
     }
 
+    /** Recht bei einer Stufe setzen (gilt dort und rechts davon). */
     private function grant(string $level, string ...$keys): void
     {
         foreach ($keys as $k) {
-            DB::table('core_level_grants')->insertOrIgnore(['level' => $level, 'key' => $k]);
+            DB::table('core_level_grants')->where('key', $k)->delete();
+            DB::table('core_level_grants')->insert(['level' => $level, 'key' => $k]);
         }
         Permissions::flush();
     }
 
-    public function test_recht_der_stufe_gilt_und_fehlt_ohne_eintrag(): void
+    private function roleGroup(?string $base, array $extra = []): array
     {
-        $u = $this->user('staff', 'leader');
-        $this->assertFalse(Permissions::can($u, 'events.write'));
-        $this->grant('leader', 'events.write');
-        $this->assertTrue(Permissions::can($u, 'events.write'));
-        $this->assertFalse(Permissions::can($this->user('staff', 'staff'), 'events.write'));
+        $gid = (string) Str::uuid7();
+        DB::table('people_groups')->insert(['id' => $gid, 'name' => 'Rolle '.Str::random(5), 'is_role' => true, 'grants_level' => $base, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($extra as $k) {
+            DB::table('people_group_grants')->insert(['group_id' => $gid, 'key' => $k]);
+        }
+
+        return [$gid];
     }
 
-    public function test_administrator_darf_alles_und_matrix_speichern_nur_er(): void
+    private function member(string $gid, User $u): Person
+    {
+        $p = Person::firstWhere('user_id', $u->id) ?? Person::create(['first_name' => 'Mia', 'last_name' => 'Rolle'.Str::random(4), 'status' => 'member', 'user_id' => $u->id]);
+        DB::table('people_group_members')->insert(['group_id' => $gid, 'person_id' => $p->id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
+        Permissions::flush();
+
+        return $p;
+    }
+
+    public function test_recht_wird_nach_rechts_vererbt(): void
+    {
+        $this->grant('leader', 'events.write');
+        $this->assertFalse(Permissions::can($this->user('staff', 'member'), 'events.write'));
+        $this->assertFalse(Permissions::can($this->user('staff', 'staff'), 'events.write'));
+        $this->assertTrue(Permissions::can($this->user('staff', 'leader'), 'events.write'));
+        $this->assertTrue(Permissions::can($this->user('staff', 'employee'), 'events.write'));
+        $this->assertTrue(Permissions::can($this->user('staff', 'leadership'), 'events.write'));
+    }
+
+    public function test_administrator_speichert_matrix_nur_er_und_vererbung_wird_normalisiert(): void
     {
         $admin = $this->user('admin', 'leadership');
         $this->assertTrue(Permissions::can($admin, 'menu.admin.users'));
 
-        $this->actingAs($admin)->post('/admin/roles/matrix', ['grant' => ['leader' => ['events.write', 'field.people.person.company.write']]])->assertRedirect();
-        $rows = DB::table('core_level_grants')->where('level', 'leader')->pluck('key')->all();
-        $this->assertContains('events.write', $rows);
-        $this->assertContains('field.people.person.company.read', $rows, 'Ändern schliesst Sehen ein');
-        $this->assertNotContains('menu.people', $rows, 'nicht angehakt = entfernt');
-        $this->assertNotNull(DB::table('core_audit_log')->where(['entity' => 'core_level_matrix', 'entity_id' => 'leader'])->first());
+        // Mitglied und (redundant) Leiter angehakt: gespeichert wird nur Mitglied
+        $this->actingAs($admin)->post('/admin/roles/matrix', ['grant' => ['member' => ['events.write'], 'leader' => ['events.write', 'field.people.person.company.write']]])->assertRedirect();
+        $this->assertSame(['member'], DB::table('core_level_grants')->where('key', 'events.write')->pluck('level')->all());
+        $this->assertSame('leader', LevelMatrix::lowest()['field.people.person.company.write']);
+        $this->assertSame('leader', LevelMatrix::lowest()['field.people.person.company.read'], 'Ändern schliesst Sehen ein');
+        $this->assertArrayNotHasKey('menu.people', LevelMatrix::lowest(), 'nicht angehakt = entfernt');
+        $this->assertNotNull(DB::table('core_audit_log')->where(['entity' => 'core_level_matrix', 'entity_id' => 'employee'])->first(), 'Änderung auch bei vererbten Stufen protokolliert');
+        $this->assertTrue(Permissions::can($this->user('staff', 'leadership'), 'events.write'));
 
         $other = $this->user('staff', 'staff');
         $role = (string) Str::uuid7();
@@ -67,19 +93,36 @@ class LevelMatrixTest extends TestCase
         DB::table('core_role_permissions')->insert(['role_id' => $role, 'permission_key' => 'admin.roles']);
         DB::table('core_user_roles')->insert(['user_id' => $other->id, 'role_id' => $role]);
         Permissions::flush();
-        $this->actingAs($other)->get('/admin/roles')->assertOk()->assertSee('Master-Matrix')->assertDontSee('Matrix speichern');
+        $this->actingAs($other)->get('/admin/roles')->assertOk()->assertSee('Standardrollen')->assertSee('Spezialrechte')->assertDontSee('Matrix speichern');
         $this->actingAs($other)->post('/admin/roles/matrix', ['grant' => ['staff' => ['events.write']]])->assertForbidden();
+    }
+
+    public function test_matrix_ist_nach_themen_gegliedert_schwach_oben_sensibel_unten(): void
+    {
+        $t = LevelMatrix::catalog();
+        $this->assertSame(array_keys(LevelMatrix::THEMES), array_keys($t));
+        $people = array_column($t['people']['rows'], 'sensitive', 'key');
+        $keys = array_keys($people);
+        $this->assertLessThan(array_search('people.fields.sensitive', $keys, true), array_search('people.read', $keys, true));
+        $this->assertLessThan(array_search('people.import', $keys, true), array_search('people.write', $keys, true));
+        $firstSensitive = array_search(true, array_values($people), true);
+        $this->assertSame([], array_filter(array_slice(array_values($people), $firstSensitive), fn ($s) => ! $s), 'unterhalb des ersten sensiblen Rechts nur noch sensible');
+        $this->assertContains('admin.system', array_column($t['system']['rows'], 'key'));
+        $this->assertContains('admin.users', array_column($t['management']['rows'], 'key'));
+        $this->assertContains('menu.people', array_column($t['people']['rows'], 'key'));
+        $this->assertContains('menu.admin.users', array_column($t['management']['rows'], 'key'));
+        $this->assertContains('menu.admin.settings', array_column($t['system']['rows'], 'key'));
     }
 
     public function test_menuepunkt_wird_nach_matrix_ausgeblendet(): void
     {
         $u = $this->user('staff', 'staff');
         $this->grant('staff', 'people.read');
-        $labelVisible = fn () => collect(\App\Support\Navigation::for($u)['main'])->pluck('key')->all();
-        $this->assertContains('people', $labelVisible());
-        DB::table('core_level_grants')->where(['level' => 'staff', 'key' => 'menu.people'])->delete();
+        $visible = fn () => collect(Navigation::for($u)['main'])->pluck('key')->all();
+        $this->assertContains('people', $visible());
+        DB::table('core_level_grants')->where('key', 'menu.people')->delete();
         Permissions::flush();
-        $this->assertNotContains('people', $labelVisible());
+        $this->assertNotContains('people', $visible());
     }
 
     public function test_feld_aendern_wird_nach_matrix_erzwungen(): void
@@ -87,7 +130,7 @@ class LevelMatrixTest extends TestCase
         $u = $this->user('staff', 'staff');
         $this->assertTrue(FieldAccess::write('people.person', 'company', $u));    // Ausgangsstand
         $this->assertFalse(FieldAccess::read('people.person', 'birth_date', $u));  // sensibel: nicht ohne Freigabe
-        DB::table('core_level_grants')->where(['level' => 'staff', 'key' => FieldAccess::key('people.person', 'company', 'write')])->delete();
+        DB::table('core_level_grants')->where('key', FieldAccess::key('people.person', 'company', 'write'))->delete();
         Permissions::flush();
         $this->assertTrue(FieldAccess::read('people.person', 'company', $u));
         $this->assertFalse(FieldAccess::write('people.person', 'company', $u));
@@ -96,25 +139,53 @@ class LevelMatrixTest extends TestCase
         $this->assertFalse(FieldAccess::write('people.person', 'birth_date', $u));
     }
 
-    public function test_rolle_aus_gruppe_wirkt_kumulativ(): void
+    public function test_spezialrechte_basisrolle_vererbt_zusatzrechte_kommen_dazu(): void
     {
-        $u = $this->user('community', 'member');
-        $p = Person::create(['first_name' => 'Gina', 'last_name' => 'Gruppe', 'status' => 'member', 'user_id' => $u->id]);
-        foreach (['staff' => 'events.write', 'leader' => 'rota.write'] as $level => $right) {
-            $gid = (string) Str::uuid7();
-            DB::table('people_groups')->insert(['id' => $gid, 'name' => 'G'.Str::random(5), 'grants_level' => $level, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-            DB::table('people_group_members')->insert(['group_id' => $gid, 'person_id' => $p->id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
-            $this->grant($level, $right);
-        }
-        $this->assertEqualsCanonicalizing(['visitor', 'staff', 'leader'], AccessLevel::held($u->id));
-        $this->assertTrue(Permissions::can($u, 'events.write'));
-        $this->assertTrue(Permissions::can($u, 'rota.write'));   // beide Rollen addieren sich
+        $this->grant('member', 'people.read');
+        $u = $this->user('community', 'visitor');
+        $other = $this->user('community', 'visitor');
+        [$a] = $this->roleGroup('member', ['rota.write']);
+        [$b] = $this->roleGroup(null, ['events.write']);
+        $this->member($a, $u);
+        $this->member($b, $u);
+        $this->assertTrue(Permissions::can($u, 'people.read'), 'von der Basisrolle geerbt');
+        $this->assertTrue(Permissions::can($u, 'rota.write'), 'Zusatzrecht der ersten Gruppe');
+        $this->assertTrue(Permissions::can($u, 'events.write'), 'Zusatzrecht der zweiten Gruppe – addiert');
+        $this->assertFalse(Permissions::can($other, 'rota.write'));
+        $this->assertFalse(Permissions::can($other, 'people.read'));
         AccessLevel::apply($u->refresh());
-        $this->assertSame('leader', $u->refresh()->level);
-        $this->assertSame('staff', $u->tier);
+        $this->assertSame('member', $u->refresh()->level);
+        // Inaktive Gruppe: nichts mehr
+        DB::table('people_groups')->where('id', $a)->update(['is_active' => false]);
+        Permissions::flush();
+        $this->assertFalse(Permissions::can($u, 'rota.write'));
     }
 
-    public function test_gruppe_erteilt_rolle_nur_durch_administrator_und_verteilt_sofort(): void
+    public function test_spezialrechte_speichern_nur_administrator_und_ohne_doppelte_geerbte(): void
+    {
+        $this->grant('member', 'people.read');
+        [$g] = $this->roleGroup(null);
+        $admin = $this->user('admin', 'leadership');
+        $this->actingAs($admin)->put("/admin/roles/special/{$g}", ['base' => 'staff', 'keys' => ['people.read', 'rota.write', 'bogus.key']])->assertRedirect();
+        $this->assertSame('staff', DB::table('people_groups')->where('id', $g)->value('grants_level'));
+        $this->assertSame(['rota.write'], DB::table('people_group_grants')->where('group_id', $g)->pluck('key')->all(), 'Geerbtes und Ungültiges werden nicht gespeichert');
+        $this->assertNotNull(DB::table('core_audit_log')->where(['entity' => 'people_group', 'entity_id' => $g, 'action' => 'rights_updated'])->first());
+
+        $this->actingAs($admin)->get('/admin/roles?tab=special')->assertOk()->assertSee('geerbt')->assertSee('zusätzlich');
+        $staff = $this->user('staff', 'staff');
+        $this->grant('staff', 'admin.roles');
+        $this->actingAs($staff)->put("/admin/roles/special/{$g}", ['base' => 'leader', 'keys' => []])->assertForbidden();
+
+        // als Rolle markieren und wieder entfernen
+        $plain = (string) Str::uuid7();
+        DB::table('people_groups')->insert(['id' => $plain, 'name' => 'Plain'.Str::random(4), 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($admin)->post('/admin/roles/special', ['group_id' => $plain])->assertRedirect();
+        $this->assertSame(1, (int) DB::table('people_groups')->where('id', $plain)->value('is_role'));
+        $this->actingAs($admin)->delete("/admin/roles/special/{$plain}")->assertRedirect();
+        $this->assertSame(0, (int) DB::table('people_groups')->where('id', $plain)->value('is_role'));
+    }
+
+    public function test_gruppenformular_markiert_rolle_nur_durch_administrator(): void
     {
         $u = $this->user('community', 'member');
         $p = Person::create(['first_name' => 'Hans', 'last_name' => 'Team', 'status' => 'member', 'user_id' => $u->id]);
@@ -122,25 +193,25 @@ class LevelMatrixTest extends TestCase
         DB::table('people_groups')->insert(['id' => $gid, 'name' => 'Leitung'.Str::random(4), 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('people_group_members')->insert(['group_id' => $gid, 'person_id' => $p->id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->actingAs($this->user('admin', 'leadership'))->put("/people/groups/{$gid}", ['name' => 'Leitung', 'grants_level' => 'employee', 'is_active' => 1])->assertRedirect();
-        $this->assertSame('employee', DB::table('people_groups')->where('id', $gid)->value('grants_level'));
+        $this->actingAs($this->user('admin', 'leadership'))->put("/people/groups/{$gid}", ['name' => 'Leitung', 'is_role' => 1, 'grants_level' => 'employee', 'is_active' => 1])->assertRedirect();
+        $this->assertSame(1, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
         $this->assertSame('employee', $u->refresh()->level);
         $this->assertSame('staff', $u->tier);
 
-        // Nicht-Administrator: Wert bleibt unverändert
         $staff = $this->user('staff', 'staff');
         $this->grant('staff', 'people.groups');
-        $this->actingAs($staff)->put("/people/groups/{$gid}", ['name' => 'Leitung', 'grants_level' => 'leadership', 'is_active' => 1]);
+        $this->actingAs($staff)->put("/people/groups/{$gid}", ['name' => 'Leitung', 'is_role' => 0, 'grants_level' => 'leadership', 'is_active' => 1]);
         $this->assertSame('employee', DB::table('people_groups')->where('id', $gid)->value('grants_level'));
+        $this->assertSame(1, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
     }
 
-    public function test_ausgangsstand_enthaelt_menue_und_personenfelder(): void
+    public function test_ausgangsstand(): void
     {
-        $g = LevelMatrix::grants();
-        $this->assertArrayHasKey('menu.events', $g['visitor']);
-        $this->assertArrayNotHasKey('menu.people', $g['visitor']);
-        $this->assertArrayHasKey('menu.people', $g['staff']);
-        $this->assertArrayHasKey('field.people.person.company.write', $g['leadership']);
-        $this->assertArrayNotHasKey('field.people.person.birth_date.read', $g['leadership']);
+        $l = LevelMatrix::lowest();
+        $this->assertSame('visitor', $l['menu.events']);
+        $this->assertSame('member', $l['menu.people']);
+        $this->assertSame('staff', $l['field.people.person.company.write']);
+        $this->assertArrayNotHasKey('field.people.person.birth_date.read', $l);
+        $this->assertSame(count($l), DB::table('core_level_grants')->count(), 'je Schlüssel nur eine Zeile');
     }
 }

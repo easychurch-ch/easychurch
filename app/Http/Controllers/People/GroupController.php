@@ -114,10 +114,11 @@ class GroupController extends Controller
 
         $out = ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
             'is_team' => $request->boolean('is_team'), 'is_active' => $request->boolean('is_active', true)];
-        // Rolle erteilen: Rechte vergeben darf nur ein Administrator; für alle anderen bleibt der Wert unverändert
+        // Als Rolle markieren und Basisrolle wählen: Rechte vergeben darf nur ein Administrator; für alle anderen bleibt der Wert unverändert
         if ($request->user()->tier === 'admin') {
-            $lv = $request->validate(['grants_level' => ['nullable', 'in:'.implode(',', array_slice(\App\Models\User::LEVELS, 1))]])['grants_level'] ?? null;
-            $out['grants_level'] = $lv ?: null;
+            $lv = $request->validate(['grants_level' => ['nullable', 'in:'.implode(',', \App\Support\LevelMatrix::baseRoles())]])['grants_level'] ?? null;
+            $out['is_role'] = $request->boolean('is_role');
+            $out['grants_level'] = $out['is_role'] ? ($lv ?: null) : null;
         }
 
         return $out;
@@ -129,8 +130,8 @@ class GroupController extends Controller
         $v = $this->data($request, null);
         $id = (string) Str::uuid7();
         DB::table('people_groups')->insert(['id' => $id] + $v + ['sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
-        if (! empty($v['grants_level'])) {
-            Audit::log('people_group', $id, 'updated', ['grants_level' => ['from' => null, 'to' => $v['grants_level']]]);
+        if (! empty($v['is_role'])) {
+            Audit::log('people_group', $id, 'updated', ['is_role' => ['from' => false, 'to' => true], 'grants_level' => ['from' => null, 'to' => $v['grants_level']]]);
         }
         Audit::log('people_group', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
 
@@ -152,7 +153,7 @@ class GroupController extends Controller
         if ($diff) {
             Audit::log('people_group', $id, 'updated', $diff);
         }
-        if (isset($diff['grants_level']) || isset($diff['is_active'])) {
+        if (isset($diff['grants_level']) || isset($diff['is_active']) || isset($diff['is_role'])) {
             \App\Support\AccessLevel::reapplyGroup($id);   // Mitglieder erhalten bzw. verlieren die Rolle sofort
         }
 
@@ -179,7 +180,7 @@ class GroupController extends Controller
         $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
-        if ($g->grants_level) {
+        if ($g->is_role) {
             \App\Support\AccessLevel::reapplyPersons([$d['person_id']]);
         }
 

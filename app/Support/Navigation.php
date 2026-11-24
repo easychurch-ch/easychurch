@@ -87,19 +87,24 @@ class Navigation
         ];
     }
 
-    /** Alle Menüpunkte für die Matrix: Gruppe → [key, label]. Schlüssel: menu.<haupt>, menu.<haupt>.<unter>, menu.<route> (Administration). */
+    /**
+     * Alle Menüpunkte für die Matrix, je Thema (Hauptmenü-Eintrag bzw. Verwaltung/Systemadministration).
+     * Schlüssel: menu.<haupt>, menu.<haupt>.<unter>, menu.<route> (Administration).
+     *
+     * @return list<array{key: string, label: string, theme: string}>
+     */
     public static function catalog(): array
     {
         $out = [];
         foreach (self::main() as $item) {
-            $out[$item['label']][] = ['key' => 'menu.'.$item['key'], 'label' => $item['label']];
+            $out[] = ['key' => 'menu.'.$item['key'], 'label' => 'Menü «'.$item['label'].'»', 'theme' => $item['key']];
             foreach ($item['children'] as $c) {
-                $out[$item['label']][] = ['key' => 'menu.'.$item['key'].'.'.$c[0], 'label' => '– '.$c[1]];
+                $out[] = ['key' => 'menu.'.$item['key'].'.'.$c[0], 'label' => 'Menü «'.$item['label'].'» → '.$c[1], 'theme' => $item['key']];
             }
         }
         foreach (self::admin() as $group => $items) {
             foreach ($items as [$route, , $label]) {
-                $out['Administration – '.($group === 'management' ? 'Verwaltung' : 'System')][] = ['key' => 'menu.'.$route, 'label' => $label];
+                $out[] = ['key' => 'menu.'.$route, 'label' => 'Menü «'.$label.'»', 'theme' => $group];
             }
         }
 

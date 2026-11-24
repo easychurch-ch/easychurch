@@ -54,11 +54,17 @@ class Permissions
             ->whereIn('role_id', $roleIds)
             ->get(['permission_key as key', 'scope_type', 'scope_id'])
             ->map(fn ($r) => (array) $r)->all();
-        // Rechte, Menüpunkte und Felder der Freischaltstufe (Matrix unter Rollen & Rechte)
-        $held = array_unique(array_merge([$user->level ?? 'visitor'], AccessLevel::held($id)));   // Rollen addieren sich
-        $fromLevel = DB::table('core_level_grants')->whereIn('level', $held)->pluck('key')->unique()
+        // Standardrollen: Rechte, Menüpunkte und Felder der höchsten gehaltenen Stufe und aller darunter (vererbt nach rechts)
+        $held = array_merge([$user->level ?? 'visitor'], AccessLevel::held($id));
+        $top = array_reduce($held, fn ($c, $l) => LevelMatrix::rank($l) > LevelMatrix::rank($c) ? $l : $c, 'visitor');
+        $fromLevel = DB::table('core_level_grants')->whereIn('level', LevelMatrix::upTo($top))->pluck('key')->unique()
             ->map(fn ($k) => ['key' => $k, 'scope_type' => null, 'scope_id' => null])->all();
-
+        // Spezialrechte: einzelne Schlüssel aus Gruppen/Teams, die als Rolle markiert sind
+        $fromGroups = DB::table('people_group_grants as gg')->join('people_groups as g', 'g.id', '=', 'gg.group_id')
+            ->join('people_group_members as m', 'm.group_id', '=', 'g.id')->join('people_persons as p', 'p.id', '=', 'm.person_id')
+            ->where('p.user_id', $id)->whereNull('p.deleted_at')->where('g.is_role', true)->where('g.is_active', true)->pluck('gg.key')->unique()
+            ->map(fn ($k) => ['key' => $k, 'scope_type' => null, 'scope_id' => null])->all();
+        $fromLevel = array_merge($fromLevel, $fromGroups);
         return self::$cache[$id] = array_merge($fromRoles, $fromLevel);
     }
 

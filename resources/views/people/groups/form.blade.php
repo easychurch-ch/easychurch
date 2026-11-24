@@ -38,17 +38,18 @@
                         <textarea name="description" rows="2" maxlength="2000">{{ $val('description') }}</textarea>
                     </label>
                     @if (auth()->user()->tier === 'admin')
-                        <label class="field pf-4">Erteilt die Rolle
+                        <label class="chk pf-4"><input type="checkbox" name="is_role" value="1" @checked((bool) $val('is_role', false))> <span><b>Ist eine Rolle (Spezialrechte)</b><span class="hint">Die Gruppe erscheint unter Rollen &amp; Rechte → Spezialrechte; dort legst du fest, was ihre Mitglieder zusätzlich dürfen.</span></span></label>
+                        <label class="field pf-4">Basisrolle der Gruppe
                             <select name="grants_level">
                                 <option value="">– keine –</option>
-                                @foreach (array_slice(\App\Models\User::LEVELS, 1) as $lv)
+                                @foreach (\App\Support\LevelMatrix::baseRoles() as $lv)
                                     <option value="{{ $lv }}" @selected($val('grants_level', '') === $lv)>{{ __("tier.level.$lv") }}</option>
                                 @endforeach
                             </select>
-                            <span class="hint">Mitglieder dieser Gruppe erhalten die Rechte der Rolle laut Matrix (Administration → Rollen &amp; Rechte). Mehrere Rollen addieren sich.</span>
+                            <span class="hint">Ausgangslage: Mitglieder erhalten die Rechte dieser Standardrolle (inkl. aller Rollen links davon) laut Matrix. Einzelne Zusatzrechte stellst du unter Spezialrechte ein.</span>
                         </label>
-                    @elseif ($g && $g->grants_level)
-                        <p class="hint pf-4">Erteilt die Rolle «{{ __("tier.level.{$g->grants_level}") }}» – nur ein Administrator kann das ändern.</p>
+                    @elseif ($g && $g->is_role)
+                        <p class="hint pf-4">Diese Gruppe ist eine Rolle @if ($g->grants_level) (Basisrolle «{{ __("tier.level.{$g->grants_level}") }}»)@endif – nur ein Administrator kann das ändern.</p>
                     @endif
                     <label class="chk pf-2"><input type="checkbox" name="is_team" value="1" @checked((bool) $val('is_team', false))> <span><b>Ist ein Team</b><span class="hint">Kann im Dienstplan einem Dienst zugeteilt werden.</span></span></label>
                     <label class="chk pf-2"><input type="checkbox" name="is_active" value="1" @checked((bool) $val('is_active', true))> <span><b>Aktiv</b></span></label>

@@ -1237,3 +1237,4 @@ table.mx th.mx-c, table.mx td.mx-c { text-align: center; width: 92px; }
 table.mx tr.mx-group th { background: transparent; color: var(--text); font-size: 13px; padding-top: 14px; border-bottom: 2px solid var(--line); }
 .mx-x { font-weight: 700; color: var(--accent, #2f6fb3); }
 .mx-o { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.mx-sens td:first-child { background: rgba(200, 60, 60, .06); }

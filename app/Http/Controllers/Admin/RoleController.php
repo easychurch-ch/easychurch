@@ -32,14 +32,16 @@ class RoleController extends Controller
             ]),
             'defs' => collect(config('permissions'))->map(fn ($d, $k) => ['key' => $k] + $d)->groupBy('module'),
             'isAdmin' => request()->user()->tier === 'admin',
-            'matrix' => \App\Support\LevelMatrix::catalog(),
-            'grants' => \App\Support\LevelMatrix::grants(),
+            'tab' => in_array(request()->query('tab'), ['special', 'roles'], true) ? request()->query('tab') : 'standard',
+            'themes' => \App\Support\LevelMatrix::catalog(),
+            'lowest' => \App\Support\LevelMatrix::lowest(),
             'levels' => \App\Support\LevelMatrix::levels(),
-            'levelGroups' => \App\Support\LevelMatrix::groupsByLevel(),
+            'roleGroups' => \App\Support\LevelMatrix::roleGroups(),
+            'otherGroups' => DB::table('people_groups')->where('is_role', false)->orderBy('name')->get(['id', 'name', 'is_team']),
         ]);
     }
 
-    /** Master-Matrix speichern: nur Administratoren. Änderungen je Stufe kommen ins Protokoll. */
+    /** Master-Matrix der Standardrollen speichern: nur Administratoren. Änderungen je Stufe kommen ins Protokoll. */
     public function matrix(Request $request): RedirectResponse
     {
         Gate::authorize('admin.roles');
@@ -51,6 +53,51 @@ class RoleController extends Controller
         }
 
         return redirect()->to(route('admin.roles').'#matrix')->with('status', $changes ? 'Matrix gespeichert ('.count($changes).' Stufe(n) geändert).' : 'Keine Änderungen.');
+    }
+
+    /** Gruppe/Team als Rolle markieren (erscheint unter Spezialrechte). */
+    public function specialAdd(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403);
+        $id = $request->validate(['group_id' => ['required', 'exists:people_groups,id']], ['group_id.required' => 'Bitte eine Gruppe wählen.'])['group_id'];
+        DB::table('people_groups')->where('id', $id)->update(['is_role' => true, 'updated_at' => now()]);
+        Audit::log('people_group', $id, 'updated', ['is_role' => ['from' => false, 'to' => true]]);
+
+        return redirect()->to(route('admin.roles', ['tab' => 'special']).'#g-'.$id)->with('status', 'Gruppe ist jetzt eine Rolle. Wähle ihre Basisrolle und die Zusatzrechte.');
+    }
+
+    /** Basisrolle und Zusatzrechte einer Rollen-Gruppe speichern. */
+    public function specialSave(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403);
+        abort_unless(DB::table('people_groups')->where(['id' => $id, 'is_role' => true])->exists(), 404);
+        $d = $request->validate(['base' => ['nullable', 'string'], 'keys' => ['array'], 'keys.*' => ['string']]);
+        $r = \App\Support\LevelMatrix::saveGroup($id, $d['base'] ?? null, $d['keys'] ?? []);
+        $diff = ['added' => ['from' => null, 'to' => $r['added']], 'removed' => ['from' => null, 'to' => $r['removed']]];
+        if ($r['base']['from'] !== $r['base']['to']) {
+            $diff['grants_level'] = $r['base'];
+        }
+        if ($r['added'] || $r['removed'] || isset($diff['grants_level'])) {
+            Audit::log('people_group', $id, 'rights_updated', $diff);
+        }
+
+        return redirect()->to(route('admin.roles', ['tab' => 'special']).'#g-'.$id)->with('status', 'Spezialrechte gespeichert.');
+    }
+
+    /** Gruppe ist keine Rolle mehr: Basisrolle und Zusatzrechte entfallen. */
+    public function specialRemove(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403);
+        DB::table('people_group_grants')->where('group_id', $id)->delete();
+        DB::table('people_groups')->where('id', $id)->update(['is_role' => false, 'grants_level' => null, 'updated_at' => now()]);
+        Audit::log('people_group', $id, 'updated', ['is_role' => ['from' => true, 'to' => false]]);
+        \App\Support\AccessLevel::reapplyGroup($id);
+        Permissions::flush();
+
+        return redirect()->to(route('admin.roles', ['tab' => 'special']))->with('status', 'Die Gruppe ist keine Rolle mehr.');
     }
     public function store(Request $request): RedirectResponse
     {

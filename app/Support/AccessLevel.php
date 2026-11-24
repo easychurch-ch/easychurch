@@ -27,7 +27,7 @@ class AccessLevel
             return ['visitor'];
         }
         $levels = DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')
-            ->where('m.person_id', $person->id)->where('g.is_active', true)->whereNotNull('g.grants_level')->pluck('g.grants_level')->all();
+            ->where('m.person_id', $person->id)->where('g.is_active', true)->where('g.is_role', true)->whereNotNull('g.grants_level')->pluck('g.grants_level')->all();
         $levels[] = $person->level ?: 'visitor';
 
         return array_values(array_unique(array_filter($levels, fn ($l) => in_array($l, User::LEVELS, true))));

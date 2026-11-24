@@ -6,105 +6,153 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Master-Matrix der Freischaltstufen: Besucher, Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung
- * (die Stufe Administration hat immer alles und ist nicht editierbar).
+ * Master-Matrix der Standardrollen: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Angestellte,
+ * Gemeindeleitung. Die Stufe Administration hat immer alles und ist nicht editierbar.
  *
- * Einträge in core_level_grants (Stufe, Schlüssel):
- *   <modul>.<objekt>.<aktion>              Recht (wie in Rollen, config/permissions.php)
- *   menu.<haupt>[.<unter>] / menu.admin.*  Menüpunkt sichtbar (blendet nur aus – der Zugriff selbst hängt an den Rechten)
+ * Die Rechte sind aufsteigend vererbt: Was Mitglied hat, haben alle Rollen rechts davon auch. Gespeichert wird deshalb je Schlüssel
+ * nur die niedrigste Stufe, die ihn hat (core_level_grants).
+ *
+ * Schlüssel:
+ *   <modul>.<objekt>.<aktion>              Recht (wie in config/permissions.php)
+ *   menu.<haupt>[.<unter>] / menu.<route>  Menüpunkt sichtbar (blendet nur aus – der Zugriff selbst hängt an den Rechten)
  *   field.<entity>.<feld>.read|write       Feld sehen / ändern
+ *
+ * Spezialrechte: Gruppen/Teams, die als Rolle markiert sind (people_groups.is_role), erhalten eine Basisrolle (grants_level) und
+ * einzelne zusätzliche Schlüssel (people_group_grants).
  */
 class LevelMatrix
 {
+    /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
+    public const THEMES = [
+        'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'groups' => 'Gruppen', 'events' => 'Termine',
+        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
+    ];
+
+    /** Thema je Recht (alles andere: Verwaltung). */
+    private const RIGHT_THEME = [
+        'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
+        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups',
+        'events.write' => 'events', 'events.groups' => 'events', 'reservations.manage' => 'reservations', 'reservations.resources' => 'reservations',
+        'rota.write' => 'rota', 'rota.names' => 'rota',
+        'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
+    ];
+
     /** @return list<string> */
     public static function levels(): array
     {
         return User::LEVELS;
     }
 
-    /** Recht, Menüpunkt und Feld je Schlüssel gruppiert für die Anzeige. @return array{permissions: array, menu: array, fields: array} */
+    /** Rollen, die einer Gruppe als Basisrolle zugewiesen werden können (ohne «Registriert»). @return list<string> */
+    public static function baseRoles(): array
+    {
+        return array_slice(User::LEVELS, 1);
+    }
+
+    /**
+     * Alle Zeilen der Matrix nach Thema gegliedert, schwache Rechte oben, sensible unten.
+     *
+     * @return array<string, array{title: string, rows: list<array{key: string, label: string, kind: string, sensitive: bool, hint?: string}>}>
+     */
     public static function catalog(): array
     {
-        $permissions = collect(config('permissions'))->map(fn ($d, $k) => ['key' => $k, 'label' => $d['label'], 'sensitive' => (bool) ($d['sensitive'] ?? false)])
-            ->groupBy(fn ($d, $k) => config("permissions.{$k}.module"))->all();
-
-        $fields = [];
+        $themes = [];
+        foreach (self::THEMES as $id => $title) {
+            $themes[$id] = ['title' => $title, 'menu' => [], 'weak' => [], 'strong' => []];
+        }
+        foreach (Navigation::catalog() as $m) {
+            $themes[$m['theme']]['menu'][] = ['key' => $m['key'], 'label' => $m['label'], 'kind' => 'menu', 'sensitive' => false];
+        }
+        foreach (config('permissions') as $key => $d) {
+            $theme = self::RIGHT_THEME[$key] ?? 'management';
+            $row = ['key' => $key, 'label' => $d['label'], 'kind' => 'right', 'sensitive' => (bool) ($d['sensitive'] ?? false), 'hint' => $key];
+            $themes[$theme][$row['sensitive'] ? 'strong' : 'weak'][] = $row;
+        }
         foreach (config('field_access') as $entity => $def) {
             foreach ($def['fields'] as $f => $fd) {
-                $fields[$def['label']][] = ['field' => $f, 'label' => $fd['label'], 'sensitive' => (bool) ($fd['sensitive'] ?? false),
-                    'read' => FieldAccess::key($entity, $f, 'read'), 'write' => FieldAccess::key($entity, $f, 'write')];
+                $sens = (bool) ($fd['sensitive'] ?? false);
+                foreach (['read' => 'sehen', 'write' => 'ändern'] as $mode => $verb) {
+                    $themes['people'][$sens ? 'strong' : 'weak'][] = ['key' => FieldAccess::key($entity, $f, $mode), 'label' => "Feld {$fd['label']} {$verb}", 'kind' => 'field', 'sensitive' => $sens];
+                }
             }
         }
-
-        return ['permissions' => $permissions, 'menu' => Navigation::catalog(), 'fields' => $fields];
-    }
-
-    /** @return list<string> alle gültigen Schlüssel */
-    public static function allKeys(): array
-    {
-        $c = self::catalog();
-        $keys = array_keys(config('permissions'));
-        foreach ($c['menu'] as $items) {
-            array_push($keys, ...array_column($items, 'key'));
-        }
-        foreach ($c['fields'] as $rows) {
-            foreach ($rows as $r) {
-                array_push($keys, $r['read'], $r['write']);
-            }
-        }
-
-        return $keys;
-    }
-
-    /** Gruppen/Teams, die eine Rolle erteilen. @return array<string, list<object>> Stufe → Gruppen */
-    public static function groupsByLevel(): array
-    {
-        return DB::table('people_groups')->whereNotNull('grants_level')->orderBy('name')->get(['id', 'name', 'is_team', 'is_active', 'grants_level'])->groupBy('grants_level')->map->all()->all();
-    }
-
-    /** @return array<string, array<string, true>> Stufe → Schlüssel → true */
-    public static function grants(): array
-    {
-        $out = array_fill_keys(self::levels(), []);
-        foreach (DB::table('core_level_grants')->get() as $r) {
-            $out[$r->level][$r->key] = true;
+        $out = [];
+        foreach ($themes as $id => $t) {
+            $out[$id] = ['title' => $t['title'], 'rows' => array_merge($t['menu'], $t['weak'], $t['strong'])];
         }
 
         return $out;
     }
 
+    /** @return list<string> alle gültigen Schlüssel */
+    public static function allKeys(): array
+    {
+        $keys = [];
+        foreach (self::catalog() as $t) {
+            array_push($keys, ...array_column($t['rows'], 'key'));
+        }
+
+        return $keys;
+    }
+
+    /** Index der Stufe in der Reihenfolge (Registriert = 0). Unbekannt: 0. */
+    public static function rank(?string $level): int
+    {
+        $i = array_search($level, User::LEVELS, true);
+
+        return $i === false ? 0 : $i;
+    }
+
+    /** Alle Stufen bis und mit dieser (Vererbung nach rechts). @return list<string> */
+    public static function upTo(string $level): array
+    {
+        return array_slice(User::LEVELS, 0, self::rank($level) + 1);
+    }
+
+    /** @return array<string, string> Schlüssel → niedrigste Stufe, die ihn hat */
+    public static function lowest(): array
+    {
+        $out = [];
+        foreach (DB::table('core_level_grants')->get() as $r) {
+            if (! isset($out[$r->key]) || self::rank($r->level) < self::rank($out[$r->key])) {
+                $out[$r->key] = $r->level;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Gruppen/Teams, die als Rolle markiert sind, mit Basisrolle und zusätzlichen Schlüsseln. @return list<object> */
+    public static function roleGroups(): array
+    {
+        $extra = DB::table('people_group_grants')->get()->groupBy('group_id');
+        $members = DB::table('people_group_members')->selectRaw('group_id, count(*) n')->groupBy('group_id')->pluck('n', 'group_id');
+
+        return DB::table('people_groups')->where('is_role', true)->orderBy('name')->get(['id', 'name', 'is_team', 'is_active', 'grants_level'])
+            ->map(fn ($g) => (object) ((array) $g + ['extra' => ($extra[$g->id] ?? collect())->pluck('key')->all(), 'members' => (int) ($members[$g->id] ?? 0)]))->all();
+    }
+
     /**
-     * Ausgangsstand, der das bisherige Verhalten abbildet: Besucher sehen Portal, Termine und Reservationen; alle anderen Stufen alle
-     * Menüpunkte (die Rechte entscheiden weiterhin über den Zugriff); Mitarbeiter-Stufen sehen und ändern die nicht sensiblen Personenfelder.
-     * Rechte selbst vergibt bis dahin nur die Rolle.
+     * Ausgangsstand, der das bisherige Verhalten abbildet (je Schlüssel die niedrigste Stufe): Registrierte sehen Portal, Termine und
+     * Reservationen; ab Mitglied alle übrigen Menüpunkte (die Rechte entscheiden weiterhin über den Zugriff); ab Mitarbeiter die nicht
+     * sensiblen Personenfelder. Rechte selbst vergibt bis dahin nur die Rolle.
      *
      * @return list<array{level: string, key: string}>
      */
     public static function defaults(): array
     {
         $rows = [];
-        $menu = Navigation::catalog();
-        $visitorMain = ['portal', 'events', 'reservations'];
-        foreach (self::levels() as $level) {
-            foreach ($menu as $items) {
-                foreach ($items as $m) {
-                    $main = explode('.', $m['key'])[1] ?? '';
-                    if ($level === 'visitor' && ! in_array($main, $visitorMain, true)) {
-                        continue;
-                    }
-                    $rows[] = ['level' => $level, 'key' => $m['key']];
+        foreach (Navigation::catalog() as $m) {
+            $main = explode('.', $m['key'])[1] ?? '';
+            $rows[] = ['level' => in_array($main, ['portal', 'events', 'reservations'], true) ? 'visitor' : 'member', 'key' => $m['key']];
+        }
+        foreach (config('field_access') as $entity => $def) {
+            foreach ($def['fields'] as $f => $fd) {
+                if ($fd['sensitive'] ?? false) {
+                    continue;
                 }
-            }
-            if (in_array($level, ['staff', 'leader', 'employee', 'leadership'], true)) {
-                foreach (config('field_access') as $entity => $def) {
-                    foreach ($def['fields'] as $f => $fd) {
-                        if ($fd['sensitive'] ?? false) {
-                            continue;
-                        }
-                        $rows[] = ['level' => $level, 'key' => FieldAccess::key($entity, $f, 'read')];
-                        $rows[] = ['level' => $level, 'key' => FieldAccess::key($entity, $f, 'write')];
-                    }
-                }
+                $rows[] = ['level' => 'staff', 'key' => FieldAccess::key($entity, $f, 'read')];
+                $rows[] = ['level' => 'staff', 'key' => FieldAccess::key($entity, $f, 'write')];
             }
         }
 
@@ -121,43 +169,117 @@ class LevelMatrix
         Permissions::flush();
     }
 
+    /** Je Schlüssel nur die niedrigste Stufe behalten (nach Vererbung genügt sie). */
+    public static function normalize(): void
+    {
+        foreach (self::lowest() as $key => $level) {
+            DB::table('core_level_grants')->where('key', $key)->where('level', '<>', $level)->delete();
+        }
+    }
+
     /**
-     * Matrix speichern (nur Administrator). Ändern schliesst Sehen ein. Gibt die Änderungen je Stufe zurück.
+     * Matrix speichern (nur Administrator). Je Schlüssel zählt die niedrigste angehakte Stufe, alle rechts davon erben sie.
+     * Ändern schliesst Sehen ein. Gibt die Änderungen je Stufe zurück (nach Vererbung).
      *
-     * @param  array<string, list<string>>  $selected  Stufe → Schlüssel
+     * @param  array<string, list<string>>  $selected  Stufe → angehakte Schlüssel
      * @return array<string, array{added: list<string>, removed: list<string>}>
      */
     public static function save(array $selected): array
     {
         $valid = array_flip(self::allKeys());
-        $before = self::grants();
+        $before = self::lowest();
+        $min = [];
+        foreach (self::levels() as $level) {
+            foreach ($selected[$level] ?? [] as $k) {
+                if (isset($valid[$k]) && (! isset($min[$k]) || self::rank($level) < self::rank($min[$k]))) {
+                    $min[$k] = $level;
+                }
+            }
+        }
+        foreach ($min as $k => $level) {   // Ändern schliesst Sehen ein
+            if (str_starts_with($k, 'field.') && str_ends_with($k, '.write')) {
+                $read = substr($k, 0, -6).'.read';
+                if (! isset($min[$read]) || self::rank($level) < self::rank($min[$read])) {
+                    $min[$read] = $level;
+                }
+            }
+        }
         $changes = [];
-        DB::transaction(function () use ($selected, $valid, $before, &$changes) {
+        DB::transaction(function () use ($min, $before, &$changes) {
             foreach (self::levels() as $level) {
-                $keys = array_values(array_unique(array_filter($selected[$level] ?? [], fn ($k) => isset($valid[$k]))));
-                foreach ($keys as $k) {
-                    if (str_ends_with($k, '.write') && str_starts_with($k, 'field.')) {
-                        $keys[] = substr($k, 0, -6).'.read';
-                    }
+                $r = self::rank($level);
+                $was = array_keys(array_filter($before, fn ($l) => self::rank($l) <= $r));
+                $now = array_keys(array_filter($min, fn ($l) => self::rank($l) <= $r));
+                $added = array_values(array_diff($now, $was));
+                $removed = array_values(array_diff($was, $now));
+                if ($added || $removed) {
+                    sort($added);
+                    sort($removed);
+                    $changes[$level] = ['added' => $added, 'removed' => $removed];
                 }
-                $keys = array_values(array_unique($keys));
-                $old = array_keys($before[$level]);
-                $added = array_values(array_diff($keys, $old));
-                $removed = array_values(array_diff($old, $keys));
-                if (! $added && ! $removed) {
-                    continue;
-                }
-                DB::table('core_level_grants')->where('level', $level)->whereIn('key', $removed)->delete();
-                foreach ($added as $k) {
-                    DB::table('core_level_grants')->insert(['level' => $level, 'key' => $k]);
-                }
-                sort($added);
-                sort($removed);
-                $changes[$level] = ['added' => $added, 'removed' => $removed];
+            }
+            DB::table('core_level_grants')->whereIn('key', array_unique(array_merge(array_keys($before), array_keys($min))))->delete();
+            foreach ($min as $k => $level) {
+                DB::table('core_level_grants')->insert(['level' => $level, 'key' => $k]);
             }
         });
         Permissions::flush();
 
         return $changes;
+    }
+
+    /**
+     * Spezialrechte einer Gruppe speichern: Basisrolle (Ausgangslage) und zusätzliche Schlüssel. Was die Basisrolle schon vererbt,
+     * wird nicht doppelt gespeichert.
+     *
+     * @param  list<string>  $keys
+     * @return array{base: array{from: ?string, to: ?string}, added: list<string>, removed: list<string>}
+     */
+    public static function saveGroup(string $groupId, ?string $base, array $keys): array
+    {
+        $base = in_array($base, self::baseRoles(), true) ? $base : null;
+        $valid = array_flip(self::allKeys());
+        $inherited = $base ? self::inheritedKeys($base) : [];
+        $keys = array_values(array_unique(array_filter($keys, fn ($k) => isset($valid[$k]) && ! isset($inherited[$k]))));
+        foreach ($keys as $k) {
+            if (str_starts_with($k, 'field.') && str_ends_with($k, '.write')) {
+                $read = substr($k, 0, -6).'.read';
+                if (isset($valid[$read]) && ! isset($inherited[$read])) {
+                    $keys[] = $read;
+                }
+            }
+        }
+        $keys = array_values(array_unique($keys));
+        $old = DB::table('people_group_grants')->where('group_id', $groupId)->pluck('key')->all();
+        $oldBase = DB::table('people_groups')->where('id', $groupId)->value('grants_level');
+        DB::transaction(function () use ($groupId, $base, $keys) {
+            DB::table('people_groups')->where('id', $groupId)->update(['grants_level' => $base, 'updated_at' => now()]);
+            DB::table('people_group_grants')->where('group_id', $groupId)->delete();
+            foreach ($keys as $k) {
+                DB::table('people_group_grants')->insert(['group_id' => $groupId, 'key' => $k]);
+            }
+        });
+        Permissions::flush();
+        AccessLevel::reapplyGroup($groupId);
+        $added = array_values(array_diff($keys, $old));
+        $removed = array_values(array_diff($old, $keys));
+        sort($added);
+        sort($removed);
+
+        return ['base' => ['from' => $oldBase, 'to' => $base], 'added' => $added, 'removed' => $removed];
+    }
+
+    /** Schlüssel, die eine Rolle (inkl. Vererbung) hat. @return array<string, true> */
+    public static function inheritedKeys(string $level): array
+    {
+        $rank = self::rank($level);
+        $out = [];
+        foreach (self::lowest() as $k => $l) {
+            if (self::rank($l) <= $rank) {
+                $out[$k] = true;
+            }
+        }
+
+        return $out;
     }
 }
