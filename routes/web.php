@@ -29,6 +29,8 @@ Route::middleware('guest')->group(function () {
 // Kein anonymer Zugriff: ausser der Anmeldung und dem Dienstplan-Abo (geheimer Token) braucht jede Seite ein Konto.
 Route::get('/rota/ical/{token}.ics', [\App\Http\Controllers\Rota\IcalController::class, 'feed'])->name('rota.ical.feed')->where('token', '[A-Za-z0-9]{40}');
 // Bestätigungslink aus dem E-Mail (signiert, funktioniert auch auf einem anderen Gerät)
+Route::get('/register/complete/{id}', [\App\Http\Controllers\Admin\RegistrationController::class, 'complete'])->middleware(['signed', 'throttle:20,1'])->name('register.complete');
+Route::post('/register/complete/{id}', [\App\Http\Controllers\Admin\RegistrationController::class, 'completeSave'])->middleware(['signed', 'throttle:10,1'])->name('register.complete.save');
 Route::get('/verify-email/{id}/{hash}', [\App\Http\Controllers\EmailVerificationController::class, 'verify'])->middleware(['signed', 'throttle:20,1'])->name('verification.verify');
 Route::middleware(['auth', 'access'])->group(function () {
     // E-Mail bestätigen (vor dem Zugriff auf die Seiten)

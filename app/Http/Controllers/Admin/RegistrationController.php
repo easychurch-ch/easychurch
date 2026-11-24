@@ -9,12 +9,17 @@ use App\Support\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
- * Registrierung: öffentliches Formular (wenn eingeschaltet unter Anmeldung & SSO) und Verwaltung
+ * Registrierung: Stimmen Vorname, Nachname und E-Mail mit genau einer Person überein, wird sofort ein Konto angelegt, mit der Person
+ * verknüpft und ein Bestätigungslink gemailt (danach Passwort setzen). Alles andere landet beim Sekretariat. Öffentliches Formular (wenn eingeschaltet unter Anmeldung & SSO) und Verwaltung
  * (Freischalten legt ein Konto mit vorläufigem Passwort an, das nur einmal angezeigt wird).
  */
 class RegistrationController extends Controller
@@ -38,8 +43,95 @@ class RegistrationController extends Controller
         DB::table('core_registrations')->insert(['id' => $id, 'first_name' => trim($d['first_name']), 'last_name' => trim($d['last_name']), 'email' => $d['email'], 'username' => $d['username'] ?? null,
             'message' => $d['message'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
         Audit::log('core_registration', $id, 'created', ['email' => ['from' => null, 'to' => $d['email']]]);
+        $this->autoLink($id, $d);
 
+        // Gleiche Antwort in jedem Fall, damit man nicht herausfinden kann, wer in der Datenbank steht.
         return redirect()->route('register')->with('sent', true);
+    }
+
+    /** Genau eine Person mit diesem Namen und dieser E-Mail, noch ohne Konto → Konto anlegen, verknüpfen, Link mailen. */
+    private function autoLink(string $registrationId, array $d): void
+    {
+        $email = Str::lower(trim($d['email']));
+        $persons = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
+            ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')->whereNull('p.user_id')
+            ->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [$email])
+            ->whereRaw('lower(trim(p.first_name)) = ?', [mb_strtolower(trim($d['first_name']))])
+            ->whereRaw('lower(trim(p.last_name)) = ?', [mb_strtolower(trim($d['last_name']))])
+            ->distinct()->pluck('p.id');
+        if ($persons->count() !== 1) {
+            return; // unbekannt oder mehrdeutig: das Sekretariat entscheidet
+        }
+        $personId = $persons->first();
+        $base = preg_replace('/[^a-z0-9._-]/', '', strtolower(($d['username'] ?? '') ?: "{$d['first_name']}.{$d['last_name']}")) ?: 'benutzer';
+        $name = $base;
+        for ($i = 2; User::where('username', $name)->exists(); $i++) {
+            $name = $base.$i;
+        }
+
+        $user = null;
+        try {
+            DB::transaction(function () use ($name, $d, $email, $personId, $registrationId, &$user) {
+                // Ohne Passwort und unbestätigt: beides folgt erst über den Link im E-Mail. Die Stufe kommt von der verknüpften Person.
+                $user = new User;
+                $user->forceFill(['username' => $name, 'name' => trim("{$d['first_name']} {$d['last_name']}"), 'email' => $email, 'tier' => 'community', 'level' => 'visitor', 'email_verified_at' => null, 'password' => null])->save();
+                \App\Support\AccessLevel::apply($user);
+                DB::table('people_persons')->where('id', $personId)->update(['user_id' => $user->id, 'updated_at' => now()]);
+                DB::table('core_registrations')->where('id', $registrationId)->update(['status' => 'linked', 'user_id' => $user->id, 'decided_at' => now(), 'updated_at' => now()]);
+                Audit::log('core_registration', $registrationId, 'linked', ['username' => ['from' => null, 'to' => $name], 'person' => ['from' => null, 'to' => $personId]]);
+            });
+            $url = URL::temporarySignedRoute('register.complete', now()->addDays(3), ['id' => $user->id]);
+            $site = site_name();
+            Mail::raw("Hallo {$user->name}\n\nDu hast dich für {$site} registriert. Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n\n{$url}\n\nDein Benutzername ist: {$name}\nDer Link ist 3 Tage gültig.\n\nWenn du dich nicht registriert hast, kannst du diese Nachricht ignorieren – ohne Klick auf den Link passiert nichts.",
+                fn ($m) => $m->to($email)->subject("Registrierung bei {$site}: E-Mail bestätigen und Passwort wählen"));
+        } catch (\Throwable $e) {
+            // Mail nicht zustellbar o. ä.: nichts verknüpft lassen, das Sekretariat prüft die Anfrage
+            if ($user) {
+                DB::table('people_persons')->where('id', $personId)->update(['user_id' => null]);
+                DB::table('core_registrations')->where('id', $registrationId)->update(['status' => 'pending', 'user_id' => null, 'decided_at' => null]);
+                $user->delete();
+            }
+        }
+    }
+
+    /** Link aus dem E-Mail: bestätigt die Adresse, danach darf die Person ihr Passwort setzen (solange noch keines gesetzt ist). */
+    public function complete(Request $request, string $id): View|RedirectResponse
+    {
+        $user = $this->linkedUser($id);
+        if (! $user) {
+            return redirect()->route('login')->withErrors(['username' => 'Dieser Link ist nicht mehr gültig. Wenn du schon ein Passwort hast, melde dich an; sonst registriere dich bitte neu.']);
+        }
+        if (! $user->email_verified_at) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            Audit::log('user', (string) $user->id, 'email_verified');
+        }
+
+        return view('auth.set-password', ['user' => $user]);
+    }
+
+    public function completeSave(Request $request, string $id): RedirectResponse
+    {
+        $user = $this->linkedUser($id);
+        abort_unless($user, 404);
+        $d = $request->validate(['password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()]],
+            ['password.confirmed' => 'Die beiden Passwörter stimmen nicht überein.', 'password.*' => 'Bitte ein Passwort mit mindestens 10 Zeichen, Buchstaben und Ziffern wählen.']);
+        $user->forceFill(['password' => $d['password'], 'email_verified_at' => $user->email_verified_at ?? now()])->save();
+        Audit::log('user', (string) $user->id, 'password_set');   // nie das Passwort selbst protokollieren
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return redirect()->route('home')->with('status', 'Willkommen! Dein Passwort ist gesetzt.');
+    }
+
+    /** Konto aus einer automatischen Registrierung, das noch kein Passwort hat. */
+    private function linkedUser(string $id): ?User
+    {
+        $user = User::find($id);
+        if (! $user || $user->password !== null || ! DB::table('core_registrations')->where(['user_id' => $user->id, 'status' => 'linked'])->exists()) {
+            return null;
+        }
+
+        return $user;
     }
 
     public function index(): View

@@ -31,7 +31,7 @@
             <div class="card-tools"><b>Erledigt</b></div>
             <table class="table compact">
                 @foreach ($done as $r)
-                    <tr><td>{{ trim($r->first_name.' '.$r->last_name) }}</td><td>{{ $r->email }}</td><td>{{ $r->status === 'approved' ? 'freigeschaltet' : 'abgelehnt' }}</td><td>{{ $r->decided_at ? dt($r->decided_at)->format('d.m.Y') : '' }} {{ $r->decided_name }}</td></tr>
+                    <tr><td>{{ trim($r->first_name.' '.$r->last_name) }}</td><td>{{ $r->email }}</td><td>{{ ['approved' => 'freigeschaltet', 'linked' => 'automatisch verknüpft (E-Mail-Abgleich)'][$r->status] ?? 'abgelehnt' }}</td><td>{{ $r->decided_at ? dt($r->decided_at)->format('d.m.Y') : '' }} {{ $r->decided_name }}</td></tr>
                 @endforeach
             </table>
         </section>
