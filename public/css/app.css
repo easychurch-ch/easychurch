@@ -1225,3 +1225,13 @@ html[data-theme="dark"] .todo-banner.todo-red { background: #3d1a17; border-colo
 .brand { height: 72px; padding: 0 22px; }
 .brand-img { height: 40px; }
 .brand-logo .brand-img { height: 48px; max-height: 48px; }
+
+/* Anmeldeseite: einfache Schaltflächen statt Kacheln */
+.login-actions { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(380px, 100%); }
+.login-btn { display: block; width: 100%; text-align: center; padding: 13px 18px; border-radius: 12px; font-weight: 600; font-size: 16px; text-decoration: none; color: #fff; border: 1.5px solid rgba(255, 255, 255, .55); background: transparent; }
+.login-btn:hover { background: rgba(255, 255, 255, .12); }
+.login-btn-main { background: #fff; color: #283241; border-color: #fff; }
+.login-btn-main:hover { background: #eef2f6; }
+.login-hint { margin: 0 0 12px; font-size: 13px; line-height: 18px; text-align: center; color: rgba(255, 255, 255, .78); }
+.login-link { background: none; border: 0; color: rgba(255, 255, 255, .85); text-decoration: underline; cursor: pointer; font: inherit; font-size: 14px; padding: 6px; }
+.login-link:hover { color: #fff; }

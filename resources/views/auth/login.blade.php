@@ -17,46 +17,24 @@
 <main class="login-choose">
     <header>
         @php $logo = logo_info(); @endphp
-<img class="login-logo {{ $logo["custom"] ? "wide" : "square" }}" src="{{ $logo["url"] }}" alt="">
+        @if ($website !== '')
+            <a href="{{ $website }}" target="_blank" rel="noopener noreferrer" title="Öffentliche Webseite ({{ parse_url($website, PHP_URL_HOST) }})" aria-label="Öffentliche Webseite"><img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt=""></a>
+        @else
+            <img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt="">
+        @endif
         <h1>{{ site_name() }}</h1>
-        <p>Willkommen – wie möchtest du weitermachen?</p>
     </header>
     @error('username')
         <p class="error-text login-error" role="alert">{{ $message }}</p>
     @enderror
-    <div class="login-tiles">
-        <article class="app-card c-groups">
-            <a class="app-cover" href="{{ route('auth.sso') }}" aria-label="Anmelden"></a>
-            <div class="app-top"><span class="app-icon">{!! Icon::svg('user', 22) !!}</span></div>
-            <h2>Anmelden</h2>
-            <p>Für Mitarbeitende und Mitglieder mit einem Konto für {{ $sso }}.</p>
-            <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
-        </article>
+    <div class="login-actions">
+        <a class="login-btn login-btn-main" href="{{ route('auth.sso') }}">Anmelden</a>
+        <p class="login-hint">Mit deinem Konto für {{ $sso }}</p>
         @if ($register)
-            <article class="app-card c-n3">
-                <a class="app-cover" href="{{ route('register') }}" aria-label="Registrieren"></a>
-                <div class="app-top"><span class="app-icon">{!! Icon::svg('user-plus', 22) !!}</span></div>
-                <h2>Registrieren</h2>
-                <p>Noch kein Konto? Zugang anfragen – das Sekretariat schaltet dich frei.</p>
-                <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
-            </article>
+            <a class="login-btn" href="{{ route('register') }}">Registrieren</a>
+            <p class="login-hint">Mit der privaten E-Mail registrieren, die du beim Sekretariat in deinen Kontaktdaten angegeben hast.</p>
         @endif
-        @if ($website !== '')
-            <article class="app-card c-n4">
-                <a class="app-cover" href="{{ $website }}" target="_blank" rel="noopener noreferrer" aria-label="Öffentliche Webseite"></a>
-                <div class="app-top"><span class="app-icon">{!! Icon::svg('globe', 22) !!}</span></div>
-                <h2>Öffentliche Webseite</h2>
-                <p>{{ parse_url($website, PHP_URL_HOST) }}</p>
-                <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
-            </article>
-        @endif
-        <article class="app-card c-n2">
-            <button type="button" class="app-cover app-cover-btn" data-help-open aria-label="Hilfe"></button>
-            <div class="app-top"><span class="app-icon">{!! Icon::svg('info', 22) !!}</span></div>
-            <h2>Hilfe</h2>
-            <p>Nicht sicher, ob du ein Login hast?</p>
-            <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
-        </article>
+        <button type="button" class="login-link" data-help-open>Hilfe – nicht sicher, ob du ein Login hast?</button>
     </div>
     @if (session('help_sent'))
         <p class="login-note" role="status">Danke! Wir haben dir ein E-Mail geschickt. Falls nichts ankommt, schau bitte auch im Spam-Ordner nach.</p>

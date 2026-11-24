@@ -15,7 +15,7 @@
             <div class="form-grid">
                 <div class="form-row"><label for="r-f">Vorname *</label><input id="r-f" name="first_name" value="{{ old('first_name') }}" required></div>
                 <div class="form-row"><label for="r-l">Nachname *</label><input id="r-l" name="last_name" value="{{ old('last_name') }}" required></div>
-                <div class="form-row"><label for="r-m">E-Mail *</label><input id="r-m" type="email" name="email" value="{{ old('email') }}" required></div>
+                <div class="form-row"><label for="r-m">E-Mail *</label><input id="r-m" type="email" name="email" value="{{ old('email') }}" required><small class="muted">Verwende die private E-Mail-Adresse, die du beim Sekretariat in deinen Kontaktdaten angegeben hast.</small></div>
                 <div class="form-row"><label for="r-u">Gewünschter Benutzername</label><input id="r-u" name="username" value="{{ old('username') }}"></div>
                 <div class="form-row wide"><label for="r-msg">Nachricht</label><textarea id="r-msg" name="message" rows="3">{{ old('message') }}</textarea></div>
             </div>
