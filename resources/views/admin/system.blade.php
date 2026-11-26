@@ -20,7 +20,7 @@
             <dt>Quelle</dt><dd>{{ $updateRepo ?: 'nicht eingetragen' }}</dd>
         </dl>
         @if ($update['error'])<p class="error-text">{{ $update['error'] }}</p>@endif
-        <form method="post" action="{{ route('admin.system.update-check') }}" style="margin:10px 0"><button class="btn" type="submit">Jetzt prüfen</button></form>
+        <form method="post" action="{{ route('admin.system.update-check') }}" style="margin:10px 0">@csrf<button class="btn" type="submit">Jetzt prüfen</button></form>
 
         @if ($updateAvailable)
             <h3>Version {{ $updateAvailable['version'] }} einspielen</h3>
