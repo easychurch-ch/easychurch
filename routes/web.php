@@ -181,6 +181,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
         Route::put('/users/{id}/lock', [UserController::class, 'lock'])->name('users.lock');
+        Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::put('/users/{id}/email', [UserController::class, 'email'])->name('users.email');
         Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');
 

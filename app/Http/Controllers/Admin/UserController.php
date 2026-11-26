@@ -73,7 +73,54 @@ class UserController extends Controller
             'assigned' => DB::table('core_user_roles')->where('user_id', $user->id)->pluck('role_id')->all(),
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
             'canRoles' => Gate::allows('admin.roles'),
+            'deleteBlock' => self::deleteBlock(request()->user(), $user),
         ]);
+    }
+
+    /**
+     * Darf der Benutzer gelöscht werden? null = ja, sonst der Grund.
+     * Administratoren dürfen jedes Konto löschen (ausser den eingebauten Administrator und das eigene). Alle anderen mit dem Recht «Benutzer verwalten» nur Konten
+     * unterhalb der Stufe Administration, und nur wenn die verknüpfte Person gelöscht oder inaktiv (Status «Ehemalig», anonymisiert) ist. Konten ohne Person sind frei.
+     */
+    public static function deleteBlock(User $actor, User $target): ?string
+    {
+        if ($target->is_local) {
+            return 'Der eingebaute Administrator kann nicht gelöscht werden.';
+        }
+        if ($target->id === $actor->id) {
+            return 'Das eigene Konto kann nicht gelöscht werden.';
+        }
+        if ($actor->tier === 'admin') {
+            return null;
+        }
+        if ($target->tier === 'admin') {
+            return 'Konten der Stufe Administration löschen nur Administratoren.';
+        }
+        $p = DB::table('people_persons')->where('user_id', $target->id)->first(['deleted_at', 'status']);
+        if ($p && ! $p->deleted_at && ! in_array($p->status, ['former', 'anonymized'], true)) {
+            return 'Die verknüpfte Person ist noch aktiv. Zuerst die Person löschen oder auf «Ehemalig» setzen.';
+        }
+
+        return null;
+    }
+
+    /** Konto löschen. Die Person bleibt erhalten (nur die Verknüpfung wird gelöst); das Konto in der Synology löschst du dort. */
+    public function destroy(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $user = User::findOrFail($id);
+        $reason = self::deleteBlock($request->user(), $user);
+        abort_if($reason !== null, 403, $reason);
+        $name = $user->username;
+        DB::transaction(function () use ($user) {
+            DB::table('people_persons')->where('user_id', $user->id)->update(['user_id' => null]);
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            DB::table('core_user_roles')->where('user_id', $user->id)->delete();
+            $user->delete();
+        });
+        Audit::log('user', (string) $id, 'deleted', ['username' => ['from' => $name, 'to' => null]]);
+
+        return redirect()->route('admin.users')->with('status', "Konto «{$name}» gelöscht. Die Person bleibt bestehen; das Konto in der Synology musst du dort separat löschen, sonst entsteht es beim nächsten SSO-Login neu.");
     }
 
     /** E-Mail-Abweichung zwischen Konto und SSO-Anbieter lösen: Adresse des Anbieters übernehmen (muss neu bestätigt werden) oder die des Kontos behalten. */

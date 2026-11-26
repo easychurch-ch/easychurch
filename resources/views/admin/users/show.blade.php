@@ -52,6 +52,18 @@
             @else
                 <p class="hint">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
             @endif
+            @if (! $user->is_local)
+                <div class="actions" style="margin-top:10px">
+                    @if ($deleteBlock === null)
+                        <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Konto «{{ $user->username }}» löschen? Die Person bleibt erhalten. Das Konto in der Synology löschst du dort separat.')">
+                            @csrf @method('delete')
+                            <button class="btn btn-danger" type="submit">Konto löschen</button>
+                        </form>
+                    @else
+                        <p class="muted small">Löschen nicht möglich: {{ $deleteBlock }}</p>
+                    @endif
+                </div>
+            @endif
         </section>
 
         <section class="card pad">
