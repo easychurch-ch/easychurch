@@ -176,7 +176,7 @@ class PersonController extends Controller
             $custom = CustomFields::saveFromRequest($request, 'people.person', $new->id, $sensitive);
             Audit::log('people_person', $new->id, 'created', ['name' => ['from' => null, 'to' => "{$new->first_name} {$new->last_name}"]] + $custom);
 
-            \App\Support\LevelRules::sync($new->id);   // trifft eine Regel zu, entsteht das Konto gleich
+            \App\Support\LevelRules::sync($new->id);   // Stufe eines bestehenden Kontos nachrechnen
 
             return $new->id;
         });

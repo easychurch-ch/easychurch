@@ -24,17 +24,17 @@ Die Rollen kommen aus Regeln, nicht aus von Hand markierten Gruppen. Vorbelegt s
 | Gemeindeleitung | Mitglied der Gruppe «GL» |
 
 - Mehrere Rollen sind möglich, die höchste zählt. Fällt sie weg, gilt die nächsttiefere zutreffende, zuletzt «Registriert».
-- Die Regeln werden bei jedem Speichern einer Person und bei jeder Änderung an Gruppen/Mitgliedern geprüft. Trifft eine Regel zu und es gibt noch kein Login, wird still eins angelegt (ohne Passwort, ohne Mail).
-- Bei der Migration läuft das ebenso (am Ende über alle Personen); niemand bekommt eine Mail.
+- Die Regeln werden bei jedem Speichern einer Person und bei jeder Änderung an Gruppen/Mitgliedern geprüft. Logins werden nicht vorab angelegt: Das Konto entsteht erst bei der ersten Anmeldung (SSO) und erhält dann die Rolle, die die Regeln für die verknüpfte Person ergeben.
+- Bei der Migration werden die Stufen bestehender Konten neu gesetzt; es entstehen keine Konten und niemand bekommt eine Mail.
 - Gruppen werden in Regeln über den **Namen** angesprochen (alle Gruppen mit diesem Namen).
 - Leiter/Stellvertreter kommen aus der kOOL-Gruppenrolle (Rollenname mit «Stv» → Stellvertreter, übrige Rollen mit «leit» → Leiter).
 
 ## Voraussetzungen
 1. **E-Mail-Bestätigung ausschalten** (Systemadministration → Anmeldung & SSO → «E-Mail-Adresse bestätigen lassen» abwählen). Nur zum Testen; im Betrieb eingeschaltet lassen.
-2. Migration (mit Zurücksetzen) neu durchführen, damit Gruppen, Leiter/Stv und die automatisch angelegten Logins stimmen.
+2. Migration (mit Zurücksetzen) neu durchführen, damit Gruppen, Leiter/Stv und der Personenstatus stimmen.
 3. In der Synology die Benutzer mit diesen E-Mail-Adressen anlegen und der SSO-Gruppe «Community» zuordnen.
 
 ## Ablauf
-- **SSO-Login:** Beim ersten Anmelden wird das von der Regel angelegte Login übernommen (E-Mail muss zu genau einer Person passen) bzw. bei «Registriert» mit der Person verknüpft. Die Stufe ergibt sich aus den Regeln.
+- **SSO-Login:** Beim ersten Anmelden entsteht das Konto und wird anhand der E-Mail mit der Person verknüpft (bei gemeinsamer Adresse entscheidet der Name). Die Stufe ergibt sich aus den Regeln.
 - **Registrierung:** Vorname, Nachname und E-Mail der Person im Formular angeben → das Login wird übernommen, es geht direkt weiter zum Passwort wählen (bei eingeschalteter Bestätigung per Link im E-Mail).
 - **Registriert (Gabriela Suter):** hat keine Rolle, sieht nur die Grundrechte der Matrix.

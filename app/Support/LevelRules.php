@@ -4,7 +4,6 @@ namespace App\Support;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Regeln für die Standardrollen (Mitglied … Gemeindeleitung). Eine Person erhält eine Rolle, wenn ihre Regel zutrifft:
@@ -14,7 +13,7 @@ use Illuminate\Support\Str;
  *
  * Gruppen werden über den Namen angesprochen (alle Gruppen dieses Namens, optional samt Untergruppen). So bestehen die Regeln schon vor der Migration.
  * Neu berechnet wird, wenn eine Person gespeichert wird, sich Gruppenmitglieder ändern, Gruppen umbenannt/verschoben/gelöscht werden und wenn eine Regel sich ändert.
- * Trifft eine Regel zu und die Person hat noch kein Konto, wird still ein Konto ohne Passwort angelegt (users.auto_created); das Onboarding folgt später.
+ * Es werden keine Konten vorab angelegt: Wer sich zum ersten Mal per SSO anmeldet, bekommt das Konto dann und erhält die Stufe, die die Regeln für die verknüpfte Person ergeben.
  */
 class LevelRules
 {
@@ -234,7 +233,7 @@ class LevelRules
         return $person ? self::levelsOf($person, self::context()) : [];
     }
 
-    /** Regeln für eine Person auswerten: Konto bei Bedarf anlegen, Stufe nachrechnen. */
+    /** Regeln für eine Person auswerten: Stufe des bestehenden Kontos nachrechnen. */
     public static function sync(string $personId, ?array $ctx = null): void
     {
         $ctx ??= self::context();
@@ -242,10 +241,8 @@ class LevelRules
         if (! $person || $person->deleted_at || $person->status === 'anonymized') {
             return;
         }
+        // Nur bestehende Konten nachrechnen. Ein Konto entsteht erst bei der ersten Anmeldung (SSO), nicht vorab.
         $user = $person->user_id ? User::find($person->user_id) : null;
-        if (! $user && self::levelsOf($person, $ctx)) {
-            $user = self::createLogin($person);
-        }
         if ($user) {
             AccessLevel::apply($user);
         }
@@ -271,27 +268,5 @@ class LevelRules
         }
 
         return $n;
-    }
-
-    /** Konto ohne Passwort und ohne Mail anlegen und mit der Person verknüpfen. */
-    private static function createLogin(object $person): User
-    {
-        $base = Str::slug(trim("{$person->first_name} {$person->last_name}"), '.') ?: 'benutzer';
-        $name = $base;
-        for ($i = 2; User::where('username', $name)->exists(); $i++) {
-            $name = $base.$i;
-        }
-        $email = DB::table('people_contacts')->where('person_id', $person->id)->where('type', 'email')->orderByDesc('preferred')->value('value');
-        $email = $email ? Str::lower(trim($email)) : null;
-        if ($email && User::where('email', $email)->exists()) {
-            $email = null;
-        }
-        $user = new User;
-        $user->forceFill(['username' => $name, 'name' => trim("{$person->first_name} {$person->last_name}"), 'email' => $email, 'tier' => 'community', 'level' => 'visitor',
-            'auto_created' => true, 'email_verified_at' => null, 'password' => null])->save();
-        DB::table('people_persons')->where('id', $person->id)->update(['user_id' => $user->id]);
-        Audit::log('user', (string) $user->id, 'created', ['username' => ['from' => null, 'to' => $name], 'via' => ['from' => null, 'to' => 'level_rule'], 'person' => ['from' => null, 'to' => $person->id]]);
-
-        return $user;
     }
 }

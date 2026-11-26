@@ -133,7 +133,7 @@ class PersonTarget extends PeopleTargetBase
         DB::table('people_persons')->insert(['status' => 'prospect'] + self::personColumns($values) + ['id' => $id, 'created_at' => now(), 'updated_at' => now()]);
         self::writeContacts($id, $values);
         self::writeAddress('person_id', $id, $values);
-        \App\Support\LevelRules::sync($id);   // Regeln der Standardrollen: Konto und Stufe gleich richtig setzen
+        \App\Support\LevelRules::sync($id);   // Regeln der Standardrollen: Stufe eines bestehenden Kontos nachrechnen
 
         return $id;
     }

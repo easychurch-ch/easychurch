@@ -31,7 +31,7 @@ class KoolMigrationRunner
                 $runId = $this->startRun(false, $userId);
             }
             $stats = (new KoolPeopleMigration)->run() + (new KoolEventsMigration)->run();
-            // Regeln der Standardrollen auf alle Personen anwenden: Konten still anlegen (ohne Mail, ohne Passwort), Stufen setzen
+            // Regeln der Standardrollen auf alle Personen anwenden: Stufen bestehender Konten setzen (Konten entstehen erst bei der Anmeldung)
             \App\Support\LevelRules::syncAll();
             $dryRun ? DB::rollBack() : DB::commit();
         } catch (Throwable $e) {
