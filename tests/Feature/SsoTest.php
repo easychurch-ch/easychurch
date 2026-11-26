@@ -331,8 +331,17 @@ class SsoTest extends TestCase
             self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo']),
             self::ISSUER.'/token' => Http::response(['error' => 'invalid_grant', 'error_description' => 'code expired'], 400),
         ]);
-        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('login'))->assertSessionHasErrors('username');
+        // Erster Fehlversuch: die Anmeldung startet einmal automatisch neu
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('auth.sso'))->assertSessionHas('sso_retry');
         $entry = DB::table('core_audit_log')->where('action', 'sso_failed')->latest('id')->first();
         $this->assertStringContainsString('HTTP 400 invalid_grant', (string) $entry->diff);
+        // Zweiter Fehlversuch in Folge: Meldung auf der Anmeldeseite
+        $state2 = $this->begin();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake([
+            self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo']),
+            self::ISSUER.'/token' => Http::response(['error' => 'invalid_grant'], 400),
+        ]);
+        $this->get('/auth/callback?code=abc&state='.$state2)->assertRedirect(route('login'))->assertSessionHasErrors('username');
     }
 }

@@ -60,8 +60,18 @@ class SsoController extends Controller
         } catch (Throwable $e) {
             Audit::log('user', null, 'sso_failed', ['reason' => ['from' => null, 'to' => mb_substr($e->getMessage().($e instanceof \App\Support\OidcException && $e->detail !== '' ? ' ['.$e->detail.']' : ''), 0, 240)]]);
 
+            // Lehnt der Anbieter den Code-Austausch ab, wird die Anmeldung einmal automatisch neu gestartet (der Benutzer ist beim Anbieter ja schon angemeldet,
+            // das geht ohne Eingabe). So fällt ein einzelner Fehlversuch nicht auf. Beim zweiten Mal in Folge erscheint die Meldung.
+            $retried = (bool) $request->session()->pull('sso_retry', false);
+            if ($e instanceof \App\Support\OidcException && ! $retried) {
+                $request->session()->put('sso_retry', true);
+
+                return redirect()->route('auth.sso');
+            }
+
             return $this->fail($e instanceof \RuntimeException ? $e->getMessage() : 'Die Anmeldung über '.Oidc::displayName().' ist fehlgeschlagen.');
         }
+        $request->session()->forget('sso_retry');
 
         $tier = Oidc::tierFor($p['groups']);
         if ($tier === null) {
