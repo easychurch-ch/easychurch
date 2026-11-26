@@ -68,12 +68,13 @@
 @endif
 
 <dialog class="news-modal ev-modal" id="rule-dlg">
+    {{-- Kopfzeile direkt im Dialog (nicht im Formular): nur dann sitzt sie bündig oben und das Innere bekommt den seitlichen Abstand --}}
+    <div class="news-modal-head">
+        <h3 id="rule-title">Regel</h3>
+        <button type="button" class="btn" id="rule-close">Schliessen</button>
+    </div>
     <form method="post" id="rule-form" action="">
         @csrf @method('put')
-        <div class="news-modal-head">
-            <h3 id="rule-title">Regel</h3>
-            <button type="button" class="btn" id="rule-close">Schliessen</button>
-        </div>
         <p class="muted small">Eine Person erhält diese Rolle, wenn die Regel zutrifft. Gruppen werden über den Namen angesprochen (alle Gruppen dieses Namens). Trifft keine Regel zu, bleibt die Person «Registriert»; fällt eine höhere Rolle weg, gilt die nächsttiefere zutreffende.</p>
         <label class="field">Verknüpfung
             <select name="match" id="rule-match" @disabled(! $isAdmin)>
