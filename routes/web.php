@@ -183,7 +183,6 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Administration: Stufe Mitarbeitende plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
-        Route::post('/users', [UserController::class, 'store'])->name('users.store');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
         Route::post('/users/{id}/link-person', [UserController::class, 'linkPerson'])->name('users.link-person');

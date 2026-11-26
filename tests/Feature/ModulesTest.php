@@ -206,9 +206,7 @@ class ModulesTest extends TestCase
         $this->assertStringNotContainsString('geheim-123', (string) DB::table('core_settings')->where('key', 'oidc_client_secret')->value('value'));
         $this->assertStringNotContainsString('geheim-123', (string) DB::table('core_audit_log')->pluck('diff')->implode(''));
 
-        // Benutzer anlegen
-        $this->post('/admin/users', ['username' => 'neuer.mensch', 'name' => 'Neuer Mensch', 'password' => 'langes-passwort-1', 'tier' => 'staff'])->assertRedirect();
-        $this->post('/admin/users', ['username' => 'neuer.mensch', 'name' => 'X', 'password' => 'langes-passwort-1', 'tier' => 'staff'])->assertSessionHasErrors('username');
-        $this->post('/admin/users', ['username' => 'kurz.pw', 'name' => 'X', 'password' => 'kurz', 'tier' => 'staff'])->assertSessionHasErrors('password');
+        // Benutzer werden nicht von Hand angelegt: Konten entstehen bei der ersten Anmeldung (SSO)
+        $this->post('/admin/users', ['username' => 'neuer.mensch', 'name' => 'Neuer Mensch', 'password' => 'langes-passwort-1', 'tier' => 'staff'])->assertStatus(405);
     }
 }
