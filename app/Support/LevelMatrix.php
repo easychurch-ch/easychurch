@@ -146,11 +146,9 @@ class LevelMatrix
             $main = explode('.', $m['key'])[1] ?? '';
             $rows[] = ['level' => in_array($main, ['portal', 'events', 'reservations'], true) ? 'visitor' : 'member', 'key' => $m['key']];
         }
-        // Rechte: alle nicht sensiblen ab «Angestellte» (inkl. Aufnahmen bestätigen); sensible (Administration, Import, sensible Felder) nur der Administrator
-        foreach (config('permissions') as $key => $def) {
-            if (! ($def['sensitive'] ?? false)) {
-                $rows[] = ['level' => 'employee', 'key' => $key];
-            }
+        // Rechte: alle, auch die sensiblen, ab «Angestellte»; die Matrix ändert nur der Administrator
+        foreach (array_keys(config('permissions')) as $key) {
+            $rows[] = ['level' => 'employee', 'key' => $key];
         }
         foreach (config('field_access') as $entity => $def) {
             foreach ($def['fields'] as $f => $fd) {
