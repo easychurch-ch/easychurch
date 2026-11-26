@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /** Listen des Personenmoduls (wie peopleListDef / trashListDef in myChurchPortal). */
 class PeopleLists
 {
-    public const STATUS = ['prospect', 'friend', 'member', 'former', 'anonymized'];
+    public const STATUS = ['prospect', 'friend', 'member', 'former', 'contact', 'anonymized'];
 
     public const GENDERS = ['female', 'male', 'diverse'];
 
@@ -223,6 +223,6 @@ class PeopleLists
     /** Kennzahl für Portal: Personen ohne „ehemalig“/„anonymisiert“, nicht gelöscht. */
     public static function activeCount(): int
     {
-        return Person::query()->whereIn('status', ['prospect', 'friend', 'member'])->count();
+        return Person::query()->whereIn('status', ['prospect', 'friend', 'member', 'contact'])->count();
     }
 }

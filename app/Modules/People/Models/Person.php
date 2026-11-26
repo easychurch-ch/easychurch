@@ -13,7 +13,7 @@ class Person extends Model
 {
     use HasUuids, SoftDeletes;
 
-    public const STATUS = ['prospect', 'friend', 'member', 'former', 'anonymized'];
+    public const STATUS = ['prospect', 'friend', 'member', 'former', 'contact', 'anonymized'];
 
     public const GENDERS = ['female', 'male', 'diverse'];
 

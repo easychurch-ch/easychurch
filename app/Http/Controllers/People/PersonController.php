@@ -113,7 +113,7 @@ class PersonController extends Controller
             'first_name' => ['required', 'string', 'max:80'],
             'last_name' => ['required', 'string', 'max:80'],
             'gender' => ['nullable', Rule::in(PeopleLists::GENDERS)],
-            'status' => ['required', Rule::in(['prospect', 'friend', 'member', 'former'])],
+            'status' => ['required', Rule::in(['prospect', 'friend', 'member', 'former', 'contact'])],
             'birth_date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'marital_status' => ['nullable', Rule::in(PeopleLists::MARITAL)],

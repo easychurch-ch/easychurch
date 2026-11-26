@@ -59,4 +59,11 @@ class UserShowTest extends TestCase
         $this->assertStringContainsString('Registriert', $html);
         $this->assertStringNotContainsString('Community', strip_tags(explode('<tbody', $html)[1] ?? ''));
     }
+
+    public function test_status_kontakt_ist_waehlbar(): void
+    {
+        $admin = $this->user(['tier' => 'admin', 'level' => 'leadership']);
+        $this->actingAs($admin)->get('/people/new')->assertOk()->assertSee('value="contact"', false)->assertSee('Kontakt');
+        $this->assertContains('contact', \App\Modules\People\Models\Person::STATUS);
+    }
 }

@@ -46,7 +46,7 @@ class PersonTarget extends PeopleTargetBase
             ['key' => 'lastName', 'label' => self::l('lastName'), 'type' => 'text', 'required' => true],
             ['key' => 'birthDate', 'label' => self::l('birthDate'), 'type' => 'date'],
             $sel('gender', PeopleLists::GENDERS),
-            $sel('status', ['prospect', 'friend', 'member', 'former']),
+            $sel('status', ['prospect', 'friend', 'member', 'former', 'contact']),
             $sel('maritalStatus', PeopleLists::MARITAL),
             ['key' => 'letterSalutation', 'label' => self::l('letterSalutation'), 'type' => 'text'],
             $sel('householdRole', PeopleLists::ROLES),

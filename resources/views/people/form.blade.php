@@ -11,7 +11,7 @@
     $lock = '<span class="lock" title="'.e(__('people.sensitiveHint')).'" aria-label="'.e(__('people.sensitiveHint')).'">🔒</span>';
     $name = $p ? trim("{$p->first_name} {$p->last_name}") : '';
     $hh = old('household', $p?->household_id ?? '');
-    $statusJson = json_encode(collect(['prospect', 'friend', 'member', 'former'])->mapWithKeys(fn ($s) => [$s => __("people.status.$s")])->all(), JSON_UNESCAPED_UNICODE);
+    $statusJson = json_encode(collect(['prospect', 'friend', 'member', 'former', 'contact'])->mapWithKeys(fn ($s) => [$s => __("people.status.$s")])->all(), JSON_UNESCAPED_UNICODE);
     $newJson = json_encode(__('people.new'), JSON_UNESCAPED_UNICODE);
 @endphp
 
@@ -72,7 +72,7 @@
                     <div class="field pf-4">
                         <span class="pf-label">{{ __('people.fields.status') }}</span>
                         <div class="pf-chips" role="radiogroup">
-                            @foreach (['prospect', 'friend', 'member', 'former'] as $s)
+                            @foreach (['prospect', 'friend', 'member', 'former', 'contact'] as $s)
                                 <label class="pf-chip"><input type="radio" name="status" value="{{ $s }}" @checked($v('status', 'prospect') === $s)><span>{{ __("people.status.$s") }}</span></label>
                             @endforeach
                         </div>

@@ -32,6 +32,7 @@ return [
         'friend' => 'Freund',
         'member' => 'Mitglied',
         'former' => 'Ehemalig',
+        'contact' => 'Kontakt',
         'anonymized' => 'Anonymisiert',
     ],
     'gender' => [
