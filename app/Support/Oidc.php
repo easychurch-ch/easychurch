@@ -149,7 +149,7 @@ class Oidc
         }
         $community = (string) S::get('oidc_community_group');
         if ($community === '' || $has($community)) {
-            return 'community';       // ohne konfigurierte Community-Gruppe genügt eine gültige Anmeldung
+            return 'community';       // «Gruppe Registriert»: erlaubt die Anmeldung (leer = jedes Konto). Die Rolle kommt aus den Regeln, nicht aus Anbieter-Gruppen
         }
 
         return null;

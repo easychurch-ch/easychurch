@@ -29,10 +29,10 @@
             <label for="a-iss">OIDC Issuer</label><input id="a-iss" name="oidc_issuer" value="{{ old('oidc_issuer', $s['oidc_issuer']) }}" placeholder="https://…/webman/sso">
             <label for="a-cid">Client-ID</label><input id="a-cid" name="oidc_client_id" value="{{ old('oidc_client_id', $s['oidc_client_id']) }}">
             <label for="a-sec">Client-Secret <small class="muted">{{ $hasSecret ? '(gespeichert – leer lassen = unverändert)' : '' }}</small></label><input id="a-sec" type="password" name="oidc_client_secret" autocomplete="new-password">
-            <label for="a-cgrp">Gruppe Community</label><input id="a-cgrp" name="oidc_community_group" value="{{ old('oidc_community_group', $s['oidc_community_group']) }}" placeholder="gt-community">
-            <label for="a-grp">Gruppe Mitarbeitende</label><input id="a-grp" name="oidc_staff_group" value="{{ old('oidc_staff_group', $s['oidc_staff_group']) }}" placeholder="gt-mitarbeitende">
+            <label for="a-cgrp">Gruppe Registriert</label><input id="a-cgrp" name="oidc_community_group" value="{{ old('oidc_community_group', $s['oidc_community_group']) }}" placeholder="z. B. users">
             <label for="a-agrp">Gruppe Administration</label><input id="a-agrp" name="oidc_admin_group" value="{{ old('oidc_admin_group', $s['oidc_admin_group']) }}" placeholder="gt-admin">
             <label for="a-claim">Name des Gruppen-Felds <small class="muted">(Standard: groups)</small></label><input id="a-claim" name="oidc_groups_claim" value="{{ old('oidc_groups_claim', $s['oidc_groups_claim']) }}" placeholder="groups">
+            <p class="hint">Wer in der Gruppe «Registriert» ist, darf sich anmelden (leer = jedes Konto des Anbieters). Die Rolle in easychurch (Mitglied, Mitarbeiter, Leiter, …) bestimmen nicht die Gruppen des Anbieters, sondern die Regeln unter Administration → Rollen &amp; Rechte. Nur die Gruppe «Administration» macht jemanden zum Administrator.</p>
             <p class="hint">Redirect-URI beim Anbieter eintragen: <code>{{ $redirect }}</code></p>
         </section>
         <div class="form-actions wide"><button class="btn btn-dark">Speichern</button></div>
