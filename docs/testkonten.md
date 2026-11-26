@@ -4,12 +4,12 @@ Personen aus den anonymisierten Testdaten, je eine pro Standardrolle (Stand der 
 (Synology) genau so eingetragen sein, dann wird das Login beim Anmelden mit der Person verknüpft.
 
 | Standardrolle | Person | E-Mail | Warum |
-|---|---|---|---|
-| Registriert | Verena Tanner | kontakt-4cd1b385@example.test | keine Gruppe, keine Regel trifft zu |
-| Mitglied | Zoe Zürcher | kontakt-d6b7eb31@example.test | Gruppe «Mitglieder» |
-| Mitarbeiter | Sandra Egli | kontakt-efa2aa77@example.test | Team «Worship» unter «Mitarbeiter» |
-| Leiter | Adrian Eberhard | kontakt-ad30f0e7@example.test | Leiter der Gruppe «Fahrende» |
-| Angestellte | Jasmin Zbinden | kontakt-479e024c@example.test | Gruppe «Angestellte» (zusätzlich Mitarbeiter, Mitglied, Leiter) |
+| Registriert | Gabriela Suter | kontakt-bfcbd351@example.test | keine Gruppe, keine Regel trifft zu |
+| Mitglied | Katharina Zimmermann | kontakt-3862f67d@example.test | Gruppe «Mitglieder» |
+| Mitarbeiter | Barbara Steiner | kontakt-48c7fa32@example.test | Teams «Allianz» und «Deutschkurse» unter «Mitarbeiter» |
+| Leiter | Felix Weber | kontakt-4b01ad6b@example.test | Leiter der Gruppe «El-Shalom» |
+| Angestellte | Jasmin Zbinden | kontakt-479e024c@example.test | Gruppe «Angestellte» (einzige Person in den Testdaten) |
+| Gemeindeleitung | Franziska Schmid | kontakt-7d71b113@example.test | Gruppe «GL» |
 | Gemeindeleitung | Lea Jenni | kontakt-1189637c@example.test | Gruppe «GL» (zusätzlich Mitarbeiter, Mitglied, Leiter) |
 
 ## Regeln der Standardrollen (Administration → Rollen & Rechte → Klick auf den Rollennamen)
@@ -37,4 +37,4 @@ Die Rollen kommen aus Regeln, nicht aus von Hand markierten Gruppen. Vorbelegt s
 ## Ablauf
 - **SSO-Login:** Beim ersten Anmelden wird das von der Regel angelegte Login übernommen (E-Mail muss zu genau einer Person passen) bzw. bei «Registriert» mit der Person verknüpft. Die Stufe ergibt sich aus den Regeln.
 - **Registrierung:** Vorname, Nachname und E-Mail der Person im Formular angeben → das Login wird übernommen, es geht direkt weiter zum Passwort wählen (bei eingeschalteter Bestätigung per Link im E-Mail).
-- **Registriert (Verena Tanner):** hat keine Rolle, sieht nur die Grundrechte der Matrix.
+- **Registriert (Gabriela Suter):** hat keine Rolle, sieht nur die Grundrechte der Matrix.
