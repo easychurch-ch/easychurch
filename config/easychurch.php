@@ -38,6 +38,7 @@ return [
     'reset_on_deploy' => filter_var(env('EASYCHURCH_RESET_ON_DEPLOY', $deploy['reset_on_deploy'] ?? '0'), FILTER_VALIDATE_BOOL),
 
     // Update-Prüfung: GitHub-Repository «besitzer/name», für private Repos zusätzlich ein Token mit Leserecht auf Releases
-    'update_repo' => env('EASYCHURCH_UPDATE_REPO', $update['repo'] ?? ''),
+    // Ohne Eintrag gilt das Standard-Repository (wie im Updater), damit die Prüfung auch auf Installationen ohne diese .env-Zeile funktioniert
+    'update_repo' => (env('EASYCHURCH_UPDATE_REPO') ?: ($update['repo'] ?? '')) ?: 'zimmerlis/easychurch',
     'update_token' => env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
 ];
