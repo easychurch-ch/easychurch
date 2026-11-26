@@ -74,11 +74,14 @@ class KoolEventsMigration
 
     private function groups(): void
     {
+        // Öffentlich ist alles ausser den Termingruppen im Kalender «Intern» (ko_event_calendar). Das gilt als Vorbelegung der Gruppe («auf der Webseite publizieren»)
+        // und, daraus abgeleitet, für ihre Termine. Beides nur beim Anlegen: was in easychurch später von Hand geändert wird, bleibt.
+        $internal = $this->kool->table('ko_event_calendar')->get(['id', 'name'])->filter(fn ($c) => mb_strtolower(trim((string) $c->name)) === 'intern')->pluck('id')->map(fn ($i) => (string) $i)->all();
         foreach ($this->kool->table('ko_eventgruppen')->orderBy('id')->get() as $g) {
             $this->upsert('events_groups', (string) $g->id, [
                 'name' => self::c($g->name) ?: "Gruppe {$g->id}", 'color' => self::color($g->farbe, '#777777'),
                 'has_rota' => (int) $g->rota > 0, 'sort_order' => (int) $g->id,
-            ]);
+            ], ['publish_default' => ! in_array((string) $g->calendar_id, $internal, true)]);
         }
     }
 
