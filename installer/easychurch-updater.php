@@ -615,6 +615,29 @@ function maintenance(string $dir, bool $on): void
     }
 }
 
+/** Datenbank-Sicherung als reine SQL-Datei (ohne zlib) über die gestartete Anwendung. @return string Dateiname */
+function plain_sql_backup(string $dir): string
+{
+    @mkdir($dir.'/storage/app/backups', 0775, true);
+    $name = 'pre-update-'.date('Y-m-d-His').'.sql';
+    $f = fopen($dir.'/storage/app/backups/'.$name, 'wb');
+    $pdo = \Illuminate\Support\Facades\DB::connection()->getPdo();
+    fwrite($f, "-- easychurch Backup {$name}\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
+    foreach (\Illuminate\Support\Facades\Schema::getTables() as $t) {
+        $table = $t['name'];
+        $create = (array) \Illuminate\Support\Facades\DB::selectOne("SHOW CREATE TABLE `{$table}`");
+        fwrite($f, "DROP TABLE IF EXISTS `{$table}`;\n".array_values($create)[1].";\n\n");
+        foreach (\Illuminate\Support\Facades\DB::table($table)->cursor() as $row) {
+            fwrite($f, "INSERT INTO `{$table}` VALUES (".implode(',', array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), (array) $row)).");\n");
+        }
+        fwrite($f, "\n");
+    }
+    fwrite($f, "SET FOREIGN_KEY_CHECKS=1;\n");
+    fclose($f);
+
+    return $name;
+}
+
 /** Dateien austauschen; alte Version nach $backup verschieben. Bei Fehler zurückrollen. @return string Fehlertext oder '' */
 function swap_files(string $dir, string $new, string $backup): string
 {
@@ -696,10 +719,14 @@ function run_update_task(string $task, string $dir, array &$S): never
                 }
                 $kernel = boot_installed($dir);
                 $out = line_output();
-                if ($kernel->call('easychurch:backup', ['kind' => 'pre-update'], $out) !== 0) {
+                if (! function_exists('gzopen')) {
+                    // PHP ohne zlib: das Backup der installierten (älteren) Version braucht gzip. Deshalb hier eine reine SQL-Sicherung; die neue Version kann das selbst.
+                    tlog('PHP-Erweiterung zlib fehlt (in Web Station unter Skriptsprache → PHP-Profil → Erweiterungen aktivieren). Die Sicherung wird als reine SQL-Datei geschrieben.', 'warn');
+                    plain_sql_backup($dir);
+                } elseif ($kernel->call('easychurch:backup', ['kind' => 'pre-update'], $out) !== 0) {
                     task_fail('Das Datenbank-Backup ist fehlgeschlagen.');
                 }
-                $backups = glob($dir.'/storage/app/backups/pre-update-*.sql.gz') ?: [];
+                $backups = glob($dir.'/storage/app/backups/pre-update-*.sql{,.gz}', GLOB_BRACE) ?: [];
                 rsort($backups);
                 $S['upd']['backup'] = $backups ? basename($backups[0]) : '(nicht gefunden)';
                 tlog('Backup: '.$S['upd']['backup'], 'ok');
