@@ -74,7 +74,25 @@ class UserController extends Controller
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
             'canRoles' => Gate::allows('admin.roles'),
             'deleteBlock' => self::deleteBlock(request()->user(), $user),
+            'ssoName' => \App\Support\Oidc::displayName(),
+            'held' => \App\Support\AccessLevel::held($user->id),
+            'roleGroups' => DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->join('people_persons as p', 'p.id', '=', 'm.person_id')
+                ->where('p.user_id', $user->id)->where('g.is_active', true)->where('g.is_role', true)->orderBy('g.name')->pluck('g.name'),
+            'personFull' => self::personData($user),
         ]);
+    }
+
+    /** Personendaten zum Konto (nur lesen, ohne sensible Felder). */
+    private static function personData(User $user): ?object
+    {
+        $p = DB::table('people_persons')->where('user_id', $user->id)->first(['id', 'salutation', 'first_name', 'last_name', 'gender', 'status', 'company', 'department', 'mailing_preference', 'household_id', 'deleted_at']);
+        if (! $p) {
+            return null;
+        }
+        $p->contacts = DB::table('people_contacts')->where('person_id', $p->id)->where('sensitivity', '<>', 'sensitive')->orderByDesc('preferred')->orderBy('type')->get(['type', 'value']);
+        $p->groups = DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->where('m.person_id', $p->id)->orderBy('g.name')->pluck('g.name');
+
+        return $p;
     }
 
     /**

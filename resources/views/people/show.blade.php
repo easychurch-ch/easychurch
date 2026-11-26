@@ -295,8 +295,9 @@
 
         @if ($accessAdmin)
             <section class="card pad">
-                <h2>Zugang</h2>
-                <p class="muted small">Die Freischaltstufe gilt automatisch für das verknüpfte Benutzerkonto. Ohne Verknüpfung ist ein Konto Besucher (nur öffentlicher Kalender und Raumreservierung).</p>
+                <h2>Benutzer</h2>
+                <p class="muted small">Die Rolle ergibt sich automatisch aus den Regeln (Gruppen, Leitung, Felder). Die Freischaltstufe hier ist ein Zusatz. Ohne verknüpftes Konto kann sich die Person nicht anmelden; ein Konto ohne Rolle ist «Registriert» (nur öffentlicher Kalender und Raumreservierung).</p>
+                @if ($account)<p><a class="btn" href="{{ route('admin.users.show', $account->id) }}">Zum Benutzer «{{ $account->username }}» →</a></p>@endif
                 <form method="post" action="{{ route('people.access', $p->id) }}" class="add-row" style="flex-wrap:wrap;margin-bottom:0">
                     @csrf @method('put')
                     <label class="field" style="flex:1;min-width:180px">Freischaltstufe

@@ -28,11 +28,11 @@
 
     <div class="detail-grid">
         <section class="card pad">
-            <h2>Konto</h2>
+            <h2>{{ $user->oidc_sub ? $ssoName.'-Konto' : 'Konto' }}</h2>
             <div class="rows">
                 <div><span>{{ __('admin.users.columns.username') }}</span><span><code>{{ $user->username }}</code></span></div>
                 <div><span>{{ __('admin.users.columns.email') }}</span><span>{{ $user->email ?? '–' }} @if ($user->email)<small class="muted">{{ $user->email_verified_at ? 'bestätigt' : 'nicht bestätigt' }}</small>@endif</span></div>
-                <div><span>{{ __('admin.users.columns.groups') }}</span><span>{{ implode(', ', (array) $user->platform_groups) ?: '–' }}</span></div>
+                <div><span>{{ $ssoName }}-Gruppen</span><span>{{ implode(', ', (array) $user->platform_groups) ?: '–' }}</span></div>
                 <div><span>{{ __('admin.users.columns.lastLogin') }}</span><span>{{ $user->last_login_at?->timezone(config('app.timezone'))->format('d.m.Y H:i') ?? '–' }}</span></div>
                 <div><span>{{ __('admin.users.columns.created') }}</span><span>{{ $user->created_at?->format('d.m.Y') }}</span></div>
                 <div><span>Person</span><span>@if ($person)<a href="{{ route('people.show', $person->id) }}">{{ $person->first_name }} {{ $person->last_name }}</a>@else – @endif</span></div>
@@ -48,7 +48,7 @@
                         </form>
                     @endif
                 </div>
-                <p class="hint">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto Besucher: Person suchen und dort unter «Zugang» das Konto verknüpfen.@endif</p>
+                <p class="hint">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto «Registriert»: Person suchen und dort unter «Benutzer» das Konto verknüpfen.@endif</p>
             @else
                 <p class="hint">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
             @endif
@@ -67,7 +67,37 @@
         </section>
 
         <section class="card pad">
+            <h2>Personendaten</h2>
+            @if ($personFull)
+                <div class="rows">
+                    <div><span>Name</span><span>{{ trim($personFull->salutation.' '.$personFull->first_name.' '.$personFull->last_name) }}</span></div>
+                    <div><span>Status</span><span>{{ __('people.status.'.$personFull->status) }}@if ($personFull->deleted_at) <small class="muted">(im Papierkorb)</small>@endif</span></div>
+                    @if ($personFull->gender)<div><span>Geschlecht</span><span>{{ __('people.gender.'.$personFull->gender) }}</span></div>@endif
+                    @if ($personFull->company)<div><span>Firma</span><span>{{ $personFull->company }}</span></div>@endif
+                    @foreach ($personFull->contacts as $k)<div><span>{{ __('people.contactType.'.$k->type) }}</span><span>{{ $k->value }}</span></div>@endforeach
+                    <div><span>Gruppen</span><span>{{ $personFull->groups->implode(', ') ?: '–' }}</span></div>
+                </div>
+                <p class="hint">Nur zur Ansicht. Geändert wird bei der Person.</p>
+                @can('people.read')<div class="actions"><a class="btn" href="{{ route('people.show', $personFull->id) }}">Zur Person →</a></div>@endcan
+            @else
+                <p class="muted">Mit diesem Konto ist keine Person verknüpft. Das Konto hat nur die Stufe «Registriert». Bei der Person unter «Benutzer» kann das Konto verknüpft werden.</p>
+            @endif
+        </section>
+
+        <section class="card pad">
             <h2>{{ __('admin.roles.title') }}</h2>
+            <p><b>Standardrolle:</b> {{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</p>
+            <p class="muted small">
+                @if ($user->tier === 'admin')
+                    Administratoren haben alle Rechte.
+                @elseif ($user->level === 'visitor' || ! $user->level)
+                    «Registriert» ist das Grundrecht nach der Registrierung. Keine Regel trifft zu. @if (! $personFull) (Es ist keine Person verknüpft.)@endif
+                @else
+                    Aus den Regeln und Gruppen: {{ collect($held)->reject(fn ($l) => $l === 'visitor')->map(fn ($l) => __('tier.level.'.$l))->implode(', ') }}. Die höchste gilt, ihre Rechte stehen in der Matrix unter Rollen &amp; Rechte.
+                @endif
+                @if ($roleGroups->isNotEmpty()) Spezialrechte über: {{ $roleGroups->implode(', ') }}.@endif
+            </p>
+            <h3 style="margin-bottom:4px">Freie Rollen</h3>
             @if ($user->tier === 'admin')
                 <p class="muted">Stufe Administration hat alle Rechte.</p>
             @endif
