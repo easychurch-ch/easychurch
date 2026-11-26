@@ -79,7 +79,56 @@ class UserController extends Controller
             'roleGroups' => DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->join('people_persons as p', 'p.id', '=', 'm.person_id')
                 ->where('p.user_id', $user->id)->where('g.is_active', true)->where('g.is_role', true)->orderBy('g.name')->pluck('g.name'),
             'personFull' => self::personData($user),
+            'linkHint' => self::linkHint($user),
         ]);
+    }
+
+    /**
+     * Warum ist das Konto (noch) nicht mit einer Person verknüpft? Gibt Grund und, wenn genau eine freie Person passt, deren ID zurück.
+     *
+     * @return array{reason: string, person: ?string}|null null = verknüpft
+     */
+    private static function linkHint(User $user): ?array
+    {
+        if (DB::table('people_persons')->where('user_id', $user->id)->exists() || $user->is_local) {
+            return null;
+        }
+        $email = mb_strtolower(trim((string) ($user->sso_email ?: $user->email)));
+        if ($email === '') {
+            return ['reason' => 'Das Konto hat keine E-Mail-Adresse (der SSO-Anbieter hat keine gemeldet). Ohne E-Mail kann nichts automatisch verknüpft werden.', 'person' => null];
+        }
+        $rows = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')
+            ->where('c.type', 'email')->whereRaw('lower(trim(c.value)) = ?', [$email])->distinct()->get(['p.id', 'p.first_name', 'p.last_name', 'p.user_id']);
+        if ($rows->isEmpty()) {
+            return ['reason' => "Keine Person mit der E-Mail-Adresse «{$email}» gefunden. Die Adresse im Konto muss genau der bei der Person gespeicherten entsprechen.", 'person' => null];
+        }
+        if ($rows->count() > 1) {
+            return ['reason' => "Die E-Mail-Adresse «{$email}» steht bei ".$rows->count().' Personen. Deshalb wird nichts automatisch verknüpft.', 'person' => null];
+        }
+        $p = $rows->first();
+        if ($p->user_id) {
+            return ['reason' => "Die Person {$p->first_name} {$p->last_name} ist schon mit einem anderen Konto verknüpft.", 'person' => null];
+        }
+        $why = \App\Http\Controllers\Admin\AuthSettingsController::emailConfirmation()
+            ? 'Die automatische Verknüpfung ist aus, weil unter Anmeldung &amp; SSO «E-Mail-Adresse bestätigen lassen» eingeschaltet ist.'
+            : 'Die Person passt zur E-Mail, wurde aber noch nicht verknüpft (z. B. weil das Konto vor der Einstellung angelegt wurde).';
+
+        return ['reason' => "Passende Person: {$p->first_name} {$p->last_name}. ".$why, 'person' => $p->id];
+    }
+
+    /** Konto mit der Person verknüpfen, die zur E-Mail passt (Verwaltung, wenn genau eine freie Person passt). */
+    public function linkPerson(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $user = User::findOrFail($id);
+        $hint = self::linkHint($user);
+        abort_unless($hint && $hint['person'], 422, 'Keine eindeutig passende Person.');
+        DB::table('people_persons')->where('id', $hint['person'])->update(['user_id' => $user->id, 'updated_at' => now()]);
+        \App\Support\AccessLevel::apply($user);
+        \App\Support\LevelRules::sync($hint['person']);
+        Audit::log('user', (string) $user->id, 'person_linked', ['person' => ['from' => null, 'to' => $hint['person']], 'via' => ['from' => null, 'to' => 'admin']]);
+
+        return back()->with('status', 'Konto mit der Person verknüpft.');
     }
 
     /** Personendaten zum Konto (nur lesen, ohne sensible Felder). */

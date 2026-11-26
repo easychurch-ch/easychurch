@@ -81,6 +81,12 @@
                 @can('people.read')<div class="actions"><a class="btn" href="{{ route('people.show', $personFull->id) }}">Zur Person →</a></div>@endcan
             @else
                 <p class="muted">Mit diesem Konto ist keine Person verknüpft. Das Konto hat nur die Stufe «Registriert». Bei der Person unter «Benutzer» kann das Konto verknüpft werden.</p>
+                @if ($linkHint)
+                    <p class="hint"><b>Warum?</b> {!! $linkHint['reason'] !!}</p>
+                    @if ($linkHint['person'])
+                        <form method="post" action="{{ route('admin.users.link-person', $user->id) }}">@csrf <button class="btn btn-dark">Jetzt mit dieser Person verknüpfen</button></form>
+                    @endif
+                @endif
             @endif
         </section>
 
