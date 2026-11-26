@@ -214,4 +214,14 @@ class LevelMatrixTest extends TestCase
         $this->assertArrayNotHasKey('field.people.person.birth_date.read', $l);
         $this->assertSame(count($l), DB::table('core_level_grants')->count(), 'je Schlüssel nur eine Zeile');
     }
+    public function test_nicht_sensible_rechte_gelten_standardmaessig_ab_angestellte(): void
+    {
+        $rows = collect(LevelMatrix::defaults())->where('level', 'employee')->pluck('key');
+        foreach (['people.read', 'people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve'] as $k) {
+            $this->assertTrue($rows->contains($k), $k);
+        }
+        foreach (['admin.users', 'admin.roles', 'people.fields.sensitive', 'people.import'] as $k) {
+            $this->assertFalse($rows->contains($k), $k);   // sensibel: nur Administrator
+        }
+    }
 }
