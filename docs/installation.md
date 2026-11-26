@@ -84,6 +84,7 @@ Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und di
 
 Die Update-Prüfung steht unter Administration → System und erscheint als orange Zahl am Zahnrad, sobald eine neuere Version freigegeben ist (nur mit dem Recht «System»). Sie braucht in der `.env` `EASYCHURCH_UPDATE_REPO` (und bei privatem Repository `EASYCHURCH_UPDATE_TOKEN`); der Installer trägt beides ein.
 
+**Einfach:** Administration → System → «Jetzt aktualisieren» (Recht «System»). Die Anwendung lädt den Updater des neuesten Releases von GitHub in den Projektordner, legt ein Einmal-Token ab (5 Minuten gültig, wird beim ersten Gebrauch gelöscht) und leitet direkt in den Updater; die Schlüsseleingabe entfällt. Voraussetzung: Der Webserver darf im Projektordner schreiben. Sonst, oder wenn das nicht klappt: von Hand, wie folgt.**Von Hand:**
 1. Die Datei `easychurch-updater.php` vom Release herunterladen und in den Ordner von easychurch legen (dorthin, wo `artisan` liegt).
 2. Im Browser aufrufen, z. B. `https://nas.beispiel.ch/easychurch/easychurch-updater.php`, und den Schlüssel aus `easychurch-updater.key.php` eingeben.
 3. «Aktualisieren» klicken. Der Updater
