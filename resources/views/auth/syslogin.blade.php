@@ -20,6 +20,9 @@
         <label class="field">Passwort
             <input type="password" name="password" autocomplete="current-password" required>
         </label>
+        @if (session('notice'))
+            <p class="error-text" role="status">{{ session('notice') }}</p>
+        @endif
         @error('username')
             <p class="error-text" role="alert">{{ $message }}</p>
         @enderror

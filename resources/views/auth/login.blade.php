@@ -58,6 +58,9 @@
             </article>
         @endif
     </div>
+    @if (session('notice'))
+        <p class="login-note" role="status">{{ session('notice') }}</p>
+    @endif
     @if (session('help_sent'))
         <p class="login-note" role="status">Danke! Wir haben dir ein E-Mail geschickt. Falls nichts ankommt, schau bitte auch im Spam-Ordner nach.</p>
     @endif

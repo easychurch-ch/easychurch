@@ -17,5 +17,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [\App\Http\Middleware\Maintenance::class, \App\Http\Middleware\LockedAccount::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // «419 Page Expired» (Sitzung abgelaufen oder Seite zu lange offen): statt der Fehlerseite zurück zur Anmeldung bzw. zur vorigen Seite
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {   // 419 kommt als HttpException an (Laravel wandelt TokenMismatchException vorher um)
+            if ($e->getStatusCode() !== 419 || $request->expectsJson()) {
+                return null;
+            }
+            if ($request->user()) {
+                return redirect()->back(fallback: route('home'))->with('error', 'Die Seite war zu lange geöffnet. Bitte noch einmal versuchen.');
+            }
+
+            return redirect()->route('login')->with('notice', 'Die Sitzung ist abgelaufen. Bitte melde dich neu an.');
+        });
     })->create();
