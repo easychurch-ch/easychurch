@@ -6,7 +6,7 @@
     <a class="back" href="{{ route('admin.users') }}">← {{ __('admin.users.title') }}</a>
     <div class="page-head">
         <div>
-            <h1>{{ $user->name }}</h1>
+            <h1 style="margin-bottom:10px">{{ $user->name }}</h1>
             <span class="sbadge">{{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</span>
             @if ($user->locked_at)<span class="sbadge" style="color:var(--danger)">{{ __('admin.users.columns.locked') }}</span>@endif
             @if ($user->is_local)<span class="sbadge">Eingebauter Administrator</span>@endif
@@ -38,31 +38,29 @@
                 <div><span>Person</span><span>@if ($person)<a href="{{ route('people.show', $person->id) }}">{{ $person->first_name }} {{ $person->last_name }}</a>@else – @endif</span></div>
             </div>
 
-            @if ($user->tier !== 'admin' && ! $user->is_local)
-                <div class="actions">
-                    @if ($user->id !== auth()->id())
+            {{-- Sperren und Löschen nebeneinander, die Erklärungen darunter --}}
+            @if (! $user->is_local)
+                <div class="actions" style="margin-top:16px;flex-wrap:wrap;gap:8px">
+                    @if ($user->tier !== 'admin' && $user->id !== auth()->id())
                         <form method="post" action="{{ route('admin.users.lock', $user->id) }}">
                             @csrf @method('put')
                             <input type="hidden" name="locked" value="{{ $user->locked_at ? 0 : 1 }}">
                             <button class="btn {{ $user->locked_at ? '' : 'btn-danger' }}" type="submit">{{ $user->locked_at ? 'Entsperren' : 'Sperren' }}</button>
                         </form>
                     @endif
-                </div>
-                <p class="hint">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto «Registriert»: Person suchen und dort unter «Benutzer» das Konto verknüpfen.@endif</p>
-            @else
-                <p class="hint">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
-            @endif
-            @if (! $user->is_local)
-                <div class="actions" style="margin-top:10px">
                     @if ($deleteBlock === null)
                         <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Konto «{{ $user->username }}» löschen? Die Person bleibt erhalten. Das Konto in der Synology löschst du dort separat.')">
                             @csrf @method('delete')
                             <button class="btn btn-danger" type="submit">Konto löschen</button>
                         </form>
-                    @else
-                        <p class="muted small">Löschen nicht möglich: {{ $deleteBlock }}</p>
                     @endif
                 </div>
+                @if ($deleteBlock !== null)<p class="muted small" style="margin-top:10px">Löschen nicht möglich: {{ $deleteBlock }}</p>@endif
+            @endif
+            @if ($user->tier !== 'admin' && ! $user->is_local)
+                <p class="hint" style="margin-top:14px">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto «Registriert»: Person suchen und dort unter «Benutzer» das Konto verknüpfen.@endif</p>
+            @else
+                <p class="hint" style="margin-top:14px">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
             @endif
         </section>
 
@@ -77,7 +75,7 @@
                     @foreach ($personFull->contacts as $k)<div><span>{{ __('people.contactType.'.$k->type) }}</span><span>{{ $k->value }}</span></div>@endforeach
                     <div><span>Gruppen</span><span>{{ $personFull->groups->implode(', ') ?: '–' }}</span></div>
                 </div>
-                <p class="hint">Nur zur Ansicht. Geändert wird bei der Person.</p>
+                <p class="hint" style="margin-top:16px">Nur zur Ansicht. Geändert wird bei der Person.</p>
                 @can('people.read')<div class="actions"><a class="btn" href="{{ route('people.show', $personFull->id) }}">Zur Person →</a></div>@endcan
             @else
                 <p class="muted">Mit diesem Konto ist keine Person verknüpft. Das Konto hat nur die Stufe «Registriert». Bei der Person unter «Benutzer» kann das Konto verknüpft werden.</p>
@@ -107,7 +105,7 @@
                 @endif
                 @if ($roleGroups->isNotEmpty()) Spezialrechte über: {{ $roleGroups->implode(', ') }}.@endif
             </p>
-            <h3 style="margin-bottom:4px">Spezialrollen</h3>
+            <h3 style="margin:22px 0 6px">Spezialrollen</h3>
             @if ($user->tier === 'admin')
                 <p class="muted">Stufe Administration hat alle Rechte.</p>
             @endif
