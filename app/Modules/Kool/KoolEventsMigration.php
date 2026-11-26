@@ -37,7 +37,7 @@ class KoolEventsMigration
         $this->peopleGroups();
         $this->smallGroups();
         $this->smallGroupLeaders();
-        $this->memberStatus();
+        $this->personStatus();
         $this->events();
         $this->resources();
         $this->reservations();
@@ -182,19 +182,25 @@ class KoolEventsMigration
         }
     }
     /**
-     * Status der Personen: Wer in der Gruppe «Mitglieder» ist, bekommt den Status «Mitglied». Alle anderen bleiben beim Standard «Interessent».
-     * Nur Personen mit dem Standardstatus werden angefasst, was von Hand anders gesetzt wurde (Freund, Ehemalig, Kontakt …), bleibt.
+     * Status der Personen aus den Gruppen (nach Gruppennamen, Vorrang in dieser Reihenfolge):
+     * Mitglied = Gruppe «Mitglieder»; Ehemalig = «Mitglied Ehemalig» oder «Weggezogen» (und nicht Mitglied);
+     * Kontakt = «Mieter», «Untermieter», «Handwerker» oder «Externe» (und weder Mitglied noch Ehemalig). Alle anderen bleiben beim Standard «Interessent».
+     * Nur Personen mit dem Standardstatus werden angefasst; was von Hand anders gesetzt wurde (Freund, …), bleibt.
      */
-    private function memberStatus(): void
+    private function personStatus(): void
     {
-        $this->stats['people_status_member'] ??= ['created' => 0, 'updated' => 0];
-        $groups = DB::table('people_groups')->whereRaw('lower(name) = ?', ['mitglieder'])->pluck('id')->all();
-        if (! $groups) {
-            return;
-        }
-        $ids = DB::table('people_group_members')->whereIn('group_id', $groups)->pluck('person_id')->unique()->all();
-        foreach (array_chunk($ids, 500) as $chunk) {
-            $this->stats['people_status_member']['updated'] += DB::table('people_persons')->whereIn('id', $chunk)->where('status', 'prospect')->update(['status' => 'member', 'updated_at' => now()]);
+        $rules = ['member' => ['mitglieder'], 'former' => ['mitglied ehemalig', 'weggezogen'], 'contact' => ['mieter', 'untermieter', 'handwerker', 'externe']];
+        $taken = [];
+        foreach ($rules as $status => $names) {
+            $groups = DB::table('people_groups')->whereIn(DB::raw('lower(name)'), $names)->pluck('id')->all();
+            $ids = $groups ? DB::table('people_group_members')->whereIn('group_id', $groups)->pluck('person_id')->unique()->diff(array_keys($taken))->values()->all() : [];
+            $this->stats['people_status_'.$status] ??= ['created' => 0, 'updated' => 0];
+            foreach (array_chunk($ids, 500) as $chunk) {
+                $this->stats['people_status_'.$status]['updated'] += DB::table('people_persons')->whereIn('id', $chunk)->where('status', 'prospect')->update(['status' => $status, 'updated_at' => now()]);
+            }
+            foreach ($ids as $id) {
+                $taken[$id] = true;
+            }
         }
     }
 
