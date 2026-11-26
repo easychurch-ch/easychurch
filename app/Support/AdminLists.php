@@ -28,7 +28,9 @@ class AdminLists
                 new Column('emailVerified', 'admin.users.columns.emailVerified', 'boolean', '(u.email_verified_at is not null)'),
                 new Column('emailMismatch', 'admin.users.columns.emailMismatch', 'boolean', "(u.sso_email is not null and lower(u.sso_email) <> lower(coalesce(u.email, '')))"),
                 new Column('ssoEmail', 'admin.users.columns.ssoEmail', 'text', 'u.sso_email', defaultVisible: false),
-                new Column('tier', 'admin.users.columns.tier', 'select', 'u.tier', ['values' => self::TIERS, 'labelPrefix' => 'tier']),
+                // Rolle = Standardrolle (Registriert … Gemeindeleitung), Administratoren als «Administration»; die grobe Stufe (tier) bleibt als ausblendbare Spalte
+                new Column('level', 'admin.users.columns.level', 'select', "(case when u.tier = 'admin' then 'admin' else coalesce(u.level, 'visitor') end)", ['values' => [...\App\Models\User::LEVELS, 'admin'], 'labelPrefix' => 'tier.level']),
+                new Column('tier', 'admin.users.columns.tier', 'select', 'u.tier', ['values' => self::TIERS, 'labelPrefix' => 'tier'], defaultVisible: false),
                 new Column('groups', 'admin.users.columns.groups', 'text', "replace(replace(replace(coalesce(u.platform_groups, ''), '[', ''), ']', ''), '\"', '')", sortable: false),
                 new Column('roles', 'admin.users.columns.roles', 'text', '(select group_concat(r.name order by r.name separator \', \') from core_user_roles ur join core_roles r on r.id = ur.role_id where ur.user_id = u.id)', sortable: false),
                 new Column('lastLogin', 'admin.users.columns.lastLogin', 'timestamp', 'u.last_login_at'),

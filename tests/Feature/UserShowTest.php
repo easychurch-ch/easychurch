@@ -49,4 +49,14 @@ class UserShowTest extends TestCase
         $u = $this->user();
         $this->actingAs($admin)->get('/admin/users/'.$u->id)->assertOk()->assertSee('keine Person verknüpft');
     }
+
+    public function test_benutzerliste_zeigt_die_rolle_statt_der_groben_stufe(): void
+    {
+        $admin = $this->user(['tier' => 'admin', 'level' => 'leadership']);
+        $u = $this->user(['level' => 'visitor', 'name' => 'Rolle Registriert '.Str::random(5)]);
+        $html = $this->actingAs($admin)->get('/admin/users?q='.urlencode($u->name))->assertOk()->getContent();
+        $this->assertStringContainsString('Rolle', $html);
+        $this->assertStringContainsString('Registriert', $html);
+        $this->assertStringNotContainsString('Community', strip_tags(explode('<tbody', $html)[1] ?? ''));
+    }
 }

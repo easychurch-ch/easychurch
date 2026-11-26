@@ -2,7 +2,7 @@
 
 // Grobe Stufe (tier) und Freischaltstufen (level)
 return [
-    'community' => 'Community',
+    'community' => 'Registriert',   // grobe Stufe der Konten bis Mitglied; Community heisst Registriert
     'staff' => 'Mitarbeitende',
     'admin' => 'Administration',
     'level' => [
@@ -12,5 +12,6 @@ return [
         'leader' => 'Leiter',
         'employee' => 'Angestellte',
         'leadership' => 'Gemeindeleitung',
+        'admin' => 'Administration',
     ],
 ];
