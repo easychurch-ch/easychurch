@@ -34,5 +34,5 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [x] Master-Matrix der Freischaltstufen (Rechte, Menüpunkte, Personenfelder) unter Rollen & Rechte; Rollen aus Gruppen/Teams, kumulativ – erledigt 24.11.2026
 - [ ] Matrix erweitern: Felder von Kontakten, Adressen, Haushalten und Zusatzfeldern; Kleingruppen als Rollengeber
 
-- Kleingruppen-Mitglieder aus kOOL: die Migration übernimmt nur die Kleingruppen selbst, keine Mitglieder (Altfeld `smallgroups` in ko_leute). Solange Leiter fehlen, bekommt niemand die Kleingruppen-Leitung.
+- Kleingruppen aus kOOL: Leiter (smallgroups «:L») werden übernommen, Mitglieder («:M») nicht (nie gepflegt). Noch nicht migriert: Foto, Termingruppe (eventGroupID), E-Mail-Alias (mailing_alias).
 - Leitung einer Gruppe: Ansicht der Mitglieder in Listen (Personenliste nur eigene Gruppen) und Mail an das Sekretariat bei neuen Aufnahme-Vorschlägen.

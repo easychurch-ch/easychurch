@@ -36,6 +36,7 @@ class KoolEventsMigration
         $this->groups();
         $this->peopleGroups();
         $this->smallGroups();
+        $this->smallGroupLeaders();
         $this->events();
         $this->resources();
         $this->reservations();
@@ -149,7 +150,7 @@ class KoolEventsMigration
         }
     }
 
-    /** ko_kleingruppen (eigenes kOOL-Modul, ohne Mitgliederverknüpfung) → people_small_groups mit allen Feldern (Wochentag, Zeit, Rhythmus, Ort, Region, Alter, Geschlecht, freie Plätze). */
+    /** ko_kleingruppen (eigenes kOOL-Modul; Leiter siehe smallGroupLeaders) → people_small_groups mit allen Feldern (Wochentag, Zeit, Rhythmus, Ort, Region, Alter, Geschlecht, freie Plätze). */
     private function smallGroups(): void
     {
         $gender = ['m' => 'male', 'male' => 'male', 'f' => 'female', 'female' => 'female', 'w' => 'female', 'mixed' => 'mixed'];
@@ -176,6 +177,29 @@ class KoolEventsMigration
             ]);
         }
     }
+    /**
+     * Leiter der Kleingruppen aus ko_leute.smallgroups («0031:L,0059:L»: Kleingruppe:Rolle, L = Leiter). Die Mitglieder (M) wurden in kOOL nie gepflegt und werden nicht übernommen.
+     * Wer eine Kleingruppe leitet, ist laut Regeln Mitarbeiter und darf genau diese Kleingruppe bearbeiten.
+     */
+    private function smallGroupLeaders(): void
+    {
+        $this->stats['people_small_group_members'] ??= ['created' => 0, 'updated' => 0];
+        foreach ($this->kool->table('ko_leute')->where('smallgroups', '<>', '')->get(['id', 'smallgroups']) as $p) {
+            $person = $this->local('people_persons', (string) $p->id, KoolPeopleMigration::ENTITY['people_persons']);
+            if (! $person) {
+                continue;
+            }
+            foreach (array_filter(array_map('trim', explode(',', (string) $p->smallgroups))) as $entry) {
+                [$kg, $role] = array_pad(explode(':', $entry, 2), 2, '');
+                $group = $this->local('people_small_groups', 'kg'.$kg);
+                if ($group && strtoupper(trim($role)) === 'L') {
+                    DB::table('people_small_group_members')->updateOrInsert(['small_group_id' => $group, 'person_id' => $person], ['role' => 'leader', 'updated_at' => now(), 'created_at' => now()]);
+                    $this->stats['people_small_group_members']['created']++;
+                }
+            }
+        }
+    }
+
     /** ko_groups → people_groups (Hierarchie über pid), Mitglieder aus ko_leute.groups («g000001:g000018:r000001»: letzter Gruppen-Teil, Rolle Stellvertreter bei «Stv»/«Stellv» im Rollennamen, Leiter bei übrigen Rollennamen mit «leit»). */
     private function peopleGroups(): void
     {
