@@ -25,6 +25,12 @@ class AuthSettingsController extends Controller
         return Settings::get(self::NS, $key, $default);
     }
 
+    /** Muss die E-Mail-Adresse bestätigt werden, bevor ein Konto mit einer Person verknüpft wird? Standard: ja (nur zum Testen ausschalten). */
+    public static function emailConfirmation(): bool
+    {
+        return (bool) self::get('email_confirmation', true);
+    }
+
     public function index(): View
     {
         Gate::authorize('admin.auth');
@@ -32,6 +38,8 @@ class AuthSettingsController extends Controller
         foreach (['registration_open', 'password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_staff_group', 'oidc_admin_group', 'oidc_community_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $s[$k] = self::get($k);
         }
+
+        $s['email_confirmation'] = self::emailConfirmation();
 
         return view('admin.auth', ['s' => $s, 'hasSecret' => (bool) self::get('oidc_client_secret'), 'redirect' => url('/auth/callback')]);
     }
@@ -46,6 +54,7 @@ class AuthSettingsController extends Controller
             'sso_display_name' => ['nullable', 'string', 'max:80'], 'oidc_groups_claim' => ['nullable', 'string', 'max:60'],
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
+        Settings::set(self::NS, 'email_confirmation', $request->boolean('email_confirmation'));
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_staff_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $v = $d[$k] ?? null;
             if ($k === 'oidc_issuer' && $v) {

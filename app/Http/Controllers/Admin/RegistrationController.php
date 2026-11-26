@@ -43,14 +43,17 @@ class RegistrationController extends Controller
         DB::table('core_registrations')->insert(['id' => $id, 'first_name' => trim($d['first_name']), 'last_name' => trim($d['last_name']), 'email' => $d['email'], 'username' => $d['username'] ?? null,
             'message' => $d['message'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
         Audit::log('core_registration', $id, 'created', ['email' => ['from' => null, 'to' => $d['email']]]);
-        $this->autoLink($id, $d);
+        $direct = $this->autoLink($id, $d);
+        if ($direct) {
+            return redirect()->to($direct); // Bestätigung ausgeschaltet (Test): gleich Passwort wählen
+        }
 
         // Gleiche Antwort in jedem Fall, damit man nicht herausfinden kann, wer in der Datenbank steht.
         return redirect()->route('register')->with('sent', true);
     }
 
     /** Genau eine Person mit diesem Namen und dieser E-Mail, noch ohne Konto → Konto anlegen, verknüpfen, Link mailen. */
-    private function autoLink(string $registrationId, array $d): void
+    private function autoLink(string $registrationId, array $d): ?string
     {
         $email = Str::lower(trim($d['email']));
         $persons = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
@@ -60,7 +63,7 @@ class RegistrationController extends Controller
             ->whereRaw('lower(trim(p.last_name)) = ?', [mb_strtolower(trim($d['last_name']))])
             ->distinct()->pluck('p.id');
         if ($persons->count() !== 1) {
-            return; // unbekannt oder mehrdeutig: das Sekretariat entscheidet
+            return null; // unbekannt oder mehrdeutig: das Sekretariat entscheidet
         }
         $personId = $persons->first();
         $base = preg_replace('/[^a-z0-9._-]/', '', strtolower(($d['username'] ?? '') ?: "{$d['first_name']}.{$d['last_name']}")) ?: 'benutzer';
@@ -81,6 +84,9 @@ class RegistrationController extends Controller
                 Audit::log('core_registration', $registrationId, 'linked', ['username' => ['from' => null, 'to' => $name], 'person' => ['from' => null, 'to' => $personId]]);
             });
             $url = URL::temporarySignedRoute('register.complete', now()->addDays(3), ['id' => $user->id]);
+            if (! AuthSettingsController::emailConfirmation()) {
+                return $url; // ohne Bestätigungsmail: der Link führt direkt zum Passwort
+            }
             $site = site_name();
             Mail::raw("Hallo {$user->name}\n\nDu hast dich für {$site} registriert. Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n\n{$url}\n\nDein Benutzername ist: {$name}\nDer Link ist 3 Tage gültig.\n\nWenn du dich nicht registriert hast, kannst du diese Nachricht ignorieren – ohne Klick auf den Link passiert nichts.",
                 fn ($m) => $m->to($email)->subject("Registrierung bei {$site}: E-Mail bestätigen und Passwort wählen"));
@@ -92,6 +98,8 @@ class RegistrationController extends Controller
                 $user->delete();
             }
         }
+
+        return null;
     }
 
     /** Link aus dem E-Mail: bestätigt die Adresse, danach darf die Person ihr Passwort setzen (solange noch keines gesetzt ist). */

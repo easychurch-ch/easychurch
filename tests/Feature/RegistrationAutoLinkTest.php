@@ -113,4 +113,17 @@ class RegistrationAutoLinkTest extends TestCase
         $this->register('Willi', $p->last_name, $email);
         $this->assertCount(0, $this->mails());
     }
+    public function test_ohne_bestaetigung_fuehrt_treffer_direkt_zum_passwort(): void
+    {
+        Settings::set('auth', 'email_confirmation', false);
+        Settings::flush();
+        $email = 'direkt'.Str::random(5).'@example.org';
+        $p = $this->person('Dora', 'Direkt'.Str::random(4), $email);
+
+        $res = $this->post('/register', ['first_name' => 'Dora', 'last_name' => $p->last_name, 'email' => $email]);
+        $res->assertRedirect();
+        $this->assertStringContainsString('/register/complete/', $res->headers->get('Location'));
+        $this->assertCount(0, $this->mails());   // keine Bestätigungsmail
+        $this->assertNotNull($p->refresh()->user_id);
+    }
 }

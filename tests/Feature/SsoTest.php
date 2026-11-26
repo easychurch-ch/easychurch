@@ -295,4 +295,31 @@ class SsoTest extends TestCase
         $this->assertStringContainsString('kein Login', $messages[1]->getOriginalMessage()->getTextBody());
         $this->post('/login/help', ['help_email' => 'kaputt'])->assertSessionHasErrors('help_email');
     }
+    public function test_sso_verknuepft_person_per_email_nur_ohne_bestaetigungspflicht(): void
+    {
+        $email = 'maria.sso@example.org';
+        $person = \App\Modules\People\Models\Person::create(['first_name' => 'Maria', 'last_name' => 'Sso'.Str::random(4), 'status' => 'member']);
+        DB::table('people_contacts')->insert(['id' => (string) Str::uuid7(), 'person_id' => $person->id, 'type' => 'email', 'value' => $email, 'created_at' => now(), 'updated_at' => now()]);
+        $gid = (string) Str::uuid7();
+        DB::table('people_groups')->insert(['id' => $gid, 'name' => 'Rolle'.Str::random(4), 'is_role' => true, 'grants_level' => 'leader', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('people_group_members')->insert(['group_id' => $gid, 'person_id' => $person->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        // Bestätigung verlangt (Standard): keine automatische Verknüpfung
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $this->assertNull($person->refresh()->user_id);
+        $this->assertSame('visitor', User::where('oidc_sub', 'sub-1')->value('level'));
+        $this->post('/logout');
+
+        // Bestätigung aus (Test): verknüpft, Stufe aus den Gruppen der Person
+        Settings::set('auth', 'email_confirmation', false);
+        Settings::flush();
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=abc&state='.$state);
+        $u = User::where('oidc_sub', 'sub-1')->first();
+        $this->assertSame($u->id, $person->refresh()->user_id);
+        $this->assertSame('leader', $u->level);
+    }
 }

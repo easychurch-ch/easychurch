@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Http\Controllers\Admin\AuthSettingsController;
 use App\Support\Audit;
 use App\Support\Oidc;
 use Illuminate\Http\RedirectResponse;
@@ -100,6 +101,9 @@ class SsoController extends Controller
         if ($isNew) {
             Audit::log('user', (string) $user->id, 'created', ['username' => ['from' => null, 'to' => $user->username], 'via' => ['from' => null, 'to' => 'sso']]);
         }
+        if (! AuthSettingsController::emailConfirmation()) {
+            $this->linkPersonByEmail($user); // Test-Betrieb: E-Mail des SSO-Kontos passt zu genau einer Person
+        }
         // Freischaltstufe aus der verknüpften Person (ohne Verknüpfung: Besucher); Administrator nur aus der Plattform-Admin-Gruppe
         \App\Support\AccessLevel::apply($user, $tier === 'admin');
 
@@ -108,6 +112,22 @@ class SsoController extends Controller
         Audit::log('user', (string) $user->id, 'login_sso', ['tier' => ['from' => null, 'to' => $tier]]);
 
         return redirect()->to($flow['back'] ?: route('home'));
+    }
+
+    /** Konto ohne Person mit der Person verknüpfen, deren E-Mail-Adresse es trägt (nur wenn genau eine, noch nicht verknüpfte Person passt). */
+    private function linkPersonByEmail(User $user): void
+    {
+        $email = Str::lower(trim((string) ($user->sso_email ?: $user->email)));
+        if ($email === '' || DB::table('people_persons')->where('user_id', $user->id)->exists()) {
+            return;
+        }
+        $ids = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
+            ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')->whereNull('p.user_id')
+            ->where('c.type', 'email')->whereRaw('lower(trim(c.value)) = ?', [$email])->distinct()->pluck('p.id');
+        if ($ids->count() === 1) {
+            DB::table('people_persons')->where('id', $ids->first())->update(['user_id' => $user->id, 'updated_at' => now()]);
+            Audit::log('user', (string) $user->id, 'person_linked', ['person' => ['from' => null, 'to' => $ids->first()], 'via' => ['from' => null, 'to' => 'sso_email']]);
+        }
     }
 
     /** Rücksprungadresse: nur Pfade dieser Anwendung. */
