@@ -77,7 +77,7 @@ class UpdateCheck
             'url' => $j['html_url'] ?? null,
             'notes' => isset($j['body']) ? mb_substr((string) $j['body'], 0, 4000) : null,
             'zip' => $zip['browser_download_url'] ?? null,
-            'updater' => $updater['browser_download_url'] ?? null,
+            'updater' => $updater['url'] ?? ($updater['browser_download_url'] ?? null),   // API-Adresse des Assets: funktioniert auch bei privaten Repositories (mit Token und Accept: application/octet-stream)
             'error' => null,
         ]);
     }

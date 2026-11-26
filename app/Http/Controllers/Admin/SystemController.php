@@ -75,7 +75,7 @@ class SystemController extends Controller
             return back()->with('error', 'Der Ordner '.$dir.' ist für den Webserver nicht beschreibbar. Bitte die Datei easychurch-updater.php von Hand ablegen (siehe unten).');
         }
         try {
-            $req = \Illuminate\Support\Facades\Http::timeout(30)->withHeaders(['User-Agent' => 'easychurch-update']);
+            $req = \Illuminate\Support\Facades\Http::timeout(30)->withHeaders(['User-Agent' => 'easychurch-update', 'Accept' => 'application/octet-stream']);
             if ($token = trim((string) config('easychurch.update_token'))) {
                 $req = $req->withToken($token);
             }

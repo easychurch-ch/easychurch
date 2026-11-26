@@ -60,6 +60,7 @@ class UpdateInstallTest extends TestCase
         $res = $this->actingAs($this->admin())->post('/admin/system/update-install');
         $loc = $res->headers->get('Location');
         $this->assertMatchesRegularExpression('~/easychurch-updater\.php\?auto=[0-9a-f]{40}$~', $loc);
+        Http::assertSent(fn ($r) => $r->hasHeader('Accept', 'application/octet-stream'));   // nötig für private Repositories (Asset-API)
         $this->assertFileExists($this->dir.'/easychurch-updater.php');
         $this->assertFileExists($this->dir.'/easychurch-updater.key.php');
         $auto = include $this->dir.'/easychurch-updater.auto.php';
