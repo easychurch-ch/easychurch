@@ -32,7 +32,7 @@ class PersonPartsController extends Controller
 
     public function storeContact(Request $request, string $id): RedirectResponse
     {
-        Gate::authorize('people.write');
+        abort_unless(\App\Support\GroupAccess::editsContacts($request->user(), $id), 403);   // Personen bearbeiten oder Leitung einer Gruppe der Person
         $person = $this->activePerson($id);
         $data = $request->validate([
             'type' => ['required', Rule::in(self::CONTACT_TYPES)],
@@ -69,7 +69,7 @@ class PersonPartsController extends Controller
 
     public function destroyContact(string $id, string $contact): RedirectResponse
     {
-        Gate::authorize('people.write');
+        abort_unless(\App\Support\GroupAccess::editsContacts(auth()->user(), $id), 403);   // Personen bearbeiten oder Leitung einer Gruppe der Person
         $k = DB::table('people_contacts')->where(['id' => $contact, 'person_id' => $id])->first();
         abort_if(! $k, 404);
         if ($k->sensitivity === 'sensitive') {
@@ -84,7 +84,7 @@ class PersonPartsController extends Controller
     /** Adresse am Haushalt oder an der Person. Umzug = bisherige Adresse bleibt im Verlauf. */
     public function storeAddress(Request $request, string $id): RedirectResponse
     {
-        Gate::authorize('people.write');
+        abort_unless(\App\Support\GroupAccess::editsContacts($request->user(), $id), 403);   // Personen bearbeiten oder Leitung einer Gruppe der Person
         $person = $this->activePerson($id);
         $data = $request->validate([
             'target' => ['required', Rule::in(['household', 'person'])],
@@ -99,7 +99,8 @@ class PersonPartsController extends Controller
         if (blank($data['street'] ?? null) && blank($data['city'] ?? null)) {
             return back()->withErrors(['city' => 'Strasse oder Ort angeben.'])->withInput();
         }
-        $target = $data['target'] === 'household' && $person->household_id ? 'household' : 'person';
+        // Leitung ohne «Personen bearbeiten» ändert nur die Adresse der Person selbst, nie die des ganzen Haushalts
+        $target = $data['target'] === 'household' && $person->household_id && Gate::allows('people.write') ? 'household' : 'person';
         $column = $target === 'household' ? 'household_id' : 'person_id';
         $targetId = $target === 'household' ? $person->household_id : $person->id;
         $values = [
@@ -130,7 +131,7 @@ class PersonPartsController extends Controller
 
     public function destroyAddress(string $id, string $address): RedirectResponse
     {
-        Gate::authorize('people.write');
+        abort_unless(\App\Support\GroupAccess::editsContacts(auth()->user(), $id), 403);   // Personen bearbeiten oder Leitung einer Gruppe der Person
         $person = $this->activePerson($id);
         $deleted = DB::table('people_addresses')->where('id', $address)
             ->where(fn ($w) => $w->where('person_id', $person->id)->orWhere('household_id', $person->household_id ?? '-'))->delete();

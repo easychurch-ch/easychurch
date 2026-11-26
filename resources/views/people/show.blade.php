@@ -97,7 +97,7 @@
                         </span>
                         @if ($k->preferred)<span class="text-warning" title="{{ __('people.preferred') }}" aria-label="{{ __('people.preferred') }}">★</span>@endif
                         @if ($k->sensitivity === 'sensitive'){!! $lock !!}@endif
-                        @if ($editable)
+                        @if ($contactEditable ?? $editable)
                             <form method="post" action="{{ route('people.contacts.destroy', [$p->id, $k->id]) }}">
                                 @csrf @method('delete')
                                 <button class="x-btn" type="submit" aria-label="{{ __('people.deleteContact') }}" title="{{ __('people.deleteContact') }}">×</button>
@@ -107,7 +107,7 @@
                 @endforeach
             </ul>
             @if ($hiddenContacts > 0)<p class="small muted">{{ trans_choice('people.hiddenContacts', $hiddenContacts, ['n' => $hiddenContacts]) }}</p>@endif
-            @if ($editable)
+            @if ($contactEditable ?? $editable)
                 <details class="box" @if ($errors->has('value')) open @endif>
                     <summary>+ {{ __('people.newContact') }}</summary>
                     <form method="post" action="{{ route('people.contacts.store', $p->id) }}">
@@ -176,7 +176,7 @@
                         @foreach ($history as $a)
                             <li class="muted">
                                 <span class="grow">{{ $addr($a) }}<br><span class="small">{{ __('people.until', ['date' => $date($a->valid_to)]) }}</span></span>
-                                @if ($editable)
+                                @if ($contactEditable ?? $editable)
                                     <form method="post" action="{{ route('people.addresses.destroy', [$p->id, $a->id]) }}">
                                         @csrf @method('delete')
                                         <button class="x-btn" type="submit" aria-label="{{ __('people.deleteAddress') }}">×</button>
@@ -188,7 +188,7 @@
                 </details>
             @endif
 
-            @if ($editable)
+            @if ($contactEditable ?? $editable)
                 <details class="box" @if ($errors->has('city')) open @endif>
                     <summary>{{ __('people.editAddress') }}</summary>
                     <form method="post" action="{{ route('people.addresses.store', $p->id) }}">

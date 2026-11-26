@@ -2,7 +2,8 @@
 @php
     use App\Support\Icon;
     $g = $group;
-    $edit = Gate::allows('people.groups');
+    $full = Gate::allows('people.groups');
+    $edit = $full || ($manage ?? false);   // Leitung darf ihre Kleingruppe bearbeiten, Anlegen/Löschen nur mit «Gruppen verwalten»
     $val = fn ($f, $d = '') => old($f, $g->{$f} ?? $d);
 @endphp
 
@@ -75,16 +76,16 @@
                 </fieldset>
                 @if ($edit)
                     <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
-                        @if ($g)<button class="btn-link" style="color:var(--danger)" form="small-delete" data-confirm="Kleingruppe «{{ $g->name }}» wirklich löschen? Die Mitglieder bleiben als Personen erhalten.">Kleingruppe löschen</button>@endif
+                        @if ($g && $full)<button class="btn-link" style="color:var(--danger)" form="small-delete" data-confirm="Kleingruppe «{{ $g->name }}» wirklich löschen? Die Mitglieder bleiben als Personen erhalten.">Kleingruppe löschen</button>@endif
                     </div>
                 @endif
             </form>
-            @if ($g && $edit)
+            @if ($g && $full)
                 <form id="small-delete" method="post" action="{{ route('people.small.destroy', $g->id) }}">@csrf @method('delete')</form>
             @endif
 
             @if ($g)
-                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $edit, 'r' => ['add' => 'people.small.members.add', 'role' => 'people.small.members.role', 'remove' => 'people.small.members.remove']])
+                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $full, 'pending' => $pending, 'r' => ['add' => 'people.small.members.add', 'role' => 'people.small.members.role', 'remove' => 'people.small.members.remove']])
             @endif
         </div>
     </div>

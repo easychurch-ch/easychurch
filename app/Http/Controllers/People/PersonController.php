@@ -57,6 +57,7 @@ class PersonController extends Controller
 
     public function show(Request $request, string $id): View
     {
+        abort_unless(\App\Support\GroupAccess::seesPerson($request->user(), $id), 403);   // Personen ansehen oder Leitung einer Gruppe der Person
         $sensitive = $this->sensitive($request);
         $d = PeopleQueries::detail($id, $sensitive);
         abort_if($d === null, 404);
@@ -68,6 +69,7 @@ class PersonController extends Controller
             'linkable' => Gate::allows('admin.users') ? DB::table('users')->whereNull('locked_at')->where('is_local', false)->whereNotIn('id', DB::table('people_persons')->whereNotNull('user_id')->where('id', '<>', $id)->pluck('user_id'))->orderBy('name')->get(['id', 'username', 'name']) : collect(),
             'sensitive' => $sensitive,
             'editable' => $editable,
+            'contactEditable' => $d['person']->status !== 'anonymized' && \App\Support\GroupAccess::editsContacts($request->user(), $id),
             'search' => $search,
             'candidates' => $editable && $search !== '' ? PeopleQueries::candidates($search, $id) : collect(),
         ]);

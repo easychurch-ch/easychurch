@@ -33,3 +33,6 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] E-Mail-Versand einrichten (SMTP in .env): Bestätigungs-E-Mail und Hilfe-Mail gehen sonst nur ins Log
 - [x] Master-Matrix der Freischaltstufen (Rechte, Menüpunkte, Personenfelder) unter Rollen & Rechte; Rollen aus Gruppen/Teams, kumulativ – erledigt 24.11.2026
 - [ ] Matrix erweitern: Felder von Kontakten, Adressen, Haushalten und Zusatzfeldern; Kleingruppen als Rollengeber
+
+- Kleingruppen-Mitglieder aus kOOL: die Migration übernimmt nur die Kleingruppen selbst, keine Mitglieder (Altfeld `smallgroups` in ko_leute). Solange Leiter fehlen, bekommt niemand die Kleingruppen-Leitung.
+- Leitung einer Gruppe: Ansicht der Mitglieder in Listen (Personenliste nur eigene Gruppen) und Mail an das Sekretariat bei neuen Aufnahme-Vorschlägen.

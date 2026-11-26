@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\People\PeopleLists;
 use App\Modules\People\GroupTree;
 use App\Support\Audit;
+use App\Support\GroupAccess;
+use App\Support\MemberRequests;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\JsonResponse;
@@ -42,6 +44,19 @@ class GroupController extends Controller
             'path' => $current ? GroupTree::path($current->id, $all) : [], 'total' => $all->count(),
             'memberTotal' => $current ? GroupTree::memberCount($current->id) : null,
         ]);
+    }
+
+    /** «Meine Gruppen»: die Gruppen (mit Untergruppen) und Kleingruppen, die der Benutzer leitet. */
+    public function mine(Request $request): View
+    {
+        $u = $request->user();
+        $pending = DB::table('people_member_requests')->where('status', 'pending')->selectRaw('target_id, count(*) n')->groupBy('target_id')->pluck('n', 'target_id');
+        $groups = DB::table('people_groups as g')->whereIn('g.id', GroupAccess::ledGroups($u) ?: [''])->orderBy('g.name')
+            ->get(['g.id', 'g.name', DB::raw('(select count(*) from people_group_members m where m.group_id = g.id) as members')]);
+        $small = DB::table('people_small_groups as s')->whereIn('s.id', GroupAccess::ledSmallGroups($u) ?: [''])->orderBy('s.name')
+            ->get(['s.id', 's.name', DB::raw('(select count(*) from people_small_group_members m where m.small_group_id = s.id) as members')]);
+
+        return view('people.groups.mine', ['groups' => $groups, 'small' => $small, 'pending' => $pending]);
     }
 
     /** Teams als Liste (Kleingruppen sind ein eigener Gruppentyp: SmallGroupController). */
@@ -85,7 +100,11 @@ class GroupController extends Controller
         $children = $group ? DB::table('people_groups')->where('parent_id', $group->id)->orderBy('name')->get(['id', 'name']) : collect();
         $duties = $group ? DB::table('rota_duty_groups as dg')->join('rota_duties as d', 'd.id', '=', 'dg.duty_id')->where('dg.group_id', $group->id)->orderBy('d.name')->get(['d.id', 'd.name']) : collect();
 
+        $manage = $group ? GroupAccess::managesGroup(auth()->user(), $group->id) : true;
+        $pending = $group ? DB::table('people_member_requests as r')->join('people_persons as p', 'p.id', '=', 'r.person_id')->where(['r.kind' => 'group', 'r.target_id' => $group->id, 'r.status' => 'pending'])->orderBy('r.created_at')->get(['p.first_name', 'p.last_name']) : collect();
+
         return view('people.groups.form', [
+            'manage' => $manage, 'pending' => $pending,
             'group' => $group, 'members' => $members, 'children' => $children, 'duties' => $duties,
             'parents' => DB::table('people_groups')->whereNotIn('id', $blocked ?: [''])->orderBy('name')->get(['id', 'name']),
         ]);
@@ -100,6 +119,7 @@ class GroupController extends Controller
 
     public function show(string $id): View
     {
+        abort_unless(Gate::allows('people.read') || GroupAccess::leadsGroup(auth()->user(), $id), 403);
         return $this->form(DB::table('people_groups')->where('id', $id)->first() ?? abort(404));
     }
 
@@ -177,9 +197,12 @@ class GroupController extends Controller
 
     public function addMember(Request $request, string $id): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesGroup($request->user(), $id), 403);
         $g = DB::table('people_groups')->where('id', $id)->first() ?? abort(404);
         $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
+        if (! Gate::allows('people.groups')) {
+            return back()->with('status', MemberRequests::propose('group', $id, $d['person_id'], $request->user()));   // Leitung: Vorschlag, das Sekretariat bestätigt
+        }
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
         \App\Support\LevelRules::sync($d['person_id']);   // Regeln und Rollen-Gruppen: Stufe nachrechnen
@@ -189,8 +212,11 @@ class GroupController extends Controller
 
     public function setRole(Request $request, string $id, string $person): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesGroup($request->user(), $id), 403);
         $role = $request->validate(['role' => ['required', 'in:member,leader,deputy']])['role'];
+        if (! Gate::allows('people.groups')) {   // Leitung: nur Mitglied ↔ Stellvertreter, die Leiter selbst bestimmt das Sekretariat
+            abort_unless($role !== 'leader' && DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->value('role') !== 'leader', 403);
+        }
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->update(['role' => $role, 'updated_at' => now()]);
         \App\Support\LevelRules::sync($person);   // Leiter/Stellvertreter wirken auf die Regel «Leiter»
 
@@ -199,7 +225,8 @@ class GroupController extends Controller
 
     public function removeMember(string $id, string $person): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesGroup(auth()->user(), $id), 403);
+        abort_if(! Gate::allows('people.groups') && DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->value('role') === 'leader', 403);
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->delete();
         Audit::log('people_group', $id, 'member_removed', ['person' => ['from' => $person, 'to' => null]]);
         \App\Support\LevelRules::sync($person);   // fällt eine Rolle weg, gilt die nächsttiefere zutreffende

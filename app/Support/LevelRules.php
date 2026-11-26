@@ -36,7 +36,7 @@ class LevelRules
 
         return [
             'member' => ['match' => 'any', 'conditions' => [$g('Mitglieder')]],
-            'staff' => ['match' => 'any', 'conditions' => [$g('Mitarbeiter', true)]],
+            'staff' => ['match' => 'any', 'conditions' => [$g('Mitarbeiter', true), ['type' => 'small_group', 'group' => '', 'role' => 'lead']]],   // inkl. Leitung einer Kleingruppe
             'leader' => ['match' => 'any', 'conditions' => [$g('', false, 'lead')]],
             'employee' => ['match' => 'any', 'conditions' => [$g('Angestellte')]],
             'leadership' => ['match' => 'any', 'conditions' => [$g('GL')]],
@@ -70,6 +70,8 @@ class LevelRules
             $c = (array) $c;
             if (($c['type'] ?? '') === 'field' && isset(self::FIELDS[$c['field'] ?? '']) && isset(self::OPS[$c['op'] ?? ''])) {
                 $out[] = ['type' => 'field', 'field' => $c['field'], 'op' => $c['op'], 'value' => mb_substr(trim((string) ($c['value'] ?? '')), 0, 190)];
+            } elseif (($c['type'] ?? '') === 'small_group') {
+                $out[] = ['type' => 'small_group', 'group' => mb_substr(trim((string) ($c['group'] ?? '')), 0, 120), 'role' => isset(self::ROLES[$c['role'] ?? '']) ? $c['role'] : 'any'];
             } elseif (($c['type'] ?? '') === 'group') {
                 $out[] = ['type' => 'group', 'group' => mb_substr(trim((string) ($c['group'] ?? '')), 0, 120), 'children' => filter_var($c['children'] ?? false, FILTER_VALIDATE_BOOLEAN),
                     'role' => isset(self::ROLES[$c['role'] ?? '']) ? $c['role'] : 'any'];
@@ -109,11 +111,15 @@ class LevelRules
                 $children[$g->parent_id][] = $g->id;
             }
         }
-        $ctx = ['rules' => self::all(), 'byName' => $byName, 'children' => $children, 'members' => null];
+        $ctx = ['rules' => self::all(), 'byName' => $byName, 'children' => $children, 'members' => null, 'small' => null];
         if ($withMembers) {
             $ctx['members'] = [];
             foreach (DB::table('people_group_members')->get(['person_id', 'group_id', 'role']) as $m) {
                 $ctx['members'][$m->person_id][] = [$m->group_id, $m->role];
+            }
+            $ctx['small'] = [];
+            foreach (DB::table('people_small_group_members as m')->join('people_small_groups as s', 's.id', '=', 'm.small_group_id')->get(['m.person_id', 's.name', 'm.role']) as $m) {
+                $ctx['small'][$m->person_id][] = [mb_strtolower(trim($m->name)), $m->role];
             }
         }
 
@@ -149,6 +155,20 @@ class LevelRules
         return DB::table('people_group_members')->where('person_id', $personId)->get(['group_id', 'role'])->map(fn ($m) => [$m->group_id, $m->role])->all();
     }
 
+    private static function smallMemberships(string $personId, array $ctx): array
+    {
+        if ($ctx['small'] !== null) {
+            return $ctx['small'][$personId] ?? [];
+        }
+
+        return DB::table('people_small_group_members as m')->join('people_small_groups as s', 's.id', '=', 'm.small_group_id')->where('m.person_id', $personId)->get(['s.name', 'm.role'])->map(fn ($m) => [mb_strtolower(trim($m->name)), $m->role])->all();
+    }
+
+    private static function roleFits(string $want, string $role): bool
+    {
+        return $want === 'any' || ($want === 'lead' && in_array($role, ['leader', 'deputy'], true)) || $want === $role;
+    }
+
     private static function fieldMatches(object $person, array $c): bool
     {
         $have = mb_strtolower(trim((string) ($person->{$c['field']} ?? '')));
@@ -165,6 +185,15 @@ class LevelRules
     {
         if ($c['type'] === 'field') {
             return self::fieldMatches($person, $c);
+        }
+        if ($c['type'] === 'small_group') {
+            foreach (self::smallMemberships($person->id, $ctx) as [$name, $role]) {
+                if (($c['group'] === '' || $name === mb_strtolower(trim($c['group']))) && self::roleFits($c['role'], $role)) {
+                    return true;
+                }
+            }
+
+            return false;
         }
         $set = $c['group'] === '' ? null : array_flip(self::groupSet($c['group'], (bool) $c['children'], $ctx));
         foreach ($members as [$gid, $role]) {

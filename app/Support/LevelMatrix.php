@@ -24,14 +24,14 @@ class LevelMatrix
 {
     /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
-        'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'groups' => 'Gruppen', 'events' => 'Termine',
+        'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
         'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
         'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
-        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups',
+        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups',
         'events.write' => 'events', 'events.groups' => 'events', 'reservations.manage' => 'reservations', 'reservations.resources' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',
         'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
@@ -146,6 +146,7 @@ class LevelMatrix
             $main = explode('.', $m['key'])[1] ?? '';
             $rows[] = ['level' => in_array($main, ['portal', 'events', 'reservations'], true) ? 'visitor' : 'member', 'key' => $m['key']];
         }
+        $rows[] = ['level' => 'employee', 'key' => 'people.groups.approve'];   // Aufnahmen in Gruppen bestätigen: Sekretariat
         foreach (config('field_access') as $entity => $def) {
             foreach ($def['fields'] as $f => $fd) {
                 if ($fd['sensitive'] ?? false) {

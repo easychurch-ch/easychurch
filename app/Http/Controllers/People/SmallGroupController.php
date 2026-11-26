@@ -5,6 +5,8 @@ namespace App\Http\Controllers\People;
 use App\Http\Controllers\Controller;
 use App\Modules\People\PeopleLists;
 use App\Support\Audit;
+use App\Support\GroupAccess;
+use App\Support\MemberRequests;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +51,10 @@ class SmallGroupController extends Controller
 
         $types = DB::table('people_small_groups')->whereNotNull('type')->distinct()->orderBy('type')->pluck('type');
 
-        return view('people.small.form', ['group' => $group, 'members' => $members, 'types' => $types]);
+        $manage = $group ? GroupAccess::managesSmall(auth()->user(), $group->id) : true;
+        $pending = $group ? DB::table('people_member_requests as r')->join('people_persons as p', 'p.id', '=', 'r.person_id')->where(['r.kind' => 'small', 'r.target_id' => $group->id, 'r.status' => 'pending'])->orderBy('r.created_at')->get(['p.first_name', 'p.last_name']) : collect();
+
+        return view('people.small.form', ['group' => $group, 'members' => $members, 'types' => $types, 'manage' => $manage, 'pending' => $pending]);
     }
 
     public function create(): View
@@ -61,6 +66,7 @@ class SmallGroupController extends Controller
 
     public function show(string $id): View
     {
+        abort_unless(Gate::allows('people.read') || GroupAccess::leadsSmall(auth()->user(), $id), 403);
         return $this->form(DB::table('people_small_groups')->where('id', $id)->first() ?? abort(404));
     }
 
@@ -97,7 +103,7 @@ class SmallGroupController extends Controller
 
     public function update(Request $request, string $id): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesSmall($request->user(), $id), 403);   // Leitung darf genau ihre Kleingruppen bearbeiten
         $old = DB::table('people_small_groups')->where('id', $id)->first() ?? abort(404);
         $v = $this->data($request);
         DB::table('people_small_groups')->where('id', $id)->update($v + ['updated_at' => now()]);
@@ -126,29 +132,39 @@ class SmallGroupController extends Controller
 
     public function addMember(Request $request, string $id): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesSmall($request->user(), $id), 403);
         $g = DB::table('people_small_groups')->where('id', $id)->first() ?? abort(404);
         $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
+        if (! Gate::allows('people.groups')) {
+            return back()->with('status', MemberRequests::propose('small', $id, $d['person_id'], $request->user()));
+        }
         DB::table('people_small_group_members')->updateOrInsert(['small_group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_small_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
+        \App\Support\LevelRules::sync($d['person_id']);   // Kleingruppen-Leiter sind Mitarbeiter
 
         return back()->with('status', "Person zur Kleingruppe «{$g->name}» hinzugefügt.");
     }
 
     public function setRole(Request $request, string $id, string $person): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesSmall($request->user(), $id), 403);
         $role = $request->validate(['role' => ['required', 'in:member,leader,deputy']])['role'];
+        if (! Gate::allows('people.groups')) {
+            abort_unless($role !== 'leader' && DB::table('people_small_group_members')->where(['small_group_id' => $id, 'person_id' => $person])->value('role') !== 'leader', 403);
+        }
         DB::table('people_small_group_members')->where(['small_group_id' => $id, 'person_id' => $person])->update(['role' => $role, 'updated_at' => now()]);
+        \App\Support\LevelRules::sync($person);
 
         return back();
     }
 
     public function removeMember(string $id, string $person): RedirectResponse
     {
-        Gate::authorize('people.groups');
+        abort_unless(GroupAccess::managesSmall(auth()->user(), $id), 403);
+        abort_if(! Gate::allows('people.groups') && DB::table('people_small_group_members')->where(['small_group_id' => $id, 'person_id' => $person])->value('role') === 'leader', 403);
         DB::table('people_small_group_members')->where(['small_group_id' => $id, 'person_id' => $person])->delete();
         Audit::log('people_small_group', $id, 'member_removed', ['person' => ['from' => $person, 'to' => null]]);
+        \App\Support\LevelRules::sync($person);
 
         return back()->with('status', 'Person aus der Kleingruppe entfernt.');
     }

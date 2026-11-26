@@ -1,6 +1,8 @@
-{{-- Mitglieder einer Gruppe oder Kleingruppe: links Leitung, rechts Mitglieder. Erwartet $g, $members, $edit und $r (Routennamen: add, role, remove). --}}
+{{-- Mitglieder einer Gruppe oder Kleingruppe: links Leitung, rechts Mitglieder. Erwartet $g, $members, $edit (verwalten) und $r (Routennamen: add, role, remove). $full: darf auch Leiter bestimmen (sonst nur Vorschläge und Mitglied ↔ Stellvertreter); $pending: offene Aufnahme-Vorschläge. --}}
 @php
     use App\Support\Icon;
+    $full ??= true;
+    $pending ??= collect();
     $leaders = $members->filter(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
     $others = $members->reject(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
     $roleForm = fn ($m, string $role, string $icon, string $tip) => '<form method="post" action="'.route($r['role'], [$g->id, $m->id]).'">'.csrf_field().method_field('put')
@@ -16,9 +18,10 @@
                 <input type="hidden" name="person_id">
                 <ul class="picker-list" hidden></ul>
             </div>
-            <select name="role" aria-label="Rolle"><option value="member">Mitglied</option><option value="leader">Leiter</option><option value="deputy">Stellvertreter</option></select>
-            <button class="btn btn-dark">Hinzufügen</button>
+            @if ($full)<select name="role" aria-label="Rolle"><option value="member">Mitglied</option><option value="leader">Leiter</option><option value="deputy">Stellvertreter</option></select>@endif
+            <button class="btn btn-dark">{{ $full ? 'Hinzufügen' : 'Aufnahme vorschlagen' }}</button>
         </form>
+        @unless ($full)<p class="muted small">Neue Personen schlägst du vor; das Sekretariat bestätigt. Erst dann gehört die Person zur Gruppe und du siehst ihre Daten.</p>@endunless
     @endif
     <div class="mem-split">
         <div class="mem-lead">
@@ -29,8 +32,8 @@
                         <span class="role-ic" title="{{ $m->role === 'leader' ? 'Leiter' : 'Stellvertreter' }}">{!! Icon::svg($m->role === 'leader' ? 'shield' : 'user', 13) !!}</span>
                         <a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
                         <small class="muted">{{ $m->role === 'leader' ? 'Leiter' : 'Stellvertreter' }}</small>
-                        @if ($edit)
-                            @if ($m->role === 'deputy'){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
+                        @if ($edit && ($full || $m->role === 'deputy'))
+                            @if ($m->role === 'deputy' && $full){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
                             {!! $roleForm($m, 'member', 'arrow-down', 'Zum Mitglied machen') !!}
                             <form method="post" action="{{ route($r['remove'], [$g->id, $m->id]) }}">@csrf @method('delete')<button class="chip-x" aria-label="Entfernen" title="Aus der Gruppe entfernen">×</button></form>
                         @endif
@@ -47,7 +50,7 @@
                     <span class="chip">
                         <a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
                         @if ($edit)
-                            {!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}
+                            @if ($full){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
                             <form method="post" action="{{ route($r['role'], [$g->id, $m->id]) }}">@csrf @method('put')<input type="hidden" name="role" value="deputy"><button class="chip-x chip-txt" title="Zum Stellvertreter machen" aria-label="Zum Stellvertreter machen">Stv.</button></form>
                             <form method="post" action="{{ route($r['remove'], [$g->id, $m->id]) }}">@csrf @method('delete')<button class="chip-x" aria-label="Entfernen" title="Aus der Gruppe entfernen">×</button></form>
                         @endif
@@ -56,6 +59,10 @@
                     <span class="muted">Noch keine Mitglieder.</span>
                 @endforelse
             </div>
+            @if ($pending->count() && $edit)
+                <div class="side-title" style="margin-top:12px">Wartet auf Bestätigung durch das Sekretariat</div>
+                <div class="chips mem-chips">@foreach ($pending as $q)<span class="chip">{{ $q->first_name }} {{ $q->last_name }}</span>@endforeach</div>
+            @endif
         </div>
     </div>
 </section>

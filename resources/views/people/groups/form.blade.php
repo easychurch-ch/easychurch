@@ -9,7 +9,7 @@
 @section('title', $g ? $g->name : 'Neue Gruppe')
 
 @section('content')
-    <a class="back" href="{{ route('people.groups', $g && $g->parent_id ? ['parent' => $g->parent_id] : []) }}">← Gruppen</a>
+    <a class="back" href="{{ Gate::allows('people.read') ? route('people.groups', $g && $g->parent_id ? ['parent' => $g->parent_id] : []) : route('people.groups.mine') }}">← {{ Gate::allows('people.read') ? 'Gruppen' : 'Meine Gruppen' }}</a>
     <div class="page-head">
         <h1>{{ $g ? $g->name : 'Neue Gruppe' }} @if ($g && $g->is_team)<small>Team</small>@endif</h1>
     </div>
@@ -65,7 +65,7 @@
             @endif
 
             @if ($g)
-                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $edit, 'r' => ['add' => 'people.groups.members.add', 'role' => 'people.groups.members.role', 'remove' => 'people.groups.members.remove']])
+                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $edit, 'pending' => $pending, 'r' => ['add' => 'people.groups.members.add', 'role' => 'people.groups.members.role', 'remove' => 'people.groups.members.remove']])
             @endif
         </div>
 

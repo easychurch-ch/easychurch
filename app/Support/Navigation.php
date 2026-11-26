@@ -32,7 +32,9 @@ class Navigation
                 ['all', 'Alle', 'people.groups', [], null],
                 ['teams', 'Teams', 'people.groups.teams', [], null],
                 ['small', 'Kleingruppen', 'people.groups.small', [], null],
+                ['requests', 'Aufnahmen bestätigen', 'people.groups.requests', [], 'people.groups.approve'],
             ]],
+            ['key' => 'mygroups', 'label' => 'Meine Gruppen', 'icon' => 'users', 'route' => 'people.groups.mine', 'active' => 'people.groups.mine', 'who' => 'leads', 'children' => []],
             ['key' => 'events', 'label' => 'Termine', 'icon' => 'calendar', 'route' => 'events.index', 'active' => ['events.*', 'finder.*'], 'who' => 'all', 'children' => [
                 ['list', 'Terminliste', 'events.list', [], 'user'],
                 ['month', 'Kalender', 'events.index', ['view' => 'month'], null],
@@ -124,6 +126,9 @@ class Navigation
         }
         if (! $user) {
             return false;
+        }
+        if ($who === 'leads') {
+            return \App\Support\GroupAccess::leadsAny($user);   // Leiter einer Gruppe oder Kleingruppe
         }
         if ($who === 'user') {
             return ! $user->isVisitor();   // Besucher: nur öffentlicher Kalender und Raumreservierung

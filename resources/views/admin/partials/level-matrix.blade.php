@@ -85,6 +85,7 @@
         @if ($isAdmin)
             <div class="actions" style="margin-top:8px">
                 <button type="button" class="btn" id="rule-add-group">+ Gruppenmitgliedschaft</button>
+                <button type="button" class="btn" id="rule-add-small">+ Kleingruppe</button>
                 <button type="button" class="btn" id="rule-add-field">+ Personenfeld</button>
             </div>
             <div class="actions" style="margin-top:12px"><button class="btn btn-dark" type="submit">Regel speichern und alle Personen neu berechnen</button></div>
@@ -106,7 +107,9 @@
         function addRow(c) {
             const i = n++, d = document.createElement('div');
             d.className = 'actions'; d.style.cssText = 'align-items:center;margin:6px 0;gap:8px;flex-wrap:wrap';
-            if (c.type === 'field') {
+            if (c.type === 'small_group') {
+                d.innerHTML = `<b>Kleingruppe</b><input type="hidden" name="conditions[${i}][type]" value="small_group"><input name="conditions[${i}][group]" value="${esc(c.group)}" placeholder="Name (leer = irgendeine Kleingruppe)" style="min-width:230px"${dis}><select name="conditions[${i}][role]"${dis}>${opts(ROLES, c.role)}</select>`;
+            } else if (c.type === 'field') {
                 d.innerHTML = `<b>Person</b><input type="hidden" name="conditions[${i}][type]" value="field"><select name="conditions[${i}][field]"${dis}>${opts(FIELDS, c.field)}</select>`
                     + `<select name="conditions[${i}][op]"${dis}>${opts(OPS, c.op)}</select><input name="conditions[${i}][value]" value="${esc(c.value)}" placeholder="Wert"${dis}>`;
             } else {
@@ -128,6 +131,7 @@
         }));
         const add = (c) => { if (rows.querySelector('p')) rows.innerHTML = ''; addRow(c); };
         document.getElementById('rule-add-group')?.addEventListener('click', () => add({ type: 'group', group: '', children: false, role: 'any' }));
+        document.getElementById('rule-add-small')?.addEventListener('click', () => add({ type: 'small_group', group: '', role: 'lead' }));
         document.getElementById('rule-add-field')?.addEventListener('click', () => add({ type: 'field', field: 'status', op: '=', value: '' }));
         document.getElementById('rule-close').addEventListener('click', () => dlg.close());
     })();

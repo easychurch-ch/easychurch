@@ -120,7 +120,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::delete('/views/{id}', [$vc, 'destroy'])->name('views.destroy');
 
     // Personen (Routen englisch, wie myChurchPortal: /people, /people/{id}, /people/new, /people/trash)
-    Route::middleware(['tier:staff', 'can:people.read'])->prefix('people')->name('people.')->group(function () {
+    Route::middleware(['tier:staff', 'people.access'])->prefix('people')->name('people.')->group(function () {
         Route::get('/', [PersonController::class, 'index'])->name('index');
         Route::get('/export', [PersonController::class, 'export'])->name('export');
         Route::get('/new', [PersonController::class, 'create'])->name('create');
@@ -130,6 +130,11 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/groups/export', [$g, 'export'])->name('groups.export');
         Route::get('/groups/teams', [$g, 'kind'])->defaults('kind', 'teams')->name('groups.teams');
         Route::get('/groups/teams/export', [$g, 'export'])->defaults('kind', 'teams')->name('groups.teams.export');
+        Route::get('/groups/mine', [$g, 'mine'])->name('groups.mine');
+        $mr = \App\Http\Controllers\People\MemberRequestController::class;
+        Route::get('/groups/requests', [$mr, 'index'])->name('groups.requests');
+        Route::post('/groups/requests/{id}/approve', [$mr, 'approve'])->name('groups.requests.approve');
+        Route::post('/groups/requests/{id}/reject', [$mr, 'reject'])->name('groups.requests.reject');
         // Kleingruppen: eigener Gruppentyp (nicht verschachtelt), vor /groups/{id}
         $sg = \App\Http\Controllers\People\SmallGroupController::class;
         Route::get('/groups/small', [$sg, 'index'])->name('groups.small');
