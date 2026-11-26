@@ -29,13 +29,13 @@ class UpdateCheck
         return ltrim(trim($tag), 'vV');
     }
 
-    /** @return array{checked_at: ?string, version: ?string, url: ?string, notes: ?string, zip: ?string, error: ?string} */
+    /** @return array{checked_at: ?string, version: ?string, url: ?string, notes: ?string, zip: ?string, updater: ?string, error: ?string} */
     public static function state(): array
     {
-        return (array) Settings::get(Settings::CORE, 'update_check', []) + ['checked_at' => null, 'version' => null, 'url' => null, 'notes' => null, 'zip' => null, 'error' => null];
+        return (array) Settings::get(Settings::CORE, 'update_check', []) + ['checked_at' => null, 'version' => null, 'url' => null, 'notes' => null, 'zip' => null, 'updater' => null, 'error' => null];
     }
 
-    /** Neuere Version als die installierte, sonst null. @return array{version: string, url: ?string, notes: ?string, zip: ?string}|null */
+    /** Neuere Version als die installierte, sonst null. @return array{version: string, url: ?string, notes: ?string, zip: ?string, updater: ?string}|null */
     public static function available(): ?array
     {
         $s = self::state();
@@ -43,7 +43,7 @@ class UpdateCheck
             return null;
         }
 
-        return ['version' => self::normalize($s['version']), 'url' => $s['url'], 'notes' => $s['notes'], 'zip' => $s['zip']];
+        return ['version' => self::normalize($s['version']), 'url' => $s['url'], 'notes' => $s['notes'], 'zip' => $s['zip'], 'updater' => $s['updater']];
     }
 
     /** Fragt GitHub ab und speichert das Ergebnis. @return array<string, mixed> der gespeicherte Stand */
@@ -70,12 +70,14 @@ class UpdateCheck
         }
         $j = $res->json();
         $zip = collect($j['assets'] ?? [])->first(fn ($a) => str_ends_with((string) ($a['name'] ?? ''), '.zip'));
+        $updater = collect($j['assets'] ?? [])->first(fn ($a) => ($a['name'] ?? '') === 'easychurch-updater.php');
 
         return self::store([
             'version' => self::normalize((string) ($j['tag_name'] ?? '')) ?: null,
             'url' => $j['html_url'] ?? null,
             'notes' => isset($j['body']) ? mb_substr((string) $j['body'], 0, 4000) : null,
             'zip' => $zip['browser_download_url'] ?? null,
+            'updater' => $updater['browser_download_url'] ?? null,
             'error' => null,
         ]);
     }
@@ -83,7 +85,7 @@ class UpdateCheck
     /** Ohne Protokolleintrag speichern (läuft täglich). */
     private static function store(array $data): array
     {
-        $state = array_merge(self::state(), ['version' => null, 'url' => null, 'notes' => null, 'zip' => null, 'error' => null], $data, ['checked_at' => now()->toIso8601String()]);
+        $state = array_merge(self::state(), ['version' => null, 'url' => null, 'notes' => null, 'zip' => null, 'updater' => null, 'error' => null], $data, ['checked_at' => now()->toIso8601String()]);
         DB::table('core_settings')->updateOrInsert(
             ['namespace' => Settings::CORE, 'key' => 'update_check'],
             ['value' => json_encode($state, JSON_UNESCAPED_UNICODE), 'updated_at' => now(), 'created_at' => now()],

@@ -24,6 +24,7 @@ const EC_SUB = 'Gemeindeverwaltung – Update auf die neueste Version';
 const EC_STEPS = [1 => 'Prüfen', 2 => 'Aktualisieren', 3 => 'Fertig'];
 const EC_DEFAULT_REPO = 'zimmerlis/easychurch';
 const EC_KEY_FILE = 'easychurch-updater.key.php';
+const EC_AUTO_FILE = 'easychurch-updater.auto.php';   // Einmal-Token der Anwendung («Jetzt aktualisieren»): 5 Minuten gültig, wird beim ersten Gebrauch gelöscht
 
 $dir = __DIR__;
 @set_time_limit(0);
@@ -491,6 +492,7 @@ register_task_shutdown();
 function self_delete(string $dir): void
 {
     @unlink($dir.'/'.EC_KEY_FILE);
+    @unlink($dir.'/'.EC_AUTO_FILE);
     @unlink(__FILE__);
 }
 
@@ -641,7 +643,7 @@ function plain_sql_backup(string $dir): string
 /** Dateien austauschen; alte Version nach $backup verschieben. Bei Fehler zurückrollen. @return string Fehlertext oder '' */
 function swap_files(string $dir, string $new, string $backup): string
 {
-    $protected = ['.env', 'easychurch.cnf', '.kooldb.cnf', 'storage', 'easychurch-updater.php', 'easychurch-updater.key.php', 'easychurch-installer.php'];
+    $protected = ['.env', 'easychurch.cnf', '.kooldb.cnf', 'storage', 'easychurch-updater.php', 'easychurch-updater.key.php', 'easychurch-updater.auto.php', 'easychurch-installer.php'];
     @mkdir($backup, 0775, true);
     $done = [];
     try {
@@ -896,6 +898,16 @@ $expectedKey = (string) (include $keyFile);
 // wird alles verworfen, auch die Anmeldung: Ein neuer Lauf beginnt immer bei null und verlangt den Schlüssel.
 if (($S['run'] ?? null) !== hash('sha256', $expectedKey)) {
     $S = ['run' => hash('sha256', $expectedKey)];
+}
+
+// Anmeldung aus der Anwendung: Administration → System → «Jetzt aktualisieren» legt ein Einmal-Token ab und leitet mit ?auto=… hierher
+if (empty($S['auth']) && isset($_GET['auto']) && is_file($dir.'/'.EC_AUTO_FILE)) {
+    $a = (array) (include $dir.'/'.EC_AUTO_FILE);
+    @unlink($dir.'/'.EC_AUTO_FILE);   // gilt nur einmal
+    if ((int) ($a['exp'] ?? 0) >= time() && hash_equals((string) ($a['hash'] ?? ''), hash('sha256', (string) $_GET['auto']))) {
+        $S['auth'] = true;
+        redirect($_SERVER['SCRIPT_NAME']);
+    }
 }
 
 if (empty($S['auth'])) {

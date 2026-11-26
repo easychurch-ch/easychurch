@@ -250,6 +250,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
         Route::get('/system', [SystemController::class, 'index'])->name('system');
         Route::post('/system/update-check', [SystemController::class, 'updateCheck'])->name('system.update-check');
+        Route::post('/system/update-install', [SystemController::class, 'updateInstall'])->name('system.update-install');
         Route::put('/system/maintenance',[SystemController::class, 'maintenance'])->name('system.maintenance');
         Route::post('/system/backups', [SystemController::class, 'backup'])->name('system.backup');
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');

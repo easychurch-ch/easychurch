@@ -59,6 +59,47 @@ class SystemController extends Controller
         return back()->with('status', UpdateCheck::available() ? 'Neue Version '.$s['version'].' verfügbar.' : 'Auf dem neuesten Stand.');
     }
 
+    /**
+     * «Jetzt aktualisieren»: lädt den Updater des neuesten Releases von GitHub in den Projektordner, legt ein Einmal-Token ab und leitet hinein.
+     * Der Updater selbst sichert, tauscht die Dateien aus, migriert und löscht sich am Ende. Dafür muss der Webserver im Projektordner schreiben dürfen.
+     */
+    public function updateInstall(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.system');
+        $a = UpdateCheck::available();
+        if (! $a || ! $a['updater']) {
+            return back()->with('error', 'Keine neuere Version mit Updater gefunden. Bitte zuerst «Jetzt prüfen». Sonst bleibt der manuelle Weg (Datei easychurch-updater.php vom Release).');
+        }
+        $dir = rtrim((string) (config('easychurch.updater_dir') ?: base_path()), '/\\');
+        if (! is_dir($dir) || ! is_writable($dir)) {
+            return back()->with('error', 'Der Ordner '.$dir.' ist für den Webserver nicht beschreibbar. Bitte die Datei easychurch-updater.php von Hand ablegen (siehe unten).');
+        }
+        try {
+            $req = \Illuminate\Support\Facades\Http::timeout(30)->withHeaders(['User-Agent' => 'easychurch-update']);
+            if ($token = trim((string) config('easychurch.update_token'))) {
+                $req = $req->withToken($token);
+            }
+            $res = $req->get($a['updater']);
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Der Updater konnte nicht geladen werden: '.mb_substr($e->getMessage(), 0, 160));
+        }
+        $code = $res->body();
+        if (! $res->ok() || strlen($code) < 2000 || strlen($code) > 2_000_000 || ! str_starts_with($code, '<?php') || ! str_contains($code, "const EC_TOOL = 'Updater'")) {
+            return back()->with('error', 'Die geladene Datei ist kein gültiger Updater (Status '.$res->status().'). Bitte den manuellen Weg benutzen.');
+        }
+        $auto = bin2hex(random_bytes(20));
+        $key = bin2hex(random_bytes(12));
+        $ok = file_put_contents($dir.'/easychurch-updater.php', $code) !== false
+            && file_put_contents($dir.'/easychurch-updater.key.php', "<?php /* easychurch Updater-Schlüssel */\nreturn '{$key}';\n") !== false
+            && file_put_contents($dir.'/easychurch-updater.auto.php', "<?php\nreturn ['hash' => '".hash('sha256', $auto)."', 'exp' => ".(time() + 300)."];\n") !== false;
+        if (! $ok) {
+            return back()->with('error', 'Die Dateien konnten nicht geschrieben werden. Bitte den manuellen Weg benutzen.');
+        }
+        Audit::log('system', null, 'update_started', ['version' => ['from' => UpdateCheck::installed(), 'to' => $a['version']]]);
+
+        return redirect()->away(rtrim(url('/'), '/').'/easychurch-updater.php?auto='.$auto);
+    }
+
     public function maintenance(Request $request): RedirectResponse
     {
         Gate::authorize('admin.system');

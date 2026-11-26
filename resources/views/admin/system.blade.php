@@ -25,6 +25,15 @@
         @if ($updateAvailable)
             <h3>Version {{ $updateAvailable['version'] }} einspielen</h3>
             @if ($updateAvailable['notes'])<pre class="small" style="white-space:pre-wrap;max-height:200px;overflow:auto">{{ $updateAvailable['notes'] }}</pre>@endif
+            @if ($updateAvailable['updater'])
+                <form method="post" action="{{ route('admin.system.update-install') }}" onsubmit="return confirm('Version {{ $updateAvailable['version'] }} jetzt installieren? Die Seite ist während des Updates kurz im Wartungsmodus. Ein Datenbank-Backup wird vorher erstellt.')">
+                    @csrf
+                    <button class="btn btn-primary" type="submit">Jetzt aktualisieren</button>
+                    <span class="muted small">Lädt den Updater vom Release, sichert die Datenbank, tauscht die Dateien aus und migriert.</span>
+                </form>
+            @endif
+            <details style="margin-top:10px"@if (! $updateAvailable['updater']) open @endif>
+                <summary>Manuell aktualisieren (falls der Knopf nicht funktioniert)</summary>
             <ol>
                 <li>
                     Die Datei <code>easychurch-updater.php</code> vom Release herunterladen
@@ -36,6 +45,7 @@
                 <li>Die Datei im Browser aufrufen, z. B. <code>{{ rtrim(config('app.url'), '/') }}/easychurch-updater.php</code>. Der Schlüssel zum Anmelden steht in <code>easychurch-updater.key.php</code> im selben Ordner.</li>
                 <li>«Aktualisieren» klicken. Der Updater schaltet den Wartungsmodus ein, erstellt ein Backup, tauscht die Dateien aus, aktualisiert die Datenbank und löscht sich am Ende selbst.</li>
             </ol>
+            </details>
             <p class="hint">Die vorherige Version bleibt in <code>storage/app/update-backup/</code> gesichert. Ausführlich: <code>docs/installation.md</code>.</p>
         @endif
     </section>

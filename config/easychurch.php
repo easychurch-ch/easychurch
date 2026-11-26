@@ -22,6 +22,9 @@ return [
     // Version der Software: Datei VERSION im Projektordner (wird mit jedem Release gesetzt, die Release-Action prüft sie gegen den Tag)
     'version' => env('APP_VERSION', is_file(dirname(__DIR__).'/VERSION') ? trim((string) file_get_contents(dirname(__DIR__).'/VERSION')) : '0.0.0-dev'),
 
+    // Ordner, in den «Jetzt aktualisieren» den Updater legt (Standard: Projektordner; in Tests änderbar)
+    'updater_dir' => null,
+
     // Pfad der .env (die App leert darin das Klartext-Passwort des Administrators nach dem ersten Login; in Tests änderbar)
     'env_file' => base_path('.env'),
 
