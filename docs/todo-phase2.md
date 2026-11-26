@@ -37,3 +37,4 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - Kleingruppen aus kOOL: Leiter (smallgroups «:L») werden übernommen, Mitglieder («:M») nicht (nie gepflegt). Noch nicht migriert: Foto, Termingruppe (eventGroupID), E-Mail-Alias (mailing_alias).
 - Leitung einer Gruppe: Ansicht der Mitglieder in Listen (Personenliste nur eigene Gruppen) und Mail an das Sekretariat bei neuen Aufnahme-Vorschlägen.
 - [ ] Rollen und Dateifreigaben pro Team oder Dienst in der Synology einrichten (Gruppe/Rolle und Fileshare je Team bzw. Dienst, aus easychurch heraus). Noch nicht angegangen; die SSO-Gruppen der Synology steuern bisher nur «Registriert» (Anmeldung) und «Administration».
+- [ ] Synology-Konto per DSM-API anlegen: Nach der Registrierung und bestätigter E-Mail legt easychurch den Benutzer auf der Synology an (API muss noch zum Laufen gebracht werden). Danach kann sich die Person per SSO anmelden.
