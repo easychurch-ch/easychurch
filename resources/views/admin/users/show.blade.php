@@ -85,6 +85,10 @@
                     <p class="hint"><b>Warum?</b> {!! $linkHint['reason'] !!}</p>
                     @if ($linkHint['person'])
                         <form method="post" action="{{ route('admin.users.link-person', $user->id) }}">@csrf <button class="btn btn-dark">Jetzt mit dieser Person verknüpfen</button></form>
+                    @elseif (count($linkHint['candidates']) > 1)
+                        @foreach ($linkHint['candidates'] as $c)
+                            <form method="post" action="{{ route('admin.users.link-person', $user->id) }}" style="display:inline-block;margin:2px 6px 2px 0">@csrf <input type="hidden" name="person_id" value="{{ $c['id'] }}"><button class="btn">Mit {{ $c['name'] }} verknüpfen</button></form>
+                        @endforeach
                     @endif
                 @endif
             @endif

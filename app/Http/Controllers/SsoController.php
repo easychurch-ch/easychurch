@@ -138,16 +138,13 @@ class SsoController extends Controller
     /** Konto ohne Person mit der Person verknüpfen, deren E-Mail-Adresse es trägt (nur wenn genau eine, noch nicht verknüpfte Person passt). */
     private function linkPersonByEmail(User $user): void
     {
-        $email = Str::lower(trim((string) ($user->sso_email ?: $user->email)));
-        if ($email === '' || DB::table('people_persons')->where('user_id', $user->id)->exists()) {
+        if (DB::table('people_persons')->where('user_id', $user->id)->exists()) {
             return;
         }
-        $ids = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
-            ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')->whereNull('p.user_id')
-            ->where('c.type', 'email')->whereRaw('lower(trim(c.value)) = ?', [$email])->distinct()->pluck('p.id');
-        if ($ids->count() === 1) {
-            DB::table('people_persons')->where('id', $ids->first())->update(['user_id' => $user->id, 'updated_at' => now()]);
-            Audit::log('user', (string) $user->id, 'person_linked', ['person' => ['from' => null, 'to' => $ids->first()], 'via' => ['from' => null, 'to' => 'sso_email']]);
+        // Passen mehrere Personen zur Adresse (Ehepaare), entscheidet der Name (siehe PersonMatch)
+        if ($personId = \App\Support\PersonMatch::resolve($user)) {
+            DB::table('people_persons')->where('id', $personId)->update(['user_id' => $user->id, 'updated_at' => now()]);
+            Audit::log('user', (string) $user->id, 'person_linked', ['person' => ['from' => null, 'to' => $personId], 'via' => ['from' => null, 'to' => 'sso_email']]);
         }
     }
 
