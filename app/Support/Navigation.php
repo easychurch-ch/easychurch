@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 class Navigation
 {
     /**
-     * Hauptmenü. who: 'all' (auch Gäste), 'user' (angemeldet), Stufe, oder ['tier', Rechte…].
+     * Hauptmenü. who: 'all' (auch Gäste), 'user' (angemeldet), 'leads' (leitet eine Gruppe), 'duty' (Dienste/Dienstgruppe), Stufe, oder ['tier', Rechte…].
      *
      * @return list<array{key: string, label: string, icon: string, route: string, active: string, who: mixed, children: list<array>}>
      */
@@ -48,7 +48,7 @@ class Navigation
                 ['list', 'Liste', 'reservations.list', [], 'user'],
                 ['new', 'Reservation erfassen', 'reservations.create', [], 'user'],
             ]],
-            ['key' => 'rota', 'label' => 'Dienstplan', 'icon' => 'list', 'route' => 'rota.index', 'active' => 'rota.*', 'who' => 'all', 'children' => [
+            ['key' => 'rota', 'label' => 'Dienstplan', 'icon' => 'list', 'route' => 'rota.index', 'active' => 'rota.*', 'who' => 'duty', 'children' => [
                 ['public', 'Öffentlicher Dienstplan', 'rota.index', [], null],
                 ['edit', 'Einteilen', 'rota.index', ['view' => 'edit'], 'rota.write'],
                 ['overview', 'Planungsübersicht', 'rota.index', ['view' => 'overview'], 'rota.write'],
@@ -127,6 +127,9 @@ class Navigation
         }
         if (! $user) {
             return false;
+        }
+        if ($who === 'duty') {
+            return \App\Support\RotaAccess::involved($user);   // Dienstplan nur für Beteiligte (Dienste, Dienstgruppe) und Planer
         }
         if ($who === 'leads') {
             return \App\Support\GroupAccess::leadsAny($user);   // Leiter einer Gruppe oder Kleingruppe

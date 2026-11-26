@@ -44,6 +44,11 @@ class HomeController extends Controller
                     $member ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
         ];
 
+        // Kacheln nur für Apps, deren Menüpunkt die Person auch sieht (gleiche Prüfung wie das Menü: Stufe, Recht, Matrix, Dienste)
+        $apps = ['Übersicht' => 'overview', 'Personen' => 'people', 'Gruppen' => 'groups', 'Termine' => 'events', 'Reservationen' => 'reservations', 'Dienstplan' => 'rota'];
+        $menu = collect(\App\Support\Navigation::for($user)['main'])->pluck('key')->all();
+        $cards = array_values(array_filter($cards, fn ($c) => ! isset($apps[$c[1]]) || in_array($apps[$c[1]], $menu, true)));
+
         if ($guest) {
             $cards = array_values(array_filter($cards, fn ($c) => in_array($c[1], ['Termine', 'Reservationen'], true)));
 
