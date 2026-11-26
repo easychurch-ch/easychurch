@@ -31,7 +31,7 @@ class LevelMatrix
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
         'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
-        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups',
+        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people',
         'events.write' => 'events', 'events.groups' => 'events', 'reservations.manage' => 'reservations', 'reservations.resources' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',
         'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',

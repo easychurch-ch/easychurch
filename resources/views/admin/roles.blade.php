@@ -6,7 +6,7 @@
     $form = function (?object $role) use ($defs, $isAdmin) {
         return view('admin.partials.role-form', ['role' => $role, 'defs' => $defs, 'isAdmin' => $isAdmin])->render();
     };
-    $tabs = ['standard' => 'Standardrollen', 'special' => 'Spezialrechte', 'roles' => 'Freie Rollen'];
+    $tabs = ['standard' => 'Standardrollen', 'special' => 'Spezialrechte', 'roles' => 'Spezialrollen'];
 @endphp
 
 @section('content')
@@ -31,7 +31,7 @@
     @elseif ($tab === 'special')
         @include('admin.partials.special-rights')
     @else
-        <p class="muted">Freie Rollen vergeben zusätzliche Rechte an einzelne Benutzer oder an Plattform-Gruppen (Synology) – über die Standardrollen hinaus. Sie sind optional.</p>
+        <p class="muted">Spezialrollen vergeben zusätzliche Rechte an einzelne Benutzer oder an Plattform-Gruppen (Synology) – über die Standardrollen hinaus. Sie sind optional.</p>
         <div class="grid">
             @foreach ($roles as $r)
                 <section class="card pad" id="role-{{ $r->id }}">

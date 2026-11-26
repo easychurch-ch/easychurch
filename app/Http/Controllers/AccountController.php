@@ -25,8 +25,13 @@ class AccountController extends Controller
     {
         $user = $request->user();
 
+        $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id');
+
         return view('account.show', [
             'user' => $user, 'canPassword' => $this->canChangePassword($user),
+            'personFull' => $pid ? DB::table('people_persons')->where('id', $pid)->first(['id', 'salutation', 'first_name', 'last_name', 'gender', 'status', 'household_id']) : null,
+            'current' => $pid ? \App\Support\PersonChanges::current($pid) : [],
+            'pendingChange' => $pid ? \App\Support\PersonChanges::pending($pid) : null,
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
             'duties' => DB::table('rota_slots as s')->join('people_persons as p', 'p.id', '=', 's.person_id')->join('events_events as e', 'e.id', '=', 's.event_id')->where('p.user_id', $user->id)->where('e.starts_at', '>=', today())->count(),
         ]);
@@ -53,6 +58,25 @@ class AccountController extends Controller
         }
 
         return back()->with('status', 'Profil gespeichert.');
+    }
+
+    /** Eigene Personendaten ändern: wird als Antrag gespeichert und von Angestellten übernommen (wer das Recht selbst hat, übernimmt sofort). */
+    public function personChange(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id') ?? abort(404);
+        $d = $request->validate([
+            'email' => ['nullable', 'email', 'max:190'], 'mobile' => ['nullable', 'regex:/^[+0-9 ()\/.-]{6,30}$/'], 'phone' => ['nullable', 'regex:/^[+0-9 ()\/.-]{6,30}$/'],
+            'street' => ['nullable', 'string', 'max:120'], 'street2' => ['nullable', 'string', 'max:120'], 'postal_code' => ['nullable', 'string', 'max:10'],
+            'city' => ['nullable', 'string', 'max:80'], 'country' => ['nullable', 'string', 'size:2'],
+        ], ['email.email' => 'Bitte eine gültige E-Mail-Adresse angeben.', 'mobile.regex' => 'Ungültige Telefonnummer.', 'phone.regex' => 'Ungültige Telefonnummer.', 'country.size' => 'Land: zwei Buchstaben (z. B. CH).']);
+        $state = \App\Support\PersonChanges::submit($pid, $user, $d, \Illuminate\Support\Facades\Gate::allows('people.changes.approve'));
+
+        return back()->with('status', match ($state) {
+            'none' => 'Keine Änderung.',
+            'applied' => 'Deine Daten sind gespeichert.',
+            default => 'Danke! Deine Änderung wartet auf die Bestätigung durch das Sekretariat.',
+        });
     }
 
     public function password(Request $request): RedirectResponse

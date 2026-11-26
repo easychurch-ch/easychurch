@@ -97,7 +97,7 @@
                 @endif
                 @if ($roleGroups->isNotEmpty()) Spezialrechte über: {{ $roleGroups->implode(', ') }}.@endif
             </p>
-            <h3 style="margin-bottom:4px">Freie Rollen</h3>
+            <h3 style="margin-bottom:4px">Spezialrollen</h3>
             @if ($user->tier === 'admin')
                 <p class="muted">Stufe Administration hat alle Rechte.</p>
             @endif

@@ -110,6 +110,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     $ac = \App\Http\Controllers\AccountController::class;
     Route::get('/account', [$ac, 'show'])->name('account');
     Route::put('/account', [$ac, 'update'])->name('account.update');
+    Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');
 
     $vc = \App\Http\Controllers\ViewController::class;
@@ -156,6 +157,10 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/groups/{id}/members/{person}', [$g, 'setRole'])->name('groups.members.role');
         Route::delete('/groups/{id}/members/{person}', [$g, 'removeMember'])->name('groups.members.remove');
         Route::get('/lookup', [$g, 'lookup'])->name('lookup');
+        $pc = \App\Http\Controllers\People\PersonChangeController::class;
+        Route::get('/changes', [$pc, 'index'])->name('changes');
+        Route::post('/changes/{id}/approve', [$pc, 'approve'])->name('changes.approve');
+        Route::post('/changes/{id}/reject', [$pc, 'reject'])->name('changes.reject');
         Route::get('/trash', [PersonController::class, 'trash'])->name('trash');
         Route::get('/trash/export', [PersonController::class, 'trashExport'])->name('trash.export');
         Route::post('/trash/{id}/restore', [PersonController::class, 'restore'])->name('restore');

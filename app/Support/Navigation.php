@@ -27,6 +27,7 @@ class Navigation
             ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'except' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle Personen', 'people.index', [], null],
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
+                ['changes', 'Änderungen bestätigen', 'people.changes', [], 'people.changes.approve'],
             ]],
             ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle', 'people.groups', [], null],

@@ -44,15 +44,40 @@
         <aside class="pf-side stack">
             <div class="card pad">
                 <h3 style="margin-top:0">Meine Daten</h3>
-                @if ($person)
-                    <div><a href="{{ route('people.show', $person->id) }}">{!! Icon::svg('person', 14) !!} Mein Personeneintrag</a></div>
-                @else
+                @unless ($person)
                     <p class="muted">Mit deinem Konto ist keine Person verknüpft.</p>
-                @endif
+                @endunless
                 <div><a href="{{ route('rota.index', ['view' => 'mine']) }}">{!! Icon::svg('list', 14) !!} Meine Dienste <small class="muted">({{ $duties }} kommende)</small></a></div>
                 <div><a href="{{ route('rota.consensus') }}">{!! Icon::svg('check', 14) !!} Meine Verfügbarkeit</a></div>
                 <div><a href="{{ route('finder.index', ['view' => 'absences']) }}">{!! Icon::svg('cal', 14) !!} Meine Abwesenheiten</a></div>
             </div>
         </aside>
     </div>
+
+    @if ($personFull)
+        <form method="post" action="{{ route('account.person') }}" class="card pf-section" style="margin-top:16px">
+            @csrf @method('put')
+            <h2><span class="pf-ic">{!! Icon::svg('person', 16) !!}</span>Meine Daten</h2>
+            <p class="muted small">So sind deine Daten im Sekretariat erfasst. Du kannst Kontakt und Adresse selbst ändern; die Änderung wird erst übernommen, wenn das Sekretariat sie bestätigt hat. Name und Status ändert das Sekretariat.</p>
+            @if ($pendingChange)
+                <div class="alert" role="status" style="margin-bottom:12px">Deine Änderung wartet auf die Bestätigung durch das Sekretariat: <b>{{ collect(array_keys($pendingChange->changes))->map(fn ($f) => \App\Support\PersonChanges::FIELDS[$f] ?? $f)->implode(', ') }}</b>. Wenn du unten nochmals speicherst, ersetzt das den offenen Antrag.</div>
+            @endif
+            <div class="pf-grid">
+                <label class="field pf-2">Name<input value="{{ trim(($personFull->salutation ? $personFull->salutation.' ' : '').$personFull->first_name.' '.$personFull->last_name) }}" disabled></label>
+                <label class="field pf-2">Status<input value="{{ __('people.status.'.$personFull->status) }}" disabled></label>
+                @php $val = fn ($f) => old($f, $pendingChange->changes[$f] ?? $current[$f] ?? ''); @endphp
+                <label class="field pf-2">E-Mail<input type="email" name="email" value="{{ $val('email') }}" maxlength="190"></label>
+                <label class="field pf-2">Mobiltelefon<input name="mobile" value="{{ $val('mobile') }}" maxlength="30"></label>
+                <label class="field pf-2">Telefon<input name="phone" value="{{ $val('phone') }}" maxlength="30"></label>
+                <span class="pf-2"></span>
+                <label class="field pf-2">Strasse<input name="street" value="{{ $val('street') }}" maxlength="120"></label>
+                <label class="field pf-2">Adresszusatz<input name="street2" value="{{ $val('street2') }}" maxlength="120"></label>
+                <label class="field pf-1">PLZ<input name="postal_code" value="{{ $val('postal_code') }}" maxlength="10"></label>
+                <label class="field pf-2">Ort<input name="city" value="{{ $val('city') }}" maxlength="80"></label>
+                <label class="field pf-1">Land<input name="country" value="{{ $val('country') }}" maxlength="2"></label>
+            </div>
+            @if ($personFull->household_id)<p class="hint">Die Adresse gilt für deinen ganzen Haushalt.</p>@endif
+            <div class="actions"><button class="btn btn-primary">Änderung einreichen</button></div>
+        </form>
+    @endif
 @endsection
