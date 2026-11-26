@@ -26,8 +26,13 @@ class AccountController extends Controller
         $user = $request->user();
 
         $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id');
+        // «Mitglied werden»: nur für Konten, die noch nicht Mitglied sind (Stufe «Registriert»), mit Person und vorhandener Gruppe «Mitglieder»
+        $memberGroup = $pid && ! $user->is_local && $user->tier !== 'admin' && ($user->level ?? 'visitor') === 'visitor' ? DB::table('people_groups')->whereRaw('lower(name) = ?', ['mitglieder'])->orderBy('created_at')->value('id') : null;
 
         return view('account.show', [
+            'isStaff' => $user->tier === 'admin' || array_search($user->level ?? 'visitor', \App\Models\User::LEVELS, true) >= array_search('staff', \App\Models\User::LEVELS, true),
+            'canBecomeMember' => (bool) $memberGroup,
+            'membershipPending' => $memberGroup && DB::table('people_member_requests')->where(['kind' => 'group', 'target_id' => $memberGroup, 'person_id' => $pid, 'status' => 'pending'])->exists(),
             'user' => $user, 'canPassword' => $this->canChangePassword($user),
             'personFull' => $pid ? DB::table('people_persons')->where('id', $pid)->first(['id', 'salutation', 'first_name', 'last_name', 'gender', 'status', 'household_id']) : null,
             'current' => $pid ? \App\Support\PersonChanges::current($pid) : [],
@@ -58,6 +63,17 @@ class AccountController extends Controller
         }
 
         return back()->with('status', 'Profil gespeichert.');
+    }
+
+    /** «Mitglied werden»: schlägt die eigene Aufnahme in die Gruppe «Mitglieder» vor; das Sekretariat bestätigt unter Gruppen → Aufnahmen bestätigen. */
+    public function membershipRequest(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id') ?? abort(404);
+        $group = DB::table('people_groups')->whereRaw('lower(name) = ?', ['mitglieder'])->orderBy('created_at')->value('id') ?? abort(404);
+        abort_unless(($user->level ?? 'visitor') === 'visitor' && $user->tier !== 'admin', 403);
+
+        return back()->with('status', \App\Support\MemberRequests::propose('group', $group, $pid, $user));
     }
 
     /** Eigene Personendaten ändern: wird als Antrag gespeichert und von Angestellten übernommen (wer das Recht selbst hat, übernimmt sofort). */

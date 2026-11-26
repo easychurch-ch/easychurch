@@ -111,6 +111,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/account', [$ac, 'show'])->name('account');
     Route::put('/account', [$ac, 'update'])->name('account.update');
     Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
+    Route::post('/account/membership', [$ac, 'membershipRequest'])->name('account.membership');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');
 
     $vc = \App\Http\Controllers\ViewController::class;

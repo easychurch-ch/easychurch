@@ -42,15 +42,28 @@
             @endif
         </div>
         <aside class="pf-side stack">
-            <div class="card pad">
-                <h3 style="margin-top:0">Meine Daten</h3>
-                @unless ($person)
-                    <p class="muted">Mit deinem Konto ist keine Person verknüpft.</p>
-                @endunless
-                <div><a href="{{ route('rota.index', ['view' => 'mine']) }}">{!! Icon::svg('list', 14) !!} Meine Dienste <small class="muted">({{ $duties }} kommende)</small></a></div>
-                <div><a href="{{ route('rota.consensus') }}">{!! Icon::svg('check', 14) !!} Meine Verfügbarkeit</a></div>
-                <div><a href="{{ route('finder.index', ['view' => 'absences']) }}">{!! Icon::svg('cal', 14) !!} Meine Abwesenheiten</a></div>
-            </div>
+            @unless ($person)
+                <div class="card pad"><p class="muted" style="margin:0">Mit deinem Konto ist keine Person verknüpft.</p></div>
+            @endunless
+            @if ($canBecomeMember)
+                <div class="card pad">
+                    <h3 style="margin-top:0">Mitglied werden</h3>
+                    @if ($membershipPending)
+                        <p class="muted" style="margin:0">Deine Anfrage wartet auf die Bestätigung durch das Sekretariat.</p>
+                    @else
+                        <p class="muted">Du bist noch nicht Mitglied. Mit einer Anfrage meldest du dich beim Sekretariat; es bestätigt deine Aufnahme.</p>
+                        <form method="post" action="{{ route('account.membership') }}">@csrf <button class="btn btn-primary">Mitglied werden</button></form>
+                    @endif
+                </div>
+            @endif
+            @if ($isStaff)
+                <div class="card pad">
+                    <h3 style="margin-top:0">Meine Termine</h3>
+                    <div><a href="{{ route('rota.index', ['view' => 'mine']) }}">{!! Icon::svg('list', 14) !!} Meine Dienste <small class="muted">({{ $duties }} kommende)</small></a></div>
+                    <div><a href="{{ route('rota.consensus') }}">{!! Icon::svg('check', 14) !!} Meine Verfügbarkeit</a></div>
+                    <div><a href="{{ route('finder.index', ['view' => 'absences']) }}">{!! Icon::svg('cal', 14) !!} Meine Abwesenheiten</a></div>
+                </div>
+            @endif
         </aside>
     </div>
 
