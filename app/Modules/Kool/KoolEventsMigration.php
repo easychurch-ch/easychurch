@@ -227,7 +227,7 @@ class KoolEventsMigration
         }
     }
 
-    /** ko_groups → people_groups (Hierarchie über pid), Mitglieder aus ko_leute.groups («g000001:g000018:r000001»: letzter Gruppen-Teil, Rolle Stellvertreter bei «Stv»/«Stellv» im Rollennamen, Leiter bei übrigen Rollennamen mit «leit»). */
+    /** ko_groups → people_groups (Hierarchie über pid), Mitglieder aus ko_leute.groups («g000001:g000018:r000001»: letzter Gruppen-Teil, Rolle Leiter nur bei der Rolle «Leiter», Stellvertreter nur bei «Leiter-Stv»; alle anderen Rollen = Mitglied). */
     private function peopleGroups(): void
     {
         $teamGroups = [];
@@ -248,9 +248,11 @@ class KoolEventsMigration
             DB::table('people_groups')->where('id', $this->local('people_groups', (string) $g->id))->update(['parent_id' => $pid]);
         }
         $roleNames = $this->kool->table('ko_grouproles')->get(['id', 'name']);
-        $isDeputy = fn ($r) => preg_match('/stv|stellv/i', (string) $r->name) === 1;
+        // Nur die beiden Rollen «Leiter» und «Leiter-Stv» machen zum Leiter bzw. Stellvertreter. Andere Rollen (Gemeindeleitung, Leiter-Bereich, L, ML, …) sind gewöhnliche Mitgliedschaft:
+        // sonst würde z. B. die Rolle «Gemeindeleitung» in der Gruppe «Mitarbeiter» die ganze Gruppenhierarchie darunter freigeben.
+        $isDeputy = fn ($r) => preg_match('/^leiter[\s_-]*(stv\.?|stellv\w*)$/i', trim((string) $r->name)) === 1;
         $deputyRoles = $roleNames->filter($isDeputy)->pluck('id')->map(fn ($i) => (string) $i)->all();   // «Leiter-Stv»
-        $leaderRoles = $roleNames->filter(fn ($r) => ! $isDeputy($r) && stripos((string) $r->name, 'leit') !== false)->pluck('id')->map(fn ($i) => (string) $i)->all();
+        $leaderRoles = $roleNames->filter(fn ($r) => mb_strtolower(trim((string) $r->name)) === 'leiter')->pluck('id')->map(fn ($i) => (string) $i)->all();
         $this->stats['people_group_members'] ??= ['created' => 0, 'updated' => 0];
         foreach ($this->kool->table('ko_leute')->where('groups', '<>', '')->get(['id', 'groups']) as $p) {
             $person = $this->local('people_persons', (string) $p->id, KoolPeopleMigration::ENTITY['people_persons']);
