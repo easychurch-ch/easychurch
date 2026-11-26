@@ -3,14 +3,14 @@
 Personen aus den anonymisierten Testdaten, je eine pro Standardrolle (Stand der Regeln: Standardregeln, siehe unten). Die E-Mail-Adresse der Person muss beim Benutzer
 (Synology) genau so eingetragen sein, dann wird das Login beim Anmelden mit der Person verknüpft.
 
-| Standardrolle | Person | E-Mail | Warum |
-|---|---|---|---|
-| Registriert | Gabriela Suter | kontakt-bfcbd351@example.test | keine Gruppe, keine Regel trifft zu |
-| Mitglied | Katharina Zimmermann | kontakt-3862f67d@example.test | Gruppe «Mitglieder» |
-| Mitarbeiter | Barbara Steiner | kontakt-48c7fa32@example.test | Teams «Allianz» und «Deutschkurse» unter «Mitarbeiter» |
-| Leiter | Felix Weber | kontakt-4b01ad6b@example.test | Leiter der Gruppe «El-Shalom» |
-| Angestellte | Jasmin Zbinden | kontakt-479e024c@example.test | Gruppe «Angestellte» (einzige Person in den Testdaten) |
-| Gemeindeleitung | Franziska Schmid | kontakt-7d71b113@example.test | Gruppe «GL» |
+| Standardrolle | Person | Login Synology | E-Mail | Warum |
+|---|---|---|---|---|
+| Registriert | Gabriela Suter | gabrielas | kontakt-bfcbd351@example.test | keine Gruppe, keine Regel trifft zu |
+| Mitglied | Katharina Zimmermann | katharinaz | kontakt-3862f67d@example.test | Gruppe «Mitglieder» |
+| Mitarbeiter | Barbara Steiner | barbaras | kontakt-48c7fa32@example.test | Teams «Allianz» und «Deutschkurse» unter «Mitarbeiter» |
+| Leiter | Felix Weber | felixw | kontakt-4b01ad6b@example.test | Leiter der Gruppe «El-Shalom» |
+| Angestellte | Jasmin Zbinden | jasminz | kontakt-479e024c@example.test | Gruppe «Angestellte» (einzige Person in den Testdaten) |
+| Gemeindeleitung | Franziska Schmid | franziskas | kontakt-7d71b113@example.test | Gruppe «GL» |
 
 ## Regeln der Standardrollen (Administration → Rollen & Rechte → Klick auf den Rollennamen)
 Die Rollen kommen aus Regeln, nicht aus von Hand markierten Gruppen. Vorbelegt sind:
