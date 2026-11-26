@@ -79,11 +79,12 @@ class Oidc
     {
         $doc = self::discovery();
         $clientId = (string) S::get('oidc_client_id');
-        $r = Http::timeout(15)->asForm()->acceptJson()->withBasicAuth($clientId, (string) S::secret())->post($doc['token_endpoint'], [
+        // Bei einem Verbindungsfehler (z. B. langsame erste Antwort des Anbieters) bis zu zweimal wiederholen; HTTP-Fehler nicht (der Code gilt nur einmal)
+        $r = Http::timeout(20)->retry(2, 800, fn ($e) => $e instanceof \Illuminate\Http\Client\ConnectionException, throw: false)->asForm()->acceptJson()->withBasicAuth($clientId, (string) S::secret())->post($doc['token_endpoint'], [
             'grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirectUri, 'client_id' => $clientId, 'code_verifier' => $verifier,
         ]);
         if (! $r->ok() || empty($r->json('id_token'))) {
-            throw new RuntimeException('Der Anbieter hat die Anmeldung nicht bestätigt.');
+            throw new OidcException('Der Anbieter hat die Anmeldung nicht bestätigt.', 'Token-Austausch: HTTP '.$r->status().' '.mb_substr((string) ($r->json('error') ?? ''), 0, 40).' '.mb_substr((string) ($r->json('error_description') ?? ''), 0, 90).(empty($r->json('id_token')) && $r->ok() ? ' (kein id_token in der Antwort)' : ''));
         }
         $claims = self::claims((string) $r->json('id_token'));
         $issuer = rtrim(preg_replace('#/\.well-known/openid-configuration/?$#', '', (string) S::get('oidc_issuer')), '/');

@@ -58,7 +58,7 @@ class SsoController extends Controller
         try {
             $p = Oidc::finish((string) $request->query('code'), $this->redirectUri(), (string) $flow['verifier'], (string) $flow['nonce']);
         } catch (Throwable $e) {
-            Audit::log('user', null, 'sso_failed', ['reason' => ['from' => null, 'to' => mb_substr($e->getMessage(), 0, 120)]]);
+            Audit::log('user', null, 'sso_failed', ['reason' => ['from' => null, 'to' => mb_substr($e->getMessage().($e instanceof \App\Support\OidcException && $e->detail !== '' ? ' ['.$e->detail.']' : ''), 0, 240)]]);
 
             return $this->fail($e instanceof \RuntimeException ? $e->getMessage() : 'Die Anmeldung über '.Oidc::displayName().' ist fehlgeschlagen.');
         }

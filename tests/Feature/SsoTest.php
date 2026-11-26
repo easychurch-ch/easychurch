@@ -322,4 +322,17 @@ class SsoTest extends TestCase
         $this->assertSame($u->id, $person->refresh()->user_id);
         $this->assertSame('leader', $u->level);
     }
+
+    public function test_fehler_beim_token_austausch_nennt_den_grund_im_protokoll(): void
+    {
+        $state = $this->begin();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake([
+            self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo']),
+            self::ISSUER.'/token' => Http::response(['error' => 'invalid_grant', 'error_description' => 'code expired'], 400),
+        ]);
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('login'))->assertSessionHasErrors('username');
+        $entry = DB::table('core_audit_log')->where('action', 'sso_failed')->latest('id')->first();
+        $this->assertStringContainsString('HTTP 400 invalid_grant', (string) $entry->diff);
+    }
 }
