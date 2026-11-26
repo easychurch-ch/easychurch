@@ -40,6 +40,7 @@ class AuthSettingsController extends Controller
         }
 
         $s['email_confirmation'] = self::emailConfirmation();
+        $s['notify_role_change'] = (bool) self::get('notify_role_change', false);
 
         return view('admin.auth', ['s' => $s, 'hasSecret' => (bool) self::get('oidc_client_secret'), 'redirect' => url('/auth/callback')]);
     }
@@ -55,6 +56,7 @@ class AuthSettingsController extends Controller
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
         Settings::set(self::NS, 'email_confirmation', $request->boolean('email_confirmation'));
+        Settings::set(self::NS, 'notify_role_change', $request->boolean('notify_role_change'));
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_staff_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $v = $d[$k] ?? null;
             if ($k === 'oidc_issuer' && $v) {

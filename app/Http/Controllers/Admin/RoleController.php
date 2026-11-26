@@ -36,6 +36,8 @@ class RoleController extends Controller
             'themes' => \App\Support\LevelMatrix::catalog(),
             'lowest' => \App\Support\LevelMatrix::lowest(),
             'levels' => \App\Support\LevelMatrix::levels(),
+            'rules' => \App\Support\LevelRules::all(),
+            'groupNames' => DB::table('people_groups')->orderBy('name')->distinct()->pluck('name'),
             'roleGroups' => \App\Support\LevelMatrix::roleGroups(),
             'otherGroups' => DB::table('people_groups')->where('is_role', false)->orderBy('name')->get(['id', 'name', 'is_team']),
         ]);
@@ -53,6 +55,21 @@ class RoleController extends Controller
         }
 
         return redirect()->to(route('admin.roles').'#matrix')->with('status', $changes ? 'Matrix gespeichert ('.count($changes).' Stufe(n) geändert).' : 'Keine Änderungen.');
+    }
+
+    /** Regel einer Standardrolle speichern (Dialog an der Spaltenüberschrift): nur Administratoren. Danach werden alle Personen neu berechnet. */
+    public function rule(Request $request, string $level): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403, 'Die Regeln darf nur ein Administrator ändern.');
+        abort_unless(isset(\App\Support\LevelRules::defaults()[$level]), 404);
+        $d = $request->validate(['match' => ['required', 'in:any,all'], 'conditions' => ['array', 'max:30']]);
+        $r = \App\Support\LevelRules::save($level, $d['match'], $d['conditions'] ?? []);
+        if ($r['from'] !== $r['to']) {
+            Audit::log('core_level_rule', $level, 'updated', ['rule' => ['from' => json_encode($r['from']), 'to' => json_encode($r['to'])]]);
+        }
+
+        return redirect()->to(route('admin.roles').'#matrix')->with('status', 'Regel für «'.__("tier.level.$level").'» gespeichert, die Rollen aller Personen sind neu berechnet.');
     }
 
     /** Gruppe/Team als Rolle markieren (erscheint unter Spezialrechte). */

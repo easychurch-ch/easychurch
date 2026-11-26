@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Freischaltstufe eines Kontos: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung.
- * Die Rollen ab Mitglied kommen aus dem Personendatensatz und aus Gruppen/Teams, die eine Rolle erteilen (people_groups.grants_level);
+ * Die Rollen ab Mitglied kommen aus den Regeln (LevelRules), dem Personendatensatz und aus Gruppen/Teams, die eine Rolle erteilen (people_groups.grants_level);
  * mehrere Rollen addieren sich. Die höchste bestimmt die grobe Stufe. Ohne verknüpfte Person ist ein Konto nur registriert. Die grobe Stufe (tier) folgt daraus: Besucher/Mitglied → community, ab Mitarbeiter → staff.
  * Administrator (admin) kommt nur aus der Plattform-Admin-Gruppe (SSO) bzw. ist der eingebaute Administrator.
  */
@@ -29,6 +29,7 @@ class AccessLevel
         $levels = DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')
             ->where('m.person_id', $person->id)->where('g.is_active', true)->where('g.is_role', true)->whereNotNull('g.grants_level')->pluck('g.grants_level')->all();
         $levels[] = $person->level ?: 'visitor';
+        $levels = array_merge($levels, LevelRules::levelsFor($person->id));   // Regeln der Standardrollen (Felder, Gruppen, Leitung)
 
         return array_values(array_unique(array_filter($levels, fn ($l) => in_array($l, User::LEVELS, true))));
     }
@@ -57,8 +58,23 @@ class AccessLevel
         self::reapplyPersons(DB::table('people_group_members')->where('group_id', $groupId)->pluck('person_id')->all());
     }
 
+    /** Mail bei Rollenwechsel (in Anmeldung & SSO einschaltbar). Nur an Konten, die sich schon angemeldet haben: still angelegte Konten (Migration) bekommen nie Post. */
+    private static function notify(User $user, ?string $from, string $to): void
+    {
+        if (! \App\Http\Controllers\Admin\AuthSettingsController::get('notify_role_change', false) || ! $user->email || ! $user->email_verified_at) {
+            return;
+        }
+        try {
+            $site = site_name();
+            $lv = fn (?string $l) => $l ? __("tier.level.$l") : '–';
+            \Illuminate\Support\Facades\Mail::raw("Hallo {$user->name}\n\nDeine Rolle bei {$site} hat sich geändert: {$lv($from)} → {$lv($to)}.\n\nDie Änderung gilt ab sofort.", fn ($m) => $m->to($user->email)->subject("Deine Rolle bei {$site} hat sich geändert"));
+        } catch (\Throwable) {
+            // Mail nicht zustellbar: die Stufe ist trotzdem gesetzt
+        }
+    }
+
     /**
-     * Stufe aus der verknüpften Person übernehmen.
+     * Stufe aus der verknüpften Person übernehmen (Regeln, Gruppen, Personendatensatz); fällt eine Rolle weg, gilt die nächsttiefere zutreffende.
      *
      * @param  bool|null  $platformAdmin  true/false beim SSO-Login (Plattform-Admin-Gruppe), null = Admin-Stufe unverändert lassen
      */
@@ -76,5 +92,8 @@ class AccessLevel
         $before = ['level' => $user->level, 'tier' => $user->tier];
         $user->forceFill(['level' => $level, 'tier' => $tier])->save();
         Audit::log('user', (string) $user->id, 'level_changed', ['level' => ['from' => $before['level'], 'to' => $level], 'tier' => ['from' => $before['tier'], 'to' => $tier]]);
+        if ($before['level'] !== $level) {
+            self::notify($user, $before['level'], $level);
+        }
     }
 }

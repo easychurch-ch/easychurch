@@ -40,6 +40,8 @@ class DataReset
                     DB::table($table)->delete();
                 }
             }
+            // Konten, die eine Regel still angelegt hat und die noch niemand benutzt: gehören zu den Personen und gehen mit ihnen
+            DB::table('users')->where('auto_created', true)->where('is_local', false)->whereNull('password')->whereNull('oidc_sub')->delete();
         });
         Audit::log('data', null, 'reset', ['reason' => $reason, 'rows' => $deleted], $userId);
 

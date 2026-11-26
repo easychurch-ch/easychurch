@@ -153,7 +153,9 @@ class GroupController extends Controller
         if ($diff) {
             Audit::log('people_group', $id, 'updated', $diff);
         }
-        if (isset($diff['grants_level']) || isset($diff['is_active']) || isset($diff['is_role'])) {
+        if (isset($diff['name']) || isset($diff['parent_id'])) {
+            \App\Support\LevelRules::syncAll();   // Regeln sprechen Gruppen über Namen und Baum an
+        } elseif (isset($diff['grants_level']) || isset($diff['is_active']) || isset($diff['is_role'])) {
             \App\Support\AccessLevel::reapplyGroup($id);   // Mitglieder erhalten bzw. verlieren die Rolle sofort
         }
 
@@ -167,7 +169,7 @@ class GroupController extends Controller
         abort_if(DB::table('rota_duty_groups')->where('group_id', $id)->exists(), 422, 'Die Gruppe ist noch einem Dienst zugeteilt.');
         $members = DB::table('people_group_members')->where('group_id', $id)->pluck('person_id')->all();
         DB::table('people_groups')->where('id', $id)->delete();
-        \App\Support\AccessLevel::reapplyPersons($members);
+        \App\Support\LevelRules::syncAll();   // Mitglieder und der Baum darunter ändern sich
         Audit::log('people_group', $id, 'deleted', ['name' => ['from' => $g->name, 'to' => null]]);
 
         return redirect()->route('people.groups')->with('status', "Gruppe «{$g->name}» gelöscht (Untergruppen sind jetzt oberste Gruppen).");
@@ -180,9 +182,7 @@ class GroupController extends Controller
         $d = $request->validate(['person_id' => ['required', 'exists:people_persons,id'], 'role' => ['nullable', 'in:member,leader,deputy']], ['person_id.required' => 'Bitte eine Person aus der Suche wählen.']);
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
-        if ($g->is_role) {
-            \App\Support\AccessLevel::reapplyPersons([$d['person_id']]);
-        }
+        \App\Support\LevelRules::sync($d['person_id']);   // Regeln und Rollen-Gruppen: Stufe nachrechnen
 
         return back()->with('status', "Person zur Gruppe «{$g->name}» hinzugefügt.");
     }
@@ -192,6 +192,7 @@ class GroupController extends Controller
         Gate::authorize('people.groups');
         $role = $request->validate(['role' => ['required', 'in:member,leader,deputy']])['role'];
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->update(['role' => $role, 'updated_at' => now()]);
+        \App\Support\LevelRules::sync($person);   // Leiter/Stellvertreter wirken auf die Regel «Leiter»
 
         return back();
     }
@@ -201,7 +202,7 @@ class GroupController extends Controller
         Gate::authorize('people.groups');
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->delete();
         Audit::log('people_group', $id, 'member_removed', ['person' => ['from' => $person, 'to' => null]]);
-        \App\Support\AccessLevel::reapplyPersons([$person]);
+        \App\Support\LevelRules::sync($person);   // fällt eine Rolle weg, gilt die nächsttiefere zutreffende
 
         return back()->with('status', 'Person aus der Gruppe entfernt.');
     }

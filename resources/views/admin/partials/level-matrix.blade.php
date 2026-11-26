@@ -1,8 +1,12 @@
 @php
-    /** @var array $themes @var array<string,string> $lowest Schlüssel → niedrigste Stufe @var list<string> $levels @var bool $isAdmin */
+    /** @var array $rules @var \Illuminate\Support\Collection $groupNames @var array $themes @var array<string,string> $lowest Schlüssel → niedrigste Stufe @var list<string> $levels @var bool $isAdmin */
     $rank = array_flip($levels);
     $cols = array_merge($levels, ['admin']);
-    $head = '<tr><th></th>'.collect($cols)->map(fn ($lv) => '<th class="mx-c">'.e($lv === 'admin' ? __('tier.admin') : __("tier.level.$lv")).'</th>')->implode('').'</tr>';
+    $head = '<tr><th></th>'.collect($cols)->map(function ($lv) use ($rules) {
+        $name = e($lv === 'admin' ? __('tier.admin') : __("tier.level.$lv"));
+
+        return '<th class="mx-c">'.(isset($rules[$lv]) ? '<button type="button" class="mx-h" data-rule="'.$lv.'" title="Regel anzeigen/bearbeiten: wer bekommt diese Rolle automatisch?">'.$name.' ✎</button>' : $name).'</th>';
+    })->implode('').'</tr>';
     $cell = function (string $key, string $label) use ($cols, $rank, $lowest, $isAdmin) {
         $min = $lowest[$key] ?? null;
         $out = '';
@@ -24,7 +28,7 @@
         <b>Registriert</b> ist das Grundrecht nach der Registrierung. Je Thema stehen oben die schwachen, unten die sensiblen Rechte.
         @if ($isAdmin) Haken setzen genügt, die Rollen rechts davon werden automatisch mitgesetzt. @else Nur ein Administrator darf die Matrix ändern. @endif
         Menüpunkte blenden nur aus – ob jemand eine Seite öffnen darf, bestimmen die Rechte. Sensible Felder sind zusätzlich über das Recht «Sensible Felder» freigegeben.
-        Rollen erhalten Personen über Gruppen oder Teams, die unter <a href="{{ route('admin.roles', ['tab' => 'special']) }}">Spezialrechte</a> als Rolle markiert sind.</p>
+        Wer eine Rolle bekommt, bestimmt eine <b>Regel</b>: Klicke auf den Rollennamen in der Kopfzeile (✎). Die Regeln werden bei jeder Änderung an Person oder Gruppe geprüft; trifft keine zu, gilt «Registriert». Gruppen und Teams mit Zusatzrechten findest du unter <a href="{{ route('admin.roles', ['tab' => 'special']) }}">Spezialrechte</a>.</p>
     <form method="post" action="{{ route('admin.roles.matrix') }}" id="mx-form">
         @csrf
         <div class="mx-wrap">
@@ -62,3 +66,69 @@
     });
 </script>
 @endif
+
+<dialog class="news-modal ev-modal" id="rule-dlg">
+    <form method="post" id="rule-form" action="">
+        @csrf @method('put')
+        <div class="news-modal-head">
+            <h3 id="rule-title">Regel</h3>
+            <button type="button" class="btn" id="rule-close">Schliessen</button>
+        </div>
+        <p class="muted small">Eine Person erhält diese Rolle, wenn die Regel zutrifft. Gruppen werden über den Namen angesprochen (alle Gruppen dieses Namens). Trifft keine Regel zu, bleibt die Person «Registriert»; fällt eine höhere Rolle weg, gilt die nächsttiefere zutreffende.</p>
+        <label class="field">Verknüpfung
+            <select name="match" id="rule-match" @disabled(! $isAdmin)>
+                <option value="any">ODER – eine Bedingung genügt</option>
+                <option value="all">UND – alle Bedingungen müssen zutreffen</option>
+            </select>
+        </label>
+        <div id="rule-rows"></div>
+        @if ($isAdmin)
+            <div class="actions" style="margin-top:8px">
+                <button type="button" class="btn" id="rule-add-group">+ Gruppenmitgliedschaft</button>
+                <button type="button" class="btn" id="rule-add-field">+ Personenfeld</button>
+            </div>
+            <div class="actions" style="margin-top:12px"><button class="btn btn-dark" type="submit">Regel speichern und alle Personen neu berechnen</button></div>
+        @else
+            <p class="muted small">Nur ein Administrator darf Regeln ändern.</p>
+        @endif
+    </form>
+    <datalist id="rule-groups">@foreach ($groupNames as $gn)<option value="{{ $gn }}">@endforeach</datalist>
+</dialog>
+<script>
+    (() => {
+        const RULES = @json($rules), FIELDS = @json(\App\Support\LevelRules::FIELDS), OPS = @json(\App\Support\LevelRules::OPS), ROLES = @json(\App\Support\LevelRules::ROLES);
+        const NAMES = @json(collect($levels)->mapWithKeys(fn ($lv) => [$lv => __("tier.level.$lv")])), EDIT = @json($isAdmin), BASE = @json(url('/admin/roles/rule'));
+        const dlg = document.getElementById('rule-dlg'), rows = document.getElementById('rule-rows');
+        let n = 0;
+        const opts = (map, cur) => Object.entries(map).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v}</option>`).join('');
+        const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        const dis = EDIT ? '' : ' disabled';
+        function addRow(c) {
+            const i = n++, d = document.createElement('div');
+            d.className = 'actions'; d.style.cssText = 'align-items:center;margin:6px 0;gap:8px;flex-wrap:wrap';
+            if (c.type === 'field') {
+                d.innerHTML = `<b>Person</b><input type="hidden" name="conditions[${i}][type]" value="field"><select name="conditions[${i}][field]"${dis}>${opts(FIELDS, c.field)}</select>`
+                    + `<select name="conditions[${i}][op]"${dis}>${opts(OPS, c.op)}</select><input name="conditions[${i}][value]" value="${esc(c.value)}" placeholder="Wert"${dis}>`;
+            } else {
+                d.innerHTML = `<b>Gruppe</b><input type="hidden" name="conditions[${i}][type]" value="group"><input name="conditions[${i}][group]" list="rule-groups" value="${esc(c.group)}" placeholder="Gruppenname (leer = irgendeine Gruppe)" style="min-width:230px"${dis}>`
+                    + `<label class="check-inline"><input type="checkbox" name="conditions[${i}][children]" value="1"${c.children ? ' checked' : ''}${dis}> inkl. Untergruppen</label><select name="conditions[${i}][role]"${dis}>${opts(ROLES, c.role)}</select>`;
+            }
+            if (EDIT) { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn'; x.textContent = '✕'; x.title = 'Bedingung entfernen'; x.onclick = () => d.remove(); d.append(x); }
+            rows.append(d);
+        }
+        document.querySelectorAll('[data-rule]').forEach((b) => b.addEventListener('click', () => {
+            const lv = b.dataset.rule, r = RULES[lv] || { match: 'any', conditions: [] };
+            document.getElementById('rule-title').textContent = 'Regel für «' + NAMES[lv] + '»';
+            document.getElementById('rule-form').action = BASE + '/' + lv;
+            document.getElementById('rule-match').value = r.match;
+            rows.innerHTML = ''; n = 0;
+            r.conditions.forEach(addRow);
+            if (! r.conditions.length) rows.innerHTML = '<p class="muted small">Noch keine Bedingung – niemand bekommt diese Rolle automatisch.</p>';
+            dlg.showModal();
+        }));
+        const add = (c) => { if (rows.querySelector('p')) rows.innerHTML = ''; addRow(c); };
+        document.getElementById('rule-add-group')?.addEventListener('click', () => add({ type: 'group', group: '', children: false, role: 'any' }));
+        document.getElementById('rule-add-field')?.addEventListener('click', () => add({ type: 'field', field: 'status', op: '=', value: '' }));
+        document.getElementById('rule-close').addEventListener('click', () => dlg.close());
+    })();
+</script>

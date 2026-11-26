@@ -57,7 +57,10 @@ class RegistrationController extends Controller
     {
         $email = Str::lower(trim($d['email']));
         $persons = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
-            ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')->whereNull('p.user_id')
+            ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+            ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')
+            // noch ohne Konto, oder mit einem Konto, das eine Regel still angelegt hat und das noch niemand benutzt
+            ->where(fn ($q) => $q->whereNull('p.user_id')->orWhere(fn ($w) => $w->where('u.auto_created', true)->whereNull('u.password')->whereNull('u.oidc_sub')))
             ->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [$email])
             ->whereRaw('lower(trim(p.first_name)) = ?', [mb_strtolower(trim($d['first_name']))])
             ->whereRaw('lower(trim(p.last_name)) = ?', [mb_strtolower(trim($d['last_name']))])
@@ -73,16 +76,26 @@ class RegistrationController extends Controller
         }
 
         $user = null;
+        $reused = false;
         try {
-            DB::transaction(function () use ($name, $d, $email, $personId, $registrationId, &$user) {
+            DB::transaction(function () use ($name, $d, $email, $personId, $registrationId, &$user, &$reused) {
                 // Ohne Passwort und unbestätigt: beides folgt erst über den Link im E-Mail. Die Stufe kommt von der verknüpften Person.
-                $user = new User;
-                $user->forceFill(['username' => $name, 'name' => trim("{$d['first_name']} {$d['last_name']}"), 'email' => $email, 'tier' => 'community', 'level' => 'visitor', 'email_verified_at' => null, 'password' => null])->save();
+                $existingId = DB::table('people_persons')->where('id', $personId)->value('user_id');
+                if ($existingId) {
+                    $reused = true;   // von den Regeln angelegtes Konto: übernehmen, nur noch bestätigen und Passwort wählen
+                    $user = User::findOrFail($existingId);
+                    $name = $user->username;
+                    $user->forceFill(['email' => $user->email ?: $email, 'email_verified_at' => null])->save();
+                } else {
+                    $user = new User;
+                    $user->forceFill(['username' => $name, 'name' => trim("{$d['first_name']} {$d['last_name']}"), 'email' => $email, 'tier' => 'community', 'level' => 'visitor', 'email_verified_at' => null, 'password' => null])->save();
+                }
                 \App\Support\AccessLevel::apply($user);
                 DB::table('people_persons')->where('id', $personId)->update(['user_id' => $user->id, 'updated_at' => now()]);
                 DB::table('core_registrations')->where('id', $registrationId)->update(['status' => 'linked', 'user_id' => $user->id, 'decided_at' => now(), 'updated_at' => now()]);
                 Audit::log('core_registration', $registrationId, 'linked', ['username' => ['from' => null, 'to' => $name], 'person' => ['from' => null, 'to' => $personId]]);
             });
+            $name = $user->username;
             $url = URL::temporarySignedRoute('register.complete', now()->addDays(3), ['id' => $user->id]);
             if (! AuthSettingsController::emailConfirmation()) {
                 return $url; // ohne Bestätigungsmail: der Link führt direkt zum Passwort
@@ -93,9 +106,11 @@ class RegistrationController extends Controller
         } catch (\Throwable $e) {
             // Mail nicht zustellbar o. ä.: nichts verknüpft lassen, das Sekretariat prüft die Anfrage
             if ($user) {
-                DB::table('people_persons')->where('id', $personId)->update(['user_id' => null]);
                 DB::table('core_registrations')->where('id', $registrationId)->update(['status' => 'pending', 'user_id' => null, 'decided_at' => null]);
-                $user->delete();
+                if (! $reused) {
+                    DB::table('people_persons')->where('id', $personId)->update(['user_id' => null]);
+                    $user->delete();
+                }
             }
         }
 

@@ -76,7 +76,7 @@ class SsoController extends Controller
             if ($existing && ($existing->is_local || ($existing->oidc_sub && $existing->oidc_sub !== $p['sub']))) {
                 return $this->fail('Dieser Benutzername ist bereits vergeben. Bitte wende dich an das Sekretariat.');
             }
-            $user = $existing ?? new User(['username' => $p['username'], 'is_local' => false]);
+            $user = $existing ?? $this->adoptAutoCreated($p) ?? new User(['username' => $p['username'], 'is_local' => false]);
             $user->oidc_sub = $p['sub'];
         }
         if ($user->is_local) {
@@ -112,6 +112,27 @@ class SsoController extends Controller
         Audit::log('user', (string) $user->id, 'login_sso', ['tier' => ['from' => null, 'to' => $tier]]);
 
         return redirect()->to($flow['back'] ?: route('home'));
+    }
+
+    /**
+     * Ein von den Regeln still angelegtes Konto (ohne Passwort, ohne SSO) übernehmen, wenn die E-Mail des SSO-Kontos zu genau dieser Person passt.
+     * Nur ohne Bestätigungspflicht: Die Adresse im SSO ist sonst nicht geprüft.
+     */
+    private function adoptAutoCreated(array $p): ?User
+    {
+        $email = Str::lower(trim((string) ($p['email'] ?? '')));
+        if ($email === '' || AuthSettingsController::emailConfirmation()) {
+            return null;
+        }
+        $ids = DB::table('people_persons as pe')->join('people_contacts as c', 'c.person_id', '=', 'pe.id')->join('users as u', 'u.id', '=', 'pe.user_id')
+            ->whereNull('pe.deleted_at')->where('u.auto_created', true)->whereNull('u.oidc_sub')->whereNull('u.password')
+            ->where('c.type', 'email')->whereRaw('lower(trim(c.value)) = ?', [$email])->distinct()->pluck('u.id');
+        $user = $ids->count() === 1 ? User::find($ids->first()) : null;
+        if ($user && ! User::where('username', $p['username'])->exists()) {
+            $user->username = $p['username'];   // künftig der Benutzername aus dem SSO
+        }
+
+        return $user;
     }
 
     /** Konto ohne Person mit der Person verknüpfen, deren E-Mail-Adresse es trägt (nur wenn genau eine, noch nicht verknüpfte Person passt). */

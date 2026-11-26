@@ -133,6 +133,7 @@ class PersonTarget extends PeopleTargetBase
         DB::table('people_persons')->insert(['status' => 'prospect'] + self::personColumns($values) + ['id' => $id, 'created_at' => now(), 'updated_at' => now()]);
         self::writeContacts($id, $values);
         self::writeAddress('person_id', $id, $values);
+        \App\Support\LevelRules::sync($id);   // Regeln der Standardrollen: Konto und Stufe gleich richtig setzen
 
         return $id;
     }
@@ -156,7 +157,10 @@ class PersonTarget extends PeopleTargetBase
             DB::table('people_persons')->where('id', $id)->update($set + ['updated_at' => now()]);
         }
 
-        return $previous + self::writeContacts($id, $values) + self::writeAddress('person_id', $id, $values);
+        $previous += self::writeContacts($id, $values) + self::writeAddress('person_id', $id, $values);
+        \App\Support\LevelRules::sync($id);
+
+        return $previous;
     }
 
     public function remove(string $id): void

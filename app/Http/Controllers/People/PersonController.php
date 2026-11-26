@@ -166,11 +166,15 @@ class PersonController extends Controller
                     Audit::log('people_person', $person->id, 'updated', $diff);
                 }
 
+                \App\Support\LevelRules::sync($person->id);   // Regeln der Standardrollen neu prüfen
+
                 return $person->id;
             }
             $new = Person::create($values);
             $custom = CustomFields::saveFromRequest($request, 'people.person', $new->id, $sensitive);
             Audit::log('people_person', $new->id, 'created', ['name' => ['from' => null, 'to' => "{$new->first_name} {$new->last_name}"]] + $custom);
+
+            \App\Support\LevelRules::sync($new->id);   // trifft eine Regel zu, entsteht das Konto gleich
 
             return $new->id;
         });

@@ -54,6 +54,7 @@ class FactoryReset
         foreach ($admins as $admin) {
             DB::table('users')->insert($admin);
         }
+        LevelRules::seedDefaults();
         LevelMatrix::seedDefaults();   // Stand nach der Einrichtung: sonst sähe niemand ausser dem Administrator Menü und Felder
         if (! $keepSettings && $logo !== '' && is_file(public_path('uploads/'.$logo))) {
             @unlink(public_path('uploads/'.$logo));

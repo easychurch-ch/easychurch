@@ -14,6 +14,8 @@
             <label class="check-inline"><input type="checkbox" name="registration_open" value="1" @checked(old('registration_open', $s['registration_open']))> Selbst-Registrierung erlauben (Anfragen erscheinen unter Registrierungen)</label>
             <label class="check-inline"><input type="checkbox" name="email_confirmation" value="1" @checked(old('email_confirmation', $s['email_confirmation']))> E-Mail-Adresse bestätigen lassen, bevor ein Konto mit einer Person verknüpft wird</label>
             <p class="muted small">Im Betrieb eingeschaltet lassen. Ausgeschaltet (nur zum Testen) gilt: Passen Vorname, Nachname und E-Mail zu genau einer Person, wird ohne Bestätigungsmail verknüpft (Registrierung: direkt zum Passwort wählen); wer sich über SSO anmeldet, wird anhand der E-Mail mit der Person verknüpft.</p>
+            <label class="check-inline"><input type="checkbox" name="notify_role_change" value="1" @checked(old('notify_role_change', $s['notify_role_change']))> Per E-Mail informieren, wenn sich die Rolle einer Person ändert</label>
+            <p class="muted small">Gilt nur für Konten, die sich schon angemeldet haben. Still angelegte Konten (Migration) bekommen nie eine Mail.</p>
             <p class="muted small">Das Formular steht unter <a href="{{ route('register') }}">{{ route('register') }}</a>.</p>
             <label for="a-min">Mindestlänge Passwort</label><input id="a-min" type="number" min="8" max="64" name="password_min" value="{{ old('password_min', $s['password_min'] ?: 10) }}">
             <p class="muted small">Der eingebaute Administrator aus der <code>.env</code> kann sich immer anmelden, auch wenn SSO nicht funktioniert.</p>

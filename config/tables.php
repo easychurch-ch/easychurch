@@ -28,6 +28,7 @@ return [
     'core_role_permissions' => 'config',
     'core_group_roles' => 'config',
     'core_level_grants' => 'config',
+    'core_level_rules' => 'config',
     'core_user_roles' => 'identity',
     'core_views' => 'config',
     'core_fields' => 'config',
