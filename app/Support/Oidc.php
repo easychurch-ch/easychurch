@@ -79,10 +79,16 @@ class Oidc
     {
         $doc = self::discovery();
         $clientId = (string) S::get('oidc_client_id');
-        // Bei einem Verbindungsfehler (z. B. langsame erste Antwort des Anbieters) bis zu zweimal wiederholen; HTTP-Fehler nicht (der Code gilt nur einmal)
-        $r = Http::timeout(20)->retry(2, 800, fn ($e) => $e instanceof \Illuminate\Http\Client\ConnectionException, throw: false)->asForm()->acceptJson()->withBasicAuth($clientId, (string) S::secret())->post($doc['token_endpoint'], [
+        $exchange = fn () => Http::timeout(20)->retry(2, 800, fn ($e) => $e instanceof \Illuminate\Http\Client\ConnectionException, throw: false)->asForm()->acceptJson()->withBasicAuth($clientId, (string) S::secret())->post($doc['token_endpoint'], [
             'grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $redirectUri, 'client_id' => $clientId, 'code_verifier' => $verifier,
         ]);
+        // Bei einem Verbindungsfehler bis zu zweimal wiederholen. Meldet der Anbieter selbst einen Serverfehler («server_error» oder 5xx; die Synology tut das beim ersten
+        // Aufruf nach längerer Pause gelegentlich), kurz warten und den Austausch einmal wiederholen: Der Code ist dann noch nicht verbraucht. Andere Fehler (invalid_grant) nicht.
+        $r = $exchange();
+        if (! $r->ok() && ($r->status() >= 500 || $r->json('error') === 'server_error')) {
+            usleep(1200000);
+            $r = $exchange();
+        }
         if (! $r->ok() || empty($r->json('id_token'))) {
             throw new OidcException('Der Anbieter hat die Anmeldung nicht bestätigt.', 'Token-Austausch: HTTP '.$r->status().' '.mb_substr((string) ($r->json('error') ?? ''), 0, 40).' '.mb_substr((string) ($r->json('error_description') ?? ''), 0, 90).(empty($r->json('id_token')) && $r->ok() ? ' (kein id_token in der Antwort)' : ''));
         }

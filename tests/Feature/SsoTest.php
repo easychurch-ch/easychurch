@@ -344,4 +344,18 @@ class SsoTest extends TestCase
         ]);
         $this->get('/auth/callback?code=abc&state='.$state2)->assertRedirect(route('login'))->assertSessionHasErrors('username');
     }
+
+    public function test_server_error_des_anbieters_wird_einmal_wiederholt(): void
+    {
+        $state = $this->begin();
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        $id = $this->jwt(['iss' => self::ISSUER, 'aud' => 'ec-client', 'exp' => time() + 300, 'nonce' => $this->nonce, 'sub' => 'sub-1']);
+        Http::fake([
+            self::ISSUER.'/.well-known/openid-configuration' => Http::response(['issuer' => self::ISSUER, 'authorization_endpoint' => self::ISSUER.'/auth', 'token_endpoint' => self::ISSUER.'/token', 'userinfo_endpoint' => self::ISSUER.'/userinfo']),
+            self::ISSUER.'/token' => Http::sequence()->push(['error' => 'server_error'], 400)->push(['access_token' => 'at', 'id_token' => $id]),
+            self::ISSUER.'/userinfo' => Http::response(['sub' => 'sub-1', 'preferred_username' => 'wieder.holt', 'name' => 'Wieder Holt', 'email' => 'wh@example.org', 'groups' => ['gt-community']]),
+        ]);
+        $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('home'));   // trotz des ersten Fehlers angemeldet
+        $this->assertAuthenticated();
+    }
 }
