@@ -37,6 +37,7 @@ class KoolEventsMigration
         $this->peopleGroups();
         $this->smallGroups();
         $this->smallGroupLeaders();
+        $this->memberStatus();
         $this->events();
         $this->resources();
         $this->reservations();
@@ -180,6 +181,23 @@ class KoolEventsMigration
             ]);
         }
     }
+    /**
+     * Status der Personen: Wer in der Gruppe «Mitglieder» ist, bekommt den Status «Mitglied». Alle anderen bleiben beim Standard «Interessent».
+     * Nur Personen mit dem Standardstatus werden angefasst, was von Hand anders gesetzt wurde (Freund, Ehemalig, Kontakt …), bleibt.
+     */
+    private function memberStatus(): void
+    {
+        $this->stats['people_status_member'] ??= ['created' => 0, 'updated' => 0];
+        $groups = DB::table('people_groups')->whereRaw('lower(name) = ?', ['mitglieder'])->pluck('id')->all();
+        if (! $groups) {
+            return;
+        }
+        $ids = DB::table('people_group_members')->whereIn('group_id', $groups)->pluck('person_id')->unique()->all();
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $this->stats['people_status_member']['updated'] += DB::table('people_persons')->whereIn('id', $chunk)->where('status', 'prospect')->update(['status' => 'member', 'updated_at' => now()]);
+        }
+    }
+
     /**
      * Leiter der Kleingruppen aus ko_leute.smallgroups («0031:L,0059:L»: Kleingruppe:Rolle, L = Leiter). Die Mitglieder (M) wurden in kOOL nie gepflegt und werden nicht übernommen.
      * Wer eine Kleingruppe leitet, ist laut Regeln Mitarbeiter und darf genau diese Kleingruppe bearbeiten.
