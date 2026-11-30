@@ -56,6 +56,25 @@
                     @endif
                 </div>
             @endif
+            @if ($contactRequests->isNotEmpty())
+                <div class="card pad" id="contact-requests">
+                    <h3 style="margin-top:0">Anfragen nach meinen Kontaktangaben</h3>
+                    <p class="muted small">Diese Personen möchten deine E-Mail-Adresse und Handynummer sehen. Du entscheidest selbst und kannst eine Freigabe jederzeit zurückziehen.</p>
+                    @foreach ($contactRequests as $cr)
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0">
+                            <span>{{ $cr->requester }} @if ($cr->status === 'approved')<small class="muted">(freigegeben)</small>@endif</span>
+                            <span style="display:flex;gap:6px">
+                                @if ($cr->status === 'pending')
+                                    <form method="post" action="{{ route('account.contact-request', [$cr->id, 'approve']) }}">@csrf <button class="btn btn-primary btn-sm">Freigeben</button></form>
+                                    <form method="post" action="{{ route('account.contact-request', [$cr->id, 'reject']) }}">@csrf <button class="btn btn-sm">Ablehnen</button></form>
+                                @else
+                                    <form method="post" action="{{ route('account.contact-request', [$cr->id, 'revoke']) }}">@csrf <button class="btn btn-sm">Zurückziehen</button></form>
+                                @endif
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
             @if ($isStaff)
                 <div class="card pad">
                     <h3 style="margin-top:0">Meine Termine</h3>

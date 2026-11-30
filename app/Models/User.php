@@ -34,8 +34,11 @@ class User extends Authenticatable
     /** Rangfolge der Stufen (community < staff < admin). */
     public const TIER_RANK = ['community' => 0, 'staff' => 1, 'admin' => 2];
 
-    /** Freischaltstufen (aufsteigend). Kommen aus dem Personendatensatz, sobald das Sekretariat Person und Konto verknüpft hat. */
-    public const LEVELS = ['visitor', 'member', 'staff', 'leader', 'employee', 'leadership'];
+    /**
+     * Freischaltstufen (aufsteigend, Rechte werden nach rechts vererbt). Kommen aus dem Personendatensatz, sobald das Sekretariat Person und Konto verknüpft hat.
+     * Die Gemeindeleitung steht vor den Angestellten: Sie sieht alles, ändert aber nur, was Mitarbeiter ändern; Angestellte haben alles.
+     */
+    public const LEVELS = ['visitor', 'member', 'staff', 'leader', 'leadership', 'employee'];
 
     /** Besucher: frisch registriert, nicht (oder noch nicht mit Stufe) als Person verknüpft – nur öffentlicher Kalender und Raumreservierung. */
     public function isVisitor(): bool

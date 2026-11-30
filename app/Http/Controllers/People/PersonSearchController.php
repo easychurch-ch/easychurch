@@ -4,14 +4,22 @@ namespace App\Http\Controllers\People;
 
 use App\Http\Controllers\Controller;
 use App\Modules\People\Models\Person;
+use App\Support\ContactRequests;
+use App\Support\PersonChanges;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
  * Stark eingeschränkte Personensuche (Recht people.search, Standard ab «Registriert»): nur nach Name, ab zwei Buchstaben,
- * Ergebnis nur Vor- und Nachname, höchstens 25 Treffer. Keine Liste ohne Suchbegriff, keine Kontakt- oder Adressdaten.
- * Gesucht wird nur unter aktiven Personen (nicht gelöscht, nicht ehemalig, nicht «Kontakt», nicht anonymisiert).
+ * höchstens 25 Treffer, keine Liste ohne Suchbegriff. Gesucht wird nur unter aktiven Personen (nicht gelöscht, nicht ehemalig,
+ * nicht «Kontakt», nicht anonymisiert).
+ *
+ * Mehr zeigt die Suche nur mit eigenen Rechten (Standard ab «Mitarbeiter»): Adresse (people.directory.address), Telefon
+ * (people.directory.phone, nur nicht sensible Festnetznummern). E-Mail und Handy gibt es nur über eine Kontaktanfrage, die die Person
+ * selbst freigibt (people.contact.request, ContactRequests).
  */
 class PersonSearchController extends Controller
 {
@@ -20,22 +28,51 @@ class PersonSearchController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('people.search');
+        $user = $request->user();
         $q = trim((string) $request->query('q', ''));
         $terms = array_values(array_filter(preg_split('/\s+/u', $q) ?: [], fn ($t) => $t !== ''));
         $searched = mb_strlen(str_replace(' ', '', $q)) >= 2;
-        $names = collect();
+        $results = collect();
         $more = false;
+        $showAddress = Gate::allows('people.directory.address');
+        $showPhone = Gate::allows('people.directory.phone');
+        $canRequest = Gate::allows('people.contact.request');
         if ($searched) {
             $query = Person::query()->whereIn('status', ['prospect', 'friend', 'member']);
             foreach (array_slice($terms, 0, 4) as $t) {
                 $like = '%'.addcslashes($t, '%_\\').'%';
                 $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like));
             }
-            $rows = $query->orderBy('last_name')->orderBy('first_name')->limit(self::LIMIT + 1)->get(['first_name', 'last_name']);
+            $rows = $query->orderBy('last_name')->orderBy('first_name')->limit(self::LIMIT + 1)->get(['id', 'first_name', 'last_name']);
             $more = $rows->count() > self::LIMIT;
-            $names = $rows->take(self::LIMIT)->map(fn ($p) => trim($p->first_name.' '.$p->last_name));
+            $rows = $rows->take(self::LIMIT);
+            $phones = $showPhone ? DB::table('people_contacts')->whereIn('person_id', $rows->pluck('id'))->where('type', 'phone')->where('sensitivity', '<>', 'sensitive')
+                ->orderByDesc('preferred')->orderBy('created_at')->get(['person_id', 'value'])->groupBy('person_id') : collect();
+            $results = $rows->map(function ($p) use ($user, $showAddress, $phones, $canRequest) {
+                $a = $showAddress ? PersonChanges::addressRow($p->id) : null;
+                $shared = ContactRequests::sharedContacts($user, $p->id);
+
+                return (object) [
+                    'id' => $p->id,
+                    'name' => trim($p->first_name.' '.$p->last_name),
+                    'address' => $a ? implode(', ', array_filter([trim(($a->street ?? '').' '.($a->street2 ?? '')), trim(($a->postal_code ?? '').' '.($a->city ?? ''))])) : '',
+                    'phones' => ($phones[$p->id] ?? collect())->pluck('value')->all(),
+                    'shared' => $shared,
+                    'request' => $canRequest || $shared ? ContactRequests::state($user, $p->id) : 'none',
+                ];
+            });
         }
 
-        return view('people.search', ['q' => $q, 'searched' => $searched, 'names' => $names, 'more' => $more]);
+        return view('people.search', ['q' => $q, 'searched' => $searched, 'results' => $results, 'more' => $more,
+            'detailed' => $showAddress || $showPhone || $canRequest]);
+    }
+
+    /** E-Mail und Handy bei der Person anfragen. */
+    public function request(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('people.contact.request');
+        abort_unless(DB::table('people_persons')->where('id', $id)->exists(), 404);
+
+        return back()->with('status', ContactRequests::request($request->user(), $id));
     }
 }

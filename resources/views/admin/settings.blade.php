@@ -44,6 +44,14 @@
                     <input type="url" name="public_website" value="{{ $website }}" maxlength="255" placeholder="https://www.beispiel.ch/">
                     <span class="hint">Erscheint als Kachel «Öffentliche Webseite» auf der Anmeldeseite. Leer lassen = keine Kachel.</span>
                 </label>
+                <label class="field">Kontaktanfragen (E-Mail, Handy) an Personen ab Stufe
+                    <select name="contact_request_min_level">
+                        @foreach (\App\Support\ContactRequests::TARGET_LEVELS as $lv)
+                            <option value="{{ $lv }}" @selected($requestMinLevel === $lv)>{{ __("tier.level.$lv") }}</option>
+                        @endforeach
+                    </select>
+                    <span class="hint">Angefragt werden können nur Personen mit eigenem Konto und mindestens dieser Stufe; sie geben ihre Angaben selbst frei. Wer anfragen darf, steht unter Rollen &amp; Rechte (Personensuche).</span>
+                </label>
                 <button class="btn btn-primary" type="submit">{{ __('general.save') }}</button>
             </form>
         </section>

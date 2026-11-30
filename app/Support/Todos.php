@@ -31,6 +31,8 @@ class Todos
                 fn () => UpdateCheck::available() ? 1 : 0],
             ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
                 fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
+            ['account', null, 'orange', ':n Anfrage nach deinen Kontaktangaben|:n Anfragen nach deinen Kontaktangaben',
+                fn (User $u) => ContactRequests::pendingFor($u)->count()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
                 fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
         ];
@@ -51,7 +53,7 @@ class Todos
         }
         $out = [];
         foreach (self::tasks() as [$route, $perm, $level, $text, $count]) {
-            if (($perm && ! Gate::forUser($user)->allows($perm)) || ($n = (int) $count()) < 1) {
+            if (($perm && ! Gate::forUser($user)->allows($perm)) || ($n = (int) $count($user)) < 1) {
                 continue;
             }
             [$one, $many] = explode('|', $text);

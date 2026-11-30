@@ -22,7 +22,7 @@ class PersonChanges
     private const CONTACTS = ['email', 'mobile', 'phone'];
 
     /** @return object|null Adresszeile (Haushalt vor Person), die gerade gilt */
-    private static function addressRow(string $personId): ?object
+    public static function addressRow(string $personId): ?object
     {
         $household = DB::table('people_persons')->where('id', $personId)->value('household_id');
         foreach (array_filter([['household_id', $household], ['person_id', $personId]], fn ($c) => $c[1]) as [$col, $id]) {

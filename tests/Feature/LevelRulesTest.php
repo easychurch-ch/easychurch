@@ -89,15 +89,15 @@ class LevelRulesTest extends TestCase
         $this->assertSame('staff', $this->level($u));
         $this->join($any, $p, 'leader');               // Leiter in irgendeiner Gruppe
         $this->assertSame('leader', $this->level($u));
-        $this->join($emp, $p);
-        $this->assertSame('employee', $this->level($u));
         $this->join($gl, $p);
         $this->assertSame('leadership', $this->level($u));
+        $this->join($emp, $p);                         // Angestellte stehen über der Gemeindeleitung
+        $this->assertSame('employee', $this->level($u));
 
         // Fallback: eine Rolle fällt weg, die nächsttiefere zutreffende gilt
-        $this->leave($gl, $p);
-        $this->assertSame('employee', $this->level($u));
         $this->leave($emp, $p);
+        $this->assertSame('leadership', $this->level($u));
+        $this->leave($gl, $p);
         $this->assertSame('leader', $this->level($u));
         $this->leave($any, $p);
         $this->assertSame('staff', $this->level($u));

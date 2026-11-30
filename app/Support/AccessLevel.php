@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Freischaltstufe eines Kontos: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung.
+ * Freischaltstufe eines Kontos: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Gemeindeleitung, Angestellte.
  * Die Rollen ab Mitglied kommen aus den Regeln (LevelRules), dem Personendatensatz und aus Gruppen/Teams, die eine Rolle erteilen (people_groups.grants_level);
  * mehrere Rollen addieren sich. Die höchste bestimmt die grobe Stufe. Ohne verknüpfte Person ist ein Konto nur registriert. Die grobe Stufe (tier) folgt daraus: Besucher/Mitglied → community, ab Mitarbeiter → staff.
  * Administrator (admin) kommt nur aus der Plattform-Admin-Gruppe (SSO) bzw. ist der eingebaute Administrator.

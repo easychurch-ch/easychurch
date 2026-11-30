@@ -39,7 +39,17 @@ class AccountController extends Controller
             'pendingChange' => $pid ? \App\Support\PersonChanges::pending($pid) : null,
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
             'duties' => DB::table('rota_slots as s')->join('people_persons as p', 'p.id', '=', 's.person_id')->join('events_events as e', 'e.id', '=', 's.event_id')->where('p.user_id', $user->id)->where('e.starts_at', '>=', today())->count(),
+            'contactRequests' => \App\Support\ContactRequests::forTarget($user),
         ]);
+    }
+
+    /** Anfrage nach den eigenen Kontaktangaben (E-Mail, Handy) freigeben, ablehnen oder die Freigabe zurückziehen. */
+    public function contactRequest(Request $request, string $id, string $decision): RedirectResponse
+    {
+        abort_unless(\App\Support\ContactRequests::decide($request->user(), $id, $decision), 404);
+        \App\Support\Todos::flush();
+
+        return back()->with('status', ['approve' => 'Freigegeben.', 'reject' => 'Abgelehnt.', 'revoke' => 'Freigabe zurückgezogen.'][$decision]);
     }
 
     public function update(Request $request): RedirectResponse

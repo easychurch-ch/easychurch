@@ -56,6 +56,7 @@ return [
     'people_groups' => 'data',
     'people_group_grants' => 'data',
     'people_member_requests' => 'data',
+    'people_contact_requests' => 'data',
     'people_change_requests' => 'data',
     'people_group_members' => 'data',
     'people_small_groups' => 'data',

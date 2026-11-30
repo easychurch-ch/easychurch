@@ -214,11 +214,18 @@ class LevelMatrixTest extends TestCase
         $this->assertArrayNotHasKey('field.people.person.birth_date.read', $l);
         $this->assertSame(count($l), DB::table('core_level_grants')->count(), 'je Schlüssel nur eine Zeile');
     }
-    public function test_alle_rechte_auch_sensible_gelten_standardmaessig_ab_angestellte(): void
+    public function test_schreibrechte_ab_angestellte_leserechte_ab_gemeindeleitung(): void
     {
-        $rows = collect(LevelMatrix::defaults())->where('level', 'employee')->pluck('key');
-        foreach (['people.read', 'people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve', 'people.fields.sensitive', 'people.import', 'admin.users'] as $k) {
-            $this->assertTrue($rows->contains($k), $k);
+        $d = collect(LevelMatrix::defaults())->pluck('level', 'key');
+        foreach (['people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve', 'people.import', 'admin.users', 'reservations.manage'] as $k) {
+            $this->assertSame('employee', $d[$k], $k);
         }
+        foreach (['people.read', 'people.fields.sensitive', 'admin.audit', 'rota.names', 'menu.admin.system', 'menu.admin.roles'] as $k) {
+            $this->assertSame('leadership', $d[$k], $k);
+        }
+        foreach (['people.directory.address', 'people.directory.phone', 'people.contact.request'] as $k) {
+            $this->assertSame('staff', $d[$k], $k);
+        }
+        $this->assertSame(['visitor', 'member', 'staff', 'leader', 'leadership', 'employee'], LevelMatrix::levels());
     }
 }

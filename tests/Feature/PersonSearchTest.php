@@ -58,7 +58,7 @@ class PersonSearchTest extends TestCase
         $this->assertSame('visitor', $d['people.search']);
         $this->assertSame('visitor', $d['menu.search']);
         foreach (['menu.admin.system', 'menu.admin.roles', 'menu.admin.import', 'menu.admin.settings', 'menu.admin.event-groups'] as $k) {
-            $this->assertSame('employee', $d[$k], $k);
+            $this->assertSame('leadership', $d[$k], $k);
         }
         $this->assertSame('member', $d['menu.admin.users']);
     }

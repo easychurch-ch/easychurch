@@ -6,8 +6,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Master-Matrix der Standardrollen: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Angestellte,
- * Gemeindeleitung. Die Stufe Administration hat immer alles und ist nicht editierbar.
+ * Master-Matrix der Standardrollen: Registriert (Grundrecht nach der Registrierung), Mitglied, Mitarbeiter, Leiter, Gemeindeleitung,
+ * Angestellte. Die Stufe Administration hat immer alles und ist nicht editierbar.
  *
  * Die Rechte sind aufsteigend vererbt: Was Mitglied hat, haben alle Rollen rechts davon auch. Gespeichert wird deshalb je Schlüssel
  * nur die niedrigste Stufe, die ihn hat (core_level_grants).
@@ -28,13 +28,20 @@ class LevelMatrix
         'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
-    /** Standardstufe von Rechten, die nicht erst ab «Angestellte» gelten. */
-    public const DEFAULT_LEVEL = ['people.search' => 'visitor'];
+    /**
+     * Standardstufe von Rechten, die nicht erst ab «Angestellte» gelten. Mitarbeiter sehen über die Personensuche nur Adresse und Telefon
+     * und fragen E-Mail und Handy bei der Person an; die Gemeindeleitung sieht alles (Leserechte), ändert aber nur wie ein Mitarbeiter.
+     */
+    public const DEFAULT_LEVEL = [
+        'people.search' => 'visitor',
+        'people.directory.address' => 'staff', 'people.directory.phone' => 'staff', 'people.contact.request' => 'staff',
+        'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'leadership',
+    ];
 
     /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
     public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields'];
 
-    /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Angestellte», Personensuche ab «Registriert». */
+    /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
     public static function menuDefaultLevel(string $key): string
     {
         $main = explode('.', $key)[1] ?? '';
@@ -42,12 +49,12 @@ class LevelMatrix
             return 'visitor';
         }
 
-        return in_array($key, Navigation::systemMenuKeys(), true) ? 'employee' : 'member';
+        return in_array($key, Navigation::systemMenuKeys(), true) ? 'leadership' : 'member';
     }
 
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
-        'people.search' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
+        'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people',
         'events.write' => 'events', 'reservations.manage' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',

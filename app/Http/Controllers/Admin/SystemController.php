@@ -140,6 +140,7 @@ class SystemController extends Controller
             'kool' => config('database.connections.kool.host'),
             'db' => config('database.connections.mysql.database'),
             'resetOnDeploy' => config('easychurch.reset_on_deploy'),
+            'requestMinLevel' => \App\Support\ContactRequests::minLevel(),
         ]);
     }
 
@@ -151,6 +152,10 @@ class SystemController extends Controller
         $request->validate(['public_website' => ['nullable', 'url:http,https', 'max:255']], ['public_website.url' => 'Bitte eine gültige Adresse mit http:// oder https:// angeben.']);
         Settings::set(Settings::CORE, 'public_website', trim((string) $request->input('public_website')));
         Settings::set(Settings::CORE, 'congregation_address', mb_substr(trim((string) $request->input('congregation_address')), 0, 200));
+        if ($request->has('contact_request_min_level')) {
+            $lv = $request->validate(['contact_request_min_level' => ['required', 'in:'.implode(',', \App\Support\ContactRequests::TARGET_LEVELS)]])['contact_request_min_level'];
+            Settings::set(Settings::CORE, 'contact_request_min_level', $lv);
+        }
 
         return back()->with('status', 'Gespeichert.');
     }
