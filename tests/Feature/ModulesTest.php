@@ -54,7 +54,7 @@ class ModulesTest extends TestCase
         $this->get('/login')->assertOk();
         // Besucher: öffentlicher Kalender und Raumreservierung, sonst nichts
         $v = User::create(['username' => 'v-'.Str::random(7), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);
-        $this->actingAs($v)->get('/')->assertOk()->assertSee('Termine')->assertSee('Reservationen')->assertDontSee('Dienstplan')->assertDontSee('Personen');
+        $this->actingAs($v)->get('/')->assertOk()->assertSee('Termine')->assertSee('Reservationen')->assertDontSee('Dienstplan')->assertDontSee('Alle Personen')->assertSee('Personensuche');
         foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/events.ics', '/account'] as $u) {
             $this->get($u)->assertOk();
         }
@@ -148,7 +148,11 @@ class ModulesTest extends TestCase
 
     public function test_verwaltung_termingruppen_und_raeume(): void
     {
-        $this->actingAs($this->user())->get('/admin/event-groups')->assertForbidden();
+        $this->actingAs($this->user())->get('/admin/event-groups')->assertForbidden();   // Mitarbeitende: Systemadministration erst ab «Angestellte»
+        $emp = $this->user();
+        $emp->forceFill(['level' => 'employee'])->save();
+        $this->actingAs($emp)->get('/admin/event-groups')->assertOk()->assertSee('Nur ansehen');   // Angestellte sehen, ändern nur mit Recht
+        $this->post('/admin/event-groups', ['name' => 'Nein', 'color' => '#ff0000'])->assertForbidden();
         $this->actingAs($this->user('staff', ['events.groups', 'reservations.resources']));
         $this->post('/admin/event-groups', ['name' => 'Jugend', 'color' => '#ff0000', 'is_public' => 1])->assertRedirect();
         $this->assertTrue(DB::table('events_groups')->where('name', 'Jugend')->exists());

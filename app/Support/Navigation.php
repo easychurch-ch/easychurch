@@ -29,6 +29,7 @@ class Navigation
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
                 ['changes', 'Änderungen bestätigen', 'people.changes', [], 'people.changes.approve'],
             ]],
+            ['key' => 'search', 'label' => 'Personensuche', 'icon' => 'search', 'route' => 'persons.search', 'active' => 'persons.search', 'who' => 'people.search', 'children' => []],
             ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
                 ['all', 'Alle', 'people.groups', [], null],
                 ['teams', 'Teams', 'people.groups.teams', [], null],
@@ -62,6 +63,12 @@ class Navigation
         ];
     }
 
+    /** Schlüssel (menu.<route>) der Menüpunkte der Systemadministration. @return list<string> */
+    public static function systemMenuKeys(): array
+    {
+        return array_map(fn ($i) => 'menu.'.$i[0], self::admin()['system']);
+    }
+
     /** Zahnrad-Panel: [Route, aktiv bei, Text, Icon, Mindeststufe, Rechte (eines genügt) oder null] */
     private static function admin(): array
     {
@@ -71,21 +78,22 @@ class Navigation
                 ['admin.news', 'admin.news*', 'News', 'globe', 'staff', ['portal.pages.manage']],
                 ['admin.users', 'admin.users*', __('nav.users'), 'users', 'staff', ['admin.users']],
                 ['admin.registrations', 'admin.registrations*', 'Registrierungen', 'user-plus', 'staff', ['admin.users']],
-                ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', ['admin.roles']],
-                ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', ['events.groups']],
-                ['admin.resources', 'admin.resources*', 'Räume & Material', 'building', 'staff', ['reservations.resources']],
-                ['admin.import', 'admin.import*', __('nav.import'), 'upload', 'staff', ['admin.import']],
                 ['admin.audit', 'admin.audit*', __('nav.audit'), 'scroll', 'staff', ['admin.audit', 'admin.system']],
             ],
+            // Systemadministration: Mitarbeitende sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
-                ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', ['admin.system']],
+                ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', null],
+                ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', null],
+                ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', null],
+                ['admin.resources', 'admin.resources*', 'Räume & Material', 'building', 'staff', null],
+                ['admin.import', 'admin.import*', __('nav.import'), 'upload', 'staff', null],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
                 ['admin.reset', 'admin.reset*', __('nav.reset'), 'database', 'admin', null],
-                ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', ['admin.auth']],
-                ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', ['admin.views']],
-                ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', ['admin.design']],
-                ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', ['admin.fields']],
-                ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', ['admin.settings']],
+                ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', null],
+                ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', null],
+                ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', null],
+                ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', null],
+                ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', null],
             ],
         ];
     }
@@ -164,7 +172,7 @@ class Navigation
         $main = [];
         $section = null;
         foreach (self::main() as $item) {
-            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ! self::visible($user, 'menu.'.$item['key']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations'], true))) {
+            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ! self::visible($user, 'menu.'.$item['key']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations', 'search'], true))) {
                 continue;
             }
             $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4]) && self::visible($user, 'menu.'.$item['key'].'.'.$c[0])));

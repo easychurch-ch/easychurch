@@ -144,7 +144,11 @@ class ViewsTest extends TestCase
 
     public function test_admin_page_only_for_view_admins(): void
     {
-        $this->actingAs($this->user('staff', ['people.read']))->get('/admin/views')->assertForbidden();
+        $this->actingAs($this->user('staff', ['people.read']))->get('/admin/views')->assertForbidden();   // Mitarbeitende: erst ab «Angestellte»
+        $emp = $this->user('staff', ['people.read']);
+        $emp->forceFill(['level' => 'employee'])->save();
+        $this->actingAs($emp)->get('/admin/views')->assertOk()->assertSee('Nur ansehen');
+        $this->post('/admin/views/x/approve')->assertForbidden();
         $this->actingAs($this->user('admin'))->get('/admin/views')->assertOk();
     }
 }

@@ -9,6 +9,8 @@ use App\Support\Import\Context;
 use App\Support\Import\Csv;
 use App\Support\Import\Engine;
 use App\Support\Import\Profile;
+use App\Support\Import\Templates;
+use Illuminate\Http\Response;
 use App\Support\Permissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -52,7 +54,7 @@ class ImportController extends Controller
 
     public function index(): View
     {
-        Gate::authorize('admin.import');
+        \App\Support\AdminAccess::view('admin.import');
         $targets = collect(Engine::targets())->filter(fn ($t) => Permissions::can(auth()->user(), $t->permission()));
 
         return view('admin.import.index', [
@@ -70,6 +72,26 @@ class ImportController extends Controller
             'targets' => $targets,
             'custom' => $targets->mapWithKeys(fn ($t) => [$t->entity() => $t->customFields() ? CustomFields::fields($t->customFields()) : collect()]),
         ]);
+    }
+
+    /** Export: leere CSV-Vorlagen (nur Kopfzeile) je Importziel samt Readme.txt; ohne Angabe alles als ZIP. */
+    public function templates(?string $file = null): Response
+    {
+        Gate::authorize('admin.import');
+        $targets = array_values(array_filter(Engine::targets(), fn ($t) => Permissions::can(auth()->user(), $t->permission())));
+        $send = fn (string $body, string $name, string $type) => response($body, 200, ['Content-Type' => $type, 'Content-Disposition' => 'attachment; filename="'.$name.'"']);
+        if ($file === null) {
+            $zip = Templates::zip($targets);
+            abort_unless($zip !== null, 404, 'Auf diesem Server fehlt die ZIP-Erweiterung; lade die Dateien einzeln herunter.');
+
+            return $send($zip, 'import-vorlagen.zip', 'application/zip');
+        }
+        if ($file === 'readme') {
+            return $send(Templates::readme($targets), 'Readme.txt', 'text/plain; charset=UTF-8');
+        }
+        $t = collect($targets)->first(fn ($t) => Templates::slug($t) === $file) ?? abort(404);
+
+        return $send(Templates::csv($t), $file.'.csv', 'text/csv; charset=UTF-8');
     }
 
     /** Dateien hochladen und prüfen (Probelauf). Die Dateien bleiben bis zur Ausführung gespeichert. */

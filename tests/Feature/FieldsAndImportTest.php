@@ -172,7 +172,12 @@ class FieldsAndImportTest extends TestCase
 
     public function test_import_braucht_rechte_und_gueltiges_profil(): void
     {
-        $this->actingAs($this->staff(['people.read']))->get('/admin/import')->assertForbidden();
+        // Ohne Import-Recht: Seite nur ansehen, Vorlagen und Änderungen gesperrt
+        $emp = $this->staff(['people.read']);
+        $emp->forceFill(['level' => 'employee'])->save();
+        $this->actingAs($emp)->get('/admin/import')->assertOk()->assertSee('Nur ansehen');
+        $this->post('/admin/import/profiles', ['name' => 'X', 'definition' => '{}'])->assertForbidden();
+        $this->get('/admin/import/templates')->assertForbidden();
         $this->actingAs($this->admin());
         $this->post('/admin/import/profiles', ['name' => 'Kaputt', 'definition' => '{kein json'])->assertSessionHasErrors('definition');
         $this->post('/admin/import/profiles', ['name' => 'Falsch', 'definition' => json_encode(['formatVersion' => 1, 'source' => 'x',

@@ -23,7 +23,7 @@ class CatalogController extends Controller
 
     public function eventGroups(): View
     {
-        Gate::authorize('events.groups');
+        \App\Support\AdminAccess::view('events.groups');
 
         return view('admin.event-groups', ['groups' => DB::table('events_groups as g')
             ->selectRaw('g.*, (select count(*) from events_events e where e.group_id = g.id) as n')->orderBy('sort_order')->orderBy('name')->get()]);
@@ -60,7 +60,7 @@ class CatalogController extends Controller
 
     public function resources(): View
     {
-        Gate::authorize('reservations.resources');
+        \App\Support\AdminAccess::view('reservations.resources');
 
         return view('admin.resources', [
             'groups' => DB::table('reservations_groups')->orderBy('sort_order')->orderBy('name')->get(),

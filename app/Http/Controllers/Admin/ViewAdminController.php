@@ -24,7 +24,7 @@ class ViewAdminController extends Controller
 
     public function index(): View
     {
-        Gate::authorize('admin.views');
+        \App\Support\AdminAccess::view('admin.views');
         $rows = DB::table('core_views as v')->join('users as u', 'u.id', '=', 'v.owner_id')
             ->where(fn ($w) => $w->where('v.share_status', 'pending')->orWhere(fn ($x) => $x->where('v.share_status', 'approved')->whereNotNull('v.proposed_state')))
             ->orderBy('v.updated_at')->get(['v.*', 'u.name as owner_name']);

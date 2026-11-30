@@ -18,7 +18,7 @@ class RoleController extends Controller
 {
     public function index(): View
     {
-        Gate::authorize('admin.roles');
+        \App\Support\AdminAccess::view('admin.roles');
         $perms = DB::table('core_role_permissions')->get()->groupBy('role_id');
         $groups = DB::table('core_group_roles')->get()->groupBy('role_id');
         $members = DB::table('core_user_roles')->selectRaw('role_id, count(*) n')->groupBy('role_id')->pluck('n', 'role_id');

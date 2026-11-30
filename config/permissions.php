@@ -19,6 +19,7 @@ return [
     'admin.fields' => ['module' => 'core', 'label' => 'Zusatzfelder verwalten', 'sensitive' => true],
 
     // Personen
+    'people.search' => ['module' => 'people', 'label' => 'Personen suchen (stark eingeschränkt: nur Name, ab zwei Buchstaben)'],
     'people.read' => ['module' => 'people', 'label' => 'Personen, Haushalte und Kontakte ansehen'],
     'people.write' => ['module' => 'people', 'label' => 'Personen erfassen, bearbeiten und löschen'],
     'people.groups' => ['module' => 'people', 'label' => 'Gruppen anlegen, bearbeiten und Mitglieder verwalten'],

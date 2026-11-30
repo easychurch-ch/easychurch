@@ -33,7 +33,7 @@ class AuthSettingsController extends Controller
 
     public function index(): View
     {
-        Gate::authorize('admin.auth');
+        \App\Support\AdminAccess::view('admin.auth');
         $s = [];
         foreach (['registration_open', 'password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_admin_group', 'oidc_community_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $s[$k] = self::get($k);

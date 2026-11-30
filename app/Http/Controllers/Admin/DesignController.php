@@ -16,7 +16,7 @@ class DesignController extends Controller
 {
     public function index(): View
     {
-        Gate::authorize('admin.design');
+        \App\Support\AdminAccess::view('admin.design');
 
         return view('admin.design', ['design' => Design::current()]);
     }

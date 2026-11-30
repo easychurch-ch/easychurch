@@ -141,7 +141,12 @@
             @if (session('error'))
                 <div class="flash flash-err" role="alert">{{ session('error') }}</div>
             @endif
-            @yield('content')
+            @if (request()->attributes->get('admin.readonly'))
+                <div class="flash" role="status">Nur ansehen: Zum Ändern fehlt dir in dieser Systemadministration das Recht. Die Stufen und Rechte legt die Matrix unter «Rollen & Rechte» fest.</div>
+                <fieldset disabled style="border:0;padding:0;margin:0;min-width:0">@yield('content')</fieldset>
+            @else
+                @yield('content')
+            @endif
         </main>
         @hasSection('rightbar')
             {{-- Rechte Navigationsleiste (z. B. Termingruppen, Nur publizierte); auf dem Handy als Block über dem Inhalt --}}

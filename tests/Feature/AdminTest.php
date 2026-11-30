@@ -47,9 +47,24 @@ class AdminTest extends TestCase
     public function test_seiten_nur_mit_recht(): void
     {
         $staff = $this->user('staff');
-        foreach (['/admin/users', '/admin/roles', '/admin/audit', '/admin/system', '/admin/settings', '/admin/design', '/admin/migration'] as $url) {
+        $staff->forceFill(['level' => 'employee'])->save();
+        // Verwaltung und Protokoll brauchen das Recht; die Systemadministration dürfen Mitarbeitende nur ansehen
+        foreach (['/admin/migration'] as $url) {
             $this->actingAs($staff)->get($url)->assertForbidden();
         }
+        foreach (['/admin/roles', '/admin/system', '/admin/settings', '/admin/design'] as $url) {
+            $this->actingAs($staff)->get($url)->assertOk()->assertSee('Nur ansehen');
+        }
+        $this->put('/admin/settings', ['congregation_name' => 'X'])->assertForbidden();
+        $this->post('/admin/roles/matrix', [])->assertForbidden();
+        // Mitarbeitende (Stufe «Mitarbeiter») sehen die Systemadministration nicht
+        $low = $this->user('staff');
+        $low->forceFill(['level' => 'staff'])->save();
+        foreach (['/admin/roles', '/admin/system', '/admin/settings'] as $url) {
+            $this->actingAs($low)->get($url)->assertForbidden();
+        }
+        // mit Recht: kein Nur-Lesen-Hinweis
+        $this->actingAs($this->user('staff', ['admin.design']))->get('/admin/design')->assertOk()->assertDontSee('Nur ansehen');
         $admin = $this->user('admin');
         foreach (['/admin/users', '/admin/roles', '/admin/audit', '/admin/system', '/admin/settings', '/admin/design'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();

@@ -25,7 +25,7 @@ return [
     'systemAdmin' => 'Systemadministration',
     'people' => 'Personen',
     'fields' => 'Felder',
-    'import' => 'Import',
+    'import' => 'Import & Export',
     'migration' => 'Migration',
     'reset' => 'Werkreset',
     'mainMenu' => 'Hauptmenü',

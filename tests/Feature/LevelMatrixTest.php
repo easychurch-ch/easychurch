@@ -217,7 +217,7 @@ class LevelMatrixTest extends TestCase
     public function test_alle_rechte_auch_sensible_gelten_standardmaessig_ab_angestellte(): void
     {
         $rows = collect(LevelMatrix::defaults())->where('level', 'employee')->pluck('key');
-        foreach (['people.read', 'people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve', 'people.fields.sensitive', 'people.import', 'admin.users', 'admin.roles'] as $k) {
+        foreach (['people.read', 'people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve', 'people.fields.sensitive', 'people.import', 'admin.users'] as $k) {
             $this->assertTrue($rows->contains($k), $k);
         }
     }

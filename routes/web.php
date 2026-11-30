@@ -46,6 +46,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/', HomeController::class)->name('home');
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+    Route::get('/search/people', [\App\Http\Controllers\People\PersonSearchController::class, 'index'])->middleware('throttle:40,1')->name('persons.search');
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
     Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
@@ -264,6 +265,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/fields/{id}', [FieldController::class, 'destroy'])->name('fields.destroy');
 
         Route::get('/import', [ImportController::class, 'index'])->name('import');
+        Route::get('/import/templates/{file?}', [ImportController::class, 'templates'])->name('import.templates');
         Route::post('/import/check', [ImportController::class, 'check'])->name('import.check');
         Route::get('/import/runs/{id}', [ImportController::class, 'show'])->name('import.show');
         Route::post('/import/runs/{id}/execute', [ImportController::class, 'execute'])->name('import.execute');

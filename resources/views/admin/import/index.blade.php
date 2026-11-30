@@ -40,6 +40,18 @@
         </section>
 
         <section class="card pad">
+            <h2>Export: leere Vorlagen</h2>
+            <p class="small muted">Leere CSV-Dateien mit den Spaltennamen als Beispiel für das Satzformat, dazu ein Readme.txt, das die Spalten erklärt (Datum, Ja/Nein, Auswahl, Verweise).</p>
+            <p><a class="btn btn-primary" href="{{ route('admin.import.templates') }}">Alle Vorlagen (ZIP)</a>
+                <a class="btn" href="{{ route('admin.import.templates', 'readme') }}">Readme.txt</a></p>
+            <ul class="list-plain">
+                @foreach ($targets as $t)
+                    <li><span class="grow">{{ __($t->label()) }}</span> <a class="btn-link" href="{{ route('admin.import.templates', \App\Support\Import\Templates::slug($t)) }}">{{ \App\Support\Import\Templates::slug($t) }}.csv</a></li>
+                @endforeach
+            </ul>
+        </section>
+
+        <section class="card pad">
             <h2>Neue Datei zuordnen (Assistent)</h2>
             <p class="small muted">CSV hochladen, Spalten den Feldern zuordnen, als Profil speichern und prüfen.</p>
             <form method="post" action="{{ route('admin.import.wizard') }}" enctype="multipart/form-data">

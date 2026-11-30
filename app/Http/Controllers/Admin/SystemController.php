@@ -23,7 +23,7 @@ class SystemController extends Controller
 {
     public function index(): View
     {
-        Gate::authorize('admin.system');
+        \App\Support\AdminAccess::view('admin.system');
         $checks = [];
         foreach (['mysql' => 'Datenbank', 'kool' => 'kOOL-Datenbank'] as $conn => $label) {
             try {
@@ -132,7 +132,7 @@ class SystemController extends Controller
 
     public function settings(): View
     {
-        Gate::authorize('admin.settings');
+        \App\Support\AdminAccess::view('admin.settings');
 
         return view('admin.settings', [
             'name' => Settings::congregationName(), 'address' => (string) Settings::get(Settings::CORE, 'congregation_address', ''), 'website' => (string) Settings::get(Settings::CORE, 'public_website', ''),

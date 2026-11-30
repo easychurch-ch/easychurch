@@ -24,17 +24,34 @@ class LevelMatrix
 {
     /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
-        'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
+        'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'search' => 'Personensuche', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
         'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
+    /** Standardstufe von Rechten, die nicht erst ab «Angestellte» gelten. */
+    public const DEFAULT_LEVEL = ['people.search' => 'visitor'];
+
+    /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
+    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields'];
+
+    /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Angestellte», Personensuche ab «Registriert». */
+    public static function menuDefaultLevel(string $key): string
+    {
+        $main = explode('.', $key)[1] ?? '';
+        if (in_array($main, ['portal', 'events', 'reservations', 'search'], true)) {
+            return 'visitor';
+        }
+
+        return in_array($key, Navigation::systemMenuKeys(), true) ? 'employee' : 'member';
+    }
+
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
-        'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
+        'people.search' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people',
-        'events.write' => 'events', 'events.groups' => 'events', 'reservations.manage' => 'reservations', 'reservations.resources' => 'reservations',
+        'events.write' => 'events', 'reservations.manage' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',
-        'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
+        'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
     ];
 
     /** @return list<string> */
@@ -143,12 +160,14 @@ class LevelMatrix
     {
         $rows = [];
         foreach (Navigation::catalog() as $m) {
-            $main = explode('.', $m['key'])[1] ?? '';
-            $rows[] = ['level' => in_array($main, ['portal', 'events', 'reservations'], true) ? 'visitor' : 'member', 'key' => $m['key']];
+            $rows[] = ['level' => self::menuDefaultLevel($m['key']), 'key' => $m['key']];
         }
         // Rechte: alle, auch die sensiblen, ab «Angestellte»; die Matrix ändert nur der Administrator
         foreach (array_keys(config('permissions')) as $key) {
-            $rows[] = ['level' => 'employee', 'key' => $key];
+            if (in_array($key, self::ADMIN_ONLY, true)) {
+                continue;
+            }
+            $rows[] = ['level' => self::DEFAULT_LEVEL[$key] ?? 'employee', 'key' => $key];
         }
         foreach (config('field_access') as $entity => $def) {
             foreach ($def['fields'] as $f => $fd) {

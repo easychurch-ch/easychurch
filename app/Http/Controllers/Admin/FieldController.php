@@ -22,7 +22,7 @@ class FieldController extends Controller
 {
     public function index(Request $request): View
     {
-        Gate::authorize('admin.fields');
+        \App\Support\AdminAccess::view('admin.fields');
         $entities = config('extensions');
         $entity = array_key_exists($request->query('entity'), $entities) ? $request->query('entity') : array_key_first($entities);
         CustomFields::flush();

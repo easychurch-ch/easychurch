@@ -284,7 +284,7 @@ return [
         ],
     ],
     'import' => [
-        'title' => 'Import',
+        'title' => 'Import & Export',
         'intro' => 'Daten aus CSV-Dateien übernehmen (z. B. aus kOOL, ChurchTools oder Excel). Ein Profil beschreibt pro Datei, welche Spalte in welches Feld kommt. Zuerst wird geprüft, dann ausgeführt; jeder Lauf lässt sich rückgängig machen.',
         'run' => 'Import starten',
         'profile' => 'Profil',
