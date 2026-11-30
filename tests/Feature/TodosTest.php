@@ -42,9 +42,10 @@ class TodosTest extends TestCase
         $n = $own['count'];
         $this->assertSame('orange', $own['level']);
 
-        // Auf einer normalen Seite: Zahl am Zahnrad
+        // Auf einer normalen Seite: Zahl am Zahnrad (nur Aufgaben der Administration, z. B. nicht die Kontaktanfragen unter Personen)
         $html = $this->actingAs($admin)->get('/')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('#id="settings-btn".*?<span class="badge badge-orange"[^>]*>'.Todos::summary($admin)['count'].'</span>#s', $html);
+        $adminCount = array_sum(array_column(array_filter(Todos::for($admin), fn ($t) => str_starts_with($t['route'], 'admin.')), 'count'));
+        $this->assertMatchesRegularExpression('#id="settings-btn".*?<span class="badge badge-orange"[^>]*>'.$adminCount.'</span>#s', $html);
         // In der Administration: Zahl beim Menüpunkt «Benutzer», Hinweis oben, nicht mehr am Zahnrad
         $html = $this->get('/admin/users')->assertOk()->assertSee('todo-banner todo-orange', false)->getContent();
         $this->assertMatchesRegularExpression('#class="nav-link[^"]*" href="[^"]*admin/users"[^>]*>.*?<span class="badge badge-orange"[^>]*>'.$n.'</span>#s', $html);
