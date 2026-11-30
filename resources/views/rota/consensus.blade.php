@@ -18,7 +18,7 @@
         .cv-hint p:last-child{margin:0}
         .cv-hint .big{font-size:16px;font-weight:600}
         .cv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;margin-bottom:24px}
-        .cv-card{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);box-shadow:var(--shadow)}
+        .cv-card{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--soft);box-shadow:var(--shadow)}
         .cv-card.is-abs{border-color:#dc2626}
         .cv-date{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
         .cv-date b{font-size:17px}

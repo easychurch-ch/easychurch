@@ -68,7 +68,7 @@ class PersonSearchController extends Controller
 
         return view('people.search', ['q' => $q, 'searched' => $searched, 'results' => $results, 'more' => $more,
             'detailed' => $showAddress || $showPhone || $canRequest, 'showAddress' => $showAddress, 'showPhone' => $showPhone,
-            'loginName' => \App\Support\Oidc::enabled() ? \App\Support\Oidc::displayName() : 'Konto']);
+            'loginName' => (string) (\App\Http\Controllers\Admin\AuthSettingsController::get('sso_display_name') ?: 'Konto')]);
     }
 
     /** E-Mail und Handy bei der Person anfragen. */

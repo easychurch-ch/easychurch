@@ -11,7 +11,7 @@
         .ps-form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
         .ps-form .field{flex:1 1 320px;margin:0}
         .ps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:18px}
-        .ps-card{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);box-shadow:var(--shadow);min-width:0}
+        .ps-card{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--soft);box-shadow:var(--shadow);min-width:0}
         .ps-card.ps-mini{padding:12px 16px}
         .ps-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
         .ps-name{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
@@ -24,7 +24,7 @@
         .ps-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;max-width:100%;padding:5px 12px;border:1px solid var(--line);border-radius:16px;background:transparent;
             color:var(--link);font:inherit;font-size:13px;font-weight:500;line-height:1.3;text-align:left;cursor:pointer}
         .ps-btn svg{flex:none}
-        .ps-btn:hover,.ps-btn:focus-visible{background:var(--soft);border-color:var(--link)}
+        .ps-btn:hover,.ps-btn:focus-visible{background:var(--bg);border-color:var(--link)}
         .ps-status{font-size:13px;color:var(--muted)}
     </style>
 
