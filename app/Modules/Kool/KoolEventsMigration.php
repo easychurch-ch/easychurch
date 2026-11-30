@@ -278,7 +278,7 @@ class KoolEventsMigration
     private function rota(): void
     {
         foreach ($this->kool->table('ko_rota_teams')->orderBy('sort')->orderBy('id')->get() as $t) {
-            $d0 = $this->upsert('rota_duties', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort, 'allow_consensus' => (int) $t->allow_consensus > 0, 'consensus_description' => self::c($t->consensus_description) ?: null]);
+            $d0 = $this->upsert('rota_duties', (string) $t->id, ['name' => self::c($t->name) ?: "Dienst {$t->id}", 'sort_order' => (int) $t->sort, 'allow_consensus' => (int) $t->allow_consensus > 0, 'consensus_description' => self::c(stripslashes((string) $t->consensus_description)) ?: null]);
             $duty = $d0;
             DB::table('rota_duty_groups')->where('duty_id', $duty)->delete();
             DB::table('rota_duty_event_groups')->where('duty_id', $duty)->delete();

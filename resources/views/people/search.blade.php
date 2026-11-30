@@ -3,77 +3,104 @@
 @section('title', 'Personensuche')
 
 @section('content')
+    @php
+        use App\Support\Icon;
+        $tel = fn (string $n) => preg_replace('/[^0-9+]/', '', $n);
+    @endphp
+    <style>
+        .ps-form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+        .ps-form .field{flex:1 1 320px;margin:0}
+        .ps-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:18px}
+        .ps-card{display:flex;flex-direction:column;gap:10px;padding:18px 20px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--bg);box-shadow:var(--shadow);min-width:0}
+        .ps-card.ps-mini{padding:12px 16px}
+        .ps-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+        .ps-name{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+        .ps-line{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+        .ps-line .ic{flex:none;color:var(--muted);margin-top:2px}
+        .ps-login{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+        .ps-login::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint)}
+        .ps-login.yes::before{background:#22a06b}
+        .ps-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+        .ps-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;max-width:100%;padding:5px 12px;border:1px solid var(--line);border-radius:16px;background:transparent;
+            color:var(--link);font:inherit;font-size:13px;font-weight:500;line-height:1.3;text-align:left;cursor:pointer}
+        .ps-btn svg{flex:none}
+        .ps-btn:hover,.ps-btn:focus-visible{background:var(--soft);border-color:var(--link)}
+        .ps-status{font-size:13px;color:var(--muted)}
+    </style>
+
     <h1>Personensuche</h1>
     <p class="muted" style="margin-bottom:18px">
         Suche nach Vor- oder Nachname (mindestens zwei Buchstaben).
         @if ($detailed)
-            Angezeigt werden Name, Adresse und Telefon. E-Mail-Adresse und Handynummer siehst du, wenn die Person sie dir auf Anfrage freigibt.
+            Angezeigt werden Name, Adresse und Telefon. E-Mail-Adresse und Handynummer siehst du, wenn sie dir auf Anfrage freigegeben werden.
         @else
             Es werden nur Namen angezeigt; weitere Angaben erhältst du beim Sekretariat.
         @endif
     </p>
 
-    <section class="card pad" style="max-width:760px">
-        <form method="get" action="{{ route('persons.search') }}" role="search">
+    <section class="card pad">
+        <form method="get" action="{{ route('persons.search') }}" role="search" class="ps-form">
             <label class="field">Name
                 <input type="search" name="q" value="{{ $q }}" minlength="2" maxlength="60" autofocus autocomplete="off" placeholder="z. B. Maria Muster">
             </label>
             <button class="btn btn-primary" type="submit">Suchen</button>
         </form>
+        @if (! $searched && $q !== '')
+            <p class="muted" style="margin:12px 0 0">Bitte mindestens zwei Buchstaben eingeben.</p>
+        @elseif ($searched && $results->isEmpty())
+            <p class="muted" style="margin:12px 0 0">Keine Person gefunden.</p>
+        @endif
+    </section>
 
-        @if ($searched)
-            <div style="margin-top:16px">
-                @if ($results->isEmpty())
-                    <p class="muted">Keine Person gefunden.</p>
-                @elseif (! $detailed)
-                    <ul class="list-plain">
-                        @foreach ($results as $r)
-                            <li>{{ $r->name }}</li>
-                        @endforeach
-                    </ul>
+    @if ($searched && $results->isNotEmpty())
+        <div class="ps-grid" aria-label="Suchergebnis">
+            @foreach ($results as $r)
+                @if (! $detailed)
+                    <article class="ps-card ps-mini"><span class="ps-name">{{ $r->name }}</span></article>
                 @else
-                    <ul class="list-plain">
-                        @foreach ($results as $r)
-                            <li style="padding:10px 0;border-bottom:1px solid var(--line, #e5e5e5)">
-                                <strong>{{ $r->name }}</strong>
-                                @if ($r->address)<div class="small">{{ $r->address }}</div>@endif
-                                @foreach ($r->phones as $ph)<div class="small">Telefon: <a href="tel:{{ preg_replace('/[^0-9+]/', '', $ph) }}">{{ $ph }}</a></div>@endforeach
-                                @foreach ($r->shared as $c)
-                                    <div class="small">
-                                        @if ($c->type === 'email')E-Mail: <a href="mailto:{{ $c->value }}">{{ $c->value }}</a>
-                                        @else Handy: <a href="tel:{{ preg_replace('/[^0-9+]/', '', $c->value) }}">{{ $c->value }}</a>@endif
-                                    </div>
-                                @endforeach
+                    <article class="ps-card">
+                        <div class="ps-top">
+                            <span class="ps-name">{{ $r->name }}</span>
+                            <span class="ps-login {{ $r->login ? 'yes' : '' }}" title="{{ $loginName }}-Login">{{ $loginName }}-Login: {{ $r->login ? 'Ja' : 'Nein' }}</span>
+                        </div>
+                        @if ($r->address)
+                            <div class="ps-line"><span class="ic">{!! Icon::svg('home', 15) !!}</span><span>{{ $r->address }}</span></div>
+                        @endif
+                        @foreach ($r->phones as $ph)
+                            <div class="ps-line"><span class="ic" title="Telefon">{!! Icon::svg('phone', 15) !!}</span><a href="tel:{{ $tel($ph) }}">{{ $ph }}</a></div>
+                        @endforeach
+                        @foreach ($r->shared as $c)
+                            <div class="ps-line">
+                                @if ($c->type === 'email')<span class="ic" title="E-Mail">{!! Icon::svg('mail', 15) !!}</span><a href="mailto:{{ $c->value }}">{{ $c->value }}</a>
+                                @else<span class="ic" title="Handy">{!! Icon::svg('phone', 15) !!}</span><span><a href="tel:{{ $tel($c->value) }}">{{ $c->value }}</a> <small class="muted">Handy</small></span>@endif
+                            </div>
+                        @endforeach
+                        @if (! in_array($r->request, ['none', 'self'], true) && ! ($r->request === 'approved' && $r->shared))
+                            <div class="ps-foot">
                                 @switch($r->request)
                                     @case('open')
-                                        @php $tip = 'Die Person erhält deine Anfrage unter «Mein Profil» und gibt ihre E-Mail-Adresse und Handynummer selbst frei.'; @endphp
-                                        <form method="post" action="{{ route('persons.contact-request', $r->id) }}" style="margin-top:6px">
-                                            @csrf <button class="btn btn-sm" type="submit" title="{{ $tip }}" aria-describedby="tip-{{ $r->id }}">E-Mail und Handy anfragen</button>
-                                            <span class="small muted" id="tip-{{ $r->id }}" hidden>{{ $tip }}</span>
+                                        <form method="post" action="{{ route('persons.contact-request', $r->id) }}">
+                                            @csrf <button class="ps-btn" type="submit" title="Die Person erhält deine Anfrage unter «Mein Profil» und gibt ihre E-Mail-Adresse und Handynummer selbst frei.">{!! Icon::svg('mail', 14) !!} E-Mail und Handy bei der Person anfragen</button>
                                         </form>
                                         @break
                                     @case('office')
-                                        @php $tip = 'Die Person hat noch kein Konto. Deine Anfrage geht deshalb an das Sekretariat, das E-Mail-Adresse und Handynummer freigibt.'; @endphp
-                                        <form method="post" action="{{ route('persons.contact-request', $r->id) }}" style="margin-top:6px">
-                                            @csrf <button class="btn btn-sm" type="submit" title="{{ $tip }}">E-Mail und Handy beim Sekretariat anfragen</button>
-                                            <div class="small muted">Noch kein Konto – die Anfrage geht an das Sekretariat.</div>
+                                        <form method="post" action="{{ route('persons.contact-request', $r->id) }}">
+                                            @csrf <button class="ps-btn" type="submit" title="{{ $r->login ? 'Die Person kann noch nicht selbst gefragt werden.' : 'Die Person hat noch kein Konto.' }} Deine Anfrage geht deshalb an das Sekretariat, das E-Mail-Adresse und Handynummer freigibt.">{!! Icon::svg('mail', 14) !!} E-Mail und Handy beim Sekretariat anfragen</button>
                                         </form>
                                         @break
-                                    @case('pending')<div class="small muted">Anfrage gesendet – wartet auf die Freigabe der Person.</div>@break
-                                    @case('pending_office')<div class="small muted">Anfrage beim Sekretariat – wartet auf die Freigabe.</div>@break
-                                    @case('rejected')<div class="small muted">Deine Anfrage wurde abgelehnt.</div>@break
-                                    @case('approved')@if (! $r->shared)<div class="small muted">Freigegeben, aber keine E-Mail-Adresse oder Handynummer erfasst.</div>@endif @break
+                                    @case('pending')<span class="ps-status">E-Mail und Handy angefragt – wartet auf die Person</span>@break
+                                    @case('pending_office')<span class="ps-status">E-Mail und Handy angefragt – wartet auf das Sekretariat</span>@break
+                                    @case('rejected')<span class="ps-status">Anfrage abgelehnt</span>@break
+                                    @case('approved')<span class="ps-status">Freigegeben, aber keine E-Mail-Adresse oder Handynummer erfasst</span>@break
                                 @endswitch
-                            </li>
-                        @endforeach
-                    </ul>
+                            </div>
+                        @endif
+                    </article>
                 @endif
-                @if ($more)
-                    <p class="small muted">Es gibt weitere Treffer. Grenze die Suche mit Vor- und Nachname ein.</p>
-                @endif
-            </div>
-        @elseif ($q !== '')
-            <p class="muted" style="margin-top:16px">Bitte mindestens zwei Buchstaben eingeben.</p>
+            @endforeach
+        </div>
+        @if ($more)
+            <p class="small muted" style="margin-top:12px">Es gibt weitere Treffer. Grenze die Suche mit Vor- und Nachname ein.</p>
         @endif
-    </section>
+    @endif
 @endsection

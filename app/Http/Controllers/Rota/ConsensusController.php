@@ -38,6 +38,7 @@ class ConsensusController extends Controller
         $person = $this->subject($request);
         $month = month_from_query($request->query('m'));
         $duties = collect();
+        $days = collect();
         $mode = (string) Settings::get('rota', 'consensus_counts', 'count');
         if ($person) {
             // Dienste mit Konsensus, in denen die Person vorgesehen ist
@@ -46,8 +47,11 @@ class ConsensusController extends Controller
             $from = $month->format('Y-m-01 00:00:00');
             $to = dt($from)->addMonth()->format('Y-m-d H:i:s');
             $absences = DB::table('finder_absences')->where('person_id', $person->id)->where('ends_on', '>=', substr($from, 0, 10))->where('starts_on', '<', substr($to, 0, 10))->get();
+            // Vergangene Termine nicht mehr anzeigen
+            $all = collect(RotaRepo::events(max($from, now()->format('Y-m-d H:i:s')), $to));
             foreach ($ids as $d) {
-                $d->events = collect(RotaRepo::events($from, $to))->filter(fn ($e) => in_array($d->id, $e->dutyIds, true))->values();
+                $d->consensus_description = $d->consensus_description !== null ? stripslashes($d->consensus_description) : null;   // kOOL speicherte \"…\"
+                $d->events = $all->filter(fn ($e) => in_array($d->id, $e->dutyIds, true))->values();
                 $d->mine = DB::table('rota_consensus')->where(['duty_id' => $d->id, 'person_id' => $person->id])->whereIn('event_id', $d->events->pluck('id'))->pluck('answer', 'event_id')->all();
                 $d->counts = DB::table('rota_consensus')->where('duty_id', $d->id)->whereIn('event_id', $d->events->pluck('id'))->selectRaw('event_id, answer, count(*) c')->groupBy('event_id', 'answer')->get()
                     ->groupBy('event_id')->map(fn ($r) => $r->pluck('c', 'answer')->all())->all();
@@ -60,26 +64,47 @@ class ConsensusController extends Controller
                 $d->assigned = DB::table('rota_slots')->where('person_id', $person->id)->whereIn('event_id', $d->events->pluck('id'))->where('duty_id', $d->id)->pluck('event_id')->all();
                 $duties->push($d);
             }
+            // Pro Termin eine Karte: alle Dienste, für die man an diesem Termin vorgesehen ist
+            foreach ($all as $ev) {
+                $list = $duties->filter(fn ($d) => $d->events->contains('id', $ev->id))->values();
+                if ($list->isEmpty()) {
+                    continue;
+                }
+                $answers = $list->map(fn ($d) => $d->mine[$ev->id] ?? null)->unique()->values();
+                $date = substr($ev->starts_at, 0, 10);
+                $days->push((object) [
+                    'event' => $ev, 'duties' => $list,
+                    'answer' => $answers->count() === 1 ? $answers->first() : null,   // gemeinsame Antwort (bei gemischten Antworten keine)
+                    'mixed' => $answers->count() > 1,
+                    'absence' => ($absences ?? collect())->first(fn ($a) => $a->starts_on <= $date && $a->ends_on >= $date),
+                ]);
+            }
         }
 
         return view('rota.consensus', [
-            'person' => $person, 'month' => $month, 'duties' => $duties, 'absences' => $absences ?? collect(),
+            'person' => $person, 'month' => $month, 'duties' => $duties, 'days' => $days, 'absences' => $absences ?? collect(),
+            'isPastMonth' => $month->format('Y-m') < now()->format('Y-m'), 'isCurrentMonth' => $month->format('Y-m') === now()->format('Y-m'),
             'mode' => $mode, 'intro' => (string) Settings::get('rota', 'consensus_description', ''), 'manage' => Gate::allows('rota.write'), 'ownPerson' => DB::table('people_persons')->where('user_id', $request->user()->id)->value('id'),
         ]);
     }
 
     public function answer(Request $request): RedirectResponse|JsonResponse
     {
-        $d = $request->validate(['event_id' => ['required', 'exists:events_events,id'], 'duty_id' => ['required', 'exists:rota_duties,id'], 'answer' => ['required', 'in:yes,maybe,no,clear']]);
+        // Ein Dienst (duty_id) oder alle Dienste eines Termins auf einmal (duty_ids[]): eine Antwort pro Termin
+        $d = $request->validate(['event_id' => ['required', 'exists:events_events,id'], 'duty_id' => ['required_without:duty_ids', 'exists:rota_duties,id'],
+            'duty_ids' => ['required_without:duty_id', 'array', 'max:50'], 'duty_ids.*' => ['exists:rota_duties,id'], 'answer' => ['required', 'in:yes,maybe,no,clear']]);
         $person = $this->subject($request) ?? abort(422, 'Für dein Konto ist keine Person hinterlegt.');
-        abort_unless(DB::table('rota_duties')->where('id', $d['duty_id'])->value('allow_consensus'), 422, 'Für diesen Dienst ist der Konsensus nicht eingeschaltet.');
-        $key = ['event_id' => $d['event_id'], 'duty_id' => $d['duty_id'], 'person_id' => $person->id];
-        if ($d['answer'] === 'clear') {
-            DB::table('rota_consensus')->where($key)->delete();
-        } else {
-            DB::table('rota_consensus')->updateOrInsert($key, ['answer' => $d['answer'], 'updated_at' => now(), 'created_at' => now()]);
+        $dutyIds = array_values(array_unique(isset($d['duty_id']) ? [$d['duty_id']] : $d['duty_ids']));
+        abort_unless(DB::table('rota_duties')->whereIn('id', $dutyIds)->where('allow_consensus', true)->count() === count($dutyIds), 422, 'Für diesen Dienst ist der Konsensus nicht eingeschaltet.');
+        foreach ($dutyIds as $dutyId) {
+            $key = ['event_id' => $d['event_id'], 'duty_id' => $dutyId, 'person_id' => $person->id];
+            if ($d['answer'] === 'clear') {
+                DB::table('rota_consensus')->where($key)->delete();
+            } else {
+                DB::table('rota_consensus')->updateOrInsert($key, ['answer' => $d['answer'], 'updated_at' => now(), 'created_at' => now()]);
+            }
         }
-        Audit::log('rota_consensus', $d['event_id'], 'answered', ['answer' => ['from' => null, 'to' => $d['answer']], 'person' => ['from' => null, 'to' => $person->id]]);
+        Audit::log('rota_consensus', $d['event_id'], 'answered', ['answer' => ['from' => null, 'to' => $d['answer']], 'person' => ['from' => null, 'to' => $person->id], 'duties' => ['from' => null, 'to' => implode(',', $dutyIds)]]);
 
         return $request->expectsJson() ? response()->json(['ok' => true]) : back();
     }

@@ -43,12 +43,14 @@ class PersonSearchController extends Controller
                 $like = '%'.addcslashes($t, '%_\\').'%';
                 $query->where(fn ($w) => $w->where('first_name', 'like', $like)->orWhere('last_name', 'like', $like));
             }
-            $rows = $query->orderBy('last_name')->orderBy('first_name')->limit(self::LIMIT + 1)->get(['id', 'first_name', 'last_name']);
+            $rows = $query->orderBy('last_name')->orderBy('first_name')->limit(self::LIMIT + 1)->get(['id', 'first_name', 'last_name', 'user_id']);
             $more = $rows->count() > self::LIMIT;
             $rows = $rows->take(self::LIMIT);
+            // Login: eigenes, nicht gesperrtes Konto (nur für die ausführliche Ansicht)
+            $logins = DB::table('users')->whereIn('id', $rows->pluck('user_id')->filter())->whereNull('locked_at')->pluck('id')->flip();
             $phones = $showPhone ? DB::table('people_contacts')->whereIn('person_id', $rows->pluck('id'))->where('type', 'phone')->where('sensitivity', '<>', 'sensitive')
                 ->orderByDesc('preferred')->orderBy('created_at')->get(['person_id', 'value'])->groupBy('person_id') : collect();
-            $results = $rows->map(function ($p) use ($user, $showAddress, $phones, $canRequest) {
+            $results = $rows->map(function ($p) use ($user, $showAddress, $phones, $canRequest, $logins) {
                 $a = $showAddress ? PersonChanges::addressRow($p->id) : null;
                 $shared = ContactRequests::sharedContacts($user, $p->id);
 
@@ -58,13 +60,15 @@ class PersonSearchController extends Controller
                     'address' => $a ? implode(', ', array_filter([trim(($a->street ?? '').' '.($a->street2 ?? '')), trim(($a->postal_code ?? '').' '.($a->city ?? ''))])) : '',
                     'phones' => ($phones[$p->id] ?? collect())->pluck('value')->all(),
                     'shared' => $shared,
+                    'login' => $p->user_id && isset($logins[$p->user_id]),
                     'request' => $canRequest || $shared ? ContactRequests::state($user, $p->id) : 'none',
                 ];
             });
         }
 
         return view('people.search', ['q' => $q, 'searched' => $searched, 'results' => $results, 'more' => $more,
-            'detailed' => $showAddress || $showPhone || $canRequest]);
+            'detailed' => $showAddress || $showPhone || $canRequest, 'showAddress' => $showAddress, 'showPhone' => $showPhone,
+            'loginName' => \App\Support\Oidc::enabled() ? \App\Support\Oidc::displayName() : 'Konto']);
     }
 
     /** E-Mail und Handy bei der Person anfragen. */

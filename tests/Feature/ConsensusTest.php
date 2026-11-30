@@ -41,6 +41,28 @@ class ConsensusTest extends TestCase
         return [$u, $p, $duty, $e, $team];
     }
 
+    public function test_ein_termin_eine_karte_eine_antwort_fuer_alle_dienste_vergangenes_ausgeblendet(): void
+    {
+        [$u, $p, $duty, $e, $team] = $this->world();
+        // zweiter Dienst mit Konsensus am selben Termin
+        $duty2 = (string) Str::uuid7();
+        DB::table('rota_duties')->insert(['id' => $duty2, 'name' => 'Zweitdienst', 'allow_consensus' => true, 'consensus_description' => 'Mit \"Nein\" markieren', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('rota_duty_groups')->insert(['duty_id' => $duty2, 'group_id' => $team]);
+        $eg = DB::table('events_events')->where('id', $e)->value('group_id');
+        DB::table('rota_duty_event_groups')->insert(['duty_id' => $duty2, 'event_group_id' => $eg]);
+        // vergangener Termin im selben Monat (falls noch im Monat möglich)
+        $past = (string) Str::uuid7();
+        DB::table('events_events')->insert(['id' => $past, 'group_id' => $eg, 'title' => 'Vorbei-Anlass', 'starts_at' => now()->subHours(2), 'ends_at' => now()->subHour(), 'created_at' => now(), 'updated_at' => now()]);
+
+        $html = $this->actingAs($u)->get('/rota/consensus?m='.now()->addDay()->format('Y-m'))->assertOk()
+            ->assertSee('Zweitdienst')->assertSee('Terminfinder → Abwesenheiten')->assertSee('das ganze Jahr')
+            ->assertSee('Mit "Nein" markieren')->assertDontSee('\&quot;', false)->assertDontSee('Vorbei-Anlass')->getContent();
+        $this->assertSame(1, substr_count($html, 'Konsensus-Anlass'), 'ein Termin erscheint nur einmal');
+
+        $this->post('/rota/consensus', ['event_id' => $e, 'duty_ids' => [$duty, $duty2], 'answer' => 'no'])->assertRedirect();
+        $this->assertSame(['no', 'no'], DB::table('rota_consensus')->where(['event_id' => $e, 'person_id' => $p])->pluck('answer')->all());
+    }
+
     public function test_answer_and_clear_own_availability(): void
     {
         [$u, $p, $duty, $e] = $this->world();

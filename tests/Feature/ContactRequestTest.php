@@ -43,7 +43,7 @@ class ContactRequestTest extends TestCase
 
         $r = $this->actingAs($staff)->get('/search/people?q=Zora')->assertOk();
         $r->assertSee('Zielweg 7')->assertSee('031 444 55 66')->assertDontSee('031 999 99 99')
-            ->assertDontSee('zora@example.test')->assertDontSee('079 111 22 33')->assertSee('E-Mail und Handy anfragen');
+            ->assertDontSee('zora@example.test')->assertDontSee('079 111 22 33')->assertSee('bei der Person anfragen')->assertSee('Konto-Login');
         $this->actingAs($staff)->get("/people/{$target->id}")->assertForbidden();   // keine volle Personenseite
     }
 
