@@ -125,7 +125,7 @@ class KoolPeopleMigration
                 'salutation' => self::nullable($p['anrede']),
                 'first_name' => self::clean($p['vorname']) ?: self::MISSING,
                 'last_name' => self::clean($p['nachname']) ?: self::clean($p['firm']) ?: self::MISSING,
-                'birth_date' => self::isoDate($p['geburtsdatum']),
+                'birth_date' => $this->date($kid, 'Geburtsdatum', $p['geburtsdatum']),
                 'gender' => self::GENDER[strtolower(self::clean($p['geschlecht']))] ?? null,
                 'marital_status' => self::MARITAL[strtolower(self::clean($p['zivilstand']))] ?? null,
                 'letter_salutation' => self::nullable($p['ZusatzFeld06']),
@@ -284,7 +284,8 @@ class KoolPeopleMigration
     }
 
     /**
-     * Datumsfeld aus kOOL: akzeptiert 2025-05-18, 18.05.2025, 18.5.25. Alles andere (Freitext wie «im Kindesalter») wird
+     * Datumsfeld aus kOOL: akzeptiert die Schreibweisen von parseDate; vertauschte Tag/Monat-Angaben werden korrigiert
+     * und protokolliert. Alles andere (Freitext wie «im Kindesalter») wird
      * nicht übernommen und in storage/logs/kool-migration.log festgehalten, damit das Sekretariat es nachtragen kann.
      */
     private function date(string $kid, string $field, mixed $v): ?string
@@ -293,14 +294,13 @@ class KoolPeopleMigration
         if ($s === '') {
             return null;
         }
-        if ($iso = self::isoDate($s)) {
-            return $iso;
-        }
-        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/', $s, $m)) {
-            $y = (int) $m[3] < 100 ? ((int) $m[3] > (int) date('y') ? 1900 : 2000) + (int) $m[3] : (int) $m[3];
-            if (checkdate((int) $m[2], (int) $m[1], $y)) {
-                return sprintf('%04d-%02d-%02d', $y, $m[2], $m[1]);
+        [$iso, $note] = self::parseDate($s);
+        if ($iso !== null) {
+            if ($note !== null) {
+                $this->warn("kOOL-Person {$kid}: {$field} «{$s}»: {$note} – bitte prüfen");
             }
+
+            return $iso;
         }
         $this->warn("kOOL-Person {$kid}: {$field} nicht als Datum lesbar: «{$s}»");
 
@@ -314,10 +314,54 @@ class KoolPeopleMigration
         @file_put_contents(storage_path(self::LOG_FILE), '['.now()->format('Y-m-d H:i:s').'] '.$message.PHP_EOL, FILE_APPEND | LOCK_EX);
     }
 
+    /** Gültiges Datum (Y-m-d) oder null; vertauschte Tag/Monat-Angaben werden korrigiert (siehe parseDate). */
     public static function isoDate(mixed $v): ?string
     {
-        return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', self::clean($v), $m) && $m[2] !== '00' && $m[3] !== '00'
-            ? "{$m[1]}-{$m[2]}-{$m[3]}" : null;
+        return self::parseDate($v)[0];
+    }
+
+    /**
+     * Datum aus den in kOOL vorkommenden Schreibweisen lesen. Probiert der Reihe nach:
+     *  - Jahr vorne: 2002-06-30, 2002/06/30, 2002.06.30, 20020630, auch mit Uhrzeit dahinter
+     *  - Tag vorne: 30.06.2002, 30.6.02, 30/06/2002, 30-06-2002, 30. 06. 2002
+     * Ist die Angabe so kein gültiges Datum, aber mit vertauschtem Tag und Monat schon (2002-30-06, 06.30.2002),
+     * wird sie getauscht übernommen und als Hinweis zurückgegeben. Unvollständige (1980-00-00) und ungültige
+     * Angaben (31.02.2002, Freitext) ergeben null.
+     *
+     * @return array{0: ?string, 1: ?string} [Datum Y-m-d oder null, Hinweis bei Korrektur]
+     */
+    public static function parseDate(mixed $v): array
+    {
+        $s = self::clean($v);
+        if ($s === '') {
+            return [null, null];
+        }
+        if (preg_match('/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})(?:$|[\sT])/', $s, $m)
+            || preg_match('/^(\d{4})(\d{2})(\d{2})$/', $s, $m)) {
+            [$y, $a, $b] = [(int) $m[1], (int) $m[2], (int) $m[3]];   // erwartet: Monat, Tag
+        } elseif (preg_match('/^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})$/', $s, $m)
+            || preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})$/', $s, $m)) {
+            $y = (int) $m[3];
+            if (strlen($m[3]) === 2) {
+                $y += $y > (int) date('y') ? 1900 : 2000;
+            }
+            [$a, $b] = [(int) $m[2], (int) $m[1]];
+        } else {
+            return [null, null];
+        }
+        if ($y < 1800 || $y > 2200) {
+            return [null, null];
+        }
+        if (checkdate($a, $b, $y)) {
+            return [sprintf('%04d-%02d-%02d', $y, $a, $b), null];
+        }
+        if ($a > 12 && checkdate($b, $a, $y)) {   // Tag und Monat vertauscht
+            $date = sprintf('%04d-%02d-%02d', $y, $b, $a);
+
+            return [$date, "Tag und Monat vertauscht, gelesen als {$date}"];
+        }
+
+        return [null, null];
     }
 
     public static function country(mixed $v): ?string
