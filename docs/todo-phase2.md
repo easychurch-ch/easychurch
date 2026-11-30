@@ -14,7 +14,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Termine pro Anlass sperren/entsperren (Schloss) nach Versand des definitiven Plans
 - [ ] QR-Code für die iCal-Links
 - [ ] Dienste-Vorlagen (Leute-Filter «Dienstplan-Einteilung») und Dienste als Spalten in der Terminliste
-- [ ] Leiter-/Mitarbeiter-Rollen pro Dienst auswerten (Versand nur an Leiter bzw. Mitarbeitende)
+- [ ] Leiter-/Mitarbeiter-Rollen pro Dienst auswerten (Versand nur an Leiter bzw. Mitarbeiter)
 
 ## Allgemein
 - [x] SSO-Login (OIDC, Authorization Code mit PKCE) – erledigt 21.11.2026

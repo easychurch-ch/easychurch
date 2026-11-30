@@ -1178,7 +1178,7 @@ if ($step === 3) {
         .'<label>Name der Gemeinde</label><input type="text" name="name" value="'.$v('name').'" maxlength="100"><p class="hint">So sehen es die Benutzer (Kopfzeile, Titel, E-Mails). Später unter Administration → Einstellungen änderbar.</p>'
         .'<div class="row"><div><label>Administrator (Benutzername)</label><input type="text" name="admin_user" value="'.$v('admin_user', 'root').'"></div><div></div></div>'
         .'<div class="row"><div><label>Passwort (mind. 12 Zeichen)</label><input type="password" name="admin_pass" autocomplete="new-password"></div><div><label>Passwort wiederholen</label><input type="password" name="admin_pass2" autocomplete="new-password"></div></div>'
-        .'<p class="hint">Das ist das Notfall-Konto («System-Anmeldung»). Mitarbeitende melden sich später per Single Sign-On an.</p>'
+        .'<p class="hint">Das ist das Notfall-Konto («System-Anmeldung»). Mitarbeiter melden sich später per Single Sign-On an.</p>'
         .'<label>Adresse, unter der easychurch erreichbar ist</label><input type="text" name="app_url" value="'.$v('app_url', app_url_guess()).'"><p class="hint">Ohne Schrägstrich am Ende, z. B. <code>https://gemeinde.beispiel.ch</code> oder <code>https://nas.beispiel.ch/easychurch</code>.</p>'
         .'<button class="btn">Einrichten →</button></form></div>');
 }

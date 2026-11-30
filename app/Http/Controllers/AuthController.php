@@ -21,7 +21,7 @@ class AuthController extends Controller
         return \App\Support\Oidc::enabled() ? view('auth.login') : redirect()->route('syslogin');
     }
 
-    /** System-Anmeldung (Benutzername und Passwort) für den eingebauten Administrator und Notfälle – nicht für Mitarbeitende. */
+    /** System-Anmeldung (Benutzername und Passwort) für den eingebauten Administrator und Notfälle – nicht für Mitarbeiter. */
     public function sysLogin(): View
     {
         return view('auth.syslogin');

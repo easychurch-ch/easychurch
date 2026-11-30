@@ -33,6 +33,8 @@ class Todos
                 fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
             ['account', null, 'orange', ':n Anfrage nach deinen Kontaktangaben|:n Anfragen nach deinen Kontaktangaben',
                 fn (User $u) => ContactRequests::pendingFor($u)->count()],
+            ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',
+                fn () => ContactRequests::pendingOfficeCount()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
                 fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
         ];

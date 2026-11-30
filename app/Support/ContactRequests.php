@@ -8,14 +8,16 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Kontaktanfragen: Wer das Recht people.contact.request hat (Standard ab «Mitarbeiter»), bittet eine Person, ihre E-Mail-Adresse und
- * Handynummer freizugeben. Die Person entscheidet selbst unter «Mein Profil» und kann die Freigabe jederzeit zurückziehen.
- * Angefragt werden können nur Personen mit eigenem Konto und mindestens der eingestellten Stufe (Einstellungen, Standard «Mitglied»).
+ * Kontaktanfragen: Wer das Recht people.contact.request hat (Standard ab «Mitarbeiter»), bittet um die E-Mail-Adresse und Handynummer
+ * einer Person.
+ *  - Hat die Person ein eigenes Konto mit mindestens der eingestellten Stufe (Einstellungen, Standard «Mitglied»), geht die Anfrage an sie
+ *    (via = person): Sie entscheidet unter «Mein Profil» und kann die Freigabe jederzeit zurückziehen.
+ *  - Sonst (noch kein Konto, Stufe zu tief) geht die Anfrage an das Sekretariat (via = office, Recht people.contact.approve).
  * Als sensibel markierte Kontakte bleiben auch nach der Freigabe verborgen.
  */
 class ContactRequests
 {
-    /** Stufen, ab denen Personen angefragt werden können (Einstellung core.contact_request_min_level). */
+    /** Stufen, ab denen Personen selbst angefragt werden (Einstellung core.contact_request_min_level). */
     public const TARGET_LEVELS = ['member', 'staff'];
 
     /** Kontaktarten, die eine Freigabe sichtbar macht. */
@@ -31,7 +33,7 @@ class ContactRequests
         return in_array($lv, self::TARGET_LEVELS, true) ? $lv : 'member';
     }
 
-    /** Konto der Person, falls sie angefragt werden kann (eigenes, nicht gesperrtes Konto mit mindestens der eingestellten Stufe). */
+    /** Konto der Person, falls sie selbst angefragt werden kann (eigenes, nicht gesperrtes Konto mit mindestens der eingestellten Stufe). */
     public static function targetUser(string $personId): ?User
     {
         $person = DB::table('people_persons')->where('id', $personId)->whereNull('deleted_at')->whereNotIn('status', ['former', 'anonymized'])->first(['user_id']);
@@ -50,43 +52,51 @@ class ContactRequests
     }
 
     /**
-     * Zustand für die Anzeige beim Anfragenden: approved | pending | rejected (noch gesperrt) | open (anfragbar) | none (nicht anfragbar).
+     * Zustand für die Anzeige beim Anfragenden:
+     *   approved | pending (wartet auf die Person) | pending_office (wartet auf das Sekretariat) | rejected (noch gesperrt)
+     *   | open (Anfrage an die Person) | office (Anfrage ans Sekretariat: kein Konto oder Stufe zu tief) | self | none (ohne Recht).
      */
     public static function state(User $by, string $personId): string
     {
         if ($active = self::active($by, $personId)) {
-            return $active->status;
+            return $active->status === 'pending' && $active->via === 'office' ? 'pending_office' : $active->status;
         }
-        if (! Permissions::can($by, 'people.contact.request') || ! self::targetUser($personId) || self::ownPerson($by) === $personId) {
+        if (! Permissions::can($by, 'people.contact.request')) {
             return 'none';
+        }
+        if (self::ownPerson($by) === $personId) {
+            return 'self';
         }
         if (DB::table('people_contact_requests')->where(['requested_by' => $by->id, 'person_id' => $personId, 'status' => 'rejected'])
             ->where('decided_at', '>', now()->subDays(self::RETRY_DAYS))->exists()) {
             return 'rejected';
         }
 
-        return 'open';
+        return self::targetUser($personId) ? 'open' : 'office';
     }
 
-    /** Anfrage stellen. @return string Meldung */
+    /** Anfrage stellen (an die Person oder ans Sekretariat). @return string Meldung */
     public static function request(User $by, string $personId): string
     {
         return match (self::state($by, $personId)) {
-            'approved' => 'Die Person hat dir ihre Angaben bereits freigegeben.',
-            'pending' => 'Deine Anfrage wartet noch auf die Antwort der Person.',
-            'rejected' => 'Die Person hat deine Anfrage abgelehnt. Eine neue Anfrage ist erst später möglich.',
-            'none' => 'Diese Person kann nicht angefragt werden.',
-            default => self::create($by, $personId),
+            'open' => self::create($by, $personId, 'person'),
+            'office' => self::create($by, $personId, 'office'),
+            'approved' => 'Die Angaben sind dir bereits freigegeben.',
+            'pending', 'pending_office' => 'Deine Anfrage wartet noch auf eine Antwort.',
+            'rejected' => 'Deine Anfrage wurde abgelehnt. Eine neue Anfrage ist erst später möglich.',
+            default => 'Diese Person kann nicht angefragt werden.',
         };
     }
 
-    private static function create(User $by, string $personId): string
+    private static function create(User $by, string $personId, string $via): string
     {
-        $id = (string) Str::uuid7();
-        DB::table('people_contact_requests')->insert(['id' => $id, 'person_id' => $personId, 'requested_by' => $by->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
-        Audit::log('people_person', $personId, 'contact_requested', ['requested_by' => ['from' => null, 'to' => $by->id]], $by->id);
+        DB::table('people_contact_requests')->insert(['id' => (string) Str::uuid7(), 'person_id' => $personId, 'requested_by' => $by->id, 'via' => $via,
+            'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        Audit::log('people_person', $personId, 'contact_requested', ['requested_by' => ['from' => null, 'to' => $by->id], 'via' => ['from' => null, 'to' => $via]], $by->id);
 
-        return 'Die Anfrage ist gesendet. Sobald die Person sie freigibt, siehst du hier ihre E-Mail-Adresse und Handynummer.';
+        return $via === 'office'
+            ? 'Die Anfrage ist an das Sekretariat gesendet, weil die Person noch kein Konto hat. Sobald es sie freigibt, siehst du hier E-Mail-Adresse und Handynummer.'
+            : 'Die Anfrage ist gesendet. Sobald die Person sie freigibt, siehst du hier ihre E-Mail-Adresse und Handynummer.';
     }
 
     /** Offene Anfragen an die Person des Benutzers. */
@@ -103,29 +113,58 @@ class ContactRequests
             return collect();
         }
 
-        return DB::table('people_contact_requests as r')->join('users as u', 'u.id', '=', 'r.requested_by')
-            ->leftJoin('people_persons as p', fn ($j) => $j->on('p.user_id', '=', 'u.id')->whereNull('p.deleted_at'))
-            ->where('r.person_id', $pid)->whereIn('r.status', ['pending', 'approved'])->orderBy('r.created_at')
-            ->get(['r.id', 'r.status', 'r.created_at', 'r.decided_at', 'u.name', 'p.first_name', 'p.last_name'])
+        return self::withRequester(DB::table('people_contact_requests as r')->where('r.person_id', $pid)->where('r.via', 'person')->whereIn('r.status', ['pending', 'approved']))
+            ->orderBy('r.created_at')->get(['r.id', 'r.status', 'r.created_at', 'r.decided_at', 'u.name', 'q.first_name', 'q.last_name'])
+            ->map(fn ($r) => self::requesterName($r));
+    }
+
+    /** Offene Anfragen ans Sekretariat, mit Anfragendem, Person und den Angaben, die eine Freigabe zeigen würde. */
+    public static function pendingOffice(): Collection
+    {
+        return self::withRequester(DB::table('people_contact_requests as r')->join('people_persons as p', 'p.id', '=', 'r.person_id')
+            ->where('r.via', 'office')->where('r.status', 'pending'))
+            ->orderBy('r.created_at')->get(['r.id', 'r.person_id', 'r.created_at', 'u.name', 'q.first_name', 'q.last_name', 'p.first_name as person_first', 'p.last_name as person_last'])
             ->map(function ($r) {
-                $r->requester = trim(($r->first_name ?? '').' '.($r->last_name ?? '')) ?: $r->name;
+                $r = self::requesterName($r);
+                $r->person = trim($r->person_first.' '.$r->person_last);
+                $r->contacts = DB::table('people_contacts')->where('person_id', $r->person_id)->whereIn('type', self::SHARED_TYPES)->where('sensitivity', '<>', 'sensitive')
+                    ->orderByDesc('preferred')->get(['type', 'value'])->all();
 
                 return $r;
             });
+    }
+
+    public static function pendingOfficeCount(): int
+    {
+        return DB::table('people_contact_requests')->where(['via' => 'office', 'status' => 'pending'])->count();
     }
 
     /** Entscheiden (nur die angefragte Person selbst): approve | reject | revoke (Freigabe zurückziehen). */
     public static function decide(User $user, string $id, string $decision): bool
     {
         $pid = self::ownPerson($user);
-        $r = $pid ? DB::table('people_contact_requests')->where(['id' => $id, 'person_id' => $pid])->first() : null;
+        $r = $pid ? DB::table('people_contact_requests')->where(['id' => $id, 'person_id' => $pid, 'via' => 'person'])->first() : null;
+
+        return $r && self::apply($r, $decision, $user);
+    }
+
+    /** Entscheiden durch das Sekretariat (Recht people.contact.approve prüft der Controller): approve | reject. */
+    public static function decideOffice(User $by, string $id, string $decision): bool
+    {
+        $r = DB::table('people_contact_requests')->where(['id' => $id, 'via' => 'office'])->first();
+
+        return $r && in_array($decision, ['approve', 'reject'], true) && self::apply($r, $decision, $by);
+    }
+
+    private static function apply(object $r, string $decision, User $by): bool
+    {
         $from = ['approve' => 'pending', 'reject' => 'pending', 'revoke' => 'approved'][$decision] ?? null;
-        if (! $r || $r->status !== $from) {
+        if ($r->status !== $from) {
             return false;
         }
         $to = ['approve' => 'approved', 'reject' => 'rejected', 'revoke' => 'revoked'][$decision];
-        DB::table('people_contact_requests')->where('id', $id)->update(['status' => $to, 'decided_at' => now(), 'updated_at' => now()]);
-        Audit::log('people_person', $pid, 'contact_request_'.$to, ['requested_by' => ['from' => null, 'to' => $r->requested_by]], $user->id);
+        DB::table('people_contact_requests')->where('id', $r->id)->update(['status' => $to, 'decided_by' => $by->id, 'decided_at' => now(), 'updated_at' => now()]);
+        Audit::log('people_person', $r->person_id, 'contact_request_'.$to, ['requested_by' => ['from' => null, 'to' => $r->requested_by], 'via' => ['from' => null, 'to' => $r->via]], $by->id);
 
         return true;
     }
@@ -139,6 +178,19 @@ class ContactRequests
 
         return DB::table('people_contacts')->where('person_id', $personId)->whereIn('type', self::SHARED_TYPES)->where('sensitivity', '<>', 'sensitive')
             ->orderByDesc('preferred')->orderBy('created_at')->get(['type', 'value'])->all();
+    }
+
+    private static function withRequester($query)
+    {
+        return $query->join('users as u', 'u.id', '=', 'r.requested_by')
+            ->leftJoin('people_persons as q', fn ($j) => $j->on('q.user_id', '=', 'u.id')->whereNull('q.deleted_at'));
+    }
+
+    private static function requesterName(object $r): object
+    {
+        $r->requester = trim(($r->first_name ?? '').' '.($r->last_name ?? '')) ?: $r->name;
+
+        return $r;
     }
 
     private static function ownPerson(User $user): ?string

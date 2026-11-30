@@ -7,7 +7,7 @@
     <div class="page-head">
         <div>
             <h1>Infoseiten</h1>
-            <p class="muted">Seiten (Markdown) und externe Links erscheinen als Kacheln im Portal – je nach Sichtbarkeit für alle, Angemeldete oder Mitarbeitende. Die News der Übersicht pflegst du unter <a href="{{ route('admin.news') }}">News</a>.</p>
+            <p class="muted">Seiten (Markdown) und externe Links erscheinen als Kacheln im Portal – je nach Sichtbarkeit für alle, Angemeldete oder Mitarbeiter. Die News der Übersicht pflegst du unter <a href="{{ route('admin.news') }}">News</a>.</p>
         </div>
         <a class="btn btn-primary" href="{{ route('admin.pages.create') }}">{!! Icon::svg('plus', 15) !!}Neue Seite</a>
     </div>

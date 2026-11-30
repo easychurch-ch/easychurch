@@ -28,6 +28,7 @@ class Navigation
                 ['all', 'Alle Personen', 'people.index', [], null],
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
                 ['changes', 'Änderungen bestätigen', 'people.changes', [], 'people.changes.approve'],
+                ['contacts', 'Kontaktanfragen', 'people.contact-requests', [], 'people.contact.approve'],
             ]],
             ['key' => 'search', 'label' => 'Personensuche', 'icon' => 'search', 'route' => 'persons.search', 'active' => 'persons.search', 'who' => 'people.search', 'children' => []],
             ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
@@ -80,7 +81,7 @@ class Navigation
                 ['admin.registrations', 'admin.registrations*', 'Registrierungen', 'user-plus', 'staff', ['admin.users']],
                 ['admin.audit', 'admin.audit*', __('nav.audit'), 'scroll', 'staff', ['admin.audit', 'admin.system']],
             ],
-            // Systemadministration: Mitarbeitende sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
+            // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', null],
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', null],

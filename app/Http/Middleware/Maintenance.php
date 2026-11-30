@@ -17,6 +17,6 @@ class Maintenance
             return $next($request);
         }
 
-        return response()->view('maintenance', ['text' => $m['text']], 503);
+        return response()->view('errors.503', ['text' => $m['text'], 'logout' => $request->user() !== null], 503, ['Retry-After' => '60']);
     }
 }

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
- * Konsensus (Verfügbarkeitsumfrage wie kOOL / Doodle): Mitarbeitende eines Dienstes mit eingeschaltetem Konsensus
+ * Konsensus (Verfügbarkeitsumfrage wie kOOL / Doodle): Mitarbeiter eines Dienstes mit eingeschaltetem Konsensus
  * geben pro Termin an, ob sie Ja / Vielleicht / Nein Einsatz leisten können; die Antworten erscheinen beim Einteilen farbig.
  * Jede Person trägt für sich ein; wer Dienste verwaltet (rota.write) auch für andere.
  */

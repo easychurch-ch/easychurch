@@ -48,7 +48,7 @@ class AdminTest extends TestCase
     {
         $staff = $this->user('staff');
         $staff->forceFill(['level' => 'employee'])->save();
-        // Verwaltung und Protokoll brauchen das Recht; die Systemadministration dürfen Mitarbeitende nur ansehen
+        // Verwaltung und Protokoll brauchen das Recht; die Systemadministration dürfen Mitarbeiter nur ansehen
         foreach (['/admin/migration'] as $url) {
             $this->actingAs($staff)->get($url)->assertForbidden();
         }
@@ -57,7 +57,7 @@ class AdminTest extends TestCase
         }
         $this->put('/admin/settings', ['congregation_name' => 'X'])->assertForbidden();
         $this->post('/admin/roles/matrix', [])->assertForbidden();
-        // Mitarbeitende (Stufe «Mitarbeiter») sehen die Systemadministration nicht
+        // Mitarbeiter (Stufe «Mitarbeiter») sehen die Systemadministration nicht
         $low = $this->user('staff');
         $low->forceFill(['level' => 'staff'])->save();
         foreach (['/admin/roles', '/admin/system', '/admin/settings'] as $url) {
@@ -143,7 +143,9 @@ class AdminTest extends TestCase
         $admin = $this->user('admin');
         $this->actingAs($admin)->put('/admin/system/maintenance', ['active' => 1, 'text' => 'Kurz weg']);
         Settings::flush();
-        $this->actingAs($this->user('staff', ['people.read']))->get('/people')->assertStatus(503)->assertSee('Kurz weg');
+        $this->actingAs($this->user('staff', ['people.read']))->get('/people')->assertStatus(503)->assertSee('Kurz weg')
+            ->assertSee('Wir sind gleich wieder da')->assertSee('Abmelden')->assertHeader('Retry-After', '60');
+        $this->assertStringContainsString('Wir sind gleich wieder da', view('errors.503')->render());   // auch bei php artisan down
         $this->actingAs($admin)->get('/people')->assertOk();
     }
 

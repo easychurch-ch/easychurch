@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Systemadministration: Ansehen und Ändern sind getrennt. Wer den Menüpunkt in der Matrix hat (Stufe Mitarbeitende oder höher),
+ * Systemadministration: Ansehen und Ändern sind getrennt. Wer den Menüpunkt in der Matrix hat (Stufe Mitarbeiter oder höher),
  * sieht die Seite und weiss, was es dort gibt – ändern darf nur, wer das zugehörige Recht hat. Ohne Recht ist die Seite schreibgeschützt
  * (Layout sperrt alle Eingaben), die Änderungs-Routen prüfen das Recht weiterhin selbst.
  */

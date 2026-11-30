@@ -46,12 +46,22 @@
                                 @endforeach
                                 @switch($r->request)
                                     @case('open')
+                                        @php $tip = 'Die Person erhält deine Anfrage unter «Mein Profil» und gibt ihre E-Mail-Adresse und Handynummer selbst frei.'; @endphp
                                         <form method="post" action="{{ route('persons.contact-request', $r->id) }}" style="margin-top:6px">
-                                            @csrf <button class="btn btn-sm" type="submit">E-Mail und Handy anfragen</button>
+                                            @csrf <button class="btn btn-sm" type="submit" title="{{ $tip }}" aria-describedby="tip-{{ $r->id }}">E-Mail und Handy anfragen</button>
+                                            <span class="small muted" id="tip-{{ $r->id }}" hidden>{{ $tip }}</span>
                                         </form>
                                         @break
-                                    @case('pending')<div class="small muted">Anfrage gesendet – wartet auf die Freigabe.</div>@break
-                                    @case('rejected')<div class="small muted">Die Person hat deine Anfrage abgelehnt.</div>@break
+                                    @case('office')
+                                        @php $tip = 'Die Person hat noch kein Konto. Deine Anfrage geht deshalb an das Sekretariat, das E-Mail-Adresse und Handynummer freigibt.'; @endphp
+                                        <form method="post" action="{{ route('persons.contact-request', $r->id) }}" style="margin-top:6px">
+                                            @csrf <button class="btn btn-sm" type="submit" title="{{ $tip }}">E-Mail und Handy beim Sekretariat anfragen</button>
+                                            <div class="small muted">Noch kein Konto – die Anfrage geht an das Sekretariat.</div>
+                                        </form>
+                                        @break
+                                    @case('pending')<div class="small muted">Anfrage gesendet – wartet auf die Freigabe der Person.</div>@break
+                                    @case('pending_office')<div class="small muted">Anfrage beim Sekretariat – wartet auf die Freigabe.</div>@break
+                                    @case('rejected')<div class="small muted">Deine Anfrage wurde abgelehnt.</div>@break
                                     @case('approved')@if (! $r->shared)<div class="small muted">Freigegeben, aber keine E-Mail-Adresse oder Handynummer erfasst.</div>@endif @break
                                 @endswitch
                             </li>

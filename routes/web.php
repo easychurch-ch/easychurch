@@ -165,6 +165,9 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/changes', [$pc, 'index'])->name('changes');
         Route::post('/changes/{id}/approve', [$pc, 'approve'])->name('changes.approve');
         Route::post('/changes/{id}/reject', [$pc, 'reject'])->name('changes.reject');
+        $crc = \App\Http\Controllers\People\ContactRequestController::class;
+        Route::get('/contact-requests', [$crc, 'index'])->name('contact-requests');
+        Route::post('/contact-requests/{id}/{decision}', [$crc, 'decide'])->whereIn('decision', ['approve', 'reject'])->name('contact-requests.decide');
         Route::get('/trash', [PersonController::class, 'trash'])->name('trash');
         Route::get('/trash/export', [PersonController::class, 'trashExport'])->name('trash.export');
         Route::post('/trash/{id}/restore', [PersonController::class, 'restore'])->name('restore');
@@ -183,7 +186,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
-    // Administration: Stufe Mitarbeitende plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
+    // Administration: Stufe Mitarbeiter plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');

@@ -90,7 +90,7 @@ class ContactRequestTest extends TestCase
         $this->assertNotNull(DB::table('core_audit_log')->where(['entity' => 'people_person', 'entity_id' => $target->id, 'action' => 'contact_request_approved'])->first());
     }
 
-    public function test_nur_personen_mit_konto_und_mindeststufe_anfragbar(): void
+    public function test_ohne_konto_oder_zu_tiefe_stufe_geht_die_anfrage_ans_sekretariat(): void
     {
         [$staff] = $this->account('staff', 'Sam', 'Staff');
         $ohneKonto = Person::create(['first_name' => 'Otto', 'last_name' => 'Ohnekonto', 'status' => 'member']);
@@ -98,15 +98,38 @@ class ContactRequestTest extends TestCase
         [, $mitglied] = $this->account('member', 'Mia', 'Mitglied');
         [, $mitarbeiter] = $this->account('staff', 'Max', 'Mitarbeiter');
 
-        $this->assertSame('none', ContactRequests::state($staff, $ohneKonto->id));
-        $this->assertSame('none', ContactRequests::state($staff, $registriert->id));
+        $this->assertSame('office', ContactRequests::state($staff, $ohneKonto->id));
+        $this->actingAs($staff)->get('/search/people?q=Ohnekonto')->assertSee('beim Sekretariat anfragen')->assertSee('Deine Anfrage geht deshalb an das Sekretariat');
+        $this->assertSame('office', ContactRequests::state($staff, $registriert->id));
         $this->assertSame('open', ContactRequests::state($staff, $mitglied->id));
         Settings::set(Settings::CORE, 'contact_request_min_level', 'staff');
         Settings::flush();
-        $this->assertSame('none', ContactRequests::state($staff, $mitglied->id));
+        $this->assertSame('office', ContactRequests::state($staff, $mitglied->id));
         $this->assertSame('open', ContactRequests::state($staff, $mitarbeiter->id));
-        $this->actingAs($staff)->post("/search/people/{$mitglied->id}/request");
-        $this->assertSame(0, DB::table('people_contact_requests')->where('person_id', $mitglied->id)->count());
+    }
+
+    public function test_sekretariat_gibt_frei_fuer_person_ohne_konto(): void
+    {
+        [$staff] = $this->account('staff', 'Sam', 'Staff');
+        [$office] = $this->account('employee', 'Selma', 'Sekretariat');
+        $otto = Person::create(['first_name' => 'Otto', 'last_name' => 'Ohnekonto', 'status' => 'member']);
+        DB::table('people_contacts')->insert(['id' => (string) Str::uuid7(), 'person_id' => $otto->id, 'type' => 'email', 'value' => 'otto@example.test', 'sensitivity' => 'internal', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($staff)->post("/search/people/{$otto->id}/request")->assertSessionHas('status');
+        $this->assertSame('pending_office', ContactRequests::state($staff, $otto->id));
+        $id = DB::table('people_contact_requests')->where('person_id', $otto->id)->value('id');
+
+        // Mitarbeiter dürfen nicht selbst freigeben; das Sekretariat sieht die Anfrage als Aufgabe und auf der Seite
+        $this->actingAs($staff)->get('/people/contact-requests')->assertForbidden();
+        $this->actingAs($staff)->post("/people/contact-requests/{$id}/approve")->assertForbidden();
+        Todos::flush();
+        $this->assertGreaterThanOrEqual(1, Todos::for($office)['people.contact-requests']['count']);
+        $this->actingAs($office)->get('/people/contact-requests')->assertOk()->assertSee('Otto Ohnekonto')->assertSee('Sam Staff')->assertSee('otto@example.test');
+        $this->actingAs($office)->post("/people/contact-requests/{$id}/approve")->assertRedirect();
+
+        $this->assertSame('approved', ContactRequests::state($staff, $otto->id));
+        $this->actingAs($staff)->get('/search/people?q=Ohnekonto')->assertSee('otto@example.test');
+        $this->assertSame($office->id, (int) DB::table('people_contact_requests')->where('id', $id)->value('decided_by'));
     }
 
     public function test_gemeindeleitung_sieht_alles_aendert_wie_mitarbeiter(): void
@@ -114,7 +137,7 @@ class ContactRequestTest extends TestCase
         [$gl] = $this->account('leadership', 'Gina', 'Leitung');
         [$emp] = $this->account('employee', 'Erich', 'Angestellt');
         Permissions::flush();
-        foreach (['people.read', 'people.fields.sensitive', 'admin.audit', 'rota.names', 'menu.admin.system'] as $k) {
+        foreach (['people.read', 'people.fields.sensitive', 'admin.audit', 'menu.admin.system'] as $k) {
             $this->assertTrue(Permissions::can($gl, $k), $k);
         }
         foreach (['people.write', 'events.write', 'rota.write', 'people.groups', 'admin.users', 'reservations.manage'] as $k) {

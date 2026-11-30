@@ -35,7 +35,7 @@ class LevelMatrix
     public const DEFAULT_LEVEL = [
         'people.search' => 'visitor',
         'people.directory.address' => 'staff', 'people.directory.phone' => 'staff', 'people.contact.request' => 'staff',
-        'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'leadership',
+        'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'staff',
     ];
 
     /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
@@ -55,7 +55,7 @@ class LevelMatrix
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
         'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
-        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people',
+        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
         'events.write' => 'events', 'reservations.manage' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',
         'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',

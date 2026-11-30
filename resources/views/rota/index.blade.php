@@ -84,6 +84,6 @@
                 </tbody>
             </table>
         </section>
-        <p class="legend">{{ \Illuminate\Support\Facades\Gate::allows('rota.write') ? 'Einteilen unter «Einteilen».' : ($fullNames ? '' : 'Zum Einteilen und für die vollen Namen bitte anmelden.') }}</p>
+        <p class="legend">{{ \Illuminate\Support\Facades\Gate::allows('rota.write') ? 'Einteilen unter «Einteilen».' : ($fullNames ? '' : (auth()->check() ? 'Namen sind abgekürzt; die vollen Namen sind nur mit dem entsprechenden Recht sichtbar.' : 'Zum Einteilen und für die vollen Namen bitte anmelden.')) }}</p>
     @endif
 @endsection

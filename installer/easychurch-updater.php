@@ -610,11 +610,40 @@ function maintenance(string $dir, bool $on): void
 {
     $file = $dir.'/storage/framework/down';
     if ($on) {
-        @file_put_contents($file, json_encode(['except' => [], 'redirect' => null, 'retry' => 60, 'refresh' => null, 'secret' => null, 'status' => 503, 'template' => null]));
+        // Fertige Seite als «template»: Laravel liefert sie aus, ohne Ansichten oder Datenbank zu brauchen (mitten im Update sicher)
+        @file_put_contents($file, json_encode(['except' => [], 'redirect' => null, 'retry' => 60, 'refresh' => 60, 'secret' => null, 'status' => 503, 'template' => maintenance_page()]));
     } else {
         @unlink($file);
         @unlink($dir.'/storage/framework/maintenance.php');
     }
+}
+
+/** Wartungsseite während des Updates (gleiches Aussehen wie resources/views/errors/503.blade.php, ohne Name der Instanz). */
+function maintenance_page(): string
+{
+    $css = '*{box-sizing:border-box}html,body{margin:0;min-height:100%}'
+        .'body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1f2933;'
+        .'background:radial-gradient(1200px 600px at 10% -10%,#e0ecff 0%,transparent 60%),radial-gradient(900px 500px at 110% 110%,#fde8d7 0%,transparent 55%),#f5f7fa}'
+        .'.mt-card{width:100%;max-width:520px;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(15,23,42,.35),0 2px 6px rgba(15,23,42,.06)}'
+        .'.mt-head{background:#1f2a37;padding:22px 28px;display:flex;align-items:center;justify-content:center}.mt-head img{max-height:56px;max-width:240px}'
+        .'.mt-body{padding:30px 32px 32px;text-align:center}'
+        .'.mt-icon{width:68px;height:68px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#eef4ff;color:#2563eb;animation:mt-tilt 2.4s ease-in-out infinite}'
+        .'h1{font-size:26px;line-height:1.25;margin:0 0 10px}.mt-lead{font-size:17px;line-height:1.55;margin:0;color:#334155}'
+        .'.mt-small{font-size:14px;color:#64748b;margin:18px 0 0;display:flex;align-items:center;justify-content:center;gap:8px}'
+        .'.mt-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none;animation:mt-pulse 1.6s ease-in-out infinite}'
+        .'@keyframes mt-tilt{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}@keyframes mt-pulse{0%,100%{opacity:.35}50%{opacity:1}}'
+        .'@media (prefers-reduced-motion:reduce){.mt-icon,.mt-dot{animation:none}}'
+        .'@media (prefers-color-scheme:dark){body{color:#e5e7eb;background:radial-gradient(1200px 600px at 10% -10%,#1e293b 0%,transparent 60%),#0f172a}'
+        .'.mt-card{background:#111827}.mt-head{background:#0b1220}.mt-lead{color:#cbd5e1}.mt-small{color:#94a3b8}.mt-icon{background:#1e3a8a;color:#bfdbfe}}';
+    $icon = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>';
+
+    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        .'<meta http-equiv="refresh" content="60"><meta name="robots" content="noindex"><title>Wartungsarbeiten</title><style>'.$css.'</style></head><body>'
+        .'<main class="mt-card"><header class="mt-head"><img src="data:image/webp;base64,'.EC_LOGO.'" alt="easychurch"></header><div class="mt-body">'
+        .'<div class="mt-icon" aria-hidden="true">'.$icon.'</div><h1>Wir sind gleich wieder da</h1>'
+        .'<p class="mt-lead">Wir verbessern gerade diese Webseite für dich. Deshalb ist sie für einen Moment nicht erreichbar.</p>'
+        .'<p class="mt-small"><span class="mt-dot"></span> Die Seite lädt automatisch neu, sobald wir fertig sind. Danke für deine Geduld!</p>'
+        .'</div></main></body></html>';
 }
 
 /** Datenbank-Sicherung als reine SQL-Datei (ohne zlib) über die gestartete Anwendung. @return string Dateiname */

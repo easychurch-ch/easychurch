@@ -120,10 +120,11 @@ class ModulesTest extends TestCase
         $this->assertSame(1, DB::table('rota_slots')->where('event_id', $eid)->count());
         $m = now()->addDays(3)->format('Y-m');
         $this->get("/rota?view=mine")->assertSee('Technik');
-        // Öffentlich: Namen gekürzt, mit Recht rota.write voll
+        // Mitglieder: Namen gekürzt; ab «Mitarbeiter» (rota.names) und mit rota.write voll
         auth()->logout();
         $this->flushSession();
-        $this->actingAs($this->user())->get("/rota?m={$m}")->assertSee(\App\Modules\Rota\RotaRepo::short($me->name))->assertDontSee(">{$me->name}<", false);
+        $this->actingAs($this->user('community'))->get("/rota?m={$m}")->assertSee(\App\Modules\Rota\RotaRepo::short($me->name))->assertDontSee(">{$me->name}<", false);
+        $this->actingAs($this->user())->get("/rota?m={$m}")->assertSee($me->name);
         $this->actingAs($me)->get("/rota?view=edit&m={$m}")->assertSee($me->name);
     }
 
@@ -148,7 +149,7 @@ class ModulesTest extends TestCase
 
     public function test_verwaltung_termingruppen_und_raeume(): void
     {
-        $this->actingAs($this->user())->get('/admin/event-groups')->assertForbidden();   // Mitarbeitende: Systemadministration erst ab «Angestellte»
+        $this->actingAs($this->user())->get('/admin/event-groups')->assertForbidden();   // Mitarbeiter: Systemadministration erst ab «Angestellte»
         $emp = $this->user();
         $emp->forceFill(['level' => 'employee'])->save();
         $this->actingAs($emp)->get('/admin/event-groups')->assertOk()->assertSee('Nur ansehen');   // Angestellte sehen, ändern nur mit Recht

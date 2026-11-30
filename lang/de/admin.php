@@ -157,7 +157,7 @@ return [
         'visibilityLevel' => [
             'public' => 'Öffentlich (ohne Login)',
             'community' => 'Registriert',
-            'staff' => 'Mitarbeitende',
+            'staff' => 'Mitarbeiter',
         ],
         'linksTitle' => 'Links',
         'linkTitle' => 'Titel',
@@ -190,7 +190,7 @@ return [
         'groupsTitle' => 'Plattform-Gruppen',
         'groupsText' => 'Die Gruppen bestimmen die Stufe der Benutzer.',
         'groupCommunity' => 'Registriert',
-        'groupStaff' => 'Mitarbeitende',
+        'groupStaff' => 'Mitarbeiter',
         'groupAdmin' => 'Admin',
         'secretSaved' => 'gespeichert – leer lassen, um es zu behalten',
         'secretUnreadable' => 'nicht lesbar (AUTH_SECRET geändert?) – bitte neu eingeben',

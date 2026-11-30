@@ -220,10 +220,10 @@ class LevelMatrixTest extends TestCase
         foreach (['people.write', 'people.groups', 'events.write', 'rota.write', 'people.groups.approve', 'people.import', 'admin.users', 'reservations.manage'] as $k) {
             $this->assertSame('employee', $d[$k], $k);
         }
-        foreach (['people.read', 'people.fields.sensitive', 'admin.audit', 'rota.names', 'menu.admin.system', 'menu.admin.roles'] as $k) {
+        foreach (['people.read', 'people.fields.sensitive', 'admin.audit', 'menu.admin.system', 'menu.admin.roles'] as $k) {
             $this->assertSame('leadership', $d[$k], $k);
         }
-        foreach (['people.directory.address', 'people.directory.phone', 'people.contact.request'] as $k) {
+        foreach (['people.directory.address', 'people.directory.phone', 'people.contact.request', 'rota.names'] as $k) {
             $this->assertSame('staff', $d[$k], $k);
         }
         $this->assertSame(['visitor', 'member', 'staff', 'leader', 'leadership', 'employee'], LevelMatrix::levels());

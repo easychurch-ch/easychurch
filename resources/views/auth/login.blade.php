@@ -29,7 +29,7 @@
             <a class="app-cover" href="{{ route('auth.sso') }}" aria-label="Anmelden"></a>
             <div class="app-top"><span class="app-icon">{!! Icon::svg('user', 22) !!}</span></div>
             <h2>Anmelden</h2>
-            <p>Für Mitarbeitende und Mitglieder mit einem Konto für {{ $sso }}.</p>
+            <p>Für Mitarbeiter und Mitglieder mit einem Konto für {{ $sso }}.</p>
             <span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>
         </article>
         @if ($register)

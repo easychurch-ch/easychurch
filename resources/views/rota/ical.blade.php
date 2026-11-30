@@ -7,7 +7,7 @@
     <div class="page-head">
         <div>
             <h1>iCal-Links <small>Dienstplan</small></h1>
-            <p class="muted">Mit dem persönlichen Link können Mitarbeitende ihre Einsätze in Kalender-Apps abonnieren (iPhone, Android, Outlook …). Der Link ist geheim – wer ihn kennt, sieht die Einsätze. «Erneuern» macht den alten Link ungültig.</p>
+            <p class="muted">Mit dem persönlichen Link können Mitarbeiter ihre Einsätze in Kalender-Apps abonnieren (iPhone, Android, Outlook …). Der Link ist geheim – wer ihn kennt, sieht die Einsätze. «Erneuern» macht den alten Link ungültig.</p>
         </div>
     </div>
     <p class="muted small">{{ $total }} Personen mit Diensten · Link zeigen erzeugt ihn beim ersten Mal.</p>
