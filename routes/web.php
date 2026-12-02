@@ -48,6 +48,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     Route::get('/search/people', [\App\Http\Controllers\People\PersonSearchController::class, 'index'])->middleware('throttle:40,1')->name('persons.search');
     Route::post('/search/people/{id}/request', [\App\Http\Controllers\People\PersonSearchController::class, 'request'])->middleware('throttle:10,1')->name('persons.contact-request');
+    Route::post('/search/people/{id}/invite', [\App\Http\Controllers\People\PersonSearchController::class, 'invite'])->middleware('throttle:10,1')->name('persons.invite');
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
     Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
@@ -109,6 +110,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
     Route::delete('/reservations/{id}', [\App\Http\Controllers\Reservations\ReservationController::class, 'destroy'])->name('reservations.destroy');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/impersonate/stop', [\App\Http\Controllers\Admin\ImpersonationController::class, 'stop'])->name('impersonate.stop');
     $ac = \App\Http\Controllers\AccountController::class;
     Route::get('/account', [$ac, 'show'])->name('account');
     Route::put('/account', [$ac, 'update'])->name('account.update');
@@ -191,8 +193,10 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
+        Route::post('/users/{id}/impersonate', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])->name('users.impersonate');
         Route::post('/users/{id}/link-person', [UserController::class, 'linkPerson'])->name('users.link-person');
         Route::put('/users/{id}/lock', [UserController::class, 'lock'])->name('users.lock');
+        Route::put('/users/{id}/admin', [UserController::class, 'admin'])->name('users.admin');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::put('/users/{id}/email', [UserController::class, 'email'])->name('users.email');
         Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');

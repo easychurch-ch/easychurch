@@ -74,6 +74,41 @@
         @if (\App\Support\Settings::maintenance()['active'])
             <div role="status" style="background:#fbbf24;color:#451a03;padding:6px 16px;text-align:center;font-weight:600">{{ __('admin.system.maintenanceActive') }}</div>
         @endif
+        @if (\App\Support\Impersonation::active())
+            @php $imp = \App\Support\Impersonation::impersonator(); @endphp
+            <div role="status" id="impersonation-bar" data-user="{{ auth()->user()->name }}" style="background:#7c3aed;color:#fff;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;font-weight:600">
+                <span>Identität angenommen: Du bist als <u>{{ auth()->user()->name }}</u> angemeldet ({{ __('tier.level.'.(auth()->user()->level ?? 'visitor')) }}). Änderungen werden im Protokoll als «{{ $imp?->name }} im Namen von {{ auth()->user()->name }}» vermerkt.</span>
+                <form method="post" action="{{ route('impersonate.stop') }}" data-no-impersonation-warning>@csrf <button type="submit" style="background:#fff;color:#5b21b6;border:0;border-radius:999px;padding:4px 14px;font:inherit;font-weight:600;cursor:pointer">Zurück zu meinem Konto</button></form>
+            </div>
+            <script>
+                // Warnung vor jeder Änderung im Namen des Benutzers (alle Formulare ausser GET und «Zurück»)
+                document.addEventListener('submit', (e) => {
+                    const f = e.target;
+                    if (!(f instanceof HTMLFormElement) || (f.method || 'get').toLowerCase() === 'get' || f.hasAttribute('data-no-impersonation-warning')) return;
+                    const who = document.getElementById('impersonation-bar').dataset.user;
+                    if (!confirm('Achtung: Du hast die Identität von ' + who + ' angenommen.\n\nDiese Änderung wird im Namen von ' + who + ' gespeichert und im Protokoll mit deinem Namen vermerkt.\n\nFortfahren?')) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                    }
+                }, true);
+                // Änderungen per Skript (z. B. Ziehen im Dienstplan): einmal pro Seite nachfragen
+                (() => {
+                    const orig = window.fetch.bind(window);
+                    let ok = false;
+                    window.fetch = (input, init = {}) => {
+                        const method = (init.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+                        if (method !== 'GET' && method !== 'HEAD' && !ok) {
+                            const who = document.getElementById('impersonation-bar').dataset.user;
+                            if (!confirm('Achtung: Du hast die Identität von ' + who + ' angenommen.\n\nÄnderungen auf dieser Seite werden im Namen von ' + who + ' gespeichert und im Protokoll mit deinem Namen vermerkt.\n\nFortfahren?')) {
+                                return Promise.reject(new Error('Abgebrochen (angenommene Identität)'));
+                            }
+                            ok = true;
+                        }
+                        return orig(input, init);
+                    };
+                })();
+            </script>
+        @endif
         <header class="topbar" role="banner">
             <a class="topbar-brand" href="{{ route('home') }}">{{ site_name() }}</a>
             <div class="topbar-actions">

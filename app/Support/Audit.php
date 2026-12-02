@@ -9,8 +9,13 @@ class Audit
 {
     public static function log(string $entity, ?string $entityId, string $action, ?array $diff = null, ?int $userId = null): void
     {
+        $impersonator = Impersonation::impersonatorId();
+        if ($impersonator) {   // Administrator mit angenommener Identität: auch ins Anwendungsprotokoll (storage/logs)
+            \Illuminate\Support\Facades\Log::info('Änderung mit angenommener Identität', ['admin_id' => $impersonator, 'user_id' => $userId ?? auth()->id(), 'entity' => $entity, 'id' => $entityId, 'action' => $action]);
+        }
         DB::table('core_audit_log')->insert([
             'user_id' => $userId ?? auth()->id(),
+            'impersonator_id' => $impersonator,
             'entity' => $entity,
             'entity_id' => $entityId,
             'action' => $action,

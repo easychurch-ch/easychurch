@@ -38,7 +38,7 @@ class ContactRequests
     {
         $person = DB::table('people_persons')->where('id', $personId)->whereNull('deleted_at')->whereNotIn('status', ['former', 'anonymized'])->first(['user_id']);
         $user = $person?->user_id ? User::find($person->user_id) : null;
-        if (! $user || $user->locked_at) {
+        if (! $user || $user->locked_at || $user->isUnused()) {
             return null;
         }
 
@@ -95,8 +95,8 @@ class ContactRequests
         Audit::log('people_person', $personId, 'contact_requested', ['requested_by' => ['from' => null, 'to' => $by->id], 'via' => ['from' => null, 'to' => $via]], $by->id);
 
         return $via === 'office'
-            ? 'Die Anfrage ist an das Sekretariat gesendet, weil die Person noch kein Konto hat. Sobald es sie freigibt, siehst du hier E-Mail-Adresse und Handynummer.'
-            : 'Die Anfrage ist gesendet. Sobald die Person sie freigibt, siehst du hier ihre E-Mail-Adresse und Handynummer.';
+            ? 'Deine Anfrage liegt jetzt beim Sekretariat (in easychurch unter Personen → Kontaktanfragen), weil die Person noch kein Konto hat. Sobald es sie freigibt, siehst du hier E-Mail-Adresse und Handynummer.'
+            : 'Deine Anfrage erscheint bei der Person unter «Mein Profil». Sobald sie freigibt, siehst du hier ihre E-Mail-Adresse und Handynummer.';
     }
 
     /** Offene Anfragen an die Person des Benutzers. */

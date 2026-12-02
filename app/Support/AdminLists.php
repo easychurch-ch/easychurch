@@ -57,6 +57,7 @@ class AdminLists
             columns: [
                 new Column('time', 'admin.auditLog.columns.time', 'timestamp', 'l.created_at'),
                 new Column('user', 'admin.auditLog.columns.user', 'text', "coalesce(u.name, '".__('admin.auditLog.columns.system')."')"),
+            new Column('impersonator', 'admin.auditLog.columns.impersonator', 'text', '(select i.name from users i where i.id = l.impersonator_id)'),
                 new Column('object', 'admin.auditLog.columns.object', 'text', 'l.entity'),
                 new Column('objectId', 'admin.auditLog.columns.objectId', 'text', 'l.entity_id', defaultVisible: false),
                 new Column('action', 'admin.auditLog.columns.action', 'select', 'l.action', ['values' => $actions, 'labelPrefix' => 'admin.auditLog.actions']),

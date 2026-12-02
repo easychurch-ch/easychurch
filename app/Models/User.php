@@ -46,6 +46,12 @@ class User extends Authenticatable
         return $this->tier !== 'admin' && ($this->level ?? 'visitor') === 'visitor';
     }
 
+    /** Still angelegtes Konto, mit dem sich noch niemand anmelden kann (kein Passwort, kein SSO): zählt nicht als Login. */
+    public function isUnused(): bool
+    {
+        return (bool) $this->auto_created && ! $this->password && ! $this->oidc_sub;
+    }
+
     public function hasLevel(string $min): bool
     {
         return $this->tier === 'admin' || (array_search($this->level ?? 'visitor', self::LEVELS, true) !== false && array_search($this->level ?? 'visitor', self::LEVELS, true) >= array_search($min, self::LEVELS, true));
@@ -77,6 +83,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_local' => 'boolean',
+            'admin_manual' => 'boolean',
             'platform_groups' => 'array',
             'locked_at' => 'datetime',
             'last_login_at' => 'datetime',

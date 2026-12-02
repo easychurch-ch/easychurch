@@ -17,9 +17,10 @@
         .ps-name{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
         .ps-line{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
         .ps-line .ic{flex:none;color:var(--muted);margin-top:2px}
-        .ps-login{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
-        .ps-login::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--faint)}
-        .ps-login.yes::before{background:#22a06b}
+        .ps-acc{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:-6px -8px 0 0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:default}
+        a.ps-acc,button.ps-acc{color:var(--link);cursor:pointer}
+        a.ps-acc:hover,a.ps-acc:focus-visible,button.ps-acc:hover,button.ps-acc:focus-visible{background:var(--bg)}
+        a.ps-acc.locked{color:var(--faint)}
         .ps-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
         .ps-btn{display:inline-flex;align-items:center;gap:6px;min-height:30px;max-width:100%;padding:5px 12px;border:1px solid var(--line);border-radius:16px;background:transparent;
             color:var(--link);font:inherit;font-size:13px;font-weight:500;line-height:1.3;text-align:left;cursor:pointer}
@@ -37,6 +38,8 @@
             Es werden nur Namen angezeigt; weitere Angaben erhältst du beim Sekretariat.
         @endif
     </p>
+
+    @error('invite')<p class="error-text" role="alert">{{ $message }}</p>@enderror
 
     <section class="card pad">
         <form method="get" action="{{ route('persons.search') }}" role="search" class="ps-form">
@@ -61,7 +64,18 @@
                     <article class="ps-card">
                         <div class="ps-top">
                             <span class="ps-name">{{ $r->name }}</span>
-                            <span class="ps-login {{ $r->login ? 'yes' : '' }}" title="{{ $loginName }}-Login">{{ $loginName }}-Login: {{ $r->login ? 'Ja' : 'Nein' }}</span>
+                            @if ($manageUsers && $r->account)
+                                <a class="ps-acc {{ $r->locked ? 'locked' : '' }}" href="{{ route('admin.users.show', $r->account) }}" title="Zum Benutzer{{ $r->locked ? ' (gesperrt)' : '' }}" aria-label="Zum Benutzer {{ $r->name }}">{!! Icon::svg('user-login', 24) !!}</a>
+                            @elseif ($r->login)
+                                <span class="ps-acc" title="Hat ein {{ $loginName }}-Login" role="img" aria-label="Hat ein {{ $loginName }}-Login">{!! Icon::svg('user-login', 24) !!}</span>
+                            @elseif ($r->invitable)
+                                <form method="post" action="{{ route('persons.invite', $r->id) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('«'.$r->name.'» zu easychurch einladen? Die Person erhält ein E-Mail.') }})">
+                                    @csrf
+                                    <button class="ps-acc" type="submit" title="Per E-Mail einladen, sich bei easychurch anzumelden" aria-label="{{ $r->name }} einladen">{!! Icon::svg('user-invite', 24) !!}</button>
+                                </form>
+                            @elseif ($manageUsers)
+                                <span class="ps-acc" title="Keine E-Mail-Adresse erfasst – Einladen nicht möglich" role="img" aria-label="Einladen nicht möglich" style="opacity:.4">{!! Icon::svg('user-invite', 24) !!}</span>
+                            @endif
                         </div>
                         @if ($r->address)
                             <div class="ps-line"><span class="ic">{!! Icon::svg('home', 15) !!}</span><span>{{ $r->address }}</span></div>

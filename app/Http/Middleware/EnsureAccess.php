@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsureAccess
 {
     /** Routen, die Besucher benutzen dürfen. */
-    private const VISITOR = ['home', 'events.index', 'events.ical', 'reservations.index', 'account', 'account.update', 'account.person', 'account.membership', 'persons.search', 'logout'];
+    private const VISITOR = ['home', 'events.index', 'events.ical', 'reservations.index', 'account', 'account.update', 'account.person', 'account.membership', 'persons.search', 'impersonate.stop', 'logout'];
 
     public function handle(Request $request, Closure $next): Response
     {

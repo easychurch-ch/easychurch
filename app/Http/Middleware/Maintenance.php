@@ -13,7 +13,7 @@ class Maintenance
     public function handle(Request $request, Closure $next): Response
     {
         $m = Settings::maintenance();
-        if (! $m['active'] || $request->routeIs('login', 'logout') || $request->user()?->tier === 'admin') {
+        if (! $m['active'] || $request->routeIs('login', 'logout', 'impersonate.stop') || $request->user()?->tier === 'admin') {
             return $next($request);
         }
 

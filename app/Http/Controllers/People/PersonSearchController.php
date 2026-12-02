@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\People;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Modules\People\Models\Person;
 use App\Support\ContactRequests;
+use App\Support\Invitation;
 use App\Support\PersonChanges;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,6 +39,7 @@ class PersonSearchController extends Controller
         $showAddress = Gate::allows('people.directory.address');
         $showPhone = Gate::allows('people.directory.phone');
         $canRequest = Gate::allows('people.contact.request');
+        $manageUsers = Gate::allows('admin.users');
         if ($searched) {
             $query = Person::query()->whereIn('status', ['prospect', 'friend', 'member']);
             foreach (array_slice($terms, 0, 4) as $t) {
@@ -46,13 +49,14 @@ class PersonSearchController extends Controller
             $rows = $query->orderBy('last_name')->orderBy('first_name')->limit(self::LIMIT + 1)->get(['id', 'first_name', 'last_name', 'user_id']);
             $more = $rows->count() > self::LIMIT;
             $rows = $rows->take(self::LIMIT);
-            // Login: eigenes, nicht gesperrtes Konto (nur für die ausführliche Ansicht)
-            $logins = DB::table('users')->whereIn('id', $rows->pluck('user_id')->filter())->whereNull('locked_at')->pluck('id')->flip();
+            // Login: ein Konto, mit dem man sich anmelden kann (still angelegte, nie benutzte zählen nicht); nur für die ausführliche Ansicht
+            $accounts = User::whereIn('id', $rows->pluck('user_id')->filter())->get()->reject(fn (User $u) => $u->isUnused())->keyBy('id');
             $phones = $showPhone ? DB::table('people_contacts')->whereIn('person_id', $rows->pluck('id'))->where('type', 'phone')->where('sensitivity', '<>', 'sensitive')
                 ->orderByDesc('preferred')->orderBy('created_at')->get(['person_id', 'value'])->groupBy('person_id') : collect();
-            $results = $rows->map(function ($p) use ($user, $showAddress, $phones, $canRequest, $logins) {
+            $results = $rows->map(function ($p) use ($user, $showAddress, $phones, $canRequest, $accounts, $manageUsers) {
                 $a = $showAddress ? PersonChanges::addressRow($p->id) : null;
                 $shared = ContactRequests::sharedContacts($user, $p->id);
+                $account = $p->user_id ? ($accounts[$p->user_id] ?? null) : null;
 
                 return (object) [
                     'id' => $p->id,
@@ -60,7 +64,10 @@ class PersonSearchController extends Controller
                     'address' => $a ? implode(', ', array_filter([trim(($a->street ?? '').' '.($a->street2 ?? '')), trim(($a->postal_code ?? '').' '.($a->city ?? ''))])) : '',
                     'phones' => ($phones[$p->id] ?? collect())->pluck('value')->all(),
                     'shared' => $shared,
-                    'login' => $p->user_id && isset($logins[$p->user_id]),
+                    'account' => $account?->id,
+                    'login' => $account && ! $account->locked_at,
+                    'locked' => (bool) $account?->locked_at,
+                    'invitable' => $manageUsers && ! $account && Invitation::email($p->id) !== null,
                     'request' => $canRequest || $shared ? ContactRequests::state($user, $p->id) : 'none',
                 ];
             });
@@ -68,7 +75,18 @@ class PersonSearchController extends Controller
 
         return view('people.search', ['q' => $q, 'searched' => $searched, 'results' => $results, 'more' => $more,
             'detailed' => $showAddress || $showPhone || $canRequest, 'showAddress' => $showAddress, 'showPhone' => $showPhone,
+            'manageUsers' => $manageUsers,
             'loginName' => (string) (\App\Http\Controllers\Admin\AuthSettingsController::get('sso_display_name') ?: 'Konto')]);
+    }
+
+    /** Person per E-Mail einladen, sich anzumelden (nur mit dem Recht «Benutzer verwalten»). */
+    public function invite(string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        abort_unless(DB::table('people_persons')->where('id', $id)->exists(), 404);
+        [$ok, $message] = Invitation::send($id);
+
+        return $ok ? back()->with('status', $message) : back()->withErrors(['invite' => $message]);
     }
 
     /** E-Mail und Handy bei der Person anfragen. */

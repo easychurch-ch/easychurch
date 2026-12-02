@@ -18,8 +18,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Administration → Benutzer: Liste, Detail, Freischalten/Zurückstufen, Sperren, Rollen zuweisen.
- * Stufe kommt eigentlich aus den Plattform-Gruppen; ohne Plattform mit Gruppenverwaltung führt die App sie selbst.
+ * Administration → Benutzer: Liste, Detail, Sperren, Spezialrollen zuweisen, Administratorrolle vergeben.
+ * Die Freischaltstufen kommen aus Person, Regeln und Gruppen und sind nie von Hand setzbar; nur «Administration» kann ein Administrator vergeben.
  */
 class UserController extends Controller
 {
@@ -57,6 +57,8 @@ class UserController extends Controller
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
             'canRoles' => Gate::allows('admin.roles'),
             'deleteBlock' => self::deleteBlock(request()->user(), $user),
+            'adminBlock' => self::adminBlock(request()->user(), $user),
+            'platformAdmin' => self::platformAdmin($user),
             'ssoName' => \App\Support\Oidc::displayName(),
             'held' => \App\Support\AccessLevel::held($user->id),
             'roleGroups' => DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->join('people_persons as p', 'p.id', '=', 'm.person_id')
@@ -134,22 +136,22 @@ class UserController extends Controller
 
     /**
      * Darf der Benutzer gelöscht werden? null = ja, sonst der Grund.
-     * Administratoren dürfen jedes Konto löschen (ausser den eingebauten Administrator und das eigene). Alle anderen mit dem Recht «Benutzer verwalten» nur Konten
+     * Administratoren dürfen jedes Konto austragen (ausser den eingebauten Administrator und das eigene). Alle anderen mit dem Recht «Benutzer verwalten» nur Konten
      * unterhalb der Stufe Administration, und nur wenn die verknüpfte Person gelöscht oder inaktiv (Status «Ehemalig», anonymisiert) ist. Konten ohne Person sind frei.
      */
     public static function deleteBlock(User $actor, User $target): ?string
     {
         if ($target->is_local) {
-            return 'Der eingebaute Administrator kann nicht gelöscht werden.';
+            return 'Der eingebaute Administrator kann nicht ausgetragen werden.';
         }
         if ($target->id === $actor->id) {
-            return 'Das eigene Konto kann nicht gelöscht werden.';
+            return 'Das eigene Konto kann nicht ausgetragen werden.';
         }
         if ($actor->tier === 'admin') {
             return null;
         }
         if ($target->tier === 'admin') {
-            return 'Konten der Stufe Administration löschen nur Administratoren.';
+            return 'Konten der Stufe Administration tragen nur Administratoren aus.';
         }
         $p = DB::table('people_persons')->where('user_id', $target->id)->first(['deleted_at', 'status']);
         if ($p && ! $p->deleted_at && ! in_array($p->status, ['former', 'anonymized'], true)) {
@@ -159,7 +161,7 @@ class UserController extends Controller
         return null;
     }
 
-    /** Konto löschen. Die Person bleibt erhalten (nur die Verknüpfung wird gelöst); das Konto in der Synology löschst du dort. */
+    /** Konto austragen: nur aus easychurch entfernen. Die Person bleibt erhalten (nur die Verknüpfung wird gelöst), das SSO-Konto bleibt bestehen. */
     public function destroy(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('admin.users');
@@ -167,6 +169,7 @@ class UserController extends Controller
         $reason = self::deleteBlock($request->user(), $user);
         abort_if($reason !== null, 403, $reason);
         $name = $user->username;
+        $sso = (bool) $user->oidc_sub;
         DB::transaction(function () use ($user) {
             DB::table('people_persons')->where('user_id', $user->id)->update(['user_id' => null]);
             DB::table('sessions')->where('user_id', $user->id)->delete();
@@ -175,7 +178,7 @@ class UserController extends Controller
         });
         Audit::log('user', (string) $id, 'deleted', ['username' => ['from' => $name, 'to' => null]]);
 
-        return redirect()->route('admin.users')->with('status', "Konto «{$name}» gelöscht. Die Person bleibt bestehen; das Konto in der Synology musst du dort separat löschen, sonst entsteht es beim nächsten SSO-Login neu.");
+        return redirect()->route('admin.users')->with('status', "Konto «{$name}» ausgetragen. Die Person bleibt bestehen.".($sso ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht das Konto hier neu.' : ''));
     }
 
     /** E-Mail-Abweichung zwischen Konto und SSO-Anbieter lösen: Adresse des Anbieters übernehmen (muss neu bestätigt werden) oder die des Kontos behalten. */
@@ -212,6 +215,46 @@ class UserController extends Controller
         Audit::log('user', (string) $user->id, $lock ? 'locked' : 'unlocked');
 
         return back()->with('status', $lock ? 'Gesperrt.' : 'Entsperrt.');
+    }
+
+    /** Ist das Konto schon über die Plattform-Admin-Gruppe (SSO) Administrator? Dann lässt sich die Rolle nur dort entziehen. */
+    private static function platformAdmin(User $user): bool
+    {
+        return $user->oidc_sub && \App\Support\Oidc::tierFor((array) $user->platform_groups) === 'admin';
+    }
+
+    /**
+     * Darf die Administratorrolle dieses Kontos geändert werden? null = ja, sonst der Grund. Nur Administratoren vergeben oder entziehen sie.
+     * Eine verknüpfte Person ist nicht nötig.
+     */
+    public static function adminBlock(User $actor, User $target): ?string
+    {
+        return match (true) {
+            $actor->tier !== 'admin' => 'Nur Administratoren können die Administratorrolle vergeben oder entziehen.',
+            (bool) $target->is_local => 'Der eingebaute Administrator bleibt immer Administrator.',
+            $target->id === $actor->id => 'Die eigene Administratorrolle kann nicht geändert werden.',
+            self::platformAdmin($target) => 'Sie kommt aus der Admin-Gruppe von '.\App\Support\Oidc::displayName().' und wird dort entzogen.',
+            $target->tier !== 'admin' && $target->locked_at !== null => 'Das Konto ist gesperrt.',
+            // still angelegtes, nie benutztes Konto: Wer sich später damit registriert, wäre sonst gleich Administrator
+            $target->tier !== 'admin' && $target->auto_created && ! $target->password && ! $target->oidc_sub => 'Das Konto wurde noch nie benutzt.',
+            default => null,
+        };
+    }
+
+    /** Administratorrolle vergeben oder entziehen. Alle anderen Rollen ergeben sich aus Person, Regeln und Gruppen. */
+    public function admin(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $user = User::findOrFail($id);
+        $reason = self::adminBlock($request->user(), $user);
+        abort_if($reason !== null, 403, $reason);
+        $make = $request->boolean('admin');
+        $user->forceFill(['admin_manual' => $make])->save();
+        \App\Support\AccessLevel::apply($user, $make);
+        Permissions::flush();
+        Audit::log('user', (string) $user->id, $make ? 'admin_granted' : 'admin_revoked');
+
+        return back()->with('status', $make ? "«{$user->name}» ist jetzt Administrator." : "«{$user->name}» ist nicht mehr Administrator.");
     }
 
     /** Rollen des Benutzers festlegen (Recht admin.roles). */

@@ -40,6 +40,8 @@ final class Icon
         'mail' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
         'phone' => '<path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
         'book' => '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/>',
+        'user-login' => '<path d="M5 6.5a9 9 0 1 1 0 11"/><path d="M1.5 12H9M6.5 9.5 9 12l-2.5 2.5"/><circle cx="15" cy="9.3" r="2.6" fill="currentColor" stroke="none"/><path d="M11 17c.4-2.4 2-3.4 4-3.4s3.6 1 4 3.4z" fill="currentColor" stroke="none"/>',
+        'user-invite' => '<path d="M5 6.5a9 9 0 1 1 0 11"/><rect x="1" y="9" width="9" height="6.5" rx="1"/><path d="m1.5 9.8 4 3 4-3"/><circle cx="15.5" cy="9.3" r="2.4" fill="currentColor" stroke="none"/><path d="M12.5 17c.3-2.4 1.5-3.4 3-3.4s2.9 1 3.4 3.4z" fill="currentColor" stroke="none"/>',
         'users' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c2 .7 3.2 2.4 3.5 5.2"/>',
         'user-plus' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M19 8v6M16 11h6"/>',
         'megaphone' => '<path d="M4 10v4h3l8 4V6L7 10H4zM18 9.5a4 4 0 0 1 0 5"/>',

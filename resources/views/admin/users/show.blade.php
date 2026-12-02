@@ -38,7 +38,7 @@
                 <div><span>Person</span><span>@if ($person)<a href="{{ route('people.show', $person->id) }}">{{ $person->first_name }} {{ $person->last_name }}</a>@else – @endif</span></div>
             </div>
 
-            {{-- Sperren und Löschen nebeneinander, die Erklärungen darunter --}}
+            {{-- Sperren und Austragen nebeneinander, die Erklärungen darunter --}}
             @if (! $user->is_local)
                 <div class="actions" style="margin-top:16px;flex-wrap:wrap;gap:8px">
                     @if ($user->tier !== 'admin' && $user->id !== auth()->id())
@@ -48,19 +48,25 @@
                             <button class="btn {{ $user->locked_at ? '' : 'btn-danger' }}" type="submit">{{ $user->locked_at ? 'Entsperren' : 'Sperren' }}</button>
                         </form>
                     @endif
+                    @if (\App\Support\Impersonation::blockedReason(auth()->user(), $user) === null)
+                        <form method="post" action="{{ route('admin.users.impersonate', $user->id) }}" onsubmit="return confirm('Identität von «{{ $user->name }}» annehmen? Du siehst und kannst dann genau das, was {{ $user->name }} sieht und kann. Änderungen werden im Protokoll mit deinem Namen vermerkt.')">
+                            @csrf
+                            <button class="btn" type="submit" title="Support: die Anwendung mit den Rechten dieses Benutzers ansehen">Identität annehmen</button>
+                        </form>
+                    @endif
                     @if ($deleteBlock === null)
-                        <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Konto «{{ $user->username }}» löschen? Die Person bleibt erhalten. Das Konto in der Synology löschst du dort separat.')">
+                        <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Konto «{{ $user->username }}» austragen? Es wird nur aus easychurch entfernt, die Person bleibt erhalten.{{ $user->oidc_sub ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht es hier neu.' : '' }}')">
                             @csrf @method('delete')
-                            <button class="btn btn-danger" type="submit">Konto löschen</button>
+                            <button class="btn btn-danger" type="submit" title="{{ $user->oidc_sub ? 'Das Konto wird aus easychurch entfernt, es bleibt aber im System mit SSO bestehen.' : 'Das Konto wird aus easychurch entfernt, die Person bleibt erhalten.' }}">Konto austragen</button>
                         </form>
                     @endif
                 </div>
-                @if ($deleteBlock !== null)<p class="muted small" style="margin-top:10px">Löschen nicht möglich: {{ $deleteBlock }}</p>@endif
+                @if ($deleteBlock !== null)<p class="muted small" style="margin-top:10px">Austragen nicht möglich: {{ $deleteBlock }}</p>@endif
             @endif
             @if ($user->tier !== 'admin' && ! $user->is_local)
                 <p class="hint" style="margin-top:14px">Die Freischaltstufe kommt automatisch aus der verknüpften Person. @if ($person)<a href="{{ route('people.show', $person->id) }}">Zugang bei der Person ändern</a>@else Ohne verknüpfte Person ist das Konto «Registriert»: Person suchen und dort unter «Benutzer» das Konto verknüpfen.@endif</p>
             @else
-                <p class="hint" style="margin-top:14px">Administratoren werden über die Plattform-Admin-Gruppe verwaltet; der eingebaute Administrator kann nicht gesperrt werden.</p>
+                <p class="hint" style="margin-top:14px">{{ $user->is_local ? 'Der eingebaute Administrator kann nicht gesperrt werden.' : ($platformAdmin ? 'Administrator über die Admin-Gruppe von '.$ssoName.'.' : 'Administratoren können nicht gesperrt werden; entziehe zuerst die Administratorrolle.') }}</p>
             @endif
         </section>
 
@@ -105,6 +111,16 @@
                 @endif
                 @if ($roleGroups->isNotEmpty()) Spezialrechte über: {{ $roleGroups->implode(', ') }}.@endif
             </p>
+            @if ($adminBlock === null)
+                <form method="post" action="{{ route('admin.users.admin', $user->id) }}" style="margin:12px 0 0"
+                      onsubmit="return confirm('{{ $user->tier === 'admin' ? 'Administratorrolle von «'.$user->name.'» entziehen?' : '«'.$user->name.'» zum Administrator machen? Administratoren haben alle Rechte.' }}')">
+                    @csrf @method('put')
+                    <input type="hidden" name="admin" value="{{ $user->tier === 'admin' ? 0 : 1 }}">
+                    <button class="btn {{ $user->tier === 'admin' ? 'btn-danger' : '' }}" type="submit">{{ $user->tier === 'admin' ? 'Administratorrolle entziehen' : 'Zum Administrator machen' }}</button>
+                </form>
+            @elseif (auth()->user()->tier === 'admin' && ! $user->is_local)
+                <p class="muted small">Administratorrolle: {{ $adminBlock }}</p>
+            @endif
             <h3 style="margin:22px 0 6px">Spezialrollen</h3>
             @if ($user->tier === 'admin')
                 <p class="muted">Stufe Administration hat alle Rechte.</p>
