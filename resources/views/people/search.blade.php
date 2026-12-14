@@ -27,9 +27,28 @@
         .ps-btn svg{flex:none}
         .ps-btn:hover,.ps-btn:focus-visible{background:var(--bg);border-color:var(--link)}
         .ps-status{font-size:13px;color:var(--muted)}
+        .ps-warn{display:flex;gap:10px;align-items:flex-start;margin:0 0 16px;padding:10px 14px;border:1px solid #d9a441;border-left-width:4px;border-radius:10px;font-size:14px;line-height:1.45}
+        .ps-warn .ic{flex:none;margin-top:2px;color:#d9a441}
+        .ps-locked{margin-bottom:16px}
+        .ps-form input:disabled,.ps-form button:disabled{opacity:.5;cursor:not-allowed}
     </style>
 
     <h1>Personensuche</h1>
+    @if ($ndaRequired && ! $locked)
+        <div class="ps-warn" role="note"><span class="ic">{!! Icon::svg('shield', 16) !!}</span><span>Daten streng vertraulich behandeln. <a href="#nda" data-nda-open>Weitere Infos</a></span></div>
+    @endif
+    @if ($locked)
+        <section class="card pad ps-locked">
+            <h2>Zuerst bestätigen</h2>
+            @if (\App\Support\Impersonation::active())
+                <p>Dieser Benutzer hat den Hinweis zum Schutz von Personendaten noch nicht bestätigt. Das kann nur er selbst; bestätige ihn in deinem eigenen Konto, um die Suche beim Support zu benutzen.</p>
+                <button class="btn" type="button" data-nda-open>Hinweis ansehen</button>
+            @else
+                <p>Die Personensuche zeigt geschützte Personendaten. Bitte lies den Hinweis bis zum Ende und bestätige ihn einmal.</p>
+                <button class="btn btn-primary" type="button" data-nda-open>Hinweis zum Datenschutz lesen</button>
+            @endif
+        </section>
+    @endif
     <p class="muted" style="margin-bottom:18px">
         Suche nach Vor- oder Nachname (mindestens zwei Buchstaben).
         @if ($detailed)
@@ -44,11 +63,11 @@
     <section class="card pad">
         <form method="get" action="{{ route('persons.search') }}" role="search" class="ps-form">
             <label class="field">Name
-                <input type="search" name="q" value="{{ $q }}" minlength="2" maxlength="60" autofocus autocomplete="off" placeholder="z. B. Maria Muster">
+                <input type="search" name="q" value="{{ $q }}" minlength="2" maxlength="60" autofocus autocomplete="off" placeholder="z. B. Maria Muster" @disabled($locked)>
             </label>
-            <button class="btn btn-primary" type="submit">Suchen</button>
+            <button class="btn btn-primary" type="submit" @disabled($locked)>Suchen</button>
         </form>
-        @if (! $searched && $q !== '')
+        @if (! $locked && ! $searched && $q !== '')
             <p class="muted" style="margin:12px 0 0">Bitte mindestens zwei Buchstaben eingeben.</p>
         @elseif ($searched && $results->isEmpty())
             <p class="muted" style="margin:12px 0 0">Keine Person gefunden.</p>
@@ -116,5 +135,8 @@
         @if ($more)
             <p class="small muted" style="margin-top:12px">Es gibt weitere Treffer. Grenze die Suche mit Vor- und Nachname ein.</p>
         @endif
+    @endif
+    @if ($ndaRequired)
+        @include('people.partials.nda-dialog', ['accept' => $locked && ! \App\Support\Impersonation::active()])
     @endif
 @endsection

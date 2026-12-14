@@ -34,6 +34,8 @@ return [
         ],
         'actions' => [
             'invited' => 'eingeladen',
+            'mail_test' => 'Testmail verschickt',
+            'nda_accepted' => 'Datenschutzhinweis bestätigt',
             'admin_granted' => 'zum Administrator gemacht',
             'admin_revoked' => 'Administratorrolle entzogen',
             'impersonation_started' => 'Identität angenommen',

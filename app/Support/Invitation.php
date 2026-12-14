@@ -47,6 +47,10 @@ class Invitation
             return [false, "Mit dieser E-Mail-Adresse gibt es schon das Konto «{$other->username}». Verknüpfe es unter Verwaltung → Benutzer mit der Person."];
         }
 
+        if (! MailSettings::configured()) {
+            return [false, 'Es ist noch kein E-Mail-Versand eingerichtet (Verwaltung → Einstellungen → E-Mail-Versand). Es wurde nichts verschickt.'];
+        }
+
         try {
             DB::transaction(function () use ($personId, $person, $name, $user, $email) {
                 $site = site_name();

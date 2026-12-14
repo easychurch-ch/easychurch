@@ -21,7 +21,7 @@ class ContactRequestTest extends TestCase
     private function account(string $level, string $first, string $last): array
     {
         $u = User::create(['username' => 'cr-'.Str::random(7), 'name' => "$first $last", 'tier' => in_array($level, ['visitor', 'member'], true) ? 'community' : 'staff']);
-        $u->forceFill(['level' => $level, 'email_verified_at' => now()])->save();
+        $u->forceFill(['level' => $level, 'email_verified_at' => now(), 'nda_accepted_at' => now()])->save();
         $p = Person::create(['first_name' => $first, 'last_name' => $last, 'status' => 'member', 'user_id' => $u->id]);
 
         return [$u, $p];

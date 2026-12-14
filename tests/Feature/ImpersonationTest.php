@@ -19,7 +19,7 @@ class ImpersonationTest extends TestCase
     private function account(string $tier, string $level, string $name): User
     {
         $u = User::create(['username' => 'im-'.Str::random(7), 'name' => $name, 'tier' => $tier]);
-        $u->forceFill(['level' => $level, 'email_verified_at' => now()])->save();
+        $u->forceFill(['level' => $level, 'email_verified_at' => now(), 'nda_accepted_at' => now()])->save();
 
         return $u;
     }

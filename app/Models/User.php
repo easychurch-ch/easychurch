@@ -84,6 +84,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_local' => 'boolean',
             'admin_manual' => 'boolean',
+            'nda_accepted_at' => 'datetime',
             'platform_groups' => 'array',
             'locked_at' => 'datetime',
             'last_login_at' => 'datetime',

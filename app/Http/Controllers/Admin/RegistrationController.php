@@ -100,6 +100,9 @@ class RegistrationController extends Controller
             if (! AuthSettingsController::emailConfirmation()) {
                 return $url; // ohne Bestätigungsmail: der Link führt direkt zum Passwort
             }
+            if (! \App\Support\MailSettings::configured()) {
+                throw new \RuntimeException('Kein E-Mail-Versand eingerichtet.');   // die Anfrage geht ans Sekretariat
+            }
             $site = site_name();
             Mail::raw("Hallo {$user->name}\n\nDu hast dich für {$site} registriert. Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n\n{$url}\n\nDein Benutzername ist: {$name}\nDer Link ist 3 Tage gültig.\n\nWenn du dich nicht registriert hast, kannst du diese Nachricht ignorieren – ohne Klick auf den Link passiert nichts.",
                 fn ($m) => $m->to($email)->subject("Registrierung bei {$site}: E-Mail bestätigen und Passwort wählen"));

@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
 use App\Support\Backup;
+use App\Support\MailSettings;
 use App\Support\Settings;
 use App\Support\UpdateCheck;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Throwable;
@@ -141,7 +143,43 @@ class SystemController extends Controller
             'db' => config('database.connections.mysql.database'),
             'resetOnDeploy' => config('easychurch.reset_on_deploy'),
             'requestMinLevel' => \App\Support\ContactRequests::minLevel(),
+            'mail' => request()->user()->tier === 'admin' ? MailSettings::form() : null,
+            'mailConfigured' => MailSettings::configured(),
         ]);
+    }
+
+    /** E-Mail-Versand speichern (nur Administratoren: Zugangsdaten). */
+    public function saveMail(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->tier === 'admin', 403);
+        $d = $request->validate([
+            'host' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9.\-]+$/'], 'port' => ['required', 'integer', 'between:1,65535'], 'encryption' => ['required', 'in:tls,ssl'],
+            'username' => ['nullable', 'string', 'max:190'], 'password' => ['nullable', 'string', 'max:500'],
+            'from_address' => ['nullable', 'required_with:host', 'email', 'max:190'], 'from_name' => ['nullable', 'string', 'max:100'],
+        ], ['host.regex' => 'Nur den Servernamen angeben, z. B. smtp.beispiel.ch (ohne https://).', 'from_address.required_with' => 'Bitte eine Absenderadresse angeben.', 'from_address.email' => 'Bitte eine gültige Absenderadresse angeben.']);
+        MailSettings::save($d);
+
+        return back()->with('status', ($d['host'] ?? '') === '' ? 'Gespeichert. Ohne Server gelten die Werte der .env.' : 'E-Mail-Versand gespeichert. Bitte eine Testmail senden.');
+    }
+
+    /** Testmail mit den gespeicherten Einstellungen. */
+    public function testMail(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->tier === 'admin', 403);
+        $to = $request->validate(['to' => ['required', 'email', 'max:190']], ['to.*' => 'Bitte eine gültige Empfängeradresse angeben.'])['to'];
+        MailSettings::apply();
+        if (! MailSettings::configured()) {
+            return back()->withErrors(['to' => 'Es ist noch kein E-Mail-Versand eingerichtet.']);
+        }
+        try {
+            $site = site_name();
+            Mail::raw("Diese Testmail wurde von {$site} verschickt. Der E-Mail-Versand funktioniert.", fn ($m) => $m->to($to)->subject("Testmail von {$site}"));
+        } catch (Throwable $e) {
+            return back()->withErrors(['to' => 'Versand fehlgeschlagen: '.mb_substr($e->getMessage(), 0, 300)]);
+        }
+        Audit::log('core_setting', 'mail', 'mail_test');   // ohne Adresse protokolliert
+
+        return back()->with('status', "Testmail an {$to} dem Mailserver übergeben. Kommt sie nicht an, auch im Spam-Ordner nachsehen.");
     }
 
     public function saveSettings(Request $request): RedirectResponse

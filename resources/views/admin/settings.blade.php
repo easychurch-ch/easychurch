@@ -56,6 +56,56 @@
             </form>
         </section>
 
+        @if ($mail)
+            <section class="card pad" id="mail">
+                <h2>E-Mail-Versand</h2>
+                <p class="muted small">
+                    @if ($mail['host'] !== '') Versand über <b>{{ $mail['host'] }}</b>.
+                    @elseif ($mailConfigured) Versand nach den Werten der <code>.env</code>.
+                    @else <b style="color:var(--danger)">Es ist kein Versand eingerichtet.</b> Einladungen, Registrierung und alle anderen E-Mails kommen nicht an.
+                    @endif
+                </p>
+                <form method="post" action="{{ route('admin.settings.mail') }}" autocomplete="off">
+                    @csrf @method('put')
+                    <label class="field">SMTP-Server
+                        <input type="text" name="host" value="{{ old('host', $mail['host']) }}" maxlength="190" placeholder="smtp.beispiel.ch">
+                        <span class="hint">Leer = Werte aus der <code>.env</code>.</span>
+                    </label>
+                    <label class="field">Verschlüsselung
+                        <select name="encryption">
+                            <option value="tls" @selected(old('encryption', $mail['encryption']) === 'tls')>STARTTLS (meist Port 587)</option>
+                            <option value="ssl" @selected(old('encryption', $mail['encryption']) === 'ssl')>SSL/TLS (meist Port 465)</option>
+                        </select>
+                    </label>
+                    <label class="field">Port
+                        <input type="number" name="port" value="{{ old('port', $mail['port']) }}" min="1" max="65535" required>
+                    </label>
+                    <label class="field">Benutzername
+                        <input type="text" name="username" value="{{ old('username', $mail['username']) }}" maxlength="190" autocomplete="off">
+                    </label>
+                    <label class="field">Passwort
+                        <input type="password" name="password" maxlength="500" autocomplete="new-password" placeholder="{{ $mail['has_password'] ? '•••••••• (gespeichert)' : '' }}">
+                        <span class="hint">{{ $mail['has_password'] ? 'Leer lassen, um das gespeicherte Passwort zu behalten.' : 'Wird verschlüsselt gespeichert.' }}</span>
+                    </label>
+                    <label class="field">Absenderadresse
+                        <input type="email" name="from_address" value="{{ old('from_address', $mail['from_address']) }}" maxlength="190">
+                    </label>
+                    <label class="field">Absendername
+                        <input type="text" name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="100" placeholder="{{ $name }}">
+                    </label>
+                    <button class="btn btn-primary" type="submit">{{ __('general.save') }}</button>
+                </form>
+                <form method="post" action="{{ route('admin.settings.mail.test') }}" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+                    @csrf
+                    <label class="field">Testmail an
+                        <input type="email" name="to" value="{{ old('to', auth()->user()->email) }}" required maxlength="190">
+                        <span class="hint">Verwendet die gespeicherten Einstellungen – zuerst speichern.</span>
+                    </label>
+                    <button class="btn" type="submit">Testmail senden</button>
+                </form>
+            </section>
+        @endif
+
         <section class="card pad">
             <h2>Betrieb</h2>
             <dl class="facts">

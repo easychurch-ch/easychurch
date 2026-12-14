@@ -17,7 +17,7 @@ class PersonSearchTest extends TestCase
     private function user(string $level): User
     {
         $u = User::create(['username' => 'u-'.Str::random(7), 'name' => 'U', 'tier' => 'community']);
-        $u->forceFill(['level' => $level, 'email_verified_at' => now()])->save();
+        $u->forceFill(['level' => $level, 'email_verified_at' => now(), 'nda_accepted_at' => now()])->save();
 
         return $u;
     }

@@ -5,7 +5,10 @@ namespace App\Http\Controllers\People;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Modules\People\Models\Person;
+use App\Support\Audit;
 use App\Support\ContactRequests;
+use App\Support\Impersonation;
+use App\Support\Nda;
 use App\Support\Invitation;
 use App\Support\PersonChanges;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +36,8 @@ class PersonSearchController extends Controller
         $user = $request->user();
         $q = trim((string) $request->query('q', ''));
         $terms = array_values(array_filter(preg_split('/\s+/u', $q) ?: [], fn ($t) => $t !== ''));
-        $searched = mb_strlen(str_replace(' ', '', $q)) >= 2;
+        $locked = ! Nda::satisfied($user);   // Hinweis zum Datenschutz noch nicht bestätigt: keine Suche
+        $searched = ! $locked && mb_strlen(str_replace(' ', '', $q)) >= 2;
         $results = collect();
         $more = false;
         $showAddress = Gate::allows('people.directory.address');
@@ -73,7 +77,7 @@ class PersonSearchController extends Controller
             });
         }
 
-        return view('people.search', ['q' => $q, 'searched' => $searched, 'results' => $results, 'more' => $more,
+        return view('people.search', ['q' => $q, 'locked' => $locked, 'ndaRequired' => Nda::required($user), 'searched' => $searched, 'results' => $results, 'more' => $more,
             'detailed' => $showAddress || $showPhone || $canRequest, 'showAddress' => $showAddress, 'showPhone' => $showPhone,
             'manageUsers' => $manageUsers,
             'loginName' => (string) (\App\Http\Controllers\Admin\AuthSettingsController::get('sso_display_name') ?: 'Konto')]);
@@ -89,10 +93,25 @@ class PersonSearchController extends Controller
         return $ok ? back()->with('status', $message) : back()->withErrors(['invite' => $message]);
     }
 
+    /** Hinweis zum Schutz von Personendaten bestätigen: nur der Benutzer selbst. */
+    public function acceptNda(Request $request): RedirectResponse
+    {
+        Gate::authorize('people.search');
+        abort_if(Impersonation::active(), 403, 'Den Hinweis kann nur der Benutzer selbst bestätigen.');
+        $user = $request->user();
+        if (! $user->nda_accepted_at) {
+            $user->forceFill(['nda_accepted_at' => now()])->save();
+            Audit::log('user', (string) $user->id, 'nda_accepted');
+        }
+
+        return redirect()->route('persons.search');
+    }
+
     /** E-Mail und Handy bei der Person anfragen. */
     public function request(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('people.contact.request');
+        abort_unless(Nda::satisfied($request->user()), 403, 'Bitte zuerst den Hinweis zum Schutz von Personendaten bestätigen.');
         abort_unless(DB::table('people_persons')->where('id', $id)->exists(), 404);
 
         return back()->with('status', ContactRequests::request($request->user(), $id));

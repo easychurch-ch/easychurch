@@ -20,7 +20,7 @@ class InvitationTest extends TestCase
     private function account(string $tier, string $level): User
     {
         $u = User::create(['username' => 'in-'.Str::random(7), 'name' => 'U', 'tier' => $tier]);
-        $u->forceFill(['level' => $level, 'email_verified_at' => now()])->save();
+        $u->forceFill(['level' => $level, 'email_verified_at' => now(), 'nda_accepted_at' => now()])->save();
 
         return $u;
     }

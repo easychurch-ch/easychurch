@@ -47,6 +47,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     Route::get('/search/people', [\App\Http\Controllers\People\PersonSearchController::class, 'index'])->middleware('throttle:40,1')->name('persons.search');
+    Route::post('/search/people/nda', [\App\Http\Controllers\People\PersonSearchController::class, 'acceptNda'])->name('persons.nda');
     Route::post('/search/people/{id}/request', [\App\Http\Controllers\People\PersonSearchController::class, 'request'])->middleware('throttle:10,1')->name('persons.contact-request');
     Route::post('/search/people/{id}/invite', [\App\Http\Controllers\People\PersonSearchController::class, 'invite'])->middleware('throttle:10,1')->name('persons.invite');
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
@@ -265,6 +266,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
         Route::get('/settings', [SystemController::class, 'settings'])->name('settings');
         Route::put('/settings', [SystemController::class, 'saveSettings'])->name('settings.save');
+        Route::put('/settings/mail', [SystemController::class, 'saveMail'])->name('settings.mail');
+        Route::post('/settings/mail/test', [SystemController::class, 'testMail'])->middleware('throttle:10,1')->name('settings.mail.test');
         Route::post('/settings/logo', [SystemController::class, 'saveLogo'])->name('settings.logo');
         Route::delete('/settings/logo', [SystemController::class, 'resetLogo'])->name('settings.logo.reset');
         Route::get('/fields', [FieldController::class, 'index'])->name('fields');

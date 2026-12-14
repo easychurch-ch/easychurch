@@ -16,6 +16,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Mailserver aus der Administration. Nicht in Tests: sie dürfen nie echte Mails verschicken.
+        if (! $this->app->runningUnitTests()) {
+            \App\Support\MailSettings::apply();
+        }
+
         // Rechte-Schlüssel aus config/permissions.php als Gates: @can('people.read'), middleware('can:people.write')
         Gate::before(function (User $user, string $ability) {
             return array_key_exists($ability, config('permissions')) ? Permissions::can($user, $ability) : null;
