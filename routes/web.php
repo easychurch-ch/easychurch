@@ -82,6 +82,9 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::post('/rota/assign', [$rota, 'assign'])->name('rota.assign');
     Route::delete('/rota/slots/{id}', [$rota, 'unassign'])->name('rota.unassign');
     Route::post('/rota/toggle', [$rota, 'toggle'])->name('rota.toggle');
+    Route::post('/rota/draft', [$rota, 'draftPlan'])->name('rota.draft');
+    Route::post('/rota/draft/accept', [$rota, 'draftAccept'])->name('rota.draft.accept');
+    Route::delete('/rota/draft', [$rota, 'draftDiscard'])->name('rota.draft.discard');
     Route::post('/rota/events/{event}/duties', [$rota, 'eventDuty'])->name('rota.events.duties');
 
     // Terminfinder (alle Angemeldeten)
@@ -111,7 +114,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     $cc = \App\Http\Controllers\Rota\ConsensusController::class;
     Route::get('/rota/consensus', [$cc, 'index'])->name('rota.consensus');
     Route::post('/rota/consensus', [$cc, 'answer'])->name('rota.consensus.answer');
-    Route::post('/rota/consensus/comment', [$cc, 'comment'])->name('rota.consensus.comment');
+    Route::post('/rota/consensus/preference', [$cc, 'preference'])->name('rota.consensus.preference');
     $dc = \App\Http\Controllers\Rota\DutyController::class;
     Route::get('/rota/duties', [$dc, 'index'])->name('rota.duties');
     Route::get('/rota/duties/export', [$dc, 'export'])->name('rota.duties.export');

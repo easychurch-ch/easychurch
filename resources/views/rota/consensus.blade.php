@@ -77,9 +77,10 @@
 
     @if (! $person)
         <div class="card pad empty">Für dein Konto ist keine Person hinterlegt – bitte beim Sekretariat melden.</div>
-    @elseif ($duties->isEmpty())
-        <div class="card pad empty">Für {{ $person->first_name }} gibt es keinen Dienst mit Konsensus. Der Konsensus wird pro Dienst eingeschaltet (Dienstplan → Dienste).</div>
     @else
+        @if ($duties->isEmpty())
+            <div class="card pad empty" style="margin-bottom:24px">Für {{ $person->first_name }} gibt es keinen Dienst mit Konsensus. Der Konsensus wird pro Dienst eingeschaltet (Dienstplan → Dienste).</div>
+        @else
         @if ($intro)<p class="card pad" style="margin-bottom:16px">{{ $intro }}</p>@endif
 
         @if ($days->isEmpty())
@@ -136,19 +137,29 @@
             </div>
         @endif
 
-        <h2 style="margin:0 0 10px">Meine Dienste</h2>
-        <div class="cv-settings">
-            @foreach ($duties as $d)
-                <section class="card">
-                    <h3>{{ $d->name }}</h3>
-                    @if ($d->consensus_description)<p class="muted small" style="margin:0">{{ $d->consensus_description }}</p>@endif
-                    <form method="post" action="{{ route('rota.consensus.comment') }}">
-                        @csrf<input type="hidden" name="duty_id" value="{{ $d->id }}"><input type="hidden" name="person_id" value="{{ $person->id }}">
-                        <input name="comment" value="{{ $d->comment }}" maxlength="1000" placeholder="Kommentar (z. B. nur jeden zweiten Sonntag)" aria-label="Kommentar zu {{ $d->name }}">
-                        <button class="btn btn-light btn-sm">Speichern</button>
-                    </form>
-                </section>
-            @endforeach
-        </div>
+        @endif
+
+        @if ($myDuties->isNotEmpty())
+            <h2 style="margin:0 0 4px">Meine Dienste</h2>
+            <p class="muted small" style="margin:0 0 10px">Wie oft möchtest du höchstens pro Monat eingeteilt werden? Diese Vorgabe gilt für das automatische Einteilen.</p>
+            <div class="cv-settings">
+                @foreach ($myDuties as $d)
+                    <section class="card">
+                        <h3>{{ $d->name }}</h3>
+                        @if ($d->allow_consensus && $d->consensus_description)<p class="muted small" style="margin:0">{{ stripslashes($d->consensus_description) }}</p>@endif
+                        <form method="post" action="{{ route('rota.consensus.preference') }}">
+                            @csrf<input type="hidden" name="duty_id" value="{{ $d->id }}"><input type="hidden" name="person_id" value="{{ $person->id }}">
+                            @php $max = $preferences[$d->id] ?? null; @endphp
+                            <select name="max_per_month" aria-label="Höchstens pro Monat: {{ $d->name }}" style="flex:1;min-width:0">
+                                <option value="">Keine Vorgabe</option>
+                                <option value="0" @selected($max !== null && (int) $max === 0)>0 – bis auf Weiteres nicht einteilen</option>
+                                @foreach (range(1, 5) as $n)<option value="{{ $n }}" @selected((int) $max === $n)>höchstens {{ $n }}× pro Monat</option>@endforeach
+                            </select>
+                            <button class="btn btn-light btn-sm">Speichern</button>
+                        </form>
+                    </section>
+                @endforeach
+            </div>
+        @endif
     @endif
 @endsection

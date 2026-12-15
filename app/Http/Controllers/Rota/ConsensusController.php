@@ -60,7 +60,6 @@ class ConsensusController extends Controller
                         ->orderBy('p.first_name')->get(['c.event_id', 'c.answer', 'p.first_name', 'p.last_name'])->groupBy('event_id')
                         ->map(fn ($r) => $r->groupBy('answer')->map(fn ($x) => $x->map(fn ($p) => trim($p->first_name.' '.mb_substr((string) $p->last_name, 0, 1).'.'))->implode(', '))->all())->all();
                 }
-                $d->comment = DB::table('rota_consensus_comments')->where(['duty_id' => $d->id, 'person_id' => $person->id])->value('comment');
                 $d->assigned = DB::table('rota_slots')->where('person_id', $person->id)->whereIn('event_id', $d->events->pluck('id'))->where('duty_id', $d->id)->pluck('event_id')->all();
                 $duties->push($d);
             }
@@ -81,7 +80,12 @@ class ConsensusController extends Controller
             }
         }
 
+        // Vorgaben «höchstens x pro Monat» für alle Dienste, in denen die Person vorgesehen ist (auch ohne Konsensus)
+        $mine = $person ? DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get()->filter(fn ($d) => isset(RotaRepo::candidates($d->id)[$person->id]))->values() : collect();
+        $preferences = $person ? DB::table('rota_preferences')->where('person_id', $person->id)->pluck('max_per_month', 'duty_id')->all() : [];
+
         return view('rota.consensus', [
+            'myDuties' => $mine, 'preferences' => $preferences,
             'person' => $person, 'month' => $month, 'duties' => $duties, 'days' => $days, 'absences' => $absences ?? collect(),
             'isPastMonth' => $month->format('Y-m') < now()->format('Y-m'), 'isCurrentMonth' => $month->format('Y-m') === now()->format('Y-m'),
             'mode' => $mode, 'intro' => (string) Settings::get('rota', 'consensus_description', ''), 'manage' => Gate::allows('rota.write'), 'ownPerson' => DB::table('people_persons')->where('user_id', $request->user()->id)->value('id'),
@@ -109,15 +113,20 @@ class ConsensusController extends Controller
         return $request->expectsJson() ? response()->json(['ok' => true]) : back();
     }
 
-    public function comment(Request $request): RedirectResponse
+    /** Wie oft die Person diesen Dienst höchstens pro Monat leisten möchte (leer = keine Vorgabe, 0 = bis auf Weiteres nicht). */
+    public function preference(Request $request): RedirectResponse
     {
-        $d = $request->validate(['duty_id' => ['required', 'exists:rota_duties,id'], 'comment' => ['nullable', 'string', 'max:1000']]);
+        $d = $request->validate(['duty_id' => ['required', 'exists:rota_duties,id'], 'max_per_month' => ['nullable', 'integer', 'min:0', 'max:5']]);
         $person = $this->subject($request) ?? abort(422, 'Für dein Konto ist keine Person hinterlegt.');
+        abort_unless(isset(RotaRepo::candidates($d['duty_id'])[$person->id]), 422, 'Für diesen Dienst ist die Person nicht vorgesehen.');
         $key = ['duty_id' => $d['duty_id'], 'person_id' => $person->id];
-        trim((string) ($d['comment'] ?? '')) === ''
-            ? DB::table('rota_consensus_comments')->where($key)->delete()
-            : DB::table('rota_consensus_comments')->updateOrInsert($key, ['comment' => trim($d['comment']), 'updated_at' => now(), 'created_at' => now()]);
+        $max = $d['max_per_month'] ?? null;
+        $old = DB::table('rota_preferences')->where($key)->value('max_per_month');
+        $max === null
+            ? DB::table('rota_preferences')->where($key)->delete()
+            : DB::table('rota_preferences')->updateOrInsert($key, ['max_per_month' => (int) $max, 'updated_at' => now(), 'created_at' => now()]);
+        Audit::log('rota_preference', $d['duty_id'], 'updated', ['person' => ['from' => null, 'to' => $person->id], 'max_per_month' => ['from' => $old, 'to' => $max]]);
 
-        return back()->with('status', 'Kommentar gespeichert.');
+        return back()->with('status', 'Vorgabe gespeichert.');
     }
 }

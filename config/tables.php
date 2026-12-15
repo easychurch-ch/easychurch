@@ -70,6 +70,9 @@ return [
     'rota_ical_tokens' => 'config',
     'rota_consensus_comments' => 'data',
     'rota_slots' => 'data',
+    'rota_preferences' => 'data',
+    'rota_drafts' => 'data',
+    'rota_draft_slots' => 'data',
 
     // Infoseiten (News, aus kOOL migriert) und Registrierungen
     'portal_news' => 'data',

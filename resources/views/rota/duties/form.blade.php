@@ -30,6 +30,7 @@
                             <input type="text" name="name" value="{{ $val('name') }}" required maxlength="120" @if (! $d) autofocus @endif>
                         </label>
                         <label class="field pf-1">Reihenfolge<input type="number" name="sort_order" value="{{ $val('sort_order', 0) }}" min="0" max="9999"><span class="hint">Kleinere Zahl = weiter oben (Einteilen, Exporte).</span></label>
+                        <label class="field pf-1">Personen pro Termin<input type="number" name="people_needed" value="{{ $val('people_needed', 1) }}" min="0" max="20"><span class="hint">So viele teilt die Automatik ein; 0 = nicht automatisch.</span></label>
                         <label class="field pf-4">Beschreibung
                             <textarea name="description" rows="2" maxlength="1000" placeholder="Was gehört zu diesem Dienst?">{{ $val('description') }}</textarea>
                         </label>

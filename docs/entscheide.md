@@ -81,3 +81,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Personen: Die Suche ist in die «Listenansicht» integriert; wer die Liste nicht sehen darf, erhält unter «Personen» nur die Personensuche. Einladen geht in der Liste über das Drei-Punkte-Menü. «Papierkorb» ist der letzte Untermenüpunkt.
 - Personenliste mit Gruppenfilter: Titel zeigt den Gruppenpfad (jedes Element wechselt den Filter), daneben ein Drei-Punkte-Menü mit «Zurück zur Gruppe».
 - Planungsübersicht: rechts Spalte «Anzahl Dienste» (Einteilungen je Person im jeweiligen Dienst und Zeitraum), beim Namen die Gesamtzahl über alle Dienste im Zeitraum.
+
+## Automatisches Einteilen
+- Verfügbarkeit: Statt eines Kommentars wählt jede Person pro Dienst, wie oft sie höchstens pro Monat eingeteilt werden möchte (leer = keine Vorgabe, 0 = bis auf Weiteres nicht). Alte Kommentare bleiben in der Datenbank, werden aber nicht mehr angezeigt.
+- Dienst: «Personen pro Termin» legt fest, wie viele die Automatik einteilt (0 = nicht automatisch).
+- Planungsübersicht «Automatisch einteilen»: füllt künftige Termine im angezeigten Zeitraum für alle Dienste als **Entwurf** (nur einer; bei anderem Zeitraum anpassbar), dann annehmen oder verwerfen.
+- Regeln: nicht abwesend, nicht «Nein», höchstens ein Dienst pro Tag, Monatsvorgabe; wer in den letzten 12 Monaten weniger Dienste hat, kommt zuerst.

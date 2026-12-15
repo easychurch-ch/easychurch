@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Rota;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Events\EventsRepo;
+use App\Modules\Rota\RotaPlanner;
 use App\Modules\Rota\RotaRepo;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
@@ -46,6 +47,9 @@ class RotaController extends Controller
             $ovEvents = RotaRepo::events($from->format('Y-m-d 00:00:00'), $to->format('Y-m-d 00:00:00'), true)->all();
             $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $ovEvents, 'span' => $span, 'from' => $from, 'to' => $to, 'fullNames' => true]
                 + $this->planVars($duties, $ovEvents, $from, $to);
+            $vars['draft'] = RotaPlanner::draft();
+            $vars['draftSlots'] = RotaPlanner::draftSlots();
+            $vars['preferences'] = DB::table('rota_preferences')->get()->groupBy('duty_id')->map(fn ($r) => $r->pluck('max_per_month', 'person_id')->all())->all();
         }
         if ($view === 'mine') {
             $me = RotaRepo::myNames();
@@ -152,6 +156,11 @@ class RotaController extends Controller
         $d = $request->validate(['event_id' => ['required', 'exists:events_events,id'], 'duty_id' => ['required', 'exists:rota_duties,id'], 'person_id' => ['required', 'exists:people_persons,id']]);
         $key = ['event_id' => $d['event_id'], 'duty_id' => $d['duty_id']];
         $slot = DB::table('rota_slots')->where($key + ['person_id' => $d['person_id']])->first();
+        $count = fn () => DB::table('rota_slots')->where($key)->count() + DB::table('rota_draft_slots')->where($key)->count();
+        // Ein Vorschlag aus dem Entwurf: Klick nimmt ihn aus dem Entwurf
+        if (! $slot && DB::table('rota_draft_slots')->where($key + ['person_id' => $d['person_id']])->delete()) {
+            return response()->json(['ok' => true, 'on' => false, 'count' => $count()]);
+        }
         $name = trim((string) DB::table('people_persons')->where('id', $d['person_id'])->selectRaw("concat_ws(' ', first_name, last_name) n")->value('n'));
         if ($slot) {
             DB::table('rota_slots')->where('id', $slot->id)->delete();
@@ -164,7 +173,64 @@ class RotaController extends Controller
             $on = true;
         }
 
-        return response()->json(['ok' => true, 'on' => $on, 'count' => DB::table('rota_slots')->where($key)->count()]);
+        return response()->json(['ok' => true, 'on' => $on, 'count' => $count()]);
+    }
+
+    /** Automatisch einteilen: neuen Entwurf anlegen oder den bestehenden an den angezeigten Zeitraum anpassen. */
+    public function draftPlan(Request $request): RedirectResponse
+    {
+        Gate::authorize('rota.write');
+        [$from, $to, $back] = $this->range($request);
+        $draft = RotaPlanner::draft();
+        if (! $draft) {
+            $n = RotaPlanner::create($from, $to, $request->user()->id);
+            if ($n === 0) {
+                RotaPlanner::discard();
+
+                return $back->with('status', 'Nichts einzuteilen: Alle künftigen Termine sind besetzt oder niemand kommt in Frage.');
+            }
+            Audit::log('rota_draft', $from, 'created', ['amount' => ['from' => null, 'to' => $n]]);
+
+            return $back->with('status', "Entwurf mit {$n} Einteilungen erstellt. Prüfen, dann annehmen oder verwerfen.");
+        }
+        if (substr((string) $draft->from_date, 0, 10) === $from && substr((string) $draft->to_date, 0, 10) === $to) {
+            return $back->with('status', 'Für diesen Zeitraum gibt es schon einen Entwurf.');
+        }
+        $r = RotaPlanner::resize($draft, $from, $to);
+        Audit::log('rota_draft', $from, 'resized', ['removed' => ['from' => $r['removed'], 'to' => 0], 'added' => ['from' => 0, 'to' => $r['added']]]);
+
+        return $back->with('status', "Entwurf angepasst: {$r['added']} dazu, {$r['removed']} entfernt.");
+    }
+
+    public function draftAccept(Request $request): RedirectResponse
+    {
+        Gate::authorize('rota.write');
+        [, , $back] = $this->range($request);
+        $n = RotaPlanner::accept();
+        Audit::log('rota_draft', today()->format('Y-m-d'), 'accepted', ['amount' => ['from' => null, 'to' => $n]]);
+
+        return $back->with('status', "Entwurf angenommen: {$n} Einteilungen stehen im Plan.");
+    }
+
+    public function draftDiscard(Request $request): RedirectResponse
+    {
+        Gate::authorize('rota.write');
+        [, , $back] = $this->range($request);
+        RotaPlanner::discard();
+        Audit::log('rota_draft', today()->format('Y-m-d'), 'discarded');
+
+        return $back->with('status', 'Entwurf verworfen.');
+    }
+
+    /** Angezeigter Zeitraum der Planungsübersicht. @return array{0: string, 1: string, 2: RedirectResponse} */
+    private function range(Request $request): array
+    {
+        $span = in_array((int) $request->input('span'), [1, 3, 6, 12], true) ? (int) $request->input('span') : 3;
+        $month = month_from_query($request->input('m'));
+        $from = $month->copy()->startOfMonth();
+        $back = redirect()->route('rota.index', array_filter(['view' => 'overview', 'm' => $from->format('Y-m'), 'span' => $span !== 3 ? $span : null]));
+
+        return [$from->format('Y-m-d'), $from->copy()->addMonths($span)->format('Y-m-d'), $back];
     }
 
     /**

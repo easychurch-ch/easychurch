@@ -80,7 +80,7 @@ class DutyController extends Controller
         Gate::authorize('rota.write');
         $d = $this->validated($request);
         $id = (string) Str::uuid7();
-        DB::table('rota_duties')->insert(['id' => $id, 'name' => $d['name'], 'description' => $d['description'], 'allow_consensus' => $d['allow_consensus'], 'consensus_description' => $d['consensus_description'], 'sort_order' => (int) DB::table('rota_duties')->max('sort_order') + 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('rota_duties')->insert(['id' => $id, 'name' => $d['name'], 'description' => $d['description'], 'people_needed' => $d['people_needed'] ?? 1, 'allow_consensus' => $d['allow_consensus'], 'consensus_description' => $d['consensus_description'], 'sort_order' => (int) DB::table('rota_duties')->max('sort_order') + 1, 'created_at' => now(), 'updated_at' => now()]);
         $this->sync($id, $request);
         Audit::log('rota_duty', $id, 'created', ['name' => ['from' => null, 'to' => $d['name']]]);
 
@@ -132,9 +132,9 @@ class DutyController extends Controller
 
     private function validated(Request $request): array
     {
-        $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:1000'], 'consensus_description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer', 'between:0,9999']], ['name.required' => 'Bitte einen Namen für den Dienst eingeben.']);
+        $d = $request->validate(['name' => ['required', 'string', 'max:120'], 'description' => ['nullable', 'string', 'max:1000'], 'consensus_description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer', 'between:0,9999'], 'people_needed' => ['nullable', 'integer', 'between:0,20']], ['name.required' => 'Bitte einen Namen für den Dienst eingeben.']);
 
-        return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'allow_consensus' => $request->boolean('allow_consensus'), 'consensus_description' => $d['consensus_description'] ?? null] + (isset($d['sort_order']) ? ['sort_order' => (int) $d['sort_order']] : []);
+        return ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'allow_consensus' => $request->boolean('allow_consensus'), 'consensus_description' => $d['consensus_description'] ?? null] + (isset($d['sort_order']) ? ['sort_order' => (int) $d['sort_order']] : []) + (isset($d['people_needed']) ? ['people_needed' => (int) $d['people_needed']] : []);
     }
 
     /** Teams und Standard-Termingruppen des Dienstes setzen. */

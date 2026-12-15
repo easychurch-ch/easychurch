@@ -14,6 +14,19 @@
     // Einteilungen in der Ansicht: je Dienst und Person, und je Person über alle Dienste
     $perDuty = [];
     $perPerson = [];
+    // Vorschläge des Entwurfs: zählen in der Übersicht mit, stehen aber erst nach dem Annehmen im Plan
+    $proposed = [];
+    $shownEvents = $evList->pluck('id')->flip();
+    foreach ($draftSlots as $s) {
+        if (isset($shownEvents[$s->event_id])) {
+            $proposed[$s->event_id][$s->duty_id][$s->person_id] = true;
+            $perDuty[$s->duty_id][$s->person_id] = ($perDuty[$s->duty_id][$s->person_id] ?? 0) + 1;
+            $perPerson[$s->person_id] = ($perPerson[$s->person_id] ?? 0) + 1;
+        }
+    }
+    $sameRange = $draft && substr((string) $draft->from_date, 0, 10) === $from->format('Y-m-d') && substr((string) $draft->to_date, 0, 10) === $to->format('Y-m-d');
+    $outside = $draft ? $draftSlots->reject(fn ($s) => isset($shownEvents[$s->event_id]))->count() : 0;
+    $rangeFields = '<input type="hidden" name="m" value="'.e($month->format('Y-m')).'"><input type="hidden" name="span" value="'.(int) $span.'">';
     foreach ($evList as $e) {
         foreach ($e->slots as $dutyId => $slots) {
             foreach ($slots as $s) {
@@ -41,6 +54,25 @@
     <span class="muted small">{!! Icon::svg('check', 12) !!} Klick auf einen Kreis teilt die Person ein oder aus.</span>
 </div>
 
+<div class="card pad ov-plan">
+    @if (! $draft || ! $sameRange)
+        <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an den angezeigten Zeitraum angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
+            @csrf {!! $rangeFields !!}
+            <button class="btn btn-dark">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button>
+        </form>
+    @endif
+    @if ($draft)
+        <form method="post" action="{{ route('rota.draft.accept') }}" onsubmit="return confirm('Entwurf annehmen? Die Vorschläge werden in den Plan eingetragen.')">@csrf {!! $rangeFields !!}<button class="btn btn-dark">Entwurf annehmen</button></form>
+        <form method="post" action="{{ route('rota.draft.discard') }}" onsubmit="return confirm('Entwurf verwerfen? Alle Vorschläge gehen verloren.')">@csrf @method('delete') {!! $rangeFields !!}<button class="btn">Verwerfen</button></form>
+        <span class="small">
+            <b>Entwurf</b> {{ dt($draft->from_date)->format('d.m.Y') }} – {{ dt($draft->to_date)->subDay()->format('d.m.Y') }}, {{ $draftSlots->count() }} Vorschläge <span class="ov-dot draft" aria-hidden="true"></span>
+            @unless ($sameRange) <span class="muted">– du siehst gerade einen anderen Zeitraum.</span>@endunless
+        </span>
+    @else
+        <span class="muted small">Füllt alle künftigen Termine im angezeigten Zeitraum als Entwurf, für alle Dienste. Berücksichtigt Vorgaben pro Monat, Abwesenheiten, «Nein» und bisherige Einsätze.</span>
+    @endif
+</div>
+
 @if ($evList->isEmpty())
     <div class="card pad empty">Keine Termine mit Diensten in diesem Zeitraum.</div>
 @else
@@ -63,7 +95,7 @@
                 <th class="ov-name">{{ $d->name }}</th>
                 @foreach ($evList as $e)
                     @if (in_array($d->id, $e->dutyIds, true))
-                        <td class="ov-count" data-count="{{ $e->id }}">{{ count($e->slots[$d->id] ?? []) }}</td>
+                        <td class="ov-count" data-count="{{ $e->id }}">{{ count($e->slots[$d->id] ?? []) + count($proposed[$e->id][$d->id] ?? []) }}</td>
                     @else
                         <td class="ov-na" title="Kein Dienst an diesem Termin">⊘</td>
                     @endif
@@ -73,7 +105,9 @@
             @foreach ($people as $p)
                 <tr class="ov-row">
                     <th class="ov-name">
-                        <span class="ov-person"><span>{{ $p['name'] }}@if ($p['leader']) <small class="muted">★</small>@endif</span>
+                        <span class="ov-person"><span>{{ $p['name'] }}@if ($p['leader']) <small class="muted">★</small>@endif
+                                @php $max = $preferences[$d->id][$p['id']] ?? null; @endphp
+                                @if ($max !== null)<small class="ov-pref" title="Vorgabe der Person für diesen Dienst">{{ (int) $max === 0 ? 'Pause' : 'max. '.$max.'×' }}</small>@endif</span>
                             <span class="ov-total" data-total="{{ $p['id'] }}" data-n="{{ $perPerson[$p['id']] ?? 0 }}" title="Dienste dieser Person über alle Dienste im Zeitraum">{{ $perPerson[$p['id']] ?? 0 }}</span></span>
                     </th>
                     @foreach ($evList as $e)
@@ -81,13 +115,14 @@
                             @php
                                 $date = substr($e->starts_at, 0, 10);
                                 $on = collect($e->slots[$d->id] ?? [])->contains(fn ($s) => $s['person_id'] === $p['id']);
+                                $isDraft = ! $on && isset($proposed[$e->id][$d->id][$p['id']]);
                                 $abs = collect($absent[$p['id']] ?? [])->first(fn ($a) => $a['from'] <= $date && $a['to'] >= $date);
                                 $ans = $consensus[$e->id][$d->id][$p['id']] ?? null;
                             @endphp
                             <td class="ov-cell{{ $abs ? ' abs' : '' }}{{ $ans ? ' c-'.$ans : '' }}"
                                 @if ($abs) title="Abwesend{{ $abs['reason'] ? ': '.$abs['reason'] : '' }}" @elseif ($ans) title="Konsensus: {{ ['yes' => 'Ja', 'maybe' => 'Vielleicht', 'no' => 'Nein'][$ans] }}" @endif>
-                                <button type="button" class="ov-dot{{ $on ? ' on' : '' }}" data-event="{{ $e->id }}" data-duty="{{ $d->id }}" data-person="{{ $p['id'] }}" data-abs="{{ $abs ? 1 : 0 }}"
-                                        aria-pressed="{{ $on ? 'true' : 'false' }}" aria-label="{{ $p['name'] }}, {{ $e->title }} {{ date('d.m.', strtotime($e->starts_at)) }}"></button>
+                                <button type="button" class="ov-dot{{ $on ? ' on' : ($isDraft ? ' draft' : '') }}" data-event="{{ $e->id }}" data-duty="{{ $d->id }}" data-person="{{ $p['id'] }}" data-abs="{{ $abs ? 1 : 0 }}"
+                                        aria-pressed="{{ $on || $isDraft ? 'true' : 'false' }}" @if ($isDraft) title="Vorschlag aus dem Entwurf – Klick entfernt ihn" @endif aria-label="{{ $p['name'] }}, {{ $e->title }} {{ date('d.m.', strtotime($e->starts_at)) }}"></button>
                             </td>
                         @else
                             <td class="ov-gap"></td>
@@ -115,7 +150,8 @@
                     body: JSON.stringify({ event_id: b.dataset.event, duty_id: b.dataset.duty, person_id: b.dataset.person }) });
                 if (!r.ok) throw new Error();
                 const j = await r.json();
-                const delta = (j.on ? 1 : 0) - (b.classList.contains('on') ? 1 : 0);
+                const delta = (j.on ? 1 : 0) - (b.classList.contains('on') || b.classList.contains('draft') ? 1 : 0);
+                b.classList.remove('draft'); b.removeAttribute('title');
                 const add = (el) => { if (el) el.textContent = Number(el.textContent) + delta; };
                 add(b.closest('tr').querySelector('[data-row-sum]')); add(b.closest('tbody').querySelector('[data-duty-sum]'));
                 wrap.querySelectorAll('[data-total="' + b.dataset.person + '"]').forEach((t) => { add(t); t.dataset.n = t.textContent; });

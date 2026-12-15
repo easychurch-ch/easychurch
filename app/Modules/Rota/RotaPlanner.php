@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Modules\Rota;
+
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Automatisches Einteilen als Entwurf. Es gibt höchstens einen Entwurf; er gilt für einen Zeitraum [from, to).
+ * Vergangene Termine werden nie gefüllt. Eingeteilt wird nur, wer
+ *  · für den Dienst vorgesehen ist, ihn nicht pausiert (Präferenz 0) und die Höchstzahl pro Monat noch nicht erreicht hat,
+ *  · nicht abwesend ist, nicht «Nein» geantwortet hat und am selben Tag noch keinen Dienst hat.
+ * Unter diesen kommt zuerst, wer in den letzten zwölf Monaten (samt Geplantem) am wenigsten Dienste hat; «Vielleicht» erst, wenn sonst niemand bleibt.
+ */
+class RotaPlanner
+{
+    public static function draft(): ?object
+    {
+        return DB::table('rota_drafts')->orderBy('created_at')->first();
+    }
+
+    /** Einteilungen des Entwurfs. @return Collection<int, object> */
+    public static function draftSlots(): Collection
+    {
+        return DB::table('rota_draft_slots')->get(['event_id', 'duty_id', 'person_id']);
+    }
+
+    /** Neuer Entwurf für den Zeitraum. @return int Anzahl vorgeschlagener Einteilungen */
+    public static function create(string $from, string $to, ?int $userId): int
+    {
+        return DB::transaction(function () use ($from, $to, $userId) {
+            $id = (string) Str::uuid7();
+            DB::table('rota_drafts')->insert(['id' => $id, 'from_date' => $from, 'to_date' => $to, 'created_by' => $userId, 'created_at' => now(), 'updated_at' => now()]);
+
+            return self::fill($id, $from, $to);
+        });
+    }
+
+    /**
+     * Bestehenden Entwurf auf einen anderen Zeitraum bringen: Was ausserhalb liegt, fällt weg; neu dazugekommene Termine werden gefüllt.
+     * Was im gemeinsamen Teil von Hand aus dem Entwurf genommen wurde, bleibt weg.
+     *
+     * @return array{removed: int, added: int}
+     */
+    public static function resize(object $draft, string $from, string $to): array
+    {
+        return DB::transaction(function () use ($draft, $from, $to) {
+            $outside = DB::table('rota_draft_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')
+                ->where(fn ($w) => $w->where('e.starts_at', '<', $from)->orWhere('e.starts_at', '>=', $to))->pluck('s.id');
+            DB::table('rota_draft_slots')->whereIn('id', $outside)->delete();
+            DB::table('rota_drafts')->where('id', $draft->id)->update(['from_date' => $from, 'to_date' => $to, 'updated_at' => now()]);
+
+            return ['removed' => $outside->count(), 'added' => self::fill($draft->id, $from, $to, [(string) $draft->from_date, (string) $draft->to_date])];
+        });
+    }
+
+    /** Entwurf in den Plan übernehmen. @return int Anzahl übernommener Einteilungen */
+    public static function accept(): int
+    {
+        return DB::transaction(function () {
+            $rows = DB::table('rota_draft_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')->join('people_persons as p', 'p.id', '=', 's.person_id')
+                ->whereNull('p.deleted_at')->get(['s.event_id', 's.duty_id', 's.person_id', DB::raw("concat_ws(' ', p.first_name, p.last_name) as name")]);
+            $n = 0;
+            foreach ($rows as $r) {
+                if (DB::table('rota_slots')->where(['event_id' => $r->event_id, 'duty_id' => $r->duty_id, 'person_id' => $r->person_id])->exists()) {
+                    continue;
+                }
+                DB::table('rota_slots')->insert(['id' => (string) Str::uuid7(), 'event_id' => $r->event_id, 'duty_id' => $r->duty_id, 'person_id' => $r->person_id,
+                    'assignee_name' => trim($r->name), 'created_at' => now(), 'updated_at' => now()]);
+                $n++;
+            }
+            self::discard();
+
+            return $n;
+        });
+    }
+
+    public static function discard(): void
+    {
+        DB::table('rota_drafts')->delete();   // Einteilungen des Entwurfs fallen mit (Fremdschlüssel)
+    }
+
+    /**
+     * @param  array{0: string, 1: string}|null  $skip  Termine in diesem Zeitraum nicht anfassen (waren schon im Entwurf)
+     */
+    private static function fill(string $draftId, string $from, string $to, ?array $skip = null): int
+    {
+        $fromTime = $from.' 00:00:00';
+        $toTime = $to.' 00:00:00';
+        $events = RotaRepo::events($fromTime, $toTime);
+        $duties = DB::table('rota_duties')->where('people_needed', '>', 0)->orderBy('sort_order')->orderBy('name')->get()->keyBy('id');
+        $candidates = $duties->map(fn ($d) => RotaRepo::candidates($d->id))->all();
+
+        $names = [];
+        foreach ($candidates as $list) {
+            foreach ($list as $c) {
+                $names[mb_strtolower($c['first'].' '.$c['last'])][$c['id']] = true;
+            }
+        }
+        $absent = [];
+        foreach (DB::table('finder_absences')->where('ends_on', '>=', $from)->where('starts_on', '<', $to)->get(['person_id', 'person_name', 'starts_on', 'ends_on']) as $a) {
+            foreach ($a->person_id ? [$a->person_id] : array_keys($names[mb_strtolower(trim($a->person_name))] ?? []) as $pid) {
+                $absent[$pid][] = [(string) $a->starts_on, (string) $a->ends_on];
+            }
+        }
+        $pref = [];
+        foreach (DB::table('rota_preferences')->get() as $p) {
+            $pref[$p->duty_id][$p->person_id] = (int) $p->max_per_month;
+        }
+        $answers = [];
+        foreach (DB::table('rota_consensus')->whereIn('event_id', $events->keys())->get(['event_id', 'duty_id', 'person_id', 'answer']) as $c) {
+            $answers[$c->event_id][$c->duty_id][$c->person_id] = $c->answer;
+        }
+
+        // Bisherige und geplante Einsätze: Belastung (zwölf Monate zurück), je Monat und Dienst, je Tag
+        $load = $month = $day = $last = [];
+        $count = function (string $pid, string $dutyId, string $startsAt) use (&$load, &$month, &$day, &$last) {
+            $date = substr($startsAt, 0, 10);
+            $load[$pid] = ($load[$pid] ?? 0) + 1;
+            $month[$pid][$dutyId][substr($date, 0, 7)] = ($month[$pid][$dutyId][substr($date, 0, 7)] ?? 0) + 1;
+            $day[$pid][$date] = true;
+            $last[$pid] = max($last[$pid] ?? '', $date);
+        };
+        $since = dt($fromTime)->subMonths(12)->format('Y-m-d H:i:s');
+        foreach (['rota_slots', 'rota_draft_slots'] as $table) {
+            $rows = DB::table("$table as s")->join('events_events as e', 'e.id', '=', 's.event_id')->whereNotNull('s.person_id')->where('e.starts_at', '>=', $since)->get(['s.person_id', 's.duty_id', 'e.starts_at']);
+            foreach ($rows as $r) {
+                $count($r->person_id, $r->duty_id, (string) $r->starts_at);
+            }
+        }
+        $taken = [];
+        foreach (self::draftSlots() as $s) {
+            $taken[$s->event_id][$s->duty_id][$s->person_id] = true;
+        }
+
+        $added = 0;
+        $now = now()->format('Y-m-d H:i:s');
+        foreach ($events as $e) {
+            $date = substr((string) $e->starts_at, 0, 10);
+            if ((string) $e->starts_at < $now || ($skip && $date >= $skip[0] && $date < $skip[1])) {
+                continue;
+            }
+            $open = [];
+            foreach ($e->dutyIds as $dutyId) {
+                if (! isset($duties[$dutyId])) {
+                    continue;
+                }
+                $need = (int) $duties[$dutyId]->people_needed - count($e->slots[$dutyId] ?? []) - count($taken[$e->id][$dutyId] ?? []);
+                if ($need > 0 && $candidates[$dutyId]) {
+                    $open[$dutyId] = $need;
+                }
+            }
+            // Dienste mit der kleinsten Auswahl zuerst, damit für sie noch jemand frei ist
+            uksort($open, fn ($a, $b) => count($candidates[$a]) <=> count($candidates[$b]));
+            foreach ($open as $dutyId => $need) {
+                $pool = [];
+                foreach (array_keys($candidates[$dutyId]) as $pid) {
+                    $max = $pref[$dutyId][$pid] ?? null;
+                    $answer = $answers[$e->id][$dutyId][$pid] ?? null;
+                    if ($answer === 'no' || isset($day[$pid][$date]) || ($max !== null && ($month[$pid][$dutyId][substr($date, 0, 7)] ?? 0) >= $max)) {
+                        continue;
+                    }
+                    if (collect($absent[$pid] ?? [])->contains(fn ($a) => $a[0] <= $date && $a[1] >= $date)) {
+                        continue;
+                    }
+                    // Reihenfolge: nicht «Vielleicht», wenig Dienste, «Ja», lange nicht dran, sonst wechselnd
+                    $pool[$pid] = [$answer === 'maybe' ? 1 : 0, $load[$pid] ?? 0, $answer === 'yes' ? 0 : 1, $last[$pid] ?? '', md5($pid.$e->id)];
+                }
+                uasort($pool, fn ($a, $b) => $a <=> $b);
+                foreach (array_slice(array_keys($pool), 0, $need) as $pid) {
+                    DB::table('rota_draft_slots')->insert(['id' => (string) Str::uuid7(), 'draft_id' => $draftId, 'event_id' => $e->id, 'duty_id' => $dutyId, 'person_id' => $pid, 'created_at' => now(), 'updated_at' => now()]);
+                    $count($pid, $dutyId, (string) $e->starts_at);
+                    $added++;
+                }
+            }
+        }
+
+        return $added;
+    }
+}

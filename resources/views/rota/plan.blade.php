@@ -147,7 +147,17 @@
                 const slotEv = c.closest('.plan-ev');
                 if (slotEv && slotEv !== ctx) return;           // eingeteilte Chips nur im markierten Termin bewerten
                 const abs = absentOn(pid, date), oth = others(pid, date, ev, duty);
-                const ans = P.consensus[ev]?.[duty]?.[pid]; if (ans) c.classList.add('c-' + ans);
+                const ans = P.consensus[ev]?.[duty]?.[pid];
+                if (c.classList.contains('slot')) {
+                    // Eingeteilte sehen immer gleich aus; Hinweise nur als «!» und beim Darüberfahren
+                    if (abs || oth.length) c.querySelector('.pmark').textContent = '!';
+                    c.title = abs ? 'Abwesend' + (abs.reason ? ': ' + abs.reason : '') + ' (' + abs.from + ' – ' + abs.to + ')'
+                        : oth.length ? 'Am selben Tag schon in ' + oth.length + ' anderem Dienst eingeplant'
+                        : ans === 'no' ? 'Hat für diesen Termin «Nein» angegeben' : '';
+                    return;
+                }
+                if (ans) c.classList.add('c-' + ans);
+                c.title = ans === 'no' ? 'Hat für diesen Termin «Nein» angegeben' : '';
                 if (abs) { c.classList.add('absent'); c.title = 'Abwesend' + (abs.reason ? ': ' + abs.reason : '') + ' (' + abs.from + ' – ' + abs.to + ')'; }
                 if (oth.length && !abs) { c.classList.add('warn'); c.querySelector('.pmark').textContent = '!'; c.title = 'Am selben Tag schon in ' + oth.length + ' anderem Dienst eingeplant'; }
                 if (!slotEv && ctx.querySelector('.plan-drop[data-duty="' + duty + '"] .slot[data-person="' + pid + '"]')) c.classList.add('done');
