@@ -132,6 +132,9 @@
                 <div class="lv-panel lv-export-panel">
                     <a class="lv-view" href="{{ route($def->exportRoute, $state->toQuery(['page' => null, 'format' => 'xlsx'])) }}">{{ __('view.exportExcel') }}</a>
                     <a class="lv-view" href="{{ route($def->exportRoute, $state->toQuery(['page' => null, 'format' => 'csv'])) }}">{{ __('view.exportCsv') }}</a>
+                    @if ($def->emailExportRoute)
+                        <button type="button" class="lv-view" data-copy-url="{{ route($def->emailExportRoute, $state->toQuery(['page' => null])) }}" title="Kopiert die E-Mail-Adressen der angezeigten Personen (alle Seiten, mit den aktuellen Filtern) durch Semikolon getrennt in die Zwischenablage.">Als E-Mail-Adressliste</button>
+                    @endif
                     <div class="lv-views-title">{{ __('view.exportColumns') }}</div>
                     <form method="get" action="{{ $action }}" class="lv-export-cols">
                         @foreach (\Illuminate\Support\Arr::dot($state->toQuery(['exp' => null, 'page' => null])) as $k => $v)
@@ -168,6 +171,7 @@
                     </th>
                 @endforeach
                 @if ($def->rowAction)<th><span class="sr-only">Aktion</span></th>@endif
+                @if ($def->rowMenu)<th class="lv-menu-cell"><span class="sr-only">Kopieren</span></th>@endif
             </tr>
             <tr class="lv-filterrow" hidden>
                 @foreach ($list->visible as $c)
@@ -204,9 +208,11 @@
                     </th>
                 @endforeach
                 @if ($def->rowAction)<th class="lv-fcell">@if ($activeFilters)<a class="btn-link" href="{{ $url(['f' => null, 'page' => null]) }}">{{ __('view.filterReset') }}</a>@endif</th>@endif
+                @if ($def->rowMenu)<th class="lv-fcell"></th>@endif
             </tr>
             </thead>
             <tbody>
+            @php $menus = $def->rowMenu ? ($def->rowMenu)($result['rows']) : []; @endphp
             @forelse ($result['rows'] as $row)
                 @php $href = $def->rowUrl ? ($def->rowUrl)($row) : null; @endphp
                 <tr>
@@ -224,9 +230,10 @@
                     @elseif ($def->rowAction)
                         <td></td>
                     @endif
+                    @if ($def->rowMenu)<td class="lv-menu-cell"><x-row-menu :items="$menus[$row->__id] ?? []" /></td>@endif
                 </tr>
             @empty
-                <tr><td colspan="{{ count($list->visible) + ($def->rowAction ? 1 : 0) }}" class="muted">{{ __('view.none') }}</td></tr>
+                <tr><td colspan="{{ count($list->visible) + ($def->rowAction ? 1 : 0) + ($def->rowMenu ? 1 : 0) }}" class="muted">{{ __('view.none') }}</td></tr>
             @endforelse
             </tbody>
         </table>

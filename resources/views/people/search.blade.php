@@ -111,6 +111,12 @@
                                 @endswitch
                             </div>
                         @endif
+                        @php
+                            $copy = array_merge(
+                                array_map(fn ($c) => ['label' => $c->type === 'email' ? 'E-Mail-Adresse kopieren' : 'Handynummer kopieren', 'value' => $c->value], collect($r->shared)->all()),
+                                array_map(fn ($n) => ['label' => 'Telefonnummer kopieren', 'value' => $n], $r->phones));
+                        @endphp
+                        @if ($copy)<div class="card-menu"><x-row-menu :items="$copy" :name="$r->name" /></div>@endif
                     </article>
                 @endif
             @endforeach

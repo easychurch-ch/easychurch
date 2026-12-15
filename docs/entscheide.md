@@ -56,8 +56,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Begriffe: «Migration» heisst nur das Einlesen einer kOOL-Datenbank. Schema-Änderungen anders nennen.
 - Echte kOOL-Daten nie in Repo oder Tests, nur anonymisierte.
 
-## Chat
-- Menüpunkt «Chat» zuunterst im Hauptmenü, Kanäle wie in Microsoft Teams (Kanalliste links, Inhalt rechts). Lesen und Schreiben ab Mitglied (Recht `chat.use`, in der Matrix änderbar). Kanäle, Kategorien, Ideen-Status und fremde Beiträge löschen: nur der Administrator (`chat.manage`).
+## Austausch (Chat)
+- Menüpunkt «Austausch» zuunterst im Hauptmenü, Kanäle wie in Microsoft Teams (Kanalliste links, Inhalt rechts). Lesen und Schreiben ab Mitglied (Recht `chat.use`, in der Matrix änderbar). Kanäle, Kategorien, Ideen-Status und fremde Beiträge löschen: nur der Administrator (`chat.manage`).
 - Drei Kanäle zu Beginn, je mit eigenem Typ: **Feedback** (Unterhaltung, aktualisiert sich alle 5 Sekunden), **Ideen**, **Support** (Tickets). Der Administrator kann weitere Kanäle der drei Arten einrichten.
 - **Ideen:** Daumen hoch/runter (eine Stimme je Person, nochmals drücken nimmt sie zurück), Sortierung «Beliebteste» oder «Neueste», Kommentare optional und aufklappbar in kleinerer Schrift. Der Administrator setzt den Status Erkannt, Eingeplant, Umgesetzt oder Abgelehnt mit einem Kommentar, der beim Status als Tooltip erscheint.
 - **Support-Tickets:** Kategorien (Standard «easychurch»); nur der Administrator legt weitere an und bestimmt je Kategorie eine Gruppe oder ein Team als Moderatoren. Moderatoren ändern Status (Offen, In Arbeit, Rückfrage, Erledigt) und Kategorie, kommentieren und ziehen Karten im Board. Ansicht als Kanban-Board oder als Liste mit Suche, Filtern, Sortierung und Spalten (Standard aller Listen). Sichtbar sind Tickets nur für die Person, die sie eröffnet hat, die Moderatoren der Kategorie und den Administrator.
@@ -69,3 +69,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Kommt aus der kOOL-Gruppe «HK-Leiter» und heisst in easychurch «Kleingruppen-Leiter» (Kennzeichen `people_groups.purpose = small_group_leaders`, überlebt Umbenennen).
 - Alle, die eine Kleingruppe leiten, stellvertreten oder co-leiten, sind **Mitglieder**. Die **Leitung** ist das Leitungsteam der Kleingruppenleiter, bleibt nach dem Einlesen leer und wird von Hand bestimmt.
 - Wer die Gruppe verwalten darf, sieht Empfehlungen: gestrichelte Einträge mit grünem **+** (leitet eine Kleingruppe, ist noch nicht in der Gruppe) und rote **−** bei Mitgliedern, die keine Kleingruppe mehr leiten. Empfehlungen sind nicht gespeichert und zählen in keiner Liste oder Auswertung.
+
+## E-Mail und Telefon kopieren
+- Jede Person arbeitet mit dem eigenen Mail-Programm; easychurch liefert die Adressen zum Kopieren.
+- Drei-Punkte-Menü (unten rechts auf den Karten, am Zeilenende der Liste, bei den Kontakten der Person): E-Mail-Adresse, Handy- und Telefonnummer kopieren.
+- Export «Als E-Mail-Adressliste»: Adressen der angezeigten Personen (alle Seiten, aktuelle Filter), mit Semikolon getrennt, doppelte nur einmal; braucht das Export-Recht und wird protokolliert.
+- Nach dem Kopieren erscheint 2 Sekunden lang «In Zwischenablage kopiert.»
+- Kategorien und Moderatoren der Support-Tickets werden unter Administration → Support-Kategorien gepflegt (Recht `chat.manage`), nicht im Kanal.

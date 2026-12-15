@@ -195,6 +195,9 @@ class ChatTest extends TestCase
         $this->actingAs($admin)->post('/chat/support/categories', ['name' => 'Technik', 'moderator_group_id' => $groupId])->assertRedirect();
         $tech = DB::table('chat_categories')->where('name', 'Technik')->value('id');
         $easy = DB::table('chat_categories')->where('name', 'easychurch')->where('is_default', true)->value('id');
+        $this->actingAs($admin)->get('/admin/support')->assertOk()->assertSee('Technik')->assertSee('Support-Kategorien');
+        $this->actingAs($mod)->get('/admin/support')->assertForbidden();
+        $this->actingAs($admin)->get('/chat/support')->assertDontSee('Kategorien und Moderatoren');
 
         $this->actingAs($owner)->post('/chat/support/items', ['title' => 'Beamer', 'body' => 'Kein Bild', 'category_id' => $tech]);
         $this->actingAs($owner)->post('/chat/support/items', ['title' => 'Kalender', 'body' => 'Fehlt', 'category_id' => $easy]);

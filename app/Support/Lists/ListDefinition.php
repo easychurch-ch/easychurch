@@ -37,6 +37,10 @@ final class ListDefinition
         public readonly ?Closure $rowAction = null,
         // Zusatzfelder dieser Entität als Spalten: ['entity' => 'people.person', 'idSql' => 'p.id']
         public readonly ?array $extensible = null,
+        // Drei-Punkte-Menü am Zeilenende: fn (array $rows): array<id, list<array{label: string, value: string}>> (Werte zum Kopieren)
+        public readonly ?Closure $rowMenu = null,
+        // «Als E-Mail-Adressliste» im Export-Menü: Route, die {text: "a@x;b@y"} liefert
+        public readonly ?string $emailExportRoute = null,
     ) {}
 
     public function column(string $key): ?Column

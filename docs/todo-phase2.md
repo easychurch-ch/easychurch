@@ -43,3 +43,6 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Gruppen: «Meine Gruppen» unter «Alle Gruppen» zusammenführen (in Arbeit, siehe Git-Verlauf).
 - Entscheide und Regeln: `docs/entscheide.md`.
 - [ ] Chat ausbauen: Benachrichtigung bei Erwähnung, neuen Antworten und Statuswechseln (E-Mail, Zähler im Menü), Dateianhänge, Gruppen erwähnen, Kanäle nur für bestimmte Stufen oder Gruppen, Ticket-Zuweisung an eine Person.
+
+## Kontakte aufs Handy und in den Client (CardDAV)
+- Überlegen: Abgleich per CardDAV (RFC 6352), serverseitig schreibgeschützt. Zu klären: wer welche Personen abgleichen darf, eigene App-Passwörter je Gerät, Outlook unter Windows kann CardDAV nicht ohne Zusatz.

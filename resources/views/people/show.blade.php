@@ -97,6 +97,9 @@
                         </span>
                         @if ($k->preferred)<span class="text-warning" title="{{ __('people.preferred') }}" aria-label="{{ __('people.preferred') }}">★</span>@endif
                         @if ($k->sensitivity === 'sensitive'){!! $lock !!}@endif
+                        @if (in_array($k->type, ['email', 'mobile', 'phone'], true))
+                            <x-row-menu :items="[['label' => ['email' => 'E-Mail-Adresse kopieren', 'mobile' => 'Handynummer kopieren', 'phone' => 'Telefonnummer kopieren'][$k->type], 'value' => $k->value]]" />
+                        @endif
                         @if ($contactEditable ?? $editable)
                             <form method="post" action="{{ route('people.contacts.destroy', [$p->id, $k->id]) }}">
                                 @csrf @method('delete')

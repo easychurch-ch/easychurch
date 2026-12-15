@@ -34,6 +34,26 @@ class PeopleLists
         return "(select k.value from people_contacts k where k.person_id = p.id and k.type in ({$in}){$hide} order by k.preferred desc, k.created_at limit 1)";
     }
 
+    /**
+     * Kopierbare Kontakte je Person für das Drei-Punkte-Menü (E-Mail, Handy, Telefon; bevorzugte zuerst).
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<array{label: string, value: string}>>
+     */
+    public static function copyItems(array $ids, bool $sensitive): array
+    {
+        $labels = ['email' => 'E-Mail-Adresse kopieren', 'mobile' => 'Handynummer kopieren', 'phone' => 'Telefonnummer kopieren'];
+        $rows = DB::table('people_contacts')->whereIn('person_id', $ids)->whereIn('type', array_keys($labels))
+            ->when(! $sensitive, fn ($q) => $q->where('sensitivity', '<>', 'sensitive'))
+            ->orderByDesc('preferred')->orderBy('created_at')->get(['person_id', 'type', 'value']);
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r->person_id][$r->type] ??= ['label' => $labels[$r->type], 'value' => $r->value];
+        }
+
+        return array_map(fn ($m) => array_values(array_filter(array_map(fn ($t) => $m[$t] ?? null, array_keys($labels)))), $out);
+    }
+
     /** Feld der aktuellen Adresse (eigene vor Haushalt, jüngste zuerst). */
     private static function addressSql(string $field): string
     {
@@ -51,6 +71,8 @@ class PeopleLists
             permission: 'people.read',
             exportPermission: 'people.export',
             exportRoute: 'people.export',
+            emailExportRoute: 'people.export.emails',
+            rowMenu: fn (array $rows) => self::copyItems(array_column($rows, '__id'), $sensitive),
             source: fn () => DB::table('people_persons as p')->leftJoin('people_households as h', 'h.id', '=', 'p.household_id'),
             idSql: 'p.id',
             base: function (Builder $q, ListState $s) {

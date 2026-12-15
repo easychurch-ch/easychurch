@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Chat')
+@section('title', 'Austausch')
 
 @section('content')
     <div class="page-head">
         <div>
-            <h1>Chat</h1>
+            <h1>Austausch</h1>
             <p class="muted">Kanäle für Rückmeldungen, Ideen und Hilfe. Mit @ erwähnst du eine Person.</p>
         </div>
     </div>

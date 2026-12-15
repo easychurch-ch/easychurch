@@ -40,7 +40,6 @@ class ChatItemController extends Controller
 
         return [
             'tickets' => $tickets, 'ticketStatus' => self::TICKET_STATUS, 'categories' => $categories,
-            'groups' => ChatAccess::manager($user) ? DB::table('people_groups')->orderBy('name')->get(['id', 'name']) : collect(),
             'moderated' => ChatAccess::manager($user) ? $categories->pluck('id')->all() : ChatAccess::moderatedCategories($user),
         ];
     }
@@ -176,6 +175,19 @@ class ChatItemController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Administration: Kategorien der Ticket-Kanäle und ihre Moderatoren. */
+    public function categories(): View
+    {
+        Gate::authorize('chat.manage');
+        $channels = DB::table('chat_channels')->where('type', 'tickets')->orderBy('sort_order')->orderBy('name')->get();
+
+        return view('admin.support', [
+            'channels' => $channels,
+            'categories' => DB::table('chat_categories')->orderBy('sort_order')->orderBy('name')->get()->groupBy('channel_id'),
+            'groups' => DB::table('people_groups')->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
     public function storeCategory(Request $request, string $slug): RedirectResponse
     {
         Gate::authorize('chat.manage');
@@ -186,7 +198,7 @@ class ChatItemController extends Controller
             'sort_order' => (int) DB::table('chat_categories')->where('channel_id', $channel->id)->max('sort_order') + 1, 'created_at' => now(), 'updated_at' => now()]);
         Audit::log('chat_category', $id, 'created', ['name' => ['from' => null, 'to' => $data['name']]]);
 
-        return redirect()->route('chat.show', $slug)->with('status', 'Kategorie «'.$data['name'].'» angelegt.');
+        return redirect()->route('admin.support')->with('status', 'Kategorie «'.$data['name'].'» angelegt.');
     }
 
     public function updateCategory(Request $request, string $id): RedirectResponse
@@ -197,7 +209,7 @@ class ChatItemController extends Controller
         DB::table('chat_categories')->where('id', $id)->update(['name' => $data['name'], 'moderator_group_id' => ($data['moderator_group_id'] ?? null) ?: null, 'updated_at' => now()]);
         Audit::log('chat_category', $id, 'updated', ['name' => ['from' => $c->name, 'to' => $data['name']], 'moderator_group_id' => ['from' => $c->moderator_group_id, 'to' => ($data['moderator_group_id'] ?? null) ?: null]]);
 
-        return redirect()->route('chat.show', $c->slug)->with('status', 'Kategorie gespeichert.');
+        return redirect()->route('admin.support')->with('status', 'Kategorie gespeichert.');
     }
 
     public function destroyCategory(string $id): RedirectResponse
@@ -205,14 +217,14 @@ class ChatItemController extends Controller
         Gate::authorize('chat.manage');
         $c = DB::table('chat_categories as c')->join('chat_channels as ch', 'ch.id', '=', 'c.channel_id')->where('c.id', $id)->first(['c.*', 'ch.slug']) ?? abort(404);
         if ($c->is_default) {
-            return redirect()->route('chat.show', $c->slug)->with('error', 'Die Standardkategorie bleibt.');
+            return redirect()->route('admin.support')->with('error', 'Die Standardkategorie bleibt.');
         }
         $default = DB::table('chat_categories')->where('channel_id', $c->channel_id)->where('is_default', true)->value('id');
         DB::table('chat_messages')->where('category_id', $id)->update(['category_id' => $default]);   // Tickets wandern in die Standardkategorie
         DB::table('chat_categories')->where('id', $id)->delete();
         Audit::log('chat_category', $id, 'deleted', ['name' => ['from' => $c->name, 'to' => null]]);
 
-        return redirect()->route('chat.show', $c->slug)->with('status', 'Kategorie «'.$c->name.'» gelöscht, ihre Tickets liegen jetzt in der Standardkategorie.');
+        return redirect()->route('admin.support')->with('status', 'Kategorie «'.$c->name.'» gelöscht, ihre Tickets liegen jetzt in der Standardkategorie.');
     }
 
     /** @return object{id: string, channel_id: string, parent_id: ?string, status: ?string, category_id: ?string, user_id: int, type: string, slug: string} */

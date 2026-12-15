@@ -25,7 +25,7 @@ class LevelMatrix
     /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
         'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'search' => 'Personensuche', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
-        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Chat', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
+        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
     /**

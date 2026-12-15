@@ -38,8 +38,8 @@ return [
     // Termine
     'events.write' => ['module' => 'events', 'label' => 'Termine erfassen, bearbeiten und löschen (auch unpublizierte sehen)'],
     'events.groups' => ['module' => 'events', 'label' => 'Termingruppen verwalten'],
-    'chat.use' => ['module' => 'chat', 'label' => 'Chat nutzen: Kanäle lesen und schreiben'],
-    'chat.manage' => ['module' => 'chat', 'label' => 'Chat: Kanäle einrichten und fremde Beiträge löschen', 'sensitive' => true],
+    'chat.use' => ['module' => 'chat', 'label' => 'Austausch nutzen: Kanäle lesen und schreiben'],
+    'chat.manage' => ['module' => 'chat', 'label' => 'Austausch: Kanäle einrichten und fremde Beiträge löschen', 'sensitive' => true],
 
     // Reservationen
     'reservations.manage' => ['module' => 'reservations', 'label' => 'Reservationen bestätigen, ablehnen und direkt eintragen, Kontaktangaben sehen'],

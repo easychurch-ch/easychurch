@@ -63,6 +63,27 @@ class PersonController extends Controller
         return $list->export((string) $request->query('format', 'xlsx'), 'personen');
     }
 
+    /** E-Mail-Adressen der angezeigten Personen (Filter und Suche der Liste, alle Seiten) als Semikolon-Liste für die Zwischenablage. */
+    public function exportEmails(Request $request): \Illuminate\Http\JsonResponse
+    {
+        Gate::authorize('people.export');
+        abort_unless(\App\Support\Nda::satisfied($request->user()), 403);
+        $list = $this->list($request);
+        $ids = $list->filtered()->distinct()->pluck('p.id')->all();
+        $items = PeopleLists::copyItems($ids, $this->sensitive($request));
+        $emails = [];
+        foreach ($ids as $id) {
+            foreach ($items[$id] ?? [] as $i) {
+                if ($i['label'] === 'E-Mail-Adresse kopieren') {
+                    $emails[mb_strtolower(trim($i['value']))] ??= trim($i['value']);   // gemeinsame Adressen (Ehepaare) nur einmal
+                }
+            }
+        }
+        \App\Support\Audit::log('export', $list->def->id, 'exported', ['format' => 'email-list', 'amount' => count($emails), 'filter' => $list->state->filter, 'q' => $list->state->q ?: null]);
+
+        return response()->json(['text' => implode(';', $emails), 'count' => count($emails)]);
+    }
+
     public function show(Request $request, string $id): View
     {
         abort_unless(\App\Support\GroupAccess::seesPerson($request->user(), $id), 403);   // Personen ansehen oder Leitung einer Gruppe der Person

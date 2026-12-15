@@ -42,11 +42,11 @@ class HomeController extends Controller
                 array_values(array_filter([[route('rota.index'), 'globe', 'Öffentlicher Dienstplan'],
                     $member && Gate::allows('rota.write') ? [route('rota.index', ['view' => 'edit']), 'edit', 'Einteilen'] : null,
                     $member ? [route('rota.index', ['view' => 'mine']), 'person', 'Meine Dienste'] : null]))],
-            ['chat', 'Chat', 'Feedback, Ideen und Support in Kanälen', route('chat.index'), 'c-info', null, false, []],
+            ['chat', 'Austausch', 'Feedback, Ideen und Support in Kanälen', route('chat.index'), 'c-info', null, false, []],
         ];
 
         // Kacheln nur für Apps, deren Menüpunkt die Person auch sieht (gleiche Prüfung wie das Menü: Stufe, Recht, Matrix, Dienste)
-        $apps = ['Übersicht' => 'overview', 'Personen' => 'people', 'Gruppen' => 'groups', 'Termine' => 'events', 'Reservationen' => 'reservations', 'Dienstplan' => 'rota', 'Chat' => 'chat'];
+        $apps = ['Übersicht' => 'overview', 'Personen' => 'people', 'Gruppen' => 'groups', 'Termine' => 'events', 'Reservationen' => 'reservations', 'Dienstplan' => 'rota', 'Austausch' => 'chat'];
         $menu = collect(\App\Support\Navigation::for($user)['main'])->pluck('key')->all();
         $cards = array_values(array_filter($cards, fn ($c) => ! isset($apps[$c[1]]) || in_array($apps[$c[1]], $menu, true)));
 

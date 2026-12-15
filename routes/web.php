@@ -155,6 +155,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Personen (Routen englisch, wie myChurchPortal: /people, /people/{id}, /people/new, /people/trash)
     Route::middleware(['tier:staff', 'people.access'])->prefix('people')->name('people.')->group(function () {
         Route::get('/export', [PersonController::class, 'export'])->name('export');
+        Route::get('/export/emails', [PersonController::class, 'exportEmails'])->name('export.emails');
         Route::get('/new', [PersonController::class, 'create'])->name('create');
         Route::post('/', [PersonController::class, 'store'])->name('store');
         $g = \App\Http\Controllers\People\GroupController::class;
@@ -240,6 +241,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');
 
         $c = \App\Http\Controllers\Admin\CatalogController::class;
+        Route::get('/support', [\App\Http\Controllers\ChatItemController::class, 'categories'])->name('support');
         Route::get('/event-groups', [$c, 'eventGroups'])->name('event-groups');
         Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
         Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');

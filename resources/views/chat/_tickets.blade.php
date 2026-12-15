@@ -5,10 +5,10 @@
             <summary class="btn btn-dark">+ Neues Ticket</summary>
             <form method="post" action="{{ route('chat.items.store', $channel->slug) }}" class="chat-form">
                 @csrf
-                <label>Titel <input type="text" name="title" required maxlength="150" value="{{ old('title') }}" placeholder="Worum geht es in einem Satz?"></label>
                 <label>Kategorie
                     <select name="category_id">@foreach ($categories as $c)<option value="{{ $c->id }}" @selected(old('category_id', $defaultCat) === $c->id)>{{ $c->name }}</option>@endforeach</select>
                 </label>
+                <label>Titel <input type="text" name="title" required maxlength="150" value="{{ old('title') }}" placeholder="Worum geht es in einem Satz?"></label>
                 <label>Beschreibung
                     <span class="chat-input"><textarea name="body" rows="4" maxlength="4000" required data-mention placeholder="Was ist passiert? Was hast du erwartet? Mit @ erwähnst du eine Person.">{{ old('body') }}</textarea></span>
                 </label>
@@ -35,37 +35,6 @@
             </section>
         @endforeach
     </div>
-
-    @if ($manage)
-        <details class="ticket-cats">
-            <summary>Kategorien und Moderatoren</summary>
-            <p class="muted small">Die Gruppe oder das Team einer Kategorie bearbeitet deren Tickets (Status ändern, kommentieren). Ohne Gruppe bearbeitet nur der Administrator.</p>
-            @foreach ($categories as $c)
-                <form method="post" action="{{ route('chat.categories.update', $c->id) }}" class="cat-row">
-                    @csrf @method('PUT')
-                    <input type="text" name="name" value="{{ $c->name }}" required maxlength="80" aria-label="Name">
-                    <select name="moderator_group_id" aria-label="Moderatoren">
-                        <option value="">– nur Administrator –</option>
-                        @foreach ($groups as $g)<option value="{{ $g->id }}" @selected($c->moderator_group_id === $g->id)>{{ $g->name }}</option>@endforeach
-                    </select>
-                    <button class="btn">Speichern</button>
-                    @if (! $c->is_default)
-                        <button class="btn" form="cat-del-{{ $c->id }}" onclick="return confirm('Kategorie löschen? Ihre Tickets wandern in die Standardkategorie.')">Löschen</button>
-                    @else<span class="muted small">Standard</span>@endif
-                </form>
-                @if (! $c->is_default)<form id="cat-del-{{ $c->id }}" method="post" action="{{ route('chat.categories.destroy', $c->id) }}">@csrf @method('DELETE')</form>@endif
-            @endforeach
-            <form method="post" action="{{ route('chat.categories.store', $channel->slug) }}" class="cat-row">
-                @csrf
-                <input type="text" name="name" required maxlength="80" placeholder="Neue Kategorie" aria-label="Neue Kategorie">
-                <select name="moderator_group_id" aria-label="Moderatoren">
-                    <option value="">– nur Administrator –</option>
-                    @foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach
-                </select>
-                <button class="btn btn-dark">Anlegen</button>
-            </form>
-        </details>
-    @endif
 </div>
 @include('chat._mentions')
 <script>

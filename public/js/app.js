@@ -245,3 +245,64 @@
     document.addEventListener('mouseout', function (e) { if (!e.relatedTarget || !(e.relatedTarget.closest && e.relatedTarget.closest('[data-tip]'))) tip.hidden = true; });
   })();
 })();
+
+/* Drei-Punkte-Menüs und «In Zwischenablage kopiert.» */
+(function () {
+    function fallback(text) {
+        var t = document.createElement('textarea');
+        t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        t.remove();
+        return ok ? Promise.resolve() : Promise.reject(new Error('copy'));
+    }
+    function write(text) {
+        if (navigator.clipboard && window.isSecureContext) { return navigator.clipboard.writeText(text).catch(function () { return fallback(text); }); }
+        return fallback(text);
+    }
+    var timer = null;
+    function toast(message) {
+        var t = document.getElementById('toast');
+        if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+        t.textContent = message; t.classList.add('show');
+        clearTimeout(timer); timer = setTimeout(function () { t.classList.remove('show'); }, 2000);
+    }
+    function closeMenus(except) {
+        document.querySelectorAll('details.row-menu[open]').forEach(function (d) { if (d !== except) { d.removeAttribute('open'); } });
+    }
+    function copied() { toast('In Zwischenablage kopiert.'); }
+    function failed() { toast('Kopieren nicht möglich.'); }
+
+    document.addEventListener('click', function (e) {
+        closeMenus(e.target.closest('details.row-menu'));
+        var one = e.target.closest('[data-copy]');
+        if (one) { closeMenus(); write(one.getAttribute('data-copy')).then(copied, failed); return; }
+        var many = e.target.closest('[data-copy-url]');
+        if (!many) { return; }
+        var load = fetch(many.getAttribute('data-copy-url'), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
+            .then(function (r) { if (!r.count) { throw new Error('leer'); } return r.text; });
+        var done = function (p) { p.then(copied, function (err) { toast(err && err.message === 'leer' ? 'Keine E-Mail-Adressen vorhanden.' : 'Kopieren nicht möglich.'); }); };
+        var menu = many.closest('details'); if (menu) { menu.removeAttribute('open'); }
+        // Safari/iOS erlaubt das Kopieren nach dem Laden nur, wenn die Zwischenablage sofort beim Klick angefragt wird
+        if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write && window.isSecureContext) {
+            var item = new ClipboardItem({ 'text/plain': load.then(function (text) { return new Blob([text], { type: 'text/plain' }); }) });
+            done(navigator.clipboard.write([item]).catch(function () { return load.then(write); }));
+        } else {
+            done(load.then(write));
+        }
+    });
+
+    // Die Tabelle schneidet überstehende Inhalte ab: Menü fest am Bildschirm ausrichten
+    document.addEventListener('toggle', function (e) {
+        var d = e.target;
+        if (!d.classList || !d.classList.contains('row-menu') || !d.open) { return; }
+        closeMenus(d);
+        var b = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.row-panel');
+        p.style.left = Math.max(8, b.right - p.offsetWidth) + 'px';
+        p.style.top = (b.bottom + p.offsetHeight + 8 > window.innerHeight ? b.top - p.offsetHeight - 4 : b.bottom + 4) + 'px';
+    }, true);
+    window.addEventListener('scroll', function () { closeMenus(); }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); } });
+})();
