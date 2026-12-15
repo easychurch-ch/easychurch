@@ -130,6 +130,13 @@ class SmallGroupController extends Controller
         return redirect()->route('people.groups.small')->with('status', "Kleingruppe «{$g->name}» gelöscht.");
     }
 
+    public function emails(Request $request, string $id): \Illuminate\Http\JsonResponse
+    {
+        DB::table('people_small_groups')->where('id', $id)->exists() || abort(404);
+
+        return \App\Support\GroupEmails::response('people_small_group_members', 'small_group_id', $id, GroupAccess::managesSmall($request->user(), $id));
+    }
+
     public function addMember(Request $request, string $id): RedirectResponse
     {
         abort_unless(GroupAccess::managesSmall($request->user(), $id), 403);

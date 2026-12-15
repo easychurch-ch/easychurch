@@ -53,7 +53,7 @@ class InvitationTest extends TestCase
         $this->person('Mitlogin', null, $mit->id);
         $neu = $this->person('Neuling', 'neuling-'.Str::random(6).'@example.test');
 
-        $this->actingAs($admin)->get('/search/people?q=Einladungstest')->assertOk()
+        $this->actingAs($admin)->get('/people?q=Einladungstest')->assertOk()
             ->assertSee("/admin/users/{$mit->id}")->assertSee('Zum Benutzer')->assertSee("/search/people/{$neu->id}/invite");
         $this->post("/search/people/{$neu->id}/invite")->assertRedirect()->assertSessionHas('status');
 
@@ -61,10 +61,10 @@ class InvitationTest extends TestCase
         $this->assertTrue($user->isUnused());
         $this->assertTrue(DB::table('core_registrations')->where(['user_id' => $user->id, 'status' => 'linked'])->exists());
         // noch nie benutzt: weiterhin kein Login, erneut einladen möglich
-        $this->get('/search/people?q=Neuling+Einladungstest')->assertDontSee("/admin/users/{$user->id}\"", false)->assertSee("/search/people/{$neu->id}/invite");
+        $this->get('/people?q=Neuling+Einladungstest')->assertOk()->assertDontSee("/admin/users/{$user->id}\"", false)->assertSee("/search/people/{$neu->id}/invite");
 
         $this->actingAs($this->account('staff', 'staff'))->post("/search/people/{$neu->id}/invite")->assertForbidden();
-        $this->get('/search/people?q=Einladungstest')->assertDontSee('/invite')->assertDontSee('/admin/users/');
+        $this->get('/people?q=Einladungstest')->assertDontSee('/invite')->assertDontSee('/admin/users/');
     }
 
     public function test_einladung_mit_sso_legt_kein_konto_an(): void

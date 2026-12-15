@@ -30,10 +30,14 @@ class PersonSearchController extends Controller
 {
     private const LIMIT = 25;
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         Gate::authorize('people.search');
         $user = $request->user();
+        // Wer die Liste sehen darf, sucht dort (die Suche ist in die Listenansicht integriert)
+        if (Gate::allows('people.read') && $user->hasTier('staff')) {
+            return redirect()->route('people.index', array_filter(['q' => $request->query('q')]));
+        }
         $q = trim((string) $request->query('q', ''));
         $terms = array_values(array_filter(preg_split('/\s+/u', $q) ?: [], fn ($t) => $t !== ''));
         $locked = ! Nda::satisfied($user);   // Hinweis zum Datenschutz noch nicht bestätigt: keine Suche

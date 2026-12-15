@@ -179,6 +179,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/groups/small/{id}', [$sg, 'show'])->name('small.show');
         Route::put('/groups/small/{id}', [$sg, 'update'])->name('small.update');
         Route::delete('/groups/small/{id}', [$sg, 'destroy'])->name('small.destroy');
+        Route::get('/groups/small/{id}/emails', [$sg, 'emails'])->name('small.emails');
         Route::post('/groups/small/{id}/members', [$sg, 'addMember'])->name('small.members.add');
         Route::put('/groups/small/{id}/members/{person}', [$sg, 'setRole'])->name('small.members.role');
         Route::delete('/groups/small/{id}/members/{person}', [$sg, 'removeMember'])->name('small.members.remove');
@@ -188,6 +189,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/groups/{id}', [$g, 'update'])->name('groups.update');
         Route::put('/groups/{id}/advanced', [$g, 'advanced'])->name('groups.advanced');
         Route::delete('/groups/{id}', [$g, 'destroy'])->name('groups.destroy');
+        Route::get('/groups/{id}/emails', [$g, 'emails'])->name('groups.emails');
         Route::post('/groups/{id}/members', [$g, 'addMember'])->name('groups.members.add');
         Route::put('/groups/{id}/members/{person}', [$g, 'setRole'])->name('groups.members.role');
         Route::delete('/groups/{id}/members/{person}', [$g, 'removeMember'])->name('groups.members.remove');

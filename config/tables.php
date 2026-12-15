@@ -89,4 +89,5 @@ return [
     'chat_messages' => 'data',
     'chat_votes' => 'data',
     'chat_mentions' => 'data',
+    'chat_ticket_counters' => 'data',
 ];

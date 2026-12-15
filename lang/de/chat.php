@@ -2,6 +2,7 @@
 
 return [
     'columns' => [
+        'number' => 'Nummer',
         'title' => 'Titel',
         'status' => 'Status',
         'author' => 'Eröffnet von',

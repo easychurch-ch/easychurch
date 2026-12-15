@@ -10,7 +10,12 @@
         .'<input type="hidden" name="role" value="'.$role.'"><button class="chip-x" title="'.e($tip).'" aria-label="'.e($tip).'">'.Icon::svg($icon, 13).'</button></form>';
 @endphp
 <section class="card pf-section">
-    <h2><span class="pf-ic">{!! Icon::svg('person', 16) !!}</span>Mitglieder <small class="muted">{{ $members->count() }}</small></h2>
+    <div class="mem-head">
+        <h2><span class="pf-ic">{!! Icon::svg('person', 16) !!}</span>Mitglieder <small class="muted">{{ $members->count() }}</small></h2>
+        @if ($members->isNotEmpty() && \App\Support\GroupEmails::allowed($edit))
+            <x-row-menu :items="[['label' => 'Alle E-Mail-Adressen kopieren', 'url' => route($r['emails'], $g->id)]]" name="Mitglieder" />
+        @endif
+    </div>
     @if ($edit)
         <form method="post" action="{{ route($r['add'], $g->id) }}" class="add-row">
             @csrf

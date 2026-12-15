@@ -245,6 +245,13 @@ class GroupController extends Controller
         return redirect()->route('people.groups')->with('status', "Gruppe «{$g->name}» gelöscht (Untergruppen sind jetzt oberste Gruppen).");
     }
 
+    public function emails(Request $request, string $id): \Illuminate\Http\JsonResponse
+    {
+        DB::table('people_groups')->where('id', $id)->exists() || abort(404);
+
+        return \App\Support\GroupEmails::response('people_group_members', 'group_id', $id, GroupAccess::managesGroup($request->user(), $id));
+    }
+
     public function addMember(Request $request, string $id): RedirectResponse
     {
         abort_unless(GroupAccess::managesGroup($request->user(), $id), 403);

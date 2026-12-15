@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', $t->title)
+@section('title', '#'.$t->number.' '.$t->title)
 
 @section('content')
     @php use App\Support\ChatText; @endphp
     <a class="back" href="{{ route('chat.show', $t->slug) }}">← {{ $t->channel_name }}</a>
     <div class="page-head">
         <div>
-            <h1>{{ $t->title }}</h1>
+            <h1><span class="ticket-no">#{{ $t->number }}</span> {{ $t->title }}</h1>
             <p class="muted">{{ $t->category }} · eröffnet von {{ $t->author ?: 'Gelöschtes Konto' }} am {{ dt($t->created_at)->format('d.m.Y H:i') }}</p>
         </div>
         <span class="idea-status ticket-{{ $t->status }}" @if ($t->status_note) title="{{ $t->status_note }}" @endif>{{ $ticketStatus[$t->status] ?? $t->status }}@if ($t->status_note) <span aria-hidden="true">ⓘ</span>@endif</span>

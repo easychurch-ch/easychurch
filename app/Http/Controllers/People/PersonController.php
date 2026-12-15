@@ -70,18 +70,10 @@ class PersonController extends Controller
         abort_unless(\App\Support\Nda::satisfied($request->user()), 403);
         $list = $this->list($request);
         $ids = $list->filtered()->distinct()->pluck('p.id')->all();
-        $items = PeopleLists::copyItems($ids, $this->sensitive($request));
-        $emails = [];
-        foreach ($ids as $id) {
-            foreach ($items[$id] ?? [] as $i) {
-                if ($i['label'] === 'E-Mail-Adresse kopieren') {
-                    $emails[mb_strtolower(trim($i['value']))] ??= trim($i['value']);   // gemeinsame Adressen (Ehepaare) nur einmal
-                }
-            }
-        }
-        \App\Support\Audit::log('export', $list->def->id, 'exported', ['format' => 'email-list', 'amount' => count($emails), 'filter' => $list->state->filter, 'q' => $list->state->q ?: null]);
+        $out = PeopleLists::emailList($ids, $this->sensitive($request));
+        \App\Support\Audit::log('export', $list->def->id, 'exported', ['format' => 'email-list', 'amount' => $out['count'], 'filter' => $list->state->filter, 'q' => $list->state->q ?: null]);
 
-        return response()->json(['text' => implode(';', $emails), 'count' => count($emails)]);
+        return response()->json($out);
     }
 
     public function show(Request $request, string $id): View

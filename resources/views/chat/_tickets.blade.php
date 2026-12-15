@@ -28,7 +28,7 @@
                 <h3>{{ $label }} <span class="muted">{{ count($tickets[$key] ?? []) }}</span></h3>
                 @foreach ($tickets[$key] ?? [] as $t)
                     <a class="board-card" href="{{ route('chat.items.show', $t->id) }}" data-id="{{ $t->id }}" @if (in_array($t->category_id, $moderated, true)) draggable="true" @endif>
-                        <b>{{ $t->title }}</b>
+                        <span class="ticket-no">#{{ $t->number }}</span><b>{{ $t->title }}</b>
                         <span class="small muted">{{ $t->category }} · {{ $t->author ?: 'Gelöschtes Konto' }} · {{ dt($t->created_at)->format('d.m.Y') }}@if ($t->comments) · {{ $t->comments }} 💬@endif</span>
                     </a>
                 @endforeach

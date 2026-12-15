@@ -51,6 +51,35 @@ class CopyContactsTest extends TestCase
         $this->assertEqualsCanonicalizing(['a@example.test', 'b@example.test'], explode(';', mb_strtolower($r['text'])));
     }
 
+    public function test_group_menu_copies_all_member_emails(): void
+    {
+        $a = $this->person('Grp'.Str::random(6), [['email', 'g1@example.test']]);
+        $b = $this->person('Grp'.Str::random(6), [['email', 'g2@example.test']]);
+        $group = (string) Str::uuid7();
+        DB::table('people_groups')->insert(['id' => $group, 'name' => 'Mailgruppe', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([[$a, 'leader'], [$b, 'member']] as [$p, $role]) {
+            DB::table('people_group_members')->insert(['group_id' => $group, 'person_id' => $p, 'role' => $role, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $admin = $this->user();
+
+        $this->actingAs($admin)->get("/people/groups/$group")->assertOk()->assertSee('Alle E-Mail-Adressen kopieren');
+        $r = $this->actingAs($admin)->getJson("/people/groups/$group/emails")->assertOk()->json();
+        $this->assertSame(2, $r['count']);
+        $this->actingAs($this->user('community', 'member'))->getJson("/people/groups/$group/emails")->assertForbidden();
+    }
+
+    public function test_list_from_group_shows_clickable_path_and_way_back(): void
+    {
+        [$top, $sub] = [(string) Str::uuid7(), (string) Str::uuid7()];
+        DB::table('people_groups')->insert(['id' => $top, 'name' => 'PfadOben', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('people_groups')->insert(['id' => $sub, 'name' => 'PfadUnten', 'parent_id' => $top, 'created_at' => now(), 'updated_at' => now()]);
+
+        $html = $this->actingAs($this->user())->get("/people?f[groups]=$sub")->assertOk()->assertSee('aus Gruppe')->assertSee('Zurück zur Gruppe')->getContent();
+        $this->assertStringContainsString("groups%5D=$top", $html);
+        $this->assertStringContainsString("/people/groups/$sub", $html);
+        $this->actingAs($this->user())->get('/people?f[groups]=')->assertDontSee('title-path', false);
+    }
+
     public function test_email_list_needs_export_right(): void
     {
         $this->actingAs($this->user('community', 'member'))->getJson('/people/export/emails')->assertForbidden();

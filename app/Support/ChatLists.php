@@ -24,9 +24,10 @@ class ChatLists
                 $q->where('m.channel_id', $channelId)->whereNull('m.parent_id')->whereNotNull('m.title');
                 ChatAccess::visibleTickets($q, auth()->user());
             },
-            search: fn ($q, $t) => $q->where(fn ($w) => $w->where('m.title', 'like', "%{$t}%")->orWhere('m.body', 'like', "%{$t}%")->orWhere('u.name', 'like', "%{$t}%")),
+            search: fn ($q, $t) => $q->where(fn ($w) => $w->where('m.title', 'like', "%{$t}%")->orWhere('m.body', 'like', "%{$t}%")->orWhere('u.name', 'like', "%{$t}%")->orWhere('m.number', 'like', '%'.ltrim($t, '#').'%')),
             rowUrl: fn ($row) => route('chat.items.show', $row->__id),
             columns: [
+                new Column('number', 'chat.columns.number', 'text', "concat('#', m.number)"),
                 new Column('title', 'chat.columns.title', 'text', 'm.title'),
                 new Column('status', 'chat.columns.status', 'select', 'm.status', ['values' => array_keys(\App\Http\Controllers\ChatItemController::TICKET_STATUS), 'labelPrefix' => 'chat.ticket.status']),
                 new Column('category', 'Kategorie', 'select', 'c.name', ['values' => $categories, 'labelPrefix' => ''], raw: true),

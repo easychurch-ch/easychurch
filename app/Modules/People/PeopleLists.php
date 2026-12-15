@@ -3,11 +3,14 @@
 namespace App\Modules\People;
 
 use App\Modules\People\Models\Person;
+use App\Models\User;
+use App\Support\Invitation;
 use App\Support\Lists\Column;
 use App\Support\Lists\ListDefinition;
 use App\Support\Lists\ListState;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /** Listen des Personenmoduls (wie peopleListDef / trashListDef in myChurchPortal). */
 class PeopleLists
@@ -54,6 +57,57 @@ class PeopleLists
         return array_map(fn ($m) => array_values(array_filter(array_map(fn ($t) => $m[$t] ?? null, array_keys($labels)))), $out);
     }
 
+    /**
+     * Drei-Punkte-Menü der Personenliste: kopieren und, mit dem Recht «Benutzer verwalten», zum Benutzer springen oder ohne Konto einladen.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<array<string, string>>>
+     */
+    public static function rowMenu(array $ids, bool $sensitive): array
+    {
+        $out = self::copyItems($ids, $sensitive);
+        if (! Gate::allows('admin.users')) {
+            return $out;
+        }
+        $users = DB::table('people_persons')->whereIn('id', $ids)->whereNotNull('user_id')->pluck('user_id', 'id');
+        // still angelegte, nie benutzte Konten zählen nicht als Konto
+        $used = User::whereIn('id', $users->values())->get()->reject(fn (User $u) => $u->isUnused())->pluck('id')->flip();
+        $names = DB::table('people_persons')->whereIn('id', $ids)->whereIn('status', ['prospect', 'friend', 'member'])->pluck(DB::raw("concat(first_name, ' ', last_name)"), 'id');
+        foreach ($names as $id => $name) {
+            if (isset($used[$users[$id] ?? 0])) {
+                $out[$id][] = ['label' => 'Zum Benutzer', 'href' => route('admin.users.show', $users[$id])];
+                continue;
+            }
+            if (Invitation::email($id) === null) {
+                continue;
+            }
+            $out[$id][] = ['label' => 'Per E-Mail einladen', 'post' => route('persons.invite', $id), 'confirm' => "«{$name}» zu easychurch einladen? Die Person erhält ein E-Mail."];
+        }
+
+        return $out;
+    }
+
+    /**
+     * E-Mail-Adressen von Personen als Semikolon-Liste (je Person die bevorzugte, gemeinsame Adressen nur einmal).
+     *
+     * @param  list<string>  $ids
+     * @return array{text: string, count: int}
+     */
+    public static function emailList(array $ids, bool $sensitive): array
+    {
+        $items = self::copyItems($ids, $sensitive);
+        $emails = [];
+        foreach ($ids as $id) {
+            foreach ($items[$id] ?? [] as $i) {
+                if ($i['label'] === 'E-Mail-Adresse kopieren') {
+                    $emails[mb_strtolower(trim($i['value']))] ??= trim($i['value']);
+                }
+            }
+        }
+
+        return ['text' => implode(';', $emails), 'count' => count($emails)];
+    }
+
     /** Feld der aktuellen Adresse (eigene vor Haushalt, jüngste zuerst). */
     private static function addressSql(string $field): string
     {
@@ -72,7 +126,7 @@ class PeopleLists
             exportPermission: 'people.export',
             exportRoute: 'people.export',
             emailExportRoute: 'people.export.emails',
-            rowMenu: fn (array $rows) => self::copyItems(array_column($rows, '__id'), $sensitive),
+            rowMenu: fn (array $rows) => self::rowMenu(array_column($rows, '__id'), $sensitive),
             source: fn () => DB::table('people_persons as p')->leftJoin('people_households as h', 'h.id', '=', 'p.household_id'),
             idSql: 'p.id',
             base: function (Builder $q, ListState $s) {

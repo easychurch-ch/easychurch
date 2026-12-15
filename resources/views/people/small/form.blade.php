@@ -85,7 +85,7 @@
             @endif
 
             @if ($g)
-                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $full, 'pending' => $pending, 'r' => ['add' => 'people.small.members.add', 'role' => 'people.small.members.role', 'remove' => 'people.small.members.remove']])
+                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $full, 'pending' => $pending, 'r' => ['add' => 'people.small.members.add', 'role' => 'people.small.members.role', 'remove' => 'people.small.members.remove', 'emails' => 'people.small.emails']])
             @endif
         </div>
     </div>

@@ -25,11 +25,10 @@ class Navigation
             ['key' => 'portal', 'label' => __('nav.portal'), 'icon' => 'grid', 'route' => 'home', 'active' => 'home', 'who' => 'all', 'children' => []],
             ['key' => 'overview', 'label' => __('nav.dashboard'), 'icon' => 'home', 'route' => 'overview', 'active' => 'overview', 'who' => 'user', 'children' => []],
             ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => ['people.*', 'persons.search'], 'except' => 'people.groups*', 'who' => 'people.search', 'alt' => 'menu.search', 'children' => [
-                ['all', 'Alle Personen', 'people.index', [], null],
-                ['search', 'Personensuche', 'persons.search', [], 'people.read'],
-                ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
+                ['all', 'Listenansicht', 'people.index', [], ['staff', 'people.read']],   // ohne Leserecht: nur die Suche, ohne Untermenü
                 ['changes', 'Änderungen bestätigen', 'people.changes', [], 'people.changes.approve'],
                 ['contacts', 'Kontaktanfragen', 'people.contact-requests', [], 'people.contact.approve'],
+                ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
             ]],
             // Nur noch für die Matrix: Wer «Personensuche» hat, sieht den Menüpunkt «Personen» (Seite zeigt dann nur die Suche)
             ['key' => 'search', 'label' => 'Personensuche', 'icon' => 'search', 'route' => 'persons.search', 'active' => 'persons.search', 'who' => 'people.search', 'hidden' => true, 'children' => []],

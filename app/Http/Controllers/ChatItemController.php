@@ -6,6 +6,7 @@ use App\Support\Audit;
 use App\Support\ChatAccess;
 use App\Support\ChatLists;
 use App\Support\ChatText;
+use App\Support\TicketNumber;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +36,7 @@ class ChatItemController extends Controller
         }
         $categories = DB::table('chat_categories as c')->leftJoin('people_groups as g', 'g.id', '=', 'c.moderator_group_id')->where('c.channel_id', $channel->id)->orderBy('c.sort_order')->orderBy('c.name')->get(['c.*', 'g.name as group_name']);
         $q = $this->ticketQuery($channel->id, $user);
-        $tickets = $q->orderByDesc('m.created_at')->get(['m.id', 'm.title', 'm.status', 'm.created_at', 'm.user_id', 'm.category_id', 'u.name as author', 'c.name as category',
+        $tickets = $q->orderByDesc('m.created_at')->get(['m.id', 'm.number', 'm.title', 'm.status', 'm.created_at', 'm.user_id', 'm.category_id', 'u.name as author', 'c.name as category',
             DB::raw('(select count(*) from chat_messages k where k.parent_id = m.id) as comments')])->groupBy('status');
 
         return [
@@ -60,13 +61,14 @@ class ChatItemController extends Controller
             $category = DB::table('chat_categories')->where('id', $data['category_id'])->where('channel_id', $channel->id)->value('id') ?? abort(422, 'Kategorie unbekannt.');
         }
         $id = (string) Str::uuid7();
+        $number = $channel->type === 'tickets' ? TicketNumber::next((int) now()->format('Y')) : null;
         DB::table('chat_messages')->insert([
-            'id' => $id, 'channel_id' => $channel->id, 'user_id' => $request->user()->id, 'title' => trim($data['title']), 'body' => trim((string) ($data['body'] ?? '')),
+            'id' => $id, 'number' => $number, 'channel_id' => $channel->id, 'user_id' => $request->user()->id, 'title' => trim($data['title']), 'body' => trim((string) ($data['body'] ?? '')),
             'status' => $channel->type === 'tickets' ? 'open' : null, 'category_id' => $category, 'created_at' => now(), 'updated_at' => now(),
         ]);
         ChatText::saveMentions($id, (string) ($data['body'] ?? '').' '.$data['title'], $data['mentions'] ?? []);
 
-        return $channel->type === 'tickets' ? redirect()->route('chat.items.show', $id)->with('status', 'Ticket eröffnet.') : redirect()->to(route('chat.show', $slug).'?sort=new#i-'.$id)->with('status', 'Idee gespeichert.');
+        return $channel->type === 'tickets' ? redirect()->route('chat.items.show', $id)->with('status', "Ticket #{$number} eröffnet.") : redirect()->to(route('chat.show', $slug).'?sort=new#i-'.$id)->with('status', 'Idee gespeichert.');
     }
 
     /** Ticket mit Verlauf. */
