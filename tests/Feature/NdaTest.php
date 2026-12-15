@@ -17,7 +17,7 @@ class NdaTest extends TestCase
     private function account(string $tier, string $level): User
     {
         $u = User::create(['username' => 'nda-'.Str::random(7), 'name' => 'U', 'tier' => $tier]);
-        $u->forceFill(['level' => $level, 'email_verified_at' => now()])->save();
+        $u->forceFill(['level' => $level, 'email_verified_at' => now(), 'nda_accepted_at' => null])->save();
 
         return $u;
     }
@@ -28,7 +28,7 @@ class NdaTest extends TestCase
         $user = $this->account('community', 'member');
 
         $this->actingAs($user)->get('/search/people?q=Ndatest')->assertOk()->assertSee('Hinweis zum Datenschutz lesen')->assertDontSee('Nadja Ndatest');
-        $this->post('/search/people/nda')->assertRedirect(route('persons.search'));
+        $this->post('/search/people/nda')->assertRedirect('http://localhost/search/people?q=Ndatest');   // zurück auf die Seite, von der aus bestätigt wurde
         $this->assertNotNull($user->fresh()->nda_accepted_at);
         $this->assertTrue(DB::table('core_audit_log')->where(['entity_id' => (string) $user->id, 'action' => 'nda_accepted'])->exists());
 
@@ -52,5 +52,19 @@ class NdaTest extends TestCase
         $this->actingAs($admin)->post("/admin/users/{$user->id}/impersonate")->assertRedirect();
         $this->post('/search/people/nda')->assertForbidden();
         $this->assertNull($user->fresh()->nda_accepted_at);
+    }
+
+    public function test_personenliste_und_detail_erst_nach_bestaetigung(): void
+    {
+        $p = Person::create(['first_name' => 'Lena', 'last_name' => 'Listentest', 'status' => 'member']);
+        $staff = $this->account('staff', 'leadership');
+
+        $this->actingAs($staff)->get('/people')->assertOk()->assertSee('Hinweis zum Datenschutz lesen')->assertDontSee('Listentest');
+        $this->get('/people/'.$p->id)->assertRedirect(route('people.index'));
+        $this->get('/people/groups')->assertRedirect(route('people.index'));
+
+        $this->post('/search/people/nda');
+        $this->get('/people?q=Listentest')->assertOk()->assertSee('Listentest')->assertSee('Daten streng vertraulich behandeln');
+        $this->get('/people/'.$p->id)->assertOk();
     }
 }

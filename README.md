@@ -24,4 +24,5 @@ Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo 
 ## Regeln
 - Jede Tabelle hat eine Klasse in `config/tables.php` (`config` / `identity` / `system` / `data`); nur `data` wird beim Zurücksetzen geleert.
 - Technisches englisch (Tabellen, Spalten, gespeicherte Werte), Texte für Menschen deutsch.
+- Fachliche Entscheide (Stufen, Zugang, Datenschutz, Betrieb): `docs/entscheide.md`; offene Punkte: `docs/todo-phase2.md`.
 - Der alte Craft-Prototyp liegt in `legacy/` (nicht im Repository), ebenso der Dump seiner Datenbank.

@@ -168,7 +168,7 @@
             </details>
         @endif
 
-        <div class="{{ View::hasSection('rightbar') ? 'with-rightbar' : '' }}">
+        <div class="content-body {{ View::hasSection('rightbar') ? 'with-rightbar' : '' }}">
         <main id="main" role="main" class="main">
             @if (session('status'))
                 <div class="flash flash-ok" role="status">{{ session('status') }}</div>

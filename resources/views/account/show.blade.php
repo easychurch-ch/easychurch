@@ -26,7 +26,7 @@
                 </div>
                 @unless ($user->is_local)<p class="hint" style="margin-top:10px">Das Konto ist mit der Plattform verknüpft. Name und Gruppen kommen von dort und werden bei der nächsten Anmeldung abgeglichen.</p>@endunless
                 @if (\App\Support\Nda::required($user))
-                    <p class="hint" style="margin-top:10px">Datenschutzhinweis: @if ($user->nda_accepted_at) bestätigt am {{ $user->nda_accepted_at->timezone(config('app.timezone'))->format('d.m.Y') }}. <a href="#nda" data-nda-open>Nachlesen</a>@else noch nicht bestätigt. <a href="{{ route('persons.search') }}">In der Personensuche bestätigen</a>@endif</p>
+                    <p class="hint" style="margin-top:10px">Datenschutzhinweis: @if ($user->nda_accepted_at) bestätigt am {{ $user->nda_accepted_at->timezone(config('app.timezone'))->format('d.m.Y') }}. <a href="#nda" data-nda-open>Nachlesen</a>@else noch nicht bestätigt. <a href="{{ route('people.index') }}">In der Personensuche bestätigen</a>@endif</p>
                 @endif
                 <div class="actions"><button class="btn btn-primary">Speichern</button></div>
             </form>

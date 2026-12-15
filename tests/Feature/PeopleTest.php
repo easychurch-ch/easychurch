@@ -44,8 +44,9 @@ class PeopleTest extends TestCase
 
     public function test_ohne_leserecht_kein_zugang(): void
     {
-        $this->actingAs($this->user('staff'))->get('/people')->assertForbidden();
-        $this->actingAs($this->user('community', ['people.read']))->get('/people')->assertForbidden(); // Stufe zu tief
+        $this->actingAs($this->user('staff'))->get('/people')->assertRedirect(route('persons.search'));   // ohne Leserecht nur die Suche
+        $this->actingAs($this->user('community', ['people.read']))->get('/people')->assertRedirect(route('persons.search')); // Stufe zu tief
+        $this->actingAs($this->user('staff'))->get('/people/new')->assertForbidden();
         $this->actingAs($this->user('staff', ['people.read']))->get('/people')->assertOk();
     }
 

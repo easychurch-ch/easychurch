@@ -37,26 +37,11 @@
                     <label class="field pf-4">Beschreibung
                         <textarea name="description" rows="2" maxlength="2000">{{ $val('description') }}</textarea>
                     </label>
-                    @if (auth()->user()->tier === 'admin')
-                        <label class="chk pf-4"><input type="checkbox" name="is_role" value="1" @checked((bool) $val('is_role', false))> <span><b>Ist eine Rolle (Spezialrechte)</b><span class="hint">Die Gruppe erscheint unter Rollen &amp; Rechte → Spezialrechte; dort legst du fest, was ihre Mitglieder zusätzlich dürfen.</span></span></label>
-                        <label class="field pf-4">Basisrolle der Gruppe
-                            <select name="grants_level">
-                                <option value="">– keine –</option>
-                                @foreach (\App\Support\LevelMatrix::baseRoles() as $lv)
-                                    <option value="{{ $lv }}" @selected($val('grants_level', '') === $lv)>{{ __("tier.level.$lv") }}</option>
-                                @endforeach
-                            </select>
-                            <span class="hint">Ausgangslage: Mitglieder erhalten die Rechte dieser Standardrolle (inkl. aller Rollen links davon) laut Matrix. Einzelne Zusatzrechte stellst du unter Spezialrechte ein.</span>
-                        </label>
-                    @elseif ($g && $g->is_role)
-                        <p class="hint pf-4">Diese Gruppe ist eine Rolle @if ($g->grants_level) (Basisrolle «{{ __("tier.level.{$g->grants_level}") }}»)@endif – nur ein Administrator kann das ändern.</p>
-                    @endif
-                    <label class="chk pf-2"><input type="checkbox" name="is_team" value="1" @checked((bool) $val('is_team', false))> <span><b>Ist ein Team</b><span class="hint">Kann im Dienstplan einem Dienst zugeteilt werden.</span></span></label>
-                    <label class="chk pf-2"><input type="checkbox" name="is_active" value="1" @checked((bool) $val('is_active', true))> <span><b>Aktiv</b></span></label>
+                    <label class="chk pf-4"><input type="checkbox" name="is_active" value="1" @checked((bool) $val('is_active', true))> <span><b>Aktiv</b></span></label>
                 </fieldset>
                 @if ($edit)
                     <div class="actions"><button class="btn btn-primary" type="submit">Speichern</button>
-                        @if ($g)<button class="btn-link" style="color:var(--danger)" form="group-delete" data-confirm="Gruppe «{{ $g->name }}» wirklich löschen? Die Mitglieder bleiben als Personen erhalten.">Gruppe löschen</button>@endif
+                        @if ($g)<button class="btn-link" type="submit" style="color:var(--danger);margin-left:auto;padding:6px" form="group-delete" title="Gruppe löschen" aria-label="Gruppe löschen" data-confirm="Gruppe «{{ $g->name }}» wirklich löschen? Die Mitglieder bleiben als Personen erhalten.">{!! Icon::svg('trash', 18) !!}</button>@endif
                     </div>
                 @endif
             </form>
@@ -74,6 +59,51 @@
                 <div class="card pad">
                     <h3 style="margin-top:0">Untergruppen</h3>
                     @forelse ($children as $c)<div><a href="{{ route('people.groups.show', $c->id) }}">{{ $c->name }}</a></div>@empty<span class="muted">Keine.</span>@endforelse
+                </div>
+                @php
+                    $canSet = Gate::allows('people.groups.roles');
+                    $canWish = ! $canSet && $edit;
+                    $s = ['is_role' => (bool) $g->is_role, 'is_team' => (bool) $g->is_team, 'grants_level' => $g->grants_level];
+                @endphp
+                <div class="card pad">
+                    <h3 style="margin-top:0">Erweitert</h3>
+                    <form method="post" action="{{ route('people.groups.advanced', $g->id) }}" class="stack" style="gap:10px">
+                        @csrf @method('put')
+                        <fieldset style="border:0;padding:0;margin:0;display:grid;gap:10px" @disabled(! $canSet && ! $canWish)>
+                            <label class="chk"><input type="checkbox" name="is_role" value="1" @checked($s['is_role'])> <span><b>Ist eine Rolle</b><span class="hint">Erscheint unter Rollen &amp; Rechte → Spezialrechte.</span></span></label>
+                            <label class="chk"><input type="checkbox" name="is_team" value="1" @checked($s['is_team'])> <span><b>Ist ein Team</b><span class="hint">Kann im Dienstplan einem Dienst zugeteilt werden.</span></span></label>
+                            <label class="field">Basisrolle der Gruppe
+                                <select name="grants_level">
+                                    <option value="">– keine –</option>
+                                    @foreach (\App\Support\LevelMatrix::baseRoles() as $lv)
+                                        <option value="{{ $lv }}" @selected(($s['grants_level'] ?? '') === $lv)>{{ __("tier.level.$lv") }}</option>
+                                    @endforeach
+                                </select>
+                                <span class="hint">Mitglieder erhalten die Rechte dieser Standardrolle laut Matrix (nur bei «Ist eine Rolle»).</span>
+                            </label>
+                        </fieldset>
+                        @if ($canSet)
+                            <div><button class="btn btn-primary" type="submit">Speichern</button></div>
+                        @elseif ($canWish)
+                            <div><button class="btn" type="submit">Änderung wünschen</button></div>
+                            <p class="hint" style="margin:0">Ändern darf nur die Systemadministration. Dein Wunsch wird dort freigegeben oder abgelehnt.</p>
+                        @else
+                            <p class="hint" style="margin:0">Das legt die Systemadministration fest.</p>
+                        @endif
+                    </form>
+                    @if ($changeRequest)
+                        <div class="alert" style="margin-top:12px;font-size:13px">
+                            Offener Wunsch {{ $changeRequest->by ? "von ".$changeRequest->by : "" }}: @include('people.groups._settings', ['s' => $changeRequest->changes])
+                            @if ($canSet)
+                                <div class="actions" style="margin-top:8px">
+                                    <form method="post" action="{{ route('people.groups.changes.approve', $changeRequest->id) }}">@csrf <button class="btn btn-dark">Freigeben</button></form>
+                                    <form method="post" action="{{ route('people.groups.changes.reject', $changeRequest->id) }}">@csrf <button class="btn">Ablehnen</button></form>
+                                </div>
+                            @else
+                                <div class="muted">Wartet auf die Freigabe der Systemadministration.</div>
+                            @endif
+                        </div>
+                    @endif
                 </div>
                 <div class="card pad">
                     <h3 style="margin-top:0">Dienste</h3>

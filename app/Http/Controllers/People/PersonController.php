@@ -37,8 +37,16 @@ class PersonController extends Controller
         return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        $user = $request->user();
+        // Wer die Personen nicht einsehen darf, sieht nur die Personensuche
+        if (! (Gate::allows('people.read') && $user->hasTier('staff'))) {
+            return redirect()->route('persons.search', array_filter(['q' => $request->query('q')]));
+        }
+        if (! \App\Support\Nda::satisfied($user)) {
+            return view('people.locked');   // erst den Hinweis zum Schutz von Personendaten bestätigen
+        }
         $list = $this->list($request);
 
         $all = \App\Modules\People\GroupTree::all();

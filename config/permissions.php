@@ -28,6 +28,7 @@ return [
     'people.write' => ['module' => 'people', 'label' => 'Personen erfassen, bearbeiten und löschen'],
     'people.groups' => ['module' => 'people', 'label' => 'Gruppen anlegen, bearbeiten und Mitglieder verwalten'],
     'people.changes.approve' => ['module' => 'people', 'label' => 'Änderungen von Personen an ihren eigenen Daten bestätigen'],
+    'people.groups.roles' => ['module' => 'people', 'label' => 'Gruppen: «Ist eine Rolle», «Ist ein Team» und Basisrolle festlegen, Änderungswünsche freigeben (Systemadministration)', 'sensitive' => true],
     'people.groups.approve' => ['module' => 'people', 'label' => 'Aufnahmen in Gruppen bestätigen (Vorschläge der Leitung)'],
     'people.restore' => ['module' => 'people', 'label' => 'Papierkorb: gelöschte Personen ansehen und wiederherstellen'],
     'people.import' => ['module' => 'people', 'label' => 'Personendaten importieren (Haushalte, Personen, Kontakte, Adressen, Beziehungen)', 'sensitive' => true],

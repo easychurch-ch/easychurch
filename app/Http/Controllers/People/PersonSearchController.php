@@ -104,7 +104,7 @@ class PersonSearchController extends Controller
             Audit::log('user', (string) $user->id, 'nda_accepted');
         }
 
-        return redirect()->route('persons.search');
+        return redirect()->back(fallback: route('people.index'));
     }
 
     /** E-Mail und Handy bei der Person anfragen. */

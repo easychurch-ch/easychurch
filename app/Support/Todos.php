@@ -31,6 +31,8 @@ class Todos
                 fn () => UpdateCheck::available() ? 1 : 0],
             ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
                 fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
+            ['people.groups.changes', 'people.groups.roles', 'orange', ':n Änderungswunsch zu einer Gruppe|:n Änderungswünsche zu Gruppen',
+                fn () => DB::table('people_group_change_requests')->where('status', 'pending')->count()],
             ['account', null, 'orange', ':n Anfrage nach deinen Kontaktangaben|:n Anfragen nach deinen Kontaktangaben',
                 fn (User $u) => ContactRequests::pendingFor($u)->count()],
             ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',

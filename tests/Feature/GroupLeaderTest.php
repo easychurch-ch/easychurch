@@ -71,8 +71,11 @@ class GroupLeaderTest extends TestCase
         $this->get('/people/groups/'.$this->group)->assertOk();
         $this->get('/people/groups/'.$this->child)->assertOk();                    // Untergruppen gehören dazu
         $this->get('/people/groups/'.$this->group('Fremde Gruppe'))->assertForbidden();
-        $this->get('/people')->assertForbidden();                                   // keine Gesamtliste
-        $this->get('/people/groups')->assertForbidden();
+        $this->get('/people')->assertRedirect(route('persons.search'));            // keine Gesamtliste, nur die Suche
+        $this->get('/people/groups')->assertRedirect(route('people.groups.mine'));
+        $menu = collect(\App\Support\Navigation::for($this->leader)['main'])->pluck('key')->all();
+        $this->assertContains('groups', $menu);          // ein Menüpunkt «Gruppen» (zeigt nur die eigenen)
+        $this->assertNotContains('mygroups', $menu);   // statt aller Gruppen: die eigenen
     }
 
     public function test_personendaten_nur_von_bestaetigten_mitgliedern_eigener_gruppen(): void

@@ -23,6 +23,9 @@ class PeopleAccess
     {
         $user = $request->user();
         abort_unless($user, 403);
+        if (! \App\Support\Nda::satisfied($user)) {
+            return redirect()->route('people.index');   // zeigt die Bestätigung des Datenschutzhinweises
+        }
         if (Gate::forUser($user)->allows('people.read') || (GroupAccess::leadsAny($user) && $request->routeIs(...self::LEADER_ROUTES))) {
             return $next($request);
         }

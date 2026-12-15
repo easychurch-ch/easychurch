@@ -20,5 +20,6 @@
     </div>
 
 
+    @include('people.partials.nda-notice', ['locked' => false, 'ndaRequired' => \App\Support\Nda::required(auth()->user())])
     <x-list-view :list="$list" :result="$result" :action="route('people.index')" />
 @endsection

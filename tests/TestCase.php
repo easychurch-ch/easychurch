@@ -21,6 +21,7 @@ abstract class TestCase extends BaseTestCase
             if (! array_key_exists('email_verified_at', $u->getAttributes())) {
                 $u->email_verified_at = now();
             }
+            $u->nda_accepted_at ??= now();   // Datenschutzhinweis bestätigt (NdaTest setzt es ausdrücklich zurück)
             if (! $u->isDirty('level')) {
                 $u->level = ['staff' => 'staff', 'admin' => 'leadership'][$u->tier] ?? 'member';
             }

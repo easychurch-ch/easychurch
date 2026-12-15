@@ -39,7 +39,7 @@ class LevelMatrix
     ];
 
     /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
-    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields'];
+    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles'];
 
     /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
     public static function menuDefaultLevel(string $key): string
@@ -55,7 +55,7 @@ class LevelMatrix
     /** Thema je Recht (alles andere: Verwaltung). */
     private const RIGHT_THEME = [
         'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
-        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
+        'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.groups.roles' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
         'events.write' => 'events', 'reservations.manage' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota',
         'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',

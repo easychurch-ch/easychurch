@@ -193,16 +193,36 @@ class LevelMatrixTest extends TestCase
         DB::table('people_groups')->insert(['id' => $gid, 'name' => 'Leitung'.Str::random(4), 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('people_group_members')->insert(['group_id' => $gid, 'person_id' => $p->id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
 
-        $this->actingAs($this->user('admin', 'leadership'))->put("/people/groups/{$gid}", ['name' => 'Leitung', 'is_role' => 1, 'grants_level' => 'employee', 'is_active' => 1])->assertRedirect();
+        $this->actingAs($this->user('admin', 'leadership'))->put("/people/groups/{$gid}/advanced", ['is_role' => 1, 'grants_level' => 'employee'])->assertRedirect();
         $this->assertSame(1, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
         $this->assertSame('employee', $u->refresh()->level);
         $this->assertSame('staff', $u->tier);
 
         $staff = $this->user('staff', 'staff');
         $this->grant('staff', 'people.groups');
-        $this->actingAs($staff)->put("/people/groups/{$gid}", ['name' => 'Leitung', 'is_role' => 0, 'grants_level' => 'leadership', 'is_active' => 1]);
+        $this->grant('staff', 'people.read');
+        // Angestellte ändern nichts selbst, sie wünschen nur; die Systemadministration gibt frei oder lehnt ab
+        $this->actingAs($staff)->put("/people/groups/{$gid}/advanced", ['is_role' => 0, 'is_team' => 1, 'grants_level' => 'leadership'])->assertRedirect();
         $this->assertSame('employee', DB::table('people_groups')->where('id', $gid)->value('grants_level'));
         $this->assertSame(1, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
+        $this->assertSame(0, (int) DB::table('people_groups')->where('id', $gid)->value('is_team'));
+        $req = DB::table('people_group_change_requests')->where(['group_id' => $gid, 'status' => 'pending'])->first();
+        $this->assertNotNull($req);
+        $this->post("/people/groups/changes/{$req->id}/approve")->assertForbidden();   // freigeben darf nur die Systemadministration
+
+        $admin = $this->user('admin', 'leadership');
+        $this->actingAs($admin)->get('/people/groups/changes')->assertOk()->assertSee('Leitung');
+        $this->post("/people/groups/changes/{$req->id}/approve")->assertRedirect();
+        $this->assertSame(0, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
+        $this->assertSame(1, (int) DB::table('people_groups')->where('id', $gid)->value('is_team'));
+        $this->assertSame('approved', DB::table('people_group_change_requests')->where('id', $req->id)->value('status'));
+
+        // Ablehnen lässt alles, wie es ist
+        $this->actingAs($staff)->put("/people/groups/{$gid}/advanced", ['is_role' => 1, 'grants_level' => 'leader']);
+        $req2 = DB::table('people_group_change_requests')->where(['group_id' => $gid, 'status' => 'pending'])->first();
+        $this->actingAs($admin)->post("/people/groups/changes/{$req2->id}/reject")->assertRedirect();
+        $this->assertSame(0, (int) DB::table('people_groups')->where('id', $gid)->value('is_role'));
+        $this->actingAs($staff)->get("/people/groups/{$gid}")->assertOk()->assertSee('Erweitert')->assertSee('Änderung wünschen');
     }
 
     public function test_ausgangsstand(): void

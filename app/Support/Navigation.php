@@ -24,20 +24,24 @@ class Navigation
         return [
             ['key' => 'portal', 'label' => __('nav.portal'), 'icon' => 'grid', 'route' => 'home', 'active' => 'home', 'who' => 'all', 'children' => []],
             ['key' => 'overview', 'label' => __('nav.dashboard'), 'icon' => 'home', 'route' => 'overview', 'active' => 'overview', 'who' => 'user', 'children' => []],
-            ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => 'people.*', 'except' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
+            ['key' => 'people', 'label' => __('nav.people'), 'icon' => 'person', 'route' => 'people.index', 'active' => ['people.*', 'persons.search'], 'except' => 'people.groups*', 'who' => 'people.search', 'alt' => 'menu.search', 'children' => [
                 ['all', 'Alle Personen', 'people.index', [], null],
+                ['search', 'Personensuche', 'persons.search', [], 'people.read'],
                 ['trash', __('people.trash'), 'people.trash', [], 'people.restore'],
                 ['changes', 'Änderungen bestätigen', 'people.changes', [], 'people.changes.approve'],
                 ['contacts', 'Kontaktanfragen', 'people.contact-requests', [], 'people.contact.approve'],
             ]],
-            ['key' => 'search', 'label' => 'Personensuche', 'icon' => 'search', 'route' => 'persons.search', 'active' => 'persons.search', 'who' => 'people.search', 'children' => []],
-            ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'children' => [
+            // Nur noch für die Matrix: Wer «Personensuche» hat, sieht den Menüpunkt «Personen» (Seite zeigt dann nur die Suche)
+            ['key' => 'search', 'label' => 'Personensuche', 'icon' => 'search', 'route' => 'persons.search', 'active' => 'persons.search', 'who' => 'people.search', 'hidden' => true, 'children' => []],
+            ['key' => 'groups', 'label' => 'Gruppen', 'icon' => 'users', 'route' => 'people.groups', 'active' => 'people.groups*', 'who' => ['staff', 'people.read'], 'alt_who' => 'leads', 'alt' => 'menu.mygroups', 'children' => [
                 ['all', 'Alle', 'people.groups', [], null],
-                ['teams', 'Teams', 'people.groups.teams', [], null],
-                ['small', 'Kleingruppen', 'people.groups.small', [], null],
+                ['mine', 'Meine Gruppen', 'people.groups.mine', [], 'leads'],
+                ['teams', 'Teams', 'people.groups.teams', [], 'people.read'],
+                ['small', 'Kleingruppen', 'people.groups.small', [], 'people.read'],
                 ['requests', 'Aufnahmen bestätigen', 'people.groups.requests', [], 'people.groups.approve'],
+                ['changes', 'Rollen und Teams bestätigen', 'people.groups.changes', [], 'people.groups.roles'],
             ]],
-            ['key' => 'mygroups', 'label' => 'Meine Gruppen', 'icon' => 'users', 'route' => 'people.groups.mine', 'active' => 'people.groups.mine', 'who' => 'leads', 'children' => []],
+            ['key' => 'mygroups', 'label' => 'Meine Gruppen', 'icon' => 'users', 'route' => 'people.groups.mine', 'active' => 'people.groups.mine', 'who' => 'leads', 'hidden' => true, 'children' => []],
             ['key' => 'events', 'label' => 'Termine', 'icon' => 'calendar', 'route' => 'events.index', 'active' => ['events.*', 'finder.*'], 'who' => 'all', 'children' => [
                 ['list', 'Terminliste', 'events.list', [], 'user'],
                 ['month', 'Kalender', 'events.index', ['view' => 'month'], null],
@@ -173,7 +177,7 @@ class Navigation
         $main = [];
         $section = null;
         foreach (self::main() as $item) {
-            if (! Route::has($item['route']) || ! self::allowed($user, $item['who']) || ! self::visible($user, 'menu.'.$item['key']) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations', 'search'], true))) {
+            if (! empty($item['hidden']) || ! Route::has($item['route']) || ! (self::allowed($user, $item['who']) || (isset($item['alt_who']) && self::allowed($user, $item['alt_who']))) || ! (self::visible($user, 'menu.'.$item['key']) || (isset($item['alt']) && ! ($user && Gate::forUser($user)->allows('people.read') && $user->hasTier('staff')) && self::visible($user, $item['alt']))) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations', 'people'], true))) {
                 continue;
             }
             $children = array_values(array_filter($item['children'], fn ($c) => Route::has($c[2]) && self::allowed($user, $c[4]) && self::visible($user, 'menu.'.$item['key'].'.'.$c[0])));

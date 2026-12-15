@@ -47,6 +47,9 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     Route::get('/search/people', [\App\Http\Controllers\People\PersonSearchController::class, 'index'])->middleware('throttle:40,1')->name('persons.search');
+    // Personen: Liste für Mitarbeiter mit Leserecht, sonst nur die Personensuche (gleiche Adresse für alle)
+    Route::get('/people', [PersonController::class, 'index'])->name('people.index');
+    Route::get('/people/groups', [\App\Http\Controllers\People\GroupController::class, 'index'])->name('people.groups');   // Leser: alle Gruppen, Leiter: ihre Gruppen
     Route::post('/search/people/nda', [\App\Http\Controllers\People\PersonSearchController::class, 'acceptNda'])->name('persons.nda');
     Route::post('/search/people/{id}/request', [\App\Http\Controllers\People\PersonSearchController::class, 'request'])->middleware('throttle:10,1')->name('persons.contact-request');
     Route::post('/search/people/{id}/invite', [\App\Http\Controllers\People\PersonSearchController::class, 'invite'])->middleware('throttle:10,1')->name('persons.invite');
@@ -129,12 +132,10 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     // Personen (Routen englisch, wie myChurchPortal: /people, /people/{id}, /people/new, /people/trash)
     Route::middleware(['tier:staff', 'people.access'])->prefix('people')->name('people.')->group(function () {
-        Route::get('/', [PersonController::class, 'index'])->name('index');
         Route::get('/export', [PersonController::class, 'export'])->name('export');
         Route::get('/new', [PersonController::class, 'create'])->name('create');
         Route::post('/', [PersonController::class, 'store'])->name('store');
         $g = \App\Http\Controllers\People\GroupController::class;
-        Route::get('/groups', [$g, 'index'])->name('groups');
         Route::get('/groups/export', [$g, 'export'])->name('groups.export');
         Route::get('/groups/teams', [$g, 'kind'])->defaults('kind', 'teams')->name('groups.teams');
         Route::get('/groups/teams/export', [$g, 'export'])->defaults('kind', 'teams')->name('groups.teams.export');
@@ -143,6 +144,9 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/groups/requests', [$mr, 'index'])->name('groups.requests');
         Route::post('/groups/requests/{id}/approve', [$mr, 'approve'])->name('groups.requests.approve');
         Route::post('/groups/requests/{id}/reject', [$mr, 'reject'])->name('groups.requests.reject');
+        Route::get('/groups/changes', [$g, 'changes'])->name('groups.changes');
+        Route::post('/groups/changes/{id}/approve', [$g, 'approveChange'])->name('groups.changes.approve');
+        Route::post('/groups/changes/{id}/reject', [$g, 'rejectChange'])->name('groups.changes.reject');
         // Kleingruppen: eigener Gruppentyp (nicht verschachtelt), vor /groups/{id}
         $sg = \App\Http\Controllers\People\SmallGroupController::class;
         Route::get('/groups/small', [$sg, 'index'])->name('groups.small');
@@ -159,6 +163,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/groups', [$g, 'store'])->name('groups.store');
         Route::get('/groups/{id}', [$g, 'show'])->name('groups.show');
         Route::put('/groups/{id}', [$g, 'update'])->name('groups.update');
+        Route::put('/groups/{id}/advanced', [$g, 'advanced'])->name('groups.advanced');
         Route::delete('/groups/{id}', [$g, 'destroy'])->name('groups.destroy');
         Route::post('/groups/{id}/members', [$g, 'addMember'])->name('groups.members.add');
         Route::put('/groups/{id}/members/{person}', [$g, 'setRole'])->name('groups.members.role');

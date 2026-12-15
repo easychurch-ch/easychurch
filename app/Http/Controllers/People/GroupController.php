@@ -7,6 +7,7 @@ use App\Modules\People\PeopleLists;
 use App\Modules\People\GroupTree;
 use App\Support\Audit;
 use App\Support\GroupAccess;
+use App\Support\GroupSettingRequests;
 use App\Support\MemberRequests;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
@@ -33,8 +34,17 @@ class GroupController extends Controller
     }
 
     /** Alle Gruppen als Baum mit Drill-down (?parent=ID: eine Ebene tiefer, Dreieck klappt Untergruppen auf). */
-    public function index(Request $request): View
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
+        $user = $request->user();
+        if (! (Gate::allows('people.read') && $user->hasTier('staff'))) {
+            abort_unless(GroupAccess::leadsAny($user), 403);
+
+            return redirect()->route('people.groups.mine');   // Leiter ohne Leserecht: nur ihre Gruppen
+        }
+        if (! \App\Support\Nda::satisfied($user)) {
+            return redirect()->route('people.index');
+        }
         $all = GroupTree::all();
         $parent = $request->query('parent');
         $current = is_string($parent) && isset($all[$parent]) ? $all[$parent] : null;
@@ -104,7 +114,7 @@ class GroupController extends Controller
         $pending = $group ? DB::table('people_member_requests as r')->join('people_persons as p', 'p.id', '=', 'r.person_id')->where(['r.kind' => 'group', 'r.target_id' => $group->id, 'r.status' => 'pending'])->orderBy('r.created_at')->get(['p.first_name', 'p.last_name']) : collect();
 
         return view('people.groups.form', [
-            'manage' => $manage, 'pending' => $pending,
+            'manage' => $manage, 'pending' => $pending, 'changeRequest' => $group ? GroupSettingRequests::pendingFor($group->id) : null,
             'group' => $group, 'members' => $members, 'children' => $children, 'duties' => $duties,
             'parents' => DB::table('people_groups')->whereNotIn('id', $blocked ?: [''])->orderBy('name')->get(['id', 'name']),
         ]);
@@ -133,25 +143,24 @@ class GroupController extends Controller
         }
 
         $out = ['name' => trim($d['name']), 'description' => $d['description'] ?? null, 'parent_id' => $d['parent_id'] ?? null,
-            'is_team' => $request->boolean('is_team'), 'is_active' => $request->boolean('is_active', true)];
-        // Als Rolle markieren und Basisrolle wählen: Rechte vergeben darf nur ein Administrator; für alle anderen bleibt der Wert unverändert
-        if ($request->user()->tier === 'admin') {
-            $lv = $request->validate(['grants_level' => ['nullable', 'in:'.implode(',', \App\Support\LevelMatrix::baseRoles())]])['grants_level'] ?? null;
-            $out['is_role'] = $request->boolean('is_role');
-            $out['grants_level'] = $out['is_role'] ? ($lv ?: null) : null;
-        }
+            'is_active' => $request->boolean('is_active', true)];
 
-        return $out;
+        return $out;   // Rolle, Team und Basisrolle: Seitenleiste «Erweitert» (advanced)
     }
 
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('people.groups');
         $v = $this->data($request, null);
+        // Rolle, Team und Basisrolle nur mit dem Recht der Systemadministration; sonst nach dem Anlegen wünschen
+        $adv = Gate::allows('people.groups.roles') ? GroupSettingRequests::normalize($request->boolean('is_role'), $request->boolean('is_team'), $request->input('grants_level')) : GroupSettingRequests::normalize(false, false, null);
+        if ($adv['grants_level'] !== null && ! in_array($adv['grants_level'], \App\Support\LevelMatrix::baseRoles(), true)) {
+            abort(422, 'Ungültige Basisrolle.');
+        }
         $id = (string) Str::uuid7();
-        DB::table('people_groups')->insert(['id' => $id] + $v + ['sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
-        if (! empty($v['is_role'])) {
-            Audit::log('people_group', $id, 'updated', ['is_role' => ['from' => false, 'to' => true], 'grants_level' => ['from' => null, 'to' => $v['grants_level']]]);
+        DB::table('people_groups')->insert(['id' => $id] + $v + $adv + ['sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        if ($adv['is_role']) {
+            Audit::log('people_group', $id, 'updated', ['is_role' => ['from' => false, 'to' => true], 'grants_level' => ['from' => null, 'to' => $adv['grants_level']]]);
         }
         Audit::log('people_group', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
 
@@ -175,11 +184,50 @@ class GroupController extends Controller
         }
         if (isset($diff['name']) || isset($diff['parent_id'])) {
             \App\Support\LevelRules::syncAll();   // Regeln sprechen Gruppen über Namen und Baum an
-        } elseif (isset($diff['grants_level']) || isset($diff['is_active']) || isset($diff['is_role'])) {
+        } elseif (isset($diff['is_active'])) {
             \App\Support\AccessLevel::reapplyGroup($id);   // Mitglieder erhalten bzw. verlieren die Rolle sofort
         }
 
         return back()->with('status', 'Gruppe gespeichert.');
+    }
+
+    /** «Erweitert»: mit dem Recht der Systemadministration sofort ändern, als Angestellter einen Änderungswunsch stellen. */
+    public function advanced(Request $request, string $id): RedirectResponse
+    {
+        $canSet = Gate::allows('people.groups.roles');
+        abort_unless($canSet || Gate::allows('people.groups'), 403);
+        $group = DB::table('people_groups')->where('id', $id)->first() ?? abort(404);
+        $lv = $request->validate(['grants_level' => ['nullable', 'in:'.implode(',', \App\Support\LevelMatrix::baseRoles())]])['grants_level'] ?? null;
+        $new = GroupSettingRequests::normalize($request->boolean('is_role'), $request->boolean('is_team'), $lv);
+        if ($canSet) {
+            return back()->with('status', GroupSettingRequests::apply($group, $new) ? 'Gespeichert.' : 'Es ist nichts anders als heute.');
+        }
+
+        return back()->with('status', GroupSettingRequests::propose($group, $new, $request->user()));
+    }
+
+    /** Offene Änderungswünsche (Systemadministration). */
+    public function changes(): View
+    {
+        Gate::authorize('people.groups.roles');
+        $rows = DB::table('people_group_change_requests as r')->join('people_groups as g', 'g.id', '=', 'r.group_id')->leftJoin('users as u', 'u.id', '=', 'r.requested_by')
+            ->where('r.status', 'pending')->orderBy('r.created_at')->get(['r.id', 'r.group_id', 'r.changes', 'r.created_at', 'g.name', 'g.is_role', 'g.is_team', 'g.grants_level', 'u.name as by']);
+
+        return view('people.groups.changes', ['rows' => $rows]);
+    }
+
+    public function approveChange(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('people.groups.roles');
+
+        return back()->with('status', GroupSettingRequests::approve($id, $request->user()) ? 'Änderung freigegeben.' : 'Der Wunsch ist schon entschieden.');
+    }
+
+    public function rejectChange(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('people.groups.roles');
+
+        return back()->with('status', GroupSettingRequests::reject($id, $request->user()) ? 'Änderung abgelehnt.' : 'Der Wunsch ist schon entschieden.');
     }
 
     public function destroy(string $id): RedirectResponse

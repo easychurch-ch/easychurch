@@ -54,13 +54,14 @@ class ModulesTest extends TestCase
         $this->get('/login')->assertOk();
         // Besucher: öffentlicher Kalender und Raumreservierung, sonst nichts
         $v = User::create(['username' => 'v-'.Str::random(7), 'name' => 'Besucher', 'tier' => 'community', 'level' => 'visitor']);
-        $this->actingAs($v)->get('/')->assertOk()->assertSee('Termine')->assertSee('Reservationen')->assertDontSee('Dienstplan')->assertDontSee('Alle Personen')->assertSee('Personensuche');
+        $this->actingAs($v)->get('/')->assertOk()->assertSee('Termine')->assertSee('Reservationen')->assertDontSee('Dienstplan')->assertDontSee('Alle Personen')->assertSee('Personen');
         foreach (['/events', '/events?view=month', '/reservations', '/reservations?view=plan', '/events.ics', '/account'] as $u) {
             $this->get($u)->assertOk();
         }
-        foreach (['/rota', '/overview', '/finder', '/reservations/new', '/events/list', '/info/x', '/people'] as $u) {
+        foreach (['/rota', '/overview', '/finder', '/reservations/new', '/events/list', '/info/x', '/people/groups'] as $u) {
             $this->get($u)->assertForbidden();
         }
+        $this->get('/people')->assertRedirect(route('persons.search'));   // Besucher: nur die Suche
         // Mitglied (verknüpft): dazu Übersicht und Dienstplan
         $this->actingAs($this->user('community'));
         foreach (['/', '/overview', '/rota', '/finder'] as $u) {

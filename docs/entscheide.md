@@ -1,0 +1,57 @@
+# Entscheide und Regeln (Stand 15.12.2026)
+
+Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Technisches steht in `CLAUDE.md`, `README.md` und `docs/installation.md`, offene Punkte in `docs/todo-phase2.md`.
+
+## Zugang und Stufen
+- Kein anonymer Zugriff. Ohne Anmeldung gibt es nur `/login` (und Registrieren, Hilfe).
+- Stufen: Registriert (Besucher), Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung. Dazu der Administrator. «Community» heisst im UI «Registriert».
+- Die Stufe kommt aus der verknüpften Person und wird automatisch gesetzt:
+  - Mitglied: Person in der Gruppe «Gemeinde → Mitglieder».
+  - Mitarbeiter: Person in irgendeinem Team unter dem Hierarchiebaum «Mitarbeiter».
+  - Leiter: in kOOL die Gruppenrollen «Leiter» und «Leiter-Stv» (andere Rollen wie L, ML gelten nur bei den Royal Rangers und werden ignoriert).
+  - Mehrere Rollen sind möglich. Fällt eine höhere weg, gilt die nächsttiefere, bis «Registriert» erreicht ist. Wechsel können eine E-Mail auslösen (konfigurierbar).
+- Kleingruppenleiter sind Mitarbeiter und dürfen genau ihre Kleingruppen bearbeiten. Leiter von Gruppen sehen ihre Gruppe und Mitglieder, dürfen Mitglieder austragen, Stellvertreter ernennen und Personen vorschlagen. Aufnahmen bestätigt das Sekretariat (Gruppen → «Aufnahmen bestätigen»).
+- Die Stufe ist kumulativ: Ein Recht, das einer Stufe gegeben wird, haben alle höheren auch. Die Matrix steht unter Administration → Systemadministration → Rollen & Rechte (Tab «Standardrollen»), gegliedert nach den Menüpunkten, sensible Rechte unten. Nur der Administrator ändert sie. Tab «Spezialrollen» (früher «Freie Rollen»): Gruppen, die als Rolle definiert sind.
+- Sensible Rechte gibt es ab Angestellte. Angestellte haben standardmässig alle Fachrechte.
+- Die Gemeindeleitung darf alles einsehen, schreibt aber nicht wie Angestellte. Systemadministration sehen Angestellte nur lesend.
+- Administrator wird man über die Synology-Gruppe `administrators`, von Hand (Benutzer → Administrator, auch ohne verknüpfte Person) oder als lokales Konto. Alle anderen Stufen kann man nicht von Hand setzen.
+- Das lokale Konto heisst `root`. Ein Klartext-Passwort in `easychurch.cnf` oder `.env` wird beim nächsten Login übernommen, als Hash in der Datenbank gespeichert und aus der Datei gelöscht (so setzt man das Passwort zurück).
+- Login-ID in der Synology: Vorname, bei Besetzung zusätzlich ein Buchstabe des Nachnamens (neuer Standard, alte Konten werden nach und nach umgestellt).
+
+## Anmeldung und Konten
+- SSO (OIDC) mit der Synology. Wer sich dort zum ersten Mal anmeldet, ist vertrauenswürdig, auch die E-Mail-Adresse. Nur bei Selbstregistrierung muss die Adresse bestätigt werden.
+- Konten werden nicht vorab angelegt, sondern erst beim ersten Login.
+- Stimmen bei der Registrierung Vorname, Nachname und E-Mail mit einer Person überein, wird das Konto verknüpft, die Person bestätigt per Link und setzt ein Passwort. Alle anderen Registrierungen gehen zur Freigabe ans Sekretariat.
+- Die E-Mail wird bei SSO-Logins nicht überschrieben. Weicht sie vom SSO-Anbieter ab, entsteht eine Abweichung, die ein Administrator unter Administration → Benutzer von Hand löst.
+- «Konto austragen» entfernt das Konto nur aus easychurch, nicht aus der Synology. Angestellte dürfen nur Konten unterhalb der Administratoren austragen, wenn die Person gelöscht oder inaktiv ist.
+- Abmelden beim SSO-Anbieter wird nicht gebaut (die Synology bietet keinen End-Session-Endpunkt).
+- Der Administrator kann sich als Benutzer ausgeben («Identität annehmen») für den Support. Es gelten dessen Rechte, bei Änderungen kommt eine Warnung, im Protokoll steht, dass der Administrator im Namen gehandelt hat. Im Namen des Benutzers kann man den Datenschutzhinweis nicht bestätigen.
+- SSO und Update: Meldung «Der Anbieter hat die Anmeldung nicht bestätigt» (`server_error`) wird automatisch einmal wiederholt.
+
+## Personendaten
+- Mitarbeiter sehen nur wenige Daten (öffentliche Adresse, private Telefonnummer). E-Mail und Handy einer Person holt man per Kontaktanfrage. Die Anfrage geht an die Person, wenn sie mindestens Mitglied ist und ein Konto hat, sonst an das Sekretariat. Sekretariat und Administrator sehen diese Anfragen. Die Rechte sind konfigurierbar.
+- Personensuche und Personenliste sind ein Menüpunkt «Personen». Wer das Leserecht nicht hat, sieht nur die Suche.
+- Datenschutzhinweis (Verschwiegenheit): Ab Stufe Mitglied muss jeder einmal den Text öffnen, bis zum Ende lesen und bestätigen, bevor er Personendaten sieht. Die Bestätigung steht im Profil und im Protokoll, danach bleibt eine gelbe Warnzeile.
+- Personenstatus: Interessent, Freund, Mitglied, Ehemalig, Kontakt. Der Status wird bei der kOOL-Migration gesetzt (Mitglieder aus der Gruppe «Mitglieder»).
+- Kleingruppen sind ein eigener Gruppentyp mit eigenen Tabellen, nicht verschachtelbar und nicht Teil von «Alle Gruppen». In kOOL werden nur Leiter übernommen, Mitglieder nie.
+- Termine: Öffentlich sind alle ausser den drei internen Termingruppen. Das Flag «Auf der Webseite publizieren» wird bei der Migration so gesetzt und als Standard der Termingruppe vorbelegt. Registrierte sehen öffentliche Termine und die Raumreservierung.
+
+## Oberfläche
+- Volle Bildschirmbreite, Karten mit leicht abgehobenem Hintergrund (hell: helles Grau, dunkel: helleres Anthrazit).
+- Logo mit viel Platz; Link zur öffentlichen Webseite liegt auf dem Logo.
+- Footer «easychurch – © René Zimmerli» immer unten rechts, dezent.
+- Ampel (orange, rot, ohne Rand) für offene Aufgaben: am Menüpunkt, am Zahnrad und auf der Detailseite. Siehe `CLAUDE.md`.
+- Wartungsseite statt 503: «Wir sind gleich wieder da», lädt automatisch neu.
+- Der Dienstplan zeigt volle Namen ab Mitarbeiter. Schreibweise «Mitarbeiter» (nicht «Mitarbeitende»).
+- «Meine Dienste», Verfügbarkeit und Abwesenheiten nur ab Mitarbeiter. Verfügbarkeit: pro Sonntag eine Karte, vergangene Termine ausgeblendet, Abwesenheiten am Stück im Terminfinder eintragen.
+
+## Betrieb
+- Webserver: Apache (`.htaccess` wird gebraucht). Nginx liest keine `.htaccess` und gibt dann 403 oder macht `.env` abrufbar; dort muss der Dokumentenstamm auf `public/` zeigen und sensible Dateien müssen gesperrt werden.
+- Umgebungen: lokal (Laragon, `http://pczir.mandrill-clownfish.ts.net/easychurch`), Test auf der Synology (`https://server.zimmerlis.net/easychurch`), produktiv `https://extranet.pfimi-sg.ch/easychurch`.
+- E-Mail-Versand: Administration → Einstellungen → E-Mail-Versand (SMTP, Testmail). Ohne Einrichtung versendet easychurch nichts und meldet das. Bestätigungsmail bei Registrierung braucht zusätzlich «E-Mail-Adresse bestätigen lassen» unter Anmeldung & SSO.
+- Update im Administrationsbereich (Jetzt prüfen, Update installieren); Updater und Installer liegen als Release-Dateien vor.
+- Werkseinstellung: das ganze System auf den Urzustand zurücksetzen, entweder Datenbank löschen (dann neu einrichten) oder leeren und standardmässig befüllen.
+- Tests laufen gegen die echte lokale Datenbank, deshalb immer mit `DatabaseTransactions` (nie `RefreshDatabase`).
+- Releases: Nur auf ausdrückliches «Ja, x.y.z». Vorher alle Tests, bei Rot abbrechen.
+- Begriffe: «Migration» heisst nur das Einlesen einer kOOL-Datenbank. Schema-Änderungen anders nennen.
+- Echte kOOL-Daten nie in Repo oder Tests, nur anonymisierte.
