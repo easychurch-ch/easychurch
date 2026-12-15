@@ -3,6 +3,7 @@
 namespace App\Modules\Kool;
 
 use Illuminate\Database\ConnectionInterface;
+use App\Support\SmallGroupLeaderGroup;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -237,12 +238,19 @@ class KoolEventsMigration
             }
         }
         $rows = $this->kool->table('ko_groups')->orderBy('id')->get();
+        $leaderGroups = [];
         foreach ($rows as $g) {
-            $this->upsert('people_groups', (string) $g->id, [
+            $values = [
                 'name' => self::c($g->name) ?: "Gruppe {$g->id}", 'description' => self::c($g->description ?? '') ?: null,
                 'is_team' => isset($teamGroups[(string) $g->id]), 'sort_order' => (int) $g->id,
-            ]);
+            ];
+            if (mb_strtolower(trim(self::c($g->name))) === SmallGroupLeaderGroup::KOOL_NAME) {   // «HK-Leiter» → «Kleingruppen-Leiter»
+                $values = ['name' => SmallGroupLeaderGroup::NAME, 'description' => SmallGroupLeaderGroup::DESCRIPTION, 'purpose' => SmallGroupLeaderGroup::PURPOSE] + $values;
+                $leaderGroups[] = (string) $g->id;
+            }
+            $this->upsert('people_groups', (string) $g->id, $values);
         }
+        $leaderGroupIds = array_map(fn ($id) => $this->local('people_groups', $id), $leaderGroups);
         foreach ($rows as $g) {
             $pid = $this->local('people_groups', trim((string) $g->pid));
             DB::table('people_groups')->where('id', $this->local('people_groups', (string) $g->id))->update(['parent_id' => $pid]);
@@ -267,7 +275,11 @@ class KoolEventsMigration
                     $role = in_array($rid, $deputyRoles, true) ? 'deputy' : (in_array($rid, $leaderRoles, true) ? 'leader' : 'member');
                 }
                 $group = $this->local('people_groups', ltrim((string) end($parts), 'g'));
-                if ($group) {
+                if ($group && in_array($group, $leaderGroupIds, true)) {
+                    // Alle sind Mitglieder; die Leitung bleibt leer (wird von Hand bestimmt und nicht überschrieben)
+                    DB::table('people_group_members')->insertOrIgnore(['group_id' => $group, 'person_id' => $person, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
+                    $this->stats['people_group_members']['created']++;
+                } elseif ($group) {
                     DB::table('people_group_members')->updateOrInsert(['group_id' => $group, 'person_id' => $person], ['role' => $role, 'updated_at' => now(), 'created_at' => now()]);
                     $this->stats['people_group_members']['created']++;
                 }

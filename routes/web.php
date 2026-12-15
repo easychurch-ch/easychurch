@@ -46,6 +46,28 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/', HomeController::class)->name('home');
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
+    // Chat: Kanäle wie in Teams
+    Route::get('/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
+    Route::get('/chat/mentions', [\App\Http\Controllers\ChatController::class, 'mentions'])->name('chat.mentions');
+    // Ideen und Support-Tickets
+    Route::get('/chat/items/{id}', [\App\Http\Controllers\ChatItemController::class, 'show'])->name('chat.items.show');
+    Route::post('/chat/items/{id}/comments', [\App\Http\Controllers\ChatItemController::class, 'comment'])->middleware('throttle:30,1')->name('chat.items.comment');
+    Route::post('/chat/items/{id}/vote', [\App\Http\Controllers\ChatItemController::class, 'vote'])->middleware('throttle:60,1')->name('chat.items.vote');
+    Route::put('/chat/items/{id}/status', [\App\Http\Controllers\ChatItemController::class, 'status'])->name('chat.items.status');
+    Route::put('/chat/items/{id}/move', [\App\Http\Controllers\ChatItemController::class, 'move'])->name('chat.items.move');
+    Route::put('/chat/categories/{id}', [\App\Http\Controllers\ChatItemController::class, 'updateCategory'])->name('chat.categories.update');
+    Route::delete('/chat/categories/{id}', [\App\Http\Controllers\ChatItemController::class, 'destroyCategory'])->name('chat.categories.destroy');
+    Route::post('/chat/{slug}/items', [\App\Http\Controllers\ChatItemController::class, 'store'])->middleware('throttle:20,1')->name('chat.items.store');
+    Route::post('/chat/{slug}/categories', [\App\Http\Controllers\ChatItemController::class, 'storeCategory'])->name('chat.categories.store');
+    Route::get('/chat/{slug}/tickets', [\App\Http\Controllers\ChatItemController::class, 'list'])->name('chat.tickets.list');
+
+    Route::post('/chat/channels', [\App\Http\Controllers\ChatController::class, 'storeChannel'])->name('chat.channels.store');
+    Route::put('/chat/channels/{id}', [\App\Http\Controllers\ChatController::class, 'updateChannel'])->name('chat.channels.update');
+    Route::delete('/chat/channels/{id}', [\App\Http\Controllers\ChatController::class, 'destroyChannel'])->name('chat.channels.destroy');
+    Route::get('/chat/{slug}', [\App\Http\Controllers\ChatController::class, 'show'])->name('chat.show');
+    Route::get('/chat/{slug}/messages', [\App\Http\Controllers\ChatController::class, 'messages'])->name('chat.messages');
+    Route::post('/chat/{slug}', [\App\Http\Controllers\ChatController::class, 'post'])->middleware('throttle:30,1')->name('chat.post');
+    Route::delete('/chat/messages/{id}', [\App\Http\Controllers\ChatController::class, 'destroyMessage'])->name('chat.messages.destroy');
     Route::get('/search/people', [\App\Http\Controllers\People\PersonSearchController::class, 'index'])->middleware('throttle:40,1')->name('persons.search');
     // Personen: Liste für Mitarbeiter mit Leserecht, sonst nur die Personensuche (gleiche Adresse für alle)
     Route::get('/people', [PersonController::class, 'index'])->name('people.index');

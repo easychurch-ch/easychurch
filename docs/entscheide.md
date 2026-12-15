@@ -55,3 +55,17 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Releases: Nur auf ausdrückliches «Ja, x.y.z». Vorher alle Tests, bei Rot abbrechen.
 - Begriffe: «Migration» heisst nur das Einlesen einer kOOL-Datenbank. Schema-Änderungen anders nennen.
 - Echte kOOL-Daten nie in Repo oder Tests, nur anonymisierte.
+
+## Chat
+- Menüpunkt «Chat» zuunterst im Hauptmenü, Kanäle wie in Microsoft Teams (Kanalliste links, Inhalt rechts). Lesen und Schreiben ab Mitglied (Recht `chat.use`, in der Matrix änderbar). Kanäle, Kategorien, Ideen-Status und fremde Beiträge löschen: nur der Administrator (`chat.manage`).
+- Drei Kanäle zu Beginn, je mit eigenem Typ: **Feedback** (Unterhaltung, aktualisiert sich alle 5 Sekunden), **Ideen**, **Support** (Tickets). Der Administrator kann weitere Kanäle der drei Arten einrichten.
+- **Ideen:** Daumen hoch/runter (eine Stimme je Person, nochmals drücken nimmt sie zurück), Sortierung «Beliebteste» oder «Neueste», Kommentare optional und aufklappbar in kleinerer Schrift. Der Administrator setzt den Status Erkannt, Eingeplant, Umgesetzt oder Abgelehnt mit einem Kommentar, der beim Status als Tooltip erscheint.
+- **Support-Tickets:** Kategorien (Standard «easychurch»); nur der Administrator legt weitere an und bestimmt je Kategorie eine Gruppe oder ein Team als Moderatoren. Moderatoren ändern Status (Offen, In Arbeit, Rückfrage, Erledigt) und Kategorie, kommentieren und ziehen Karten im Board. Ansicht als Kanban-Board oder als Liste mit Suche, Filtern, Sortierung und Spalten (Standard aller Listen). Sichtbar sind Tickets nur für die Person, die sie eröffnet hat, die Moderatoren der Kategorie und den Administrator.
+- **Erwähnungen:** In allen Kanälen, Kommentaren und Tickets erwähnt man Personen mit `@Name` (Auswahl beim Tippen). Gruppen lassen sich noch nicht erwähnen. Die Erwähnungen sind gespeichert, aber es gibt noch keine Benachrichtigung.
+- Mit angenommener Identität schreibt, stimmt und kommentiert der Administrator nicht im Namen anderer.
+- Noch nicht: Benachrichtigung (E-Mail, Zähler im Menü), Dateianhänge, Gruppen erwähnen (siehe `docs/todo-phase2.md`).
+
+## Gruppe «Kleingruppen-Leiter»
+- Kommt aus der kOOL-Gruppe «HK-Leiter» und heisst in easychurch «Kleingruppen-Leiter» (Kennzeichen `people_groups.purpose = small_group_leaders`, überlebt Umbenennen).
+- Alle, die eine Kleingruppe leiten, stellvertreten oder co-leiten, sind **Mitglieder**. Die **Leitung** ist das Leitungsteam der Kleingruppenleiter, bleibt nach dem Einlesen leer und wird von Hand bestimmt.
+- Wer die Gruppe verwalten darf, sieht Empfehlungen: gestrichelte Einträge mit grünem **+** (leitet eine Kleingruppe, ist noch nicht in der Gruppe) und rote **−** bei Mitgliedern, die keine Kleingruppe mehr leiten. Empfehlungen sind nicht gespeichert und zählen in keiner Liste oder Auswertung.

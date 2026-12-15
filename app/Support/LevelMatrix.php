@@ -25,7 +25,7 @@ class LevelMatrix
     /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
         'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'search' => 'Personensuche', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
-        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
+        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Chat', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
     /**
@@ -35,11 +35,11 @@ class LevelMatrix
     public const DEFAULT_LEVEL = [
         'people.search' => 'visitor',
         'people.directory.address' => 'staff', 'people.directory.phone' => 'staff', 'people.contact.request' => 'staff',
-        'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'staff',
+        'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'staff', 'chat.use' => 'member',
     ];
 
     /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
-    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles'];
+    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles', 'chat.manage'];
 
     /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
     public static function menuDefaultLevel(string $key): string
@@ -57,7 +57,7 @@ class LevelMatrix
         'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.groups.roles' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
         'events.write' => 'events', 'reservations.manage' => 'reservations',
-        'rota.write' => 'rota', 'rota.names' => 'rota',
+        'rota.write' => 'rota', 'rota.names' => 'rota', 'chat.use' => 'chat', 'chat.manage' => 'chat',
         'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
     ];
 

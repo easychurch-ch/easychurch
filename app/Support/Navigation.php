@@ -65,6 +65,7 @@ class Navigation
                 ['ical', 'iCal-Links', 'rota.ical', [], 'rota.write'],
                 ['settings', 'Einstellungen', 'rota.settings', [], 'user'],
             ]],
+            ['key' => 'chat', 'label' => 'Chat', 'icon' => 'chat', 'route' => 'chat.index', 'active' => 'chat.*', 'who' => 'chat.use', 'children' => []],
         ];
     }
 

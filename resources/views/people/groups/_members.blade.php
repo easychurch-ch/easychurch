@@ -3,6 +3,7 @@
     use App\Support\Icon;
     $full ??= true;
     $pending ??= collect();
+    $hints ??= null;   // nur Gruppe «Kleingruppen-Leiter»: Empfehlungen aufnehmen (+) und entfernen (−)
     $leaders = $members->filter(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
     $others = $members->reject(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
     $roleForm = fn ($m, string $role, string $icon, string $tip) => '<form method="post" action="'.route($r['role'], [$g->id, $m->id]).'">'.csrf_field().method_field('put')
@@ -52,12 +53,24 @@
                         @if ($edit)
                             @if ($full){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
                             <form method="post" action="{{ route($r['role'], [$g->id, $m->id]) }}">@csrf @method('put')<input type="hidden" name="role" value="deputy"><button class="chip-x chip-txt" title="Zum Stellvertreter machen" aria-label="Zum Stellvertreter machen">Stv.</button></form>
-                            <form method="post" action="{{ route($r['remove'], [$g->id, $m->id]) }}">@csrf @method('delete')<button class="chip-x" aria-label="Entfernen" title="Aus der Gruppe entfernen">×</button></form>
+                            @if ($hints && in_array($m->id, $hints['remove'], true))
+                                <form method="post" action="{{ route($r['remove'], [$g->id, $m->id]) }}">@csrf @method('delete')<button class="chip-x chip-minus" aria-label="Empfehlung: entfernen" title="Leitet derzeit keine Kleingruppe – Empfehlung: aus der Gruppe entfernen.">−</button></form>
+                            @else
+                                <form method="post" action="{{ route($r['remove'], [$g->id, $m->id]) }}">@csrf @method('delete')<button class="chip-x" aria-label="Entfernen" title="Aus der Gruppe entfernen">×</button></form>
+                            @endif
                         @endif
                     </span>
                 @empty
                     <span class="muted">Noch keine Mitglieder.</span>
                 @endforelse
+                @if ($hints && $edit)
+                    @foreach ($hints['add'] as $s)
+                        <span class="chip chip-suggest" title="Leitet derzeit eine Kleingruppe und sollte hier aufgenommen werden.">
+                            <a href="{{ route('people.show', $s->id) }}">{{ $s->first_name }} {{ $s->last_name }}</a>
+                            <form method="post" action="{{ route($r['add'], $g->id) }}">@csrf <input type="hidden" name="person_id" value="{{ $s->id }}"><input type="hidden" name="role" value="member"><button class="chip-x chip-plus" aria-label="Empfehlung: aufnehmen" title="Leitet derzeit eine Kleingruppe und sollte hier aufgenommen werden.">+</button></form>
+                        </span>
+                    @endforeach
+                @endif
             </div>
             @if ($pending->count() && $edit)
                 <div class="side-title" style="margin-top:12px">Wartet auf Bestätigung durch das Sekretariat</div>

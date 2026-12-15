@@ -43,6 +43,7 @@ return [
             'created' => 'erstellt',
             'updated' => 'geändert',
             'deleted' => 'gelöscht',
+            'renamed' => 'umbenannt',
             'archived' => 'archiviert',
             'reactivated' => 'reaktiviert',
             'corrected' => 'korrigiert',

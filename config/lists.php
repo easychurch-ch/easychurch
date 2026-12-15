@@ -19,4 +19,5 @@ return [
     'portal.pages' => ['label' => 'Infoseiten', 'permission' => ['portal.pages.manage']],
     'people.groups.teams' => ['label' => 'Teams', 'permission' => ['people.read']],
     'people.groups.small' => ['label' => 'Kleingruppen', 'permission' => ['people.read']],
+    'chat.tickets' => ['label' => 'Support-Tickets', 'permission' => ['chat.use']],
 ];

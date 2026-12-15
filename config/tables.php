@@ -82,4 +82,11 @@ return [
     'finder_options' => 'data',
     'finder_votes' => 'data',
     'finder_absences' => 'data',
+
+    // Chat: Kanäle sind Einstellungen, Beiträge Fachdaten
+    'chat_channels' => 'config',
+    'chat_categories' => 'config',
+    'chat_messages' => 'data',
+    'chat_votes' => 'data',
+    'chat_mentions' => 'data',
 ];

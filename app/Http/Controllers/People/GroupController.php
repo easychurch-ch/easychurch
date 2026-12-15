@@ -8,6 +8,7 @@ use App\Modules\People\GroupTree;
 use App\Support\Audit;
 use App\Support\GroupAccess;
 use App\Support\GroupSettingRequests;
+use App\Support\SmallGroupLeaderGroup;
 use App\Support\MemberRequests;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
@@ -112,9 +113,10 @@ class GroupController extends Controller
 
         $manage = $group ? GroupAccess::managesGroup(auth()->user(), $group->id) : true;
         $pending = $group ? DB::table('people_member_requests as r')->join('people_persons as p', 'p.id', '=', 'r.person_id')->where(['r.kind' => 'group', 'r.target_id' => $group->id, 'r.status' => 'pending'])->orderBy('r.created_at')->get(['p.first_name', 'p.last_name']) : collect();
+        $hints = $group && ($group->purpose ?? null) === SmallGroupLeaderGroup::PURPOSE && Gate::allows('people.groups') ? SmallGroupLeaderGroup::suggestions($group->id) : null;
 
         return view('people.groups.form', [
-            'manage' => $manage, 'pending' => $pending, 'changeRequest' => $group ? GroupSettingRequests::pendingFor($group->id) : null,
+            'manage' => $manage, 'pending' => $pending, 'hints' => $hints, 'changeRequest' => $group ? GroupSettingRequests::pendingFor($group->id) : null,
             'group' => $group, 'members' => $members, 'children' => $children, 'duties' => $duties,
             'parents' => DB::table('people_groups')->whereNotIn('id', $blocked ?: [''])->orderBy('name')->get(['id', 'name']),
         ]);
