@@ -117,7 +117,7 @@ class ChatController extends Controller
         }
         Audit::log('chat_channel', $id, 'created', ['name' => ['from' => null, 'to' => $data['name']], 'type' => ['from' => null, 'to' => $type]]);
 
-        return redirect()->route('chat.show', $slug)->with('status', 'Kanal «'.$data['name'].'» angelegt.');
+        return redirect()->route('admin.support')->with('status', 'Kanal «'.$data['name'].'» angelegt.');
     }
 
     public function updateChannel(Request $request, string $id): RedirectResponse
@@ -130,7 +130,7 @@ class ChatController extends Controller
             Audit::log('chat_channel', $id, 'renamed', ['name' => ['from' => $channel->name, 'to' => $data['name']]]);
         }
 
-        return redirect()->route('chat.show', $channel->slug)->with('status', 'Kanal gespeichert.');
+        return redirect()->route('admin.support')->with('status', 'Kanal gespeichert.');
     }
 
     public function destroyChannel(string $id): RedirectResponse
@@ -141,7 +141,7 @@ class ChatController extends Controller
         DB::table('chat_channels')->where('id', $id)->delete();   // Beiträge fallen mit (Fremdschlüssel)
         Audit::log('chat_channel', $id, 'deleted', ['name' => ['from' => $channel->name, 'to' => null], 'messages' => ['from' => $count, 'to' => 0]]);
 
-        return redirect()->route('chat.index')->with('status', 'Kanal «'.$channel->name.'» mit '.$count.' Beiträgen gelöscht.');
+        return redirect()->route('admin.support')->with('status', 'Kanal «'.$channel->name.'» mit '.$count.' Beiträgen gelöscht.');
     }
 
     /** Mit angenommener Identität schreibt, stimmt und kommentiert der Administrator nicht im Namen anderer. */

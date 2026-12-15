@@ -177,14 +177,15 @@ class ChatItemController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** Administration: Kategorien der Ticket-Kanäle und ihre Moderatoren. */
+    /** Administration: Kanäle, bei Ticket-Kanälen mit Kategorien und Moderatoren. */
     public function categories(): View
     {
         Gate::authorize('chat.manage');
-        $channels = DB::table('chat_channels')->where('type', 'tickets')->orderBy('sort_order')->orderBy('name')->get();
+        $channels = DB::table('chat_channels')->orderBy('sort_order')->orderBy('name')->get();
 
         return view('admin.support', [
             'channels' => $channels,
+            'types' => ChatController::TYPES,
             'categories' => DB::table('chat_categories')->orderBy('sort_order')->orderBy('name')->get()->groupBy('channel_id'),
             'groups' => DB::table('people_groups')->orderBy('name')->get(['id', 'name']),
         ]);

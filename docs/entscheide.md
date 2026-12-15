@@ -75,8 +75,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Drei-Punkte-Menü (unten rechts auf den Karten, am Zeilenende der Liste, bei den Kontakten der Person): E-Mail-Adresse, Handy- und Telefonnummer kopieren.
 - Export «Als E-Mail-Adressliste»: Adressen der angezeigten Personen (alle Seiten, aktuelle Filter), mit Semikolon getrennt, doppelte nur einmal; braucht das Export-Recht und wird protokolliert.
 - Nach dem Kopieren erscheint 2 Sekunden lang «In Zwischenablage kopiert.»
-- Kategorien und Moderatoren der Support-Tickets werden unter Administration → Support-Kategorien gepflegt (Recht `chat.manage`), nicht im Kanal.
+- Kanäle (anlegen, umbenennen, löschen) sowie Kategorien und Moderatoren der Support-Tickets werden unter Administration → Austausch-Kanäle gepflegt (Recht `chat.manage`), nicht in «Austausch» selbst.
 - Support-Tickets haben eine Nummer «Jahr + laufende Nummer» (z. B. #20270001); die Zählung beginnt jedes Jahr neu, Nummern werden nie wiederverwendet.
 - Gruppen und Kleingruppen: Drei-Punkte-Menü bei «Mitglieder» → «Alle E-Mail-Adressen kopieren» (Leitung und Mitglieder, ohne Empfehlungen). Darf, wer exportieren darf oder die Gruppe leitet/verwaltet; wird protokolliert.
 - Personen: Die Suche ist in die «Listenansicht» integriert; wer die Liste nicht sehen darf, erhält unter «Personen» nur die Personensuche. Einladen geht in der Liste über das Drei-Punkte-Menü. «Papierkorb» ist der letzte Untermenüpunkt.
 - Personenliste mit Gruppenfilter: Titel zeigt den Gruppenpfad (jedes Element wechselt den Filter), daneben ein Drei-Punkte-Menü mit «Zurück zur Gruppe».
+- Planungsübersicht: rechts Spalte «Anzahl Dienste» (Einteilungen je Person im jeweiligen Dienst und Zeitraum), beim Namen die Gesamtzahl über alle Dienste im Zeitraum.

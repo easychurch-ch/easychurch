@@ -11,6 +11,19 @@
     $shown = $duties->filter(fn ($d) => $evList->contains(fn ($e) => in_array($d->id, $e->dutyIds, true)));
     $dSel = request('d');
     if ($dSel) { $shown = $shown->filter(fn ($d) => $d->id === $dSel); }
+    // Einteilungen in der Ansicht: je Dienst und Person, und je Person über alle Dienste
+    $perDuty = [];
+    $perPerson = [];
+    foreach ($evList as $e) {
+        foreach ($e->slots as $dutyId => $slots) {
+            foreach ($slots as $s) {
+                if ($s['person_id']) {
+                    $perDuty[$dutyId][$s['person_id']] = ($perDuty[$dutyId][$s['person_id']] ?? 0) + 1;
+                    $perPerson[$s['person_id']] = ($perPerson[$s['person_id']] ?? 0) + 1;
+                }
+            }
+        }
+    }
 @endphp
 
 <div class="toolbar plan-toolbar">
@@ -40,6 +53,7 @@
             @foreach ($evList as $e)
                 <th class="ov-ev" title="{{ $e->title }} · {{ date('d.m.Y H:i', strtotime($e->starts_at)) }}"><div><b>{{ $e->title }}</b> {{ $wd[(int) date('w', strtotime($e->starts_at))] }} {{ date('d.m.y', strtotime($e->starts_at)) }}</div></th>
             @endforeach
+            <th class="ov-ev ov-sum" title="Anzahl Einteilungen je Person in diesem Dienst und Zeitraum"><div>Anzahl Dienste</div></th>
         </tr>
         </thead>
         @foreach ($shown as $d)
@@ -54,10 +68,14 @@
                         <td class="ov-na" title="Kein Dienst an diesem Termin">⊘</td>
                     @endif
                 @endforeach
+                <td class="ov-sum" data-duty-sum>{{ array_sum(array_intersect_key($perDuty[$d->id] ?? [], array_flip(array_column($people, 'id')))) }}</td>
             </tr>
             @foreach ($people as $p)
                 <tr class="ov-row">
-                    <th class="ov-name">{{ $p['name'] }}@if ($p['leader']) <small class="muted">★</small>@endif</th>
+                    <th class="ov-name">
+                        <span class="ov-person"><span>{{ $p['name'] }}@if ($p['leader']) <small class="muted">★</small>@endif</span>
+                            <span class="ov-total" data-total="{{ $p['id'] }}" data-n="{{ $perPerson[$p['id']] ?? 0 }}" title="Dienste dieser Person über alle Dienste im Zeitraum">{{ $perPerson[$p['id']] ?? 0 }}</span></span>
+                    </th>
                     @foreach ($evList as $e)
                         @if (in_array($d->id, $e->dutyIds, true))
                             @php
@@ -75,6 +93,7 @@
                             <td class="ov-gap"></td>
                         @endif
                     @endforeach
+                    <td class="ov-sum" data-row-sum>{{ $perDuty[$d->id][$p['id']] ?? 0 }}</td>
                 </tr>
             @endforeach
             </tbody>
@@ -96,6 +115,10 @@
                     body: JSON.stringify({ event_id: b.dataset.event, duty_id: b.dataset.duty, person_id: b.dataset.person }) });
                 if (!r.ok) throw new Error();
                 const j = await r.json();
+                const delta = (j.on ? 1 : 0) - (b.classList.contains('on') ? 1 : 0);
+                const add = (el) => { if (el) el.textContent = Number(el.textContent) + delta; };
+                add(b.closest('tr').querySelector('[data-row-sum]')); add(b.closest('tbody').querySelector('[data-duty-sum]'));
+                wrap.querySelectorAll('[data-total="' + b.dataset.person + '"]').forEach((t) => { add(t); t.dataset.n = t.textContent; });
                 b.classList.toggle('on', j.on); b.setAttribute('aria-pressed', j.on ? 'true' : 'false');
                 const c = b.closest('tbody').querySelector('[data-count="' + b.dataset.event + '"]'); if (c) c.textContent = j.count;
             } catch (e) { alert('Das Einteilen hat nicht geklappt.'); }

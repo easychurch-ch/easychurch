@@ -91,7 +91,7 @@ class Navigation
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', null],
                 ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', null],
                 ['admin.resources', 'admin.resources*', 'Räume & Material', 'building', 'staff', null],
-                ['admin.support', 'admin.support*', 'Support-Kategorien', 'chat', 'staff', ['chat.manage']],
+                ['admin.support', 'admin.support*', 'Austausch-Kanäle', 'chat', 'staff', ['chat.manage']],
                 ['admin.import', 'admin.import*', __('nav.import'), 'upload', 'staff', null],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
                 ['admin.reset', 'admin.reset*', __('nav.reset'), 'database', 'admin', null],

@@ -76,9 +76,9 @@ class ChatTest extends TestCase
         $this->actingAs($this->user('staff', 'employee'))->post('/chat/channels', ['name' => 'Neu'])->assertForbidden();
 
         $admin = $this->admin();
-        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Gebet & Dank', 'description' => 'Anliegen'])->assertRedirect(route('chat.show', 'gebet-dank'));
-        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Gebet & Dank'])->assertRedirect(route('chat.show', 'gebet-dank-2'));
-        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Mentions'])->assertRedirect(route('chat.show', 'mentions-kanal'));
+        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Gebet & Dank', 'description' => 'Anliegen'])->assertRedirect(route('admin.support'));
+        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Gebet & Dank'])->assertRedirect(route('admin.support'));
+        $this->actingAs($admin)->post('/chat/channels', ['name' => 'Mentions'])->assertRedirect(route('admin.support'));
         $this->actingAs($member)->get('/chat/gebet-dank')->assertOk()->assertSee('Gebet &amp; Dank', false);
 
         $id = $this->actingAs($member)->postJson('/chat/gebet-dank', ['body' => 'Hallo'])->json('messages.0.id');
@@ -87,15 +87,15 @@ class ChatTest extends TestCase
         $this->assertDatabaseHas('core_audit_log', ['entity' => 'chat_message', 'entity_id' => $id, 'action' => 'deleted']);
 
         $cid = DB::table('chat_channels')->where('slug', 'gebet-dank')->value('id');
-        $this->actingAs($admin)->put('/chat/channels/'.$cid, ['name' => 'Gebet', 'description' => ''])->assertRedirect(route('chat.show', 'gebet-dank'));
+        $this->actingAs($admin)->put('/chat/channels/'.$cid, ['name' => 'Gebet', 'description' => ''])->assertRedirect(route('admin.support'));
         $this->assertSame('Gebet', DB::table('chat_channels')->where('id', $cid)->value('name'));
-        $this->actingAs($admin)->delete('/chat/channels/'.$cid)->assertRedirect(route('chat.index'));
+        $this->actingAs($admin)->delete('/chat/channels/'.$cid)->assertRedirect(route('admin.support'));
         $this->assertDatabaseMissing('chat_channels', ['id' => $cid]);
     }
 
     public function test_admin_creates_channel_with_type(): void
     {
-        $this->actingAs($this->admin())->post('/chat/channels', ['name' => 'Wunschbox', 'type' => 'ideas'])->assertRedirect(route('chat.show', 'wunschbox'));
+        $this->actingAs($this->admin())->post('/chat/channels', ['name' => 'Wunschbox', 'type' => 'ideas'])->assertRedirect(route('admin.support'));
         $this->assertSame('ideas', $this->channel('wunschbox')->type);
         $this->actingAs($this->admin())->post('/chat/channels', ['name' => 'Hilfe', 'type' => 'tickets']);
         $this->assertSame(1, DB::table('chat_categories')->where('channel_id', $this->channel('hilfe')->id)->where('is_default', true)->count());
@@ -195,9 +195,9 @@ class ChatTest extends TestCase
         $this->actingAs($admin)->post('/chat/support/categories', ['name' => 'Technik', 'moderator_group_id' => $groupId])->assertRedirect();
         $tech = DB::table('chat_categories')->where('name', 'Technik')->value('id');
         $easy = DB::table('chat_categories')->where('name', 'easychurch')->where('is_default', true)->value('id');
-        $this->actingAs($admin)->get('/admin/support')->assertOk()->assertSee('Technik')->assertSee('Support-Kategorien');
+        $this->actingAs($admin)->get('/admin/support')->assertOk()->assertSee('Technik')->assertSee('Austausch-Kanäle');
         $this->actingAs($mod)->get('/admin/support')->assertForbidden();
-        $this->actingAs($admin)->get('/chat/support')->assertDontSee('Kategorien und Moderatoren');
+        $this->actingAs($admin)->get('/chat/support')->assertDontSee('Kategorien und Moderatoren')->assertDontSee('Kanal einrichten')->assertDontSee('Kanal löschen');
 
         $this->actingAs($owner)->post('/chat/support/items', ['title' => 'Beamer', 'body' => 'Kein Bild', 'category_id' => $tech]);
         $this->actingAs($owner)->post('/chat/support/items', ['title' => 'Kalender', 'body' => 'Fehlt', 'category_id' => $easy]);
