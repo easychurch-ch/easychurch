@@ -26,32 +26,48 @@ class RotaPlanner
         return DB::table('rota_draft_slots')->get(['event_id', 'duty_id', 'person_id']);
     }
 
-    /** Neuer Entwurf für den Zeitraum. @return int Anzahl vorgeschlagener Einteilungen */
-    public static function create(string $from, string $to, ?int $userId): int
+    /** Dienste, für die der Entwurf geplant wurde (null = alle). @return list<string>|null */
+    public static function draftDuties(object $draft): ?array
     {
-        return DB::transaction(function () use ($from, $to, $userId) {
-            $id = (string) Str::uuid7();
-            DB::table('rota_drafts')->insert(['id' => $id, 'from_date' => $from, 'to_date' => $to, 'created_by' => $userId, 'created_at' => now(), 'updated_at' => now()]);
+        return $draft->duty_ids === null ? null : json_decode((string) $draft->duty_ids, true);
+    }
 
-            return self::fill($id, $from, $to);
+    /**
+     * Neuer Entwurf für den Zeitraum.
+     *
+     * @param  list<string>|null  $dutyIds  nur diese Dienste (null = alle), sortiert
+     * @return int Anzahl vorgeschlagener Einteilungen
+     */
+    public static function create(string $from, string $to, ?int $userId, ?array $dutyIds = null): int
+    {
+        return DB::transaction(function () use ($from, $to, $userId, $dutyIds) {
+            $id = (string) Str::uuid7();
+            DB::table('rota_drafts')->insert(['id' => $id, 'from_date' => $from, 'to_date' => $to, 'duty_ids' => $dutyIds === null ? null : json_encode($dutyIds), 'created_by' => $userId, 'created_at' => now(), 'updated_at' => now()]);
+
+            return self::fill($id, $from, $to, $dutyIds);
         });
     }
 
     /**
-     * Bestehenden Entwurf auf einen anderen Zeitraum bringen: Was ausserhalb liegt, fällt weg; neu dazugekommene Termine werden gefüllt.
+     * Bestehenden Entwurf auf einen anderen Zeitraum oder eine andere Auswahl bringen: Was ausserhalb liegt, fällt weg; neu Dazugekommenes wird gefüllt.
      * Was im gemeinsamen Teil von Hand aus dem Entwurf genommen wurde, bleibt weg.
      *
      * @return array{removed: int, added: int}
      */
-    public static function resize(object $draft, string $from, string $to): array
+    public static function resize(object $draft, string $from, string $to, ?array $dutyIds = null): array
     {
-        return DB::transaction(function () use ($draft, $from, $to) {
+        return DB::transaction(function () use ($draft, $from, $to, $dutyIds) {
             $outside = DB::table('rota_draft_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')
-                ->where(fn ($w) => $w->where('e.starts_at', '<', $from)->orWhere('e.starts_at', '>=', $to))->pluck('s.id');
+                ->where(function ($w) use ($from, $to, $dutyIds) {
+                    $w->where('e.starts_at', '<', $from)->orWhere('e.starts_at', '>=', $to);
+                    if ($dutyIds !== null) {
+                        $w->orWhereNotIn('s.duty_id', $dutyIds);
+                    }
+                })->pluck('s.id');
             DB::table('rota_draft_slots')->whereIn('id', $outside)->delete();
-            DB::table('rota_drafts')->where('id', $draft->id)->update(['from_date' => $from, 'to_date' => $to, 'updated_at' => now()]);
+            DB::table('rota_drafts')->where('id', $draft->id)->update(['from_date' => $from, 'to_date' => $to, 'duty_ids' => $dutyIds === null ? null : json_encode($dutyIds), 'updated_at' => now()]);
 
-            return ['removed' => $outside->count(), 'added' => self::fill($draft->id, $from, $to, [(string) $draft->from_date, (string) $draft->to_date])];
+            return ['removed' => $outside->count(), 'added' => self::fill($draft->id, $from, $to, $dutyIds, [(string) $draft->from_date, (string) $draft->to_date, self::draftDuties($draft)])];
         });
     }
 
@@ -82,14 +98,15 @@ class RotaPlanner
     }
 
     /**
-     * @param  array{0: string, 1: string}|null  $skip  Termine in diesem Zeitraum nicht anfassen (waren schon im Entwurf)
+     * @param  list<string>|null  $only  nur diese Dienste (null = alle)
+     * @param  array{0: string, 1: string, 2: list<string>|null}|null  $skip  Zeitraum und Dienste, die schon im Entwurf waren: nicht anfassen
      */
-    private static function fill(string $draftId, string $from, string $to, ?array $skip = null): int
+    private static function fill(string $draftId, string $from, string $to, ?array $only = null, ?array $skip = null): int
     {
         $fromTime = $from.' 00:00:00';
         $toTime = $to.' 00:00:00';
         $events = RotaRepo::events($fromTime, $toTime);
-        $duties = DB::table('rota_duties')->where('people_needed', '>', 0)->orderBy('sort_order')->orderBy('name')->get()->keyBy('id');
+        $duties = DB::table('rota_duties')->where('people_needed', '>', 0)->when($only !== null, fn ($q) => $q->whereIn('id', $only))->orderBy('sort_order')->orderBy('name')->get()->keyBy('id');
         $candidates = $duties->map(fn ($d) => RotaRepo::candidates($d->id))->all();
 
         $names = [];
@@ -138,12 +155,13 @@ class RotaPlanner
         $now = now()->format('Y-m-d H:i:s');
         foreach ($events as $e) {
             $date = substr((string) $e->starts_at, 0, 10);
-            if ((string) $e->starts_at < $now || ($skip && $date >= $skip[0] && $date < $skip[1])) {
+            if ((string) $e->starts_at < $now) {
                 continue;
             }
+            $planned = $skip && $date >= $skip[0] && $date < $skip[1];
             $open = [];
             foreach ($e->dutyIds as $dutyId) {
-                if (! isset($duties[$dutyId])) {
+                if (! isset($duties[$dutyId]) || ($planned && ($skip[2] === null || in_array($dutyId, $skip[2], true)))) {
                     continue;
                 }
                 $need = (int) $duties[$dutyId]->people_needed - count($e->slots[$dutyId] ?? []) - count($taken[$e->id][$dutyId] ?? []);

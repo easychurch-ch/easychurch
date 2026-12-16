@@ -4,13 +4,15 @@
     Ein Klick auf den Kreis teilt die Person ein oder aus. Rot = abwesend, grün/gelb/grau = Konsensus (Ja/Vielleicht/Nein).
 --}}
 @php
-    $q = fn (array $p = []) => route('rota.index', array_filter(['view' => 'overview', 'm' => $month->format('Y-m'), 'span' => $span !== 3 ? $span : null, 'd' => request('d')] + $p));
+    $q = fn (array $p = []) => route('rota.index', array_filter(['view' => 'overview', 'm' => $month->format('Y-m'), 'span' => $span !== 3 ? $span : null, 'd' => $selection] + $p));
     $spans = [1 => '1 Monat', 3 => '3 Monate', 6 => '6 Monate', 12 => '1 Jahr'];
     $wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
     $evList = collect($events)->values();
     $shown = $duties->filter(fn ($d) => $evList->contains(fn ($e) => in_array($d->id, $e->dutyIds, true)));
-    $dSel = request('d');
-    if ($dSel) { $shown = $shown->filter(fn ($d) => $d->id === $dSel); }
+    $choosable = $shown;
+    if ($selection !== null) { $shown = $shown->filter(fn ($d) => in_array($d->id, $selection, true)); }
+    $picked = $duties->whereIn('id', $selection ?? [])->pluck('name');
+    $pickLabel = $selection === null ? 'Alle' : ($picked->count() > 2 ? $picked->count().' ausgewählt' : $picked->implode(', '));
     // Einteilungen in der Ansicht: je Dienst und Person, und je Person über alle Dienste
     $perDuty = [];
     $perPerson = [];
@@ -25,8 +27,11 @@
         }
     }
     $sameRange = $draft && substr((string) $draft->from_date, 0, 10) === $from->format('Y-m-d') && substr((string) $draft->to_date, 0, 10) === $to->format('Y-m-d');
-    $outside = $draft ? $draftSlots->reject(fn ($s) => isset($shownEvents[$s->event_id]))->count() : 0;
+    $sameDuties = $draft && \App\Modules\Rota\RotaPlanner::draftDuties($draft) === $selection;
+    $same = $sameRange && $sameDuties;
+    $outside = $draft ? $draftSlots->reject(fn ($s) => isset($shownEvents[$s->event_id]) && ($selection === null || in_array($s->duty_id, $selection, true)))->count() : 0;
     $rangeFields = '<input type="hidden" name="m" value="'.e($month->format('Y-m')).'"><input type="hidden" name="span" value="'.(int) $span.'">';
+    foreach ($selection ?? [] as $id) { $rangeFields .= '<input type="hidden" name="d[]" value="'.e($id).'">'; }
     foreach ($evList as $e) {
         foreach ($e->slots as $dutyId => $slots) {
             foreach ($slots as $s) {
@@ -49,14 +54,24 @@
     <form method="get" action="{{ route('rota.index') }}" class="inline" style="gap:10px">
         <input type="hidden" name="view" value="overview"><input type="hidden" name="m" value="{{ $month->format('Y-m') }}">
         <label class="plan-filter">Zeitraum <select name="span" onchange="this.form.submit()">@foreach ($spans as $k => $l)<option value="{{ $k }}" @selected($span === $k)>{{ $l }}</option>@endforeach</select></label>
-        <label class="plan-filter">Dienst <select name="d" onchange="this.form.submit()"><option value="">Alle</option>@foreach ($duties->filter(fn ($d) => $evList->contains(fn ($e) => in_array($d->id, $e->dutyIds, true))) as $d)<option value="{{ $d->id }}" @selected($dSel === $d->id)>{{ $d->name }}</option>@endforeach</select></label>
+        <details class="ov-pick">
+            <summary class="btn btn-light">Dienste: <b>{{ $pickLabel }}</b></summary>
+            <div class="ov-pick-box">
+                @foreach ($choosable as $d)<label class="chk"><input type="checkbox" name="d[]" value="{{ $d->id }}" @checked(in_array($d->id, $selection ?? [], true))> <span>{{ $d->name }}</span></label>@endforeach
+                <div class="ov-pick-foot"><button class="btn btn-dark btn-sm">Anzeigen</button> <a class="btn-link" href="{{ route('rota.index', array_filter(['view' => 'overview', 'm' => $month->format('Y-m'), 'span' => $span !== 3 ? $span : null])) }}">Alle</a></div>
+            </div>
+        </details>
     </form>
     <span class="muted small">{!! Icon::svg('check', 12) !!} Klick auf einen Kreis teilt die Person ein oder aus.</span>
 </div>
 
+<script>
+    document.addEventListener('click', (e) => document.querySelectorAll('.ov-pick[open]').forEach((d) => { if (! d.contains(e.target)) d.removeAttribute('open'); }));
+</script>
+
 <div class="card pad ov-plan">
-    @if (! $draft || ! $sameRange)
-        <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an den angezeigten Zeitraum angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
+    @if (! $draft || ! $same)
+        <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an das Angezeigte angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
             @csrf {!! $rangeFields !!}
             <button class="btn btn-dark">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button>
         </form>
@@ -66,10 +81,10 @@
         <form method="post" action="{{ route('rota.draft.discard') }}" onsubmit="return confirm('Entwurf verwerfen? Alle Vorschläge gehen verloren.')">@csrf @method('delete') {!! $rangeFields !!}<button class="btn">Verwerfen</button></form>
         <span class="small">
             <b>Entwurf</b> {{ dt($draft->from_date)->format('d.m.Y') }} – {{ dt($draft->to_date)->subDay()->format('d.m.Y') }}, {{ $draftSlots->count() }} Vorschläge <span class="ov-dot draft" aria-hidden="true"></span>
-            @unless ($sameRange) <span class="muted">– du siehst gerade einen anderen Zeitraum.</span>@endunless
+            @unless ($same) <span class="muted">– du siehst gerade {{ $sameRange ? 'eine andere Auswahl' : 'einen anderen Zeitraum' }}.</span>@endunless
         </span>
     @else
-        <span class="muted small">Füllt alle künftigen Termine im angezeigten Zeitraum als Entwurf, für alle Dienste. Berücksichtigt Vorgaben pro Monat, Abwesenheiten, «Nein» und bisherige Einsätze.</span>
+        <span class="muted small">Füllt alle künftigen Termine im angezeigten Zeitraum als Entwurf, für {{ $selection === null ? 'alle Dienste' : 'die ausgewählten Dienste ('.$shown->count().')' }}. Berücksichtigt Vorgaben pro Monat, Abwesenheiten, «Nein» und bisherige Einsätze.</span>
     @endif
 </div>
 

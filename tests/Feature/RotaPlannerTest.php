@@ -112,6 +112,30 @@ class RotaPlannerTest extends TestCase
         $this->assertSame(0, DB::table('rota_draft_slots')->count());
     }
 
+    public function test_plans_only_the_selected_duties(): void
+    {
+        $first = $this->duty;
+        $this->person();
+        $second = (string) Str::uuid7();
+        DB::table('rota_duties')->insert(['id' => $second, 'name' => 'Zweit '.Str::random(5), 'people_needed' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $member = Person::create(['first_name' => 'Zweit', 'last_name' => 'Z'.Str::random(6), 'status' => 'member'])->id;
+        DB::table('rota_duty_people')->insert(['duty_id' => $second, 'person_id' => $member, 'mode' => 'include']);
+        $event = $this->event('2091-03-04');
+        DB::table('rota_event_duties')->insert(['event_id' => $event, 'duty_id' => $second, 'mode' => 'add']);
+        $admin = $this->admin();
+        $post = fn (array $sel) => $this->actingAs($admin)->post('/rota/draft', ['m' => $this->month, 'span' => 1] + $sel)->assertRedirect();
+        $planned = fn () => DB::table('rota_draft_slots')->pluck('duty_id')->sort()->values()->all();
+        $both = collect([$first, $second])->sort()->values()->all();
+
+        $post(['d' => [$first]]);
+        $this->assertSame([$first], $planned());
+        $post(['d' => [$first, $second]]);   // Dienst dazu: wird aufgefüllt
+        $this->assertSame($both, $planned());
+        $post(['d' => [$second]]);   // der andere Dienst fällt weg
+        $this->assertSame([$second], $planned());
+        $this->actingAs($admin)->get('/rota?view=overview&span=1&m='.$this->month.'&d[]='.$second)->assertOk()->assertSee('Dienste:')->assertDontSee('Entwurf anpassen');
+    }
+
     public function test_person_saves_preference_and_others_cannot_plan(): void
     {
         $u = new User;

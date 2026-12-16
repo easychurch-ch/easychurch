@@ -1388,3 +1388,10 @@ html[data-theme="dark"] .ov-dot.on::after { content: ""; position: absolute; lef
 .ov-dot.draft, html[data-theme="dark"] .ov-dot.draft { display: inline-block; width: 17px; height: 17px; background: #f59e0b; border: 2px dashed #7c4a03; }
 html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .ov-pref { margin-left: 6px; color: var(--muted); font-size: 11px; }
+
+/* Planungsübersicht: mehrere Teams/Dienste wählen */
+.ov-pick { position: relative; }
+.ov-pick summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.ov-pick summary::-webkit-details-marker { display: none; }
+.ov-pick-box { position: absolute; top: calc(100% + 6px); left: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; min-width: 240px; max-height: 60vh; overflow: auto; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
+.ov-pick-foot { display: flex; align-items: center; gap: 10px; position: sticky; bottom: -12px; padding: 8px 0; background: var(--bg); }

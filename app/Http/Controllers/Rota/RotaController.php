@@ -49,6 +49,7 @@ class RotaController extends Controller
                 + $this->planVars($duties, $ovEvents, $from, $to);
             $vars['draft'] = RotaPlanner::draft();
             $vars['draftSlots'] = RotaPlanner::draftSlots();
+            $vars['selection'] = $this->selection($request);
             $vars['preferences'] = DB::table('rota_preferences')->get()->groupBy('duty_id')->map(fn ($r) => $r->pluck('max_per_month', 'person_id')->all())->all();
         }
         if ($view === 'mine') {
@@ -181,9 +182,10 @@ class RotaController extends Controller
     {
         Gate::authorize('rota.write');
         [$from, $to, $back] = $this->range($request);
+        $duties = $this->selection($request);
         $draft = RotaPlanner::draft();
         if (! $draft) {
-            $n = RotaPlanner::create($from, $to, $request->user()->id);
+            $n = RotaPlanner::create($from, $to, $request->user()->id, $duties);
             if ($n === 0) {
                 RotaPlanner::discard();
 
@@ -193,10 +195,10 @@ class RotaController extends Controller
 
             return $back->with('status', "Entwurf mit {$n} Einteilungen erstellt. Prüfen, dann annehmen oder verwerfen.");
         }
-        if (substr((string) $draft->from_date, 0, 10) === $from && substr((string) $draft->to_date, 0, 10) === $to) {
-            return $back->with('status', 'Für diesen Zeitraum gibt es schon einen Entwurf.');
+        if (substr((string) $draft->from_date, 0, 10) === $from && substr((string) $draft->to_date, 0, 10) === $to && RotaPlanner::draftDuties($draft) === $duties) {
+            return $back->with('status', 'Für diesen Zeitraum und diese Auswahl gibt es schon einen Entwurf.');
         }
-        $r = RotaPlanner::resize($draft, $from, $to);
+        $r = RotaPlanner::resize($draft, $from, $to, $duties);
         Audit::log('rota_draft', $from, 'resized', ['removed' => ['from' => $r['removed'], 'to' => 0], 'added' => ['from' => 0, 'to' => $r['added']]]);
 
         return $back->with('status', "Entwurf angepasst: {$r['added']} dazu, {$r['removed']} entfernt.");
@@ -222,13 +224,23 @@ class RotaController extends Controller
         return $back->with('status', 'Entwurf verworfen.');
     }
 
+    /** Gewählte Dienste der Planungsübersicht (d[]), sortiert. @return list<string>|null null = alle */
+    private function selection(Request $request): ?array
+    {
+        $ids = array_values(array_unique(array_filter((array) $request->input('d'), 'is_string')));
+        sort($ids);
+
+        return $ids ?: null;
+    }
+
     /** Angezeigter Zeitraum der Planungsübersicht. @return array{0: string, 1: string, 2: RedirectResponse} */
     private function range(Request $request): array
     {
         $span = in_array((int) $request->input('span'), [1, 3, 6, 12], true) ? (int) $request->input('span') : 3;
         $month = month_from_query($request->input('m'));
         $from = $month->copy()->startOfMonth();
-        $back = redirect()->route('rota.index', array_filter(['view' => 'overview', 'm' => $from->format('Y-m'), 'span' => $span !== 3 ? $span : null]));
+        $picked = $this->selection($request);
+        $back = redirect()->route('rota.index', array_filter(['view' => 'overview', 'm' => $from->format('Y-m'), 'span' => $span !== 3 ? $span : null, 'd' => $picked]));
 
         return [$from->format('Y-m-d'), $from->copy()->addMonths($span)->format('Y-m-d'), $back];
     }
