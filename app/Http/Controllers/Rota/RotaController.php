@@ -183,6 +183,9 @@ class RotaController extends Controller
         Gate::authorize('rota.write');
         [$from, $to, $back] = $this->range($request);
         $duties = $this->selection($request);
+        if ($duties === null || count($duties) > RotaPlanner::MAX_DUTIES) {
+            return $back->with('status', 'Wähle mindestens einen Dienst aus, maximal aber '.RotaPlanner::MAX_DUTIES.', um die Dienste automatisch zu planen.');
+        }
         $draft = RotaPlanner::draft();
         if (! $draft) {
             $n = RotaPlanner::create($from, $to, $request->user()->id, $duties);

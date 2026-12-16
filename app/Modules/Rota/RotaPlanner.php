@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
  */
 class RotaPlanner
 {
+    /** Automatisch einteilen: höchstens so viele Dienste auf einmal (mindestens einer muss gewählt sein). */
+    public const MAX_DUTIES = 5;
+
     public static function draft(): ?object
     {
         return DB::table('rota_drafts')->orderBy('created_at')->first();

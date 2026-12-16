@@ -89,7 +89,7 @@ class RotaPlannerTest extends TestCase
         $march = $this->event('2091-03-04');
         $april = $this->event('2091-04-08');
         $admin = $this->admin();
-        $post = fn (string $url, int $span) => $this->actingAs($admin)->post($url, ['m' => $this->month, 'span' => $span])->assertRedirect();
+        $post = fn (string $url, int $span) => $this->actingAs($admin)->post($url, ['m' => $this->month, 'span' => $span, 'd' => [$this->duty]])->assertRedirect();
 
         $post('/rota/draft', 1);
         $this->assertSame([$march], array_keys($this->proposals()));
@@ -99,7 +99,7 @@ class RotaPlannerTest extends TestCase
         $this->assertSame([$march], array_keys($this->proposals()));
         $this->assertSame(1, DB::table('rota_drafts')->count());
 
-        $this->actingAs($admin)->get('/rota?view=overview&m='.$this->month.'&span=1')->assertOk()
+        $this->actingAs($admin)->get('/rota?view=overview&m='.$this->month.'&span=1&d[]='.$this->duty)->assertOk()
             ->assertSee('Entwurf annehmen')->assertSee('ov-dot draft', false)->assertDontSee('Automatisch einteilen');
 
         $post('/rota/draft/accept', 1);
@@ -134,6 +134,26 @@ class RotaPlannerTest extends TestCase
         $post(['d' => [$second]]);   // der andere Dienst fällt weg
         $this->assertSame([$second], $planned());
         $this->actingAs($admin)->get('/rota?view=overview&span=1&m='.$this->month.'&d[]='.$second)->assertOk()->assertSee('Dienste:')->assertDontSee('Entwurf anpassen');
+    }
+
+    public function test_auto_planning_needs_one_to_five_duties(): void
+    {
+        $this->person();
+        $this->event('2091-03-04');
+        $admin = $this->admin();
+        $hint = 'Wähle mindestens einen Dienst aus, maximal aber 5, um die Dienste automatisch zu planen.';
+
+        // «Alle»: Knopf gesperrt mit Hinweis, und auch direkt abgeschickt entsteht kein Entwurf
+        $this->actingAs($admin)->get('/rota?view=overview&span=1&m='.$this->month)->assertOk()
+            ->assertSee($hint)->assertSee('disabled aria-disabled="true"', false);
+        $this->actingAs($admin)->post('/rota/draft', ['m' => $this->month, 'span' => 1])->assertRedirect()->assertSessionHas('status', $hint);
+        $six = array_map(fn () => (string) Str::uuid7(), range(1, 6));
+        $this->actingAs($admin)->post('/rota/draft', ['m' => $this->month, 'span' => 1, 'd' => $six])->assertSessionHas('status', $hint);
+        $this->assertNull(RotaPlanner::draft());
+
+        // ein Dienst gewählt: Knopf aktiv
+        $this->actingAs($admin)->get('/rota?view=overview&span=1&m='.$this->month.'&d[]='.$this->duty)->assertOk()
+            ->assertSee('Automatisch einteilen')->assertDontSee('aria-disabled="true"', false);
     }
 
     public function test_person_saves_preference_and_others_cannot_plan(): void
