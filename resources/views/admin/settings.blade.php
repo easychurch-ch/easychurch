@@ -59,6 +59,12 @@
         @if ($mail)
             <section class="card pad" id="mail">
                 <h2>E-Mail-Versand</h2>
+                @if ($mail['test_mode'])
+                    <p><b style="color:var(--danger)">Testmodus ist eingeschaltet:</b> E-Mails ausser Registrierung gehen an {{ $mail['test_address'] }}.</p>
+                    @unless (\App\Support\MailTestMode::writable())
+                        <p><b style="color:var(--danger)">Der Ordner {{ \App\Support\MailTestMode::directory() }} ist nicht beschreibbar:</b> Es werden keine .eml-Dateien abgelegt. Ordner freigeben oder <code>EASYCHURCH_MAIL_DIR</code> in der <code>.env</code> ändern.</p>
+                    @endunless
+                @endif
                 <p class="muted small">
                     @if ($mail['host'] !== '') Versand über <b>{{ $mail['host'] }}</b>.
                     @elseif ($mailConfigured) Versand nach den Werten der <code>.env</code>.
@@ -92,6 +98,14 @@
                     </label>
                     <label class="field">Absendername
                         <input type="text" name="from_name" value="{{ old('from_name', $mail['from_name']) }}" maxlength="100" placeholder="{{ $name }}">
+                    </label>
+                    <label class="check-inline">
+                        <input type="checkbox" name="test_mode" value="1" @checked(old('_token') ? old('test_mode') : $mail['test_mode'])>
+                        Testmodus
+                    </label>
+                    <p class="hint">Nur Registrierung und E-Mail-Bestätigung gehen an die echte Adresse. Alle anderen E-Mails gehen an die Testadresse. Jede E-Mail wird als <code>.eml</code> in <code>{{ \App\Support\MailTestMode::directory() }}</code> abgelegt.</p>
+                    <label class="field">Testadresse
+                        <input type="email" name="test_address" value="{{ old('test_address', $mail['test_address']) }}" maxlength="190">
                     </label>
                     <button class="btn btn-primary" type="submit">{{ __('general.save') }}</button>
                 </form>

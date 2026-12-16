@@ -14,7 +14,7 @@ class MailSettings
 {
     public const NS = 'mail';
 
-    /** @return array{host: string, port: int, encryption: string, username: string, from_address: string, from_name: string, has_password: bool} */
+    /** @return array{host: string, port: int, encryption: string, username: string, from_address: string, from_name: string, has_password: bool, test_mode: bool, test_address: string} */
     public static function form(): array
     {
         return [
@@ -25,6 +25,8 @@ class MailSettings
             'from_address' => (string) Settings::get(self::NS, 'from_address', ''),
             'from_name' => (string) Settings::get(self::NS, 'from_name', ''),
             'has_password' => self::password() !== null,
+            'test_mode' => MailTestMode::active(),
+            'test_address' => MailTestMode::address(),
         ];
     }
 
@@ -55,13 +57,15 @@ class MailSettings
         Mail::purge('smtp');
     }
 
-    /** @param array{host: ?string, port?: mixed, encryption?: ?string, username?: ?string, password?: ?string, from_address?: ?string, from_name?: ?string} $d */
+    /** @param array{host: ?string, port?: mixed, encryption?: ?string, username?: ?string, password?: ?string, from_address?: ?string, from_name?: ?string, test_mode?: mixed, test_address?: ?string} $d */
     public static function save(array $d): void
     {
         foreach (['host', 'encryption', 'username', 'from_address', 'from_name'] as $k) {
             Settings::set(self::NS, $k, trim((string) ($d[$k] ?? '')));
         }
         Settings::set(self::NS, 'port', (int) ($d['port'] ?? 587));
+        Settings::set(self::NS, 'test_mode', (bool) ($d['test_mode'] ?? false));
+        Settings::set(self::NS, 'test_address', trim((string) ($d['test_address'] ?? '')));
         // Leeres Feld = gespeichertes Passwort behalten; ohne Server oder Benutzer wird es entfernt.
         if (trim((string) ($d['host'] ?? '')) === '' || trim((string) ($d['username'] ?? '')) === '') {
             Settings::set(self::NS, 'password', '', sensitive: true);

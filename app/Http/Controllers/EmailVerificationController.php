@@ -84,7 +84,10 @@ class EmailVerificationController extends Controller
         $url = URL::temporarySignedRoute('verification.verify', now()->addDays(3), ['id' => $user->id, 'hash' => sha1(Str::lower($user->email))]);
         try {
             Mail::raw("Hallo {$user->name}\n\nBitte bestätige deine E-Mail-Adresse für {$site}:\n\n{$url}\n\nDer Link ist 3 Tage gültig. Danach siehst du den öffentlichen Kalender und die Raumreservierung. Weitere Bereiche schaltet das Sekretariat frei.\n\nWenn du dich nicht bei {$site} angemeldet hast, kannst du diese Nachricht ignorieren.",
-                fn ($m) => $m->to($user->email)->subject("Bitte bestätige deine E-Mail-Adresse für {$site}"));
+                function ($m) use ($user, $site) {
+                    \App\Support\MailTestMode::registration($m);
+                    $m->to($user->email)->subject("Bitte bestätige deine E-Mail-Adresse für {$site}");
+                });
             Audit::log('user', (string) $user->id, 'verification_sent');
         } catch (\Throwable $e) {
             Audit::log('user', (string) $user->id, 'verification_failed', ['error' => ['from' => null, 'to' => mb_substr($e->getMessage(), 0, 120)]]);

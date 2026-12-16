@@ -156,7 +156,8 @@ class SystemController extends Controller
             'host' => ['nullable', 'string', 'max:190', 'regex:/^[A-Za-z0-9.\-]+$/'], 'port' => ['required', 'integer', 'between:1,65535'], 'encryption' => ['required', 'in:tls,ssl'],
             'username' => ['nullable', 'string', 'max:190'], 'password' => ['nullable', 'string', 'max:500'],
             'from_address' => ['nullable', 'required_with:host', 'email', 'max:190'], 'from_name' => ['nullable', 'string', 'max:100'],
-        ], ['host.regex' => 'Nur den Servernamen angeben, z. B. smtp.beispiel.ch (ohne https://).', 'from_address.required_with' => 'Bitte eine Absenderadresse angeben.', 'from_address.email' => 'Bitte eine gültige Absenderadresse angeben.']);
+            'test_mode' => ['nullable', 'boolean'], 'test_address' => ['nullable', 'required_if:test_mode,1', 'email', 'max:190'],
+        ], ['test_address.required_if' => 'Bitte eine Testadresse angeben.', 'test_address.email' => 'Bitte eine gültige Testadresse angeben.', 'host.regex' => 'Nur den Servernamen angeben, z. B. smtp.beispiel.ch (ohne https://).', 'from_address.required_with' => 'Bitte eine Absenderadresse angeben.', 'from_address.email' => 'Bitte eine gültige Absenderadresse angeben.']);
         MailSettings::save($d);
 
         return back()->with('status', ($d['host'] ?? '') === '' ? 'Gespeichert. Ohne Server gelten die Werte der .env.' : 'E-Mail-Versand gespeichert. Bitte eine Testmail senden.');
@@ -178,6 +179,10 @@ class SystemController extends Controller
             return back()->withErrors(['to' => 'Versand fehlgeschlagen: '.mb_substr($e->getMessage(), 0, 300)]);
         }
         Audit::log('core_setting', 'mail', 'mail_test');   // ohne Adresse protokolliert
+
+        if (\App\Support\MailTestMode::active()) {
+            $to = \App\Support\MailTestMode::address().' (Testmodus, umgeleitet)';
+        }
 
         return back()->with('status', "Testmail an {$to} dem Mailserver übergeben. Kommt sie nicht an, auch im Spam-Ordner nachsehen.");
     }

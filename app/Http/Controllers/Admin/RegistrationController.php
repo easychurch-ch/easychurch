@@ -105,7 +105,10 @@ class RegistrationController extends Controller
             }
             $site = site_name();
             Mail::raw("Hallo {$user->name}\n\nDu hast dich für {$site} registriert. Bitte bestätige deine E-Mail-Adresse und wähle dein Passwort:\n\n{$url}\n\nDein Benutzername ist: {$name}\nDer Link ist 3 Tage gültig.\n\nWenn du dich nicht registriert hast, kannst du diese Nachricht ignorieren – ohne Klick auf den Link passiert nichts.",
-                fn ($m) => $m->to($email)->subject("Registrierung bei {$site}: E-Mail bestätigen und Passwort wählen"));
+                function ($m) use ($email, $site) {
+                    \App\Support\MailTestMode::registration($m);
+                    $m->to($email)->subject("Registrierung bei {$site}: E-Mail bestätigen und Passwort wählen");
+                });
         } catch (\Throwable $e) {
             // Mail nicht zustellbar o. ä.: nichts verknüpft lassen, das Sekretariat prüft die Anfrage
             if ($user) {

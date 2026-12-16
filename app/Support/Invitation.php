@@ -74,7 +74,9 @@ class Invitation
             return [false, 'Die Einladung konnte nicht verschickt werden. Bitte die Mail-Einstellungen prüfen.'];
         }
 
-        return [true, "Einladung an {$name} verschickt."];
+        $note = MailTestMode::active() ? ' Testmodus: Die E-Mail ging an '.MailTestMode::address().'.' : '';
+
+        return [true, "Einladung an {$name} verschickt.{$note}"];
     }
 
     private static function createAccount(string $personId, object $person, string $email): User

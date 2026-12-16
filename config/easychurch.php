@@ -19,6 +19,9 @@ $deploy = easychurch_cnf('easychurch.cnf', 'deploy');
 $update = easychurch_cnf('easychurch.cnf', 'update');
 
 return [
+    // E-Mail-Testmodus: Ordner für die .eml-Dateien
+    'mail_test_dir' => env('EASYCHURCH_MAIL_DIR', '/temp/easychurch/mail'),
+
     // Version der Software: Datei VERSION im Projektordner (wird mit jedem Release gesetzt, die Release-Action prüft sie gegen den Tag)
     'version' => env('APP_VERSION', is_file(dirname(__DIR__).'/VERSION') ? trim((string) file_get_contents(dirname(__DIR__).'/VERSION')) : '0.0.0-dev'),
 

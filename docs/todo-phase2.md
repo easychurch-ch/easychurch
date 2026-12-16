@@ -38,7 +38,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - Leitung einer Gruppe: Ansicht der Mitglieder in Listen (Personenliste nur eigene Gruppen) und Mail an das Sekretariat bei neuen Aufnahme-Vorschlägen.
 - [ ] Rollen und Dateifreigaben pro Team oder Dienst in der Synology einrichten (Gruppe/Rolle und Fileshare je Team bzw. Dienst, aus easychurch heraus). Noch nicht angegangen; die SSO-Gruppen der Synology steuern bisher nur «Registriert» (Anmeldung) und «Administration».
 - [ ] Synology-Konto per DSM-API anlegen: Nach der Registrierung und bestätigter E-Mail legt easychurch den Benutzer auf der Synology an (API muss noch zum Laufen gebracht werden). Danach kann sich die Person per SSO anmelden.
-- [ ] E-Mail-Testmodus (nach dem Registrierungstest): einschaltbar; nur die Registrierung geht an die angegebene Adresse, alle anderen Mails von easychurch gehen an postmaster@pfimi-sg.ch, und das .eml wird in /temp/easychurch/mail abgelegt (Name `2026-12-14_083122_$USERNAME.eml`).
+- [x] E-Mail-Testmodus: einschaltbar; nur die Registrierung geht an die angegebene Adresse, alle anderen Mails von easychurch gehen an postmaster@pfimi-sg.ch, und das .eml wird in /temp/easychurch/mail abgelegt (Name `2026-12-14_083122_$USERNAME.eml`).
 - [ ] Registrierungstest mit echter Mail (SMTP in der Verwaltung eintragen, Registrierung und E-Mail-Bestätigung einschalten); SSO-Nutzer, die sich selbst registrieren, müssen sich über «System-Anmeldung» anmelden, ob das so passt.
 - [ ] Gruppen: «Meine Gruppen» unter «Alle Gruppen» zusammenführen (in Arbeit, siehe Git-Verlauf).
 - Entscheide und Regeln: `docs/entscheide.md`.

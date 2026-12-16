@@ -59,6 +59,7 @@ Alle Einstellungen der Instanz stehen in der `.env` im Projektordner (nie im Web
 | `EASYCHURCH_SITE_NAME` | optional: Standardname; der Name der Gemeinde steht sonst unter Administration → Einstellungen |
 | `EASYCHURCH_RESET_ON_DEPLOY` | nur Testumgebung |
 | `MAIL_*` | E-Mail-Versand (SMTP) |
+| `EASYCHURCH_MAIL_DIR` | E-Mail-Testmodus: Ordner für die `.eml`-Dateien (Standard `/temp/easychurch/mail`) |
 
 Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EASYCHURCH_ADMIN_PASSWORD='Mein Passwort #1'`).
 

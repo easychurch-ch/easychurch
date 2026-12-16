@@ -88,3 +88,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Planungsübersicht «Automatisch einteilen»: füllt künftige Termine im angezeigten Zeitraum für alle Dienste als **Entwurf** (nur einer; bei anderem Zeitraum anpassbar), dann annehmen oder verwerfen.
 - Regeln: nicht abwesend, nicht «Nein», höchstens ein Dienst pro Tag, Monatsvorgabe; wer in den letzten 12 Monaten weniger Dienste hat, kommt zuerst.
 - Planungsübersicht: Mehrere Dienste wählbar. Anzeige und «Automatisch einteilen» gelten nur dafür; bei geänderter Auswahl wird der Entwurf wie beim Zeitraum angepasst.
+
+## E-Mail-Testmodus
+- Einschaltbar unter Administration → Einstellungen → E-Mail-Versand (nur Administratoren), Testadresse vorbelegt mit `postmaster@pfimi-sg.ch`.
+- Nur Registrierung und E-Mail-Bestätigung gehen an die echte Adresse. Alles andere (Einladung, Anmeldehilfe, Rollenwechsel, Testmail) geht an die Testadresse, ohne CC/BCC, mit der eigentlichen Adresse im Betreff.
+- Jede Mail wird als `.eml` abgelegt: `/temp/easychurch/mail/2026-12-14_083122_benutzername.eml` (Ordner änderbar mit `EASYCHURCH_MAIL_DIR`). Die Dateien enthalten auch Links zum Passwortsetzen.
+- Neue Mails werden ohne weiteres Zutun umgeleitet; nur wer `MailTestMode::registration()` setzt, geht nach aussen.
