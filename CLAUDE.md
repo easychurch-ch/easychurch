@@ -13,3 +13,22 @@ Spalten-Beschriftungen stehen in `lang/de/*.php` (UI deutsch, Technisches englis
 
 ## Ampel für offene Aufgaben
 Alles, was jemand erledigen muss (Abweichungen, offene Anfragen, Freigaben …), wird zentral in `App\Support\Todos::tasks()` angemeldet (Routenname, Recht, Stufe orange/rot, Text, Zähler). Die Anzeige ist automatisch: Zahl im Menüpunkt, Summe am Zahnrad (ausserhalb der Administration) und `<x-todo-banner route="…" />` oben auf der Seite; Detailkarten mit Klasse `todo-card todo-orange`. Nie eigene Zähler im Menü bauen.
+
+## Zusammenarbeit mit René
+- Antworten in einfachem, klarem Deutsch. «Mitarbeiter», nicht «Mitarbeitende».
+- «Migration» heisst nur das Einlesen der kOOL-Datenbank (Administration → Migration). Datenbank-Migrationen von Laravel ihm gegenüber «Datenbank-Anpassung beim Update» nennen.
+- Seiten über die volle Bildschirmbreite, keine zentrierte Spalte mit `max-w-*`; Raster mit `auto-fill`/`minmax`. Ausnahme höchstens schmale Formulare oder Fliesstext, dann nachfragen.
+- Nach jeder fertigen Änderung die betroffene Seite zeigen (lokal: http://localhost/easychurch) und fragen, wie es weitergeht. Nicht ungefragt weiterbauen.
+- Bewusst Zurückgestelltes in `docs/todo-phase2.md` eintragen, Erledigtes abhaken. Entscheide stehen in `docs/entscheide.md`.
+
+## Sicherheit
+- Nie Passwörter eingeben, anzeigen oder ins Protokoll bzw. in Logs schreiben. Keine echten Passwörter zum Testen.
+- Testdaten und der kOOL-Dump (echte Personendaten) kommen nie ins Repository.
+- Datenbank-Anpassungen nur vorwärts: bestehende Dateien nie ändern. Jede Tabelle in `config/tables.php` einstufen.
+
+## Tests und Release
+- Tests laufen gegen die lokale Datenbank: immer `DatabaseTransactions`, nie `RefreshDatabase`.
+- Committen und pushen nur auf Wunsch. Release nur nach ausdrücklichem «Ja, x.y.z»: alle Tests grün und `php installer/build.php --check`, Feature committen, `VERSION` setzen, Commit «Release x.y.z: …», Tag `vx.y.z`, `main` und Tag pushen.
+
+## Verwandtes Projekt: Kontaktanker
+Karten-Druck-Tool der Pfimi (eigenes PHP-Projekt, nicht in diesem Repository; lokal `C:\laragon\www\kontaktanker`, Daten in `C:\laragon\kontaktanker-data`, Unterlagen in `C:\Users\rene\Projekte\kommunikation`). Stand 15.12.2026: Druck und Einlösen mit PIN sind gebaut. Offen: Lizenz für die Schrift Hertine, SSO aus dem Extranet, öffentliche Adresse (steht fest in den gedruckten QR-Codes), echte Fotos, geprüfte Bibelverse und Übersetzungen.
