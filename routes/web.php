@@ -78,6 +78,8 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
     // Plugins: Rahmen-Seite mit dem eingebetteten Plugin (Recht plugin.<id>.view, Prüfung im Controller)
     Route::get('/apps/{id}/{path?}', [\App\Http\Controllers\PluginAppController::class, 'show'])->where('id', '[a-z][a-z0-9-]{1,39}')->where('path', '.*')->name('apps.show');
+    // Synology-Dienste (Anmeldung & SSO → «Synology-Dienste einbetten»): Rahmen-Seite mit dem Dienst der Synology
+    Route::get('/synology/{service}', [\App\Http\Controllers\SynologyController::class, 'show'])->where('service', '[a-z]+')->name('synology.show');
     Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
     $rota = \App\Http\Controllers\Rota\RotaController::class;

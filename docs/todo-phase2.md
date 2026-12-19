@@ -55,3 +55,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Weitere Scopes nach Bedarf (`groups:read`, `people:basic`)
 - [ ] Plugins aus anderen Git-Hostern als GitHub
 - [ ] Einfache Liste im Stil von `<x-list-view>` für Plugins (im SDK)
+
+## Synology-Dienste im Menü
+- [ ] Untere Leiste auf dem Handy: Synology-Dienste dort noch nicht (nur im Seitenmenü)
+- [ ] Prüfen an der echten Synology, ob `/file`, `/audio`, `/office`, `/photo` bei gestopptem Dienst wirklich 404 liefern (Erkennung «läuft»)
