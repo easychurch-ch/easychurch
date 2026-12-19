@@ -30,6 +30,9 @@
     $sameDuties = $draft && \App\Modules\Rota\RotaPlanner::draftDuties($draft) === $selection;
     $same = $sameRange && $sameDuties;
     $outside = $draft ? $draftSlots->reject(fn ($s) => isset($shownEvents[$s->event_id]) && ($selection === null || in_array($s->duty_id, $selection, true)))->count() : 0;
+    // Automatisch einteilen nur mit 1 bis 5 ausgewählten Diensten (bei «Alle» gesperrt)
+    $canPlan = $selection !== null && count($selection) <= \App\Modules\Rota\RotaPlanner::MAX_DUTIES;
+    $planHint = 'Wähle mindestens einen Dienst aus, maximal aber '.\App\Modules\Rota\RotaPlanner::MAX_DUTIES.', um die Dienste automatisch zu planen.';
     $rangeFields = '<input type="hidden" name="m" value="'.e($month->format('Y-m')).'"><input type="hidden" name="span" value="'.(int) $span.'">';
     foreach ($selection ?? [] as $id) { $rangeFields .= '<input type="hidden" name="d[]" value="'.e($id).'">'; }
     foreach ($evList as $e) {
@@ -73,7 +76,11 @@
     @if (! $draft || ! $same)
         <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an das Angezeigte angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
             @csrf {!! $rangeFields !!}
-            <button class="btn btn-dark">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button>
+            @if ($canPlan)
+                <button class="btn btn-dark">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button>
+            @else
+                <span title="{{ $planHint }}"><button type="button" class="btn btn-light" disabled aria-disabled="true">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button></span>
+            @endif
         </form>
     @endif
     @if ($draft)
@@ -84,7 +91,11 @@
             @unless ($same) <span class="muted">– du siehst gerade {{ $sameRange ? 'eine andere Auswahl' : 'einen anderen Zeitraum' }}.</span>@endunless
         </span>
     @else
-        <span class="muted small">Füllt alle künftigen Termine im angezeigten Zeitraum als Entwurf, für {{ $selection === null ? 'alle Dienste' : 'die ausgewählten Dienste ('.$shown->count().')' }}. Berücksichtigt Vorgaben pro Monat, Abwesenheiten, «Nein» und bisherige Einsätze.</span>
+        @if ($canPlan)
+            <span class="muted small">Füllt alle künftigen Termine im angezeigten Zeitraum als Entwurf, für die ausgewählten Dienste ({{ $shown->count() }}). Berücksichtigt Vorgaben pro Monat, Abwesenheiten, «Nein» und bisherige Einsätze.</span>
+        @else
+            <span class="muted small">{{ $planHint }}</span>
+        @endif
     @endif
 </div>
 
