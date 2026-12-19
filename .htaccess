@@ -11,5 +11,7 @@ Options -Indexes
     RewriteEngine On
     # Installer und Updater liegen im Projektordner und werden direkt aufgerufen
     RewriteRule ^easychurch-(installer|updater)\.php$ - [L]
+    # Plugins liegen in plugins/<id>/ und laufen als eigene Apps (eigene .htaccess); plugin.json und easychurch.key.php bleiben gesperrt (oben)
+    RewriteRule ^plugins/ - [L]
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>

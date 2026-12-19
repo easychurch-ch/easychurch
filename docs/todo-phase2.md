@@ -46,3 +46,12 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 
 ## Kontakte aufs Handy und in den Client (CardDAV)
 - Überlegen: Abgleich per CardDAV (RFC 6352), serverseitig schreibgeschützt. Zu klären: wer welche Personen abgleichen darf, eigene App-Passwörter je Gerät, Outlook unter Windows kann CardDAV nicht ohne Zusatz.
+
+## Plugins
+- [x] Plugin-Verwaltung, Start-Ticket und Plugin-API v1 (user:self, users:read, mail:send, config, design, todos) – erledigt 19.12.2026
+- [ ] Repository `easychurch-plugin-sdk` (Ticket prüfen, API-Client, Design-CSS) und Vorlage `easychurch-plugin-template` – René legt die Repositories an
+- [ ] Hook `user-deleted`: Plugins mit `users:read` informieren, wenn ein Konto gelöscht wird
+- [ ] Update-Prüfung für Plugins täglich automatisch (heute: «Jetzt prüfen» auf der Seite des Plugins)
+- [ ] Weitere Scopes nach Bedarf (`groups:read`, `people:basic`)
+- [ ] Plugins aus anderen Git-Hostern als GitHub
+- [ ] Einfache Liste im Stil von `<x-list-view>` für Plugins (im SDK)

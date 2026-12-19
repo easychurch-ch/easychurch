@@ -44,4 +44,11 @@ return [
     // Ohne Eintrag gilt das Standard-Repository (wie im Updater), damit die Prüfung auch auf Installationen ohne diese .env-Zeile funktioniert
     'update_repo' => (env('EASYCHURCH_UPDATE_REPO') ?: ($update['repo'] ?? '')) ?: 'zimmerlis/easychurch',
     'update_token' => env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
+
+    // Plugins: Ordner (unter dem Webserver erreichbar, Standard <easychurch>/plugins → /easychurch/plugins/<id>/),
+    // Adresse dieses Ordners und Token für private Plugin-Repositories auf GitHub (Standard: der Token der Update-Prüfung)
+    'plugin_dir' => env('EASYCHURCH_PLUGIN_DIR') ?: base_path('plugins'),
+    'plugin_url' => env('EASYCHURCH_PLUGIN_URL') ?: null,
+    'github_api' => env('EASYCHURCH_GITHUB_API') ?: 'https://api.github.com',
+    'plugin_token' => env('EASYCHURCH_PLUGIN_TOKEN') ?: env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
 ];

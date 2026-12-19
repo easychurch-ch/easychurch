@@ -55,6 +55,7 @@ class TodosTest extends TestCase
     public function test_only_people_with_the_right_see_the_task(): void
     {
         $this->mismatch();
+        \Illuminate\Support\Facades\DB::table('core_plugin_todos')->delete();   // Aufgaben lokal installierter Plugins
         $u = User::create(['username' => 'tn-'.Str::random(6), 'name' => 'Ohne Recht', 'tier' => 'staff']);
         $this->assertArrayNotHasKey('admin.users', Todos::for($u));
         $this->assertNull(Todos::summary($u));
@@ -66,6 +67,8 @@ class TodosTest extends TestCase
         \Illuminate\Support\Facades\DB::table('users')->update(['sso_email' => null]);
         \Illuminate\Support\Facades\DB::table('core_registrations')->where('status', 'pending')->update(['status' => 'rejected']);
         \Illuminate\Support\Facades\DB::table('core_views')->update(['share_status' => 'private', 'proposed_state' => null]);
+        \Illuminate\Support\Facades\DB::table('core_plugin_todos')->delete();
+        \Illuminate\Support\Facades\DB::table('core_plugins')->update(['latest_version' => null]);
         $this->actingAs($this->admin())->get('/')->assertOk()->assertDontSee('badge-orange', false);
     }
 }

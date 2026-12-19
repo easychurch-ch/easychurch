@@ -20,4 +20,5 @@ return [
     'people.groups.teams' => ['label' => 'Teams', 'permission' => ['people.read']],
     'people.groups.small' => ['label' => 'Kleingruppen', 'permission' => ['people.read']],
     'chat.tickets' => ['label' => 'Support-Tickets', 'permission' => ['chat.use']],
+    'admin.plugins' => ['label' => 'Plugins', 'permission' => ['admin.plugins', 'menu.admin.plugins']],
 ];

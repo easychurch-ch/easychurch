@@ -76,6 +76,8 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::post('/search/people/{id}/request', [\App\Http\Controllers\People\PersonSearchController::class, 'request'])->middleware('throttle:10,1')->name('persons.contact-request');
     Route::post('/search/people/{id}/invite', [\App\Http\Controllers\People\PersonSearchController::class, 'invite'])->middleware('throttle:10,1')->name('persons.invite');
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
+    // Plugins: Rahmen-Seite mit dem eingebetteten Plugin (Recht plugin.<id>.view, Prüfung im Controller)
+    Route::get('/apps/{id}/{path?}', [\App\Http\Controllers\PluginAppController::class, 'show'])->where('id', '[a-z][a-z0-9-]{1,39}')->where('path', '.*')->name('apps.show');
     Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
     $rota = \App\Http\Controllers\Rota\RotaController::class;
@@ -326,7 +328,21 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/import/wizard/{token}', [ImportController::class, 'wizardMap'])->name('import.wizard.map');
         Route::post('/import/wizard/{token}', [ImportController::class, 'wizardSave'])->name('import.wizard.save');
 
-        Route::view('/plugins', 'admin.plugins')->name('plugins');   // Platzhalter, bis die Plugin-Verwaltung steht
+        $pl = \App\Http\Controllers\Admin\PluginController::class;
+        Route::get('/plugins', [$pl, 'index'])->name('plugins');
+        Route::get('/plugins/export', [$pl, 'export'])->name('plugins.export');
+        Route::post('/plugins/stage', [$pl, 'stage'])->name('plugins.stage');
+        Route::get('/plugins/staged/{token}', [$pl, 'confirm'])->name('plugins.confirm');
+        Route::post('/plugins/staged/{token}', [$pl, 'install'])->name('plugins.install');
+        Route::delete('/plugins/staged/{token}', [$pl, 'discard'])->name('plugins.discard');
+        Route::get('/plugins/{id}', [$pl, 'show'])->name('plugins.show');
+        Route::put('/plugins/{id}/config', [$pl, 'saveConfig'])->name('plugins.config');
+        Route::put('/plugins/{id}/scopes', [$pl, 'saveScopes'])->name('plugins.scopes');
+        Route::put('/plugins/{id}/active', [$pl, 'active'])->name('plugins.active');
+        Route::post('/plugins/{id}/keys', [$pl, 'rotate'])->name('plugins.keys');
+        Route::post('/plugins/{id}/check', [$pl, 'check'])->name('plugins.check');
+        Route::post('/plugins/{id}/update', [$pl, 'updateFromGit'])->name('plugins.update');
+        Route::delete('/plugins/{id}', [$pl, 'destroy'])->name('plugins.destroy');
 
         Route::get('/design', [DesignController::class, 'index'])->name('design');
         Route::put('/design', [DesignController::class, 'save'])->name('design.save');

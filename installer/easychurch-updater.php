@@ -6,7 +6,7 @@
  * Der Updater prüft, ob auf GitHub eine neuere Version freigegeben ist, und spielt sie ein:
  *   Wartungsmodus an → Datenbank-Backup → Release laden und prüfen → Dateien austauschen (alte Version bleibt gesichert)
  *   → Datenbank aktualisieren → Wartungsmodus aus.
- * Nicht angetastet werden .env, easychurch.cnf, .kooldb.cnf, storage/ und public/uploads/.
+ * Nicht angetastet werden .env, easychurch.cnf, .kooldb.cnf, storage/, plugins/, plugin-data/ und public/uploads/.
  * Am Ende löscht sich der Updater selbst; für das nächste Update die Datei neu herunterladen.
  *
  * Lange Schritte laufen in vielen kurzen Anfragen mit Balken und Konsole, damit kein Zeitlimit von Webserver oder Proxy greift.
@@ -672,7 +672,7 @@ function plain_sql_backup(string $dir): string
 /** Dateien austauschen; alte Version nach $backup verschieben. Bei Fehler zurückrollen. @return string Fehlertext oder '' */
 function swap_files(string $dir, string $new, string $backup): string
 {
-    $protected = ['.env', 'easychurch.cnf', '.kooldb.cnf', 'storage', 'easychurch-updater.php', 'easychurch-updater.key.php', 'easychurch-updater.auto.php', 'easychurch-installer.php'];
+    $protected = ['.env', 'easychurch.cnf', '.kooldb.cnf', 'storage', 'plugins', 'plugin-data', 'easychurch-updater.php', 'easychurch-updater.key.php', 'easychurch-updater.auto.php', 'easychurch-installer.php'];
     @mkdir($backup, 0775, true);
     $done = [];
     try {

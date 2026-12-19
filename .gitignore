@@ -29,3 +29,7 @@ Thumbs.db
 /legacy
 /investigation.cany
 /public/uploads
+
+# Installierte Plugins (eigene Repositories) und ihre Zugangsdaten
+/plugins
+/plugin-data

@@ -97,10 +97,10 @@ class Navigation
                 ['admin.reset', 'admin.reset*', __('nav.reset'), 'database', 'admin', null],
                 ['admin.auth', 'admin.auth*', 'Anmeldung & SSO', 'key', 'staff', null],
                 ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', null],
+                ['admin.plugins', 'admin.plugins*', 'Plugins', 'puzzle', 'staff', null],
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', null],
                 ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', null],
                 ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', null],
-                ['admin.plugins', 'admin.plugins*', 'Plugins', 'grid', 'staff', null],
             ],
         ];
     }
@@ -118,7 +118,7 @@ class Navigation
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
             ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.resources' => null, 'admin.support' => null]],
             ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null]],
-            ['plugins', 'Plugins', 'grid', ['admin.plugins' => null]],
+            ['plugins', 'Plugins', 'puzzle', ['admin.plugins' => null]],
         ];
     }
 
@@ -221,6 +221,22 @@ class Navigation
                 'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active,
                 'children' => array_map(fn ($c) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub], $children),
             ];
+        }
+
+        // Plugins: je eingeschaltetes Plugin ein Menüpunkt vor «Austausch», sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        if ($user && ! $user->isVisitor()) {
+            $items = [];
+            foreach (\App\Support\Plugins\Plugins::active() as $p) {
+                if (! \App\Support\Plugins\Plugins::canView($p, $user)) {
+                    continue;
+                }
+                $active = request()->routeIs('apps.show') && request()->route('id') === $p->id;
+                $section = $active ? 'plugin-'.$p->id : $section;
+                $items[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
+                    'active' => $active, 'children' => [], 'todo' => Todos::forRoute($user, 'apps.'.$p->id), 'tile' => $p->manifest['menu']['tile'] ?? ''];
+            }
+            $chat = array_search('chat', array_column($main, 'key'), true);
+            array_splice($main, $chat === false ? count($main) : $chat, 0, $items);
         }
 
         $groups = ['management' => [], 'system' => []];
