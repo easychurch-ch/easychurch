@@ -1396,6 +1396,8 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .ov-pick-box { position: absolute; top: calc(100% + 6px); left: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; min-width: 240px; max-height: 60vh; overflow: auto; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
 .ov-pick-foot { display: flex; align-items: center; gap: 10px; position: sticky; bottom: -12px; padding: 8px 0; background: var(--bg); }
 
+/* Systemadministration: Unterseiten eines Hauptpunkts als Tabs */
+.section-tabs .badge { margin-left: 6px; box-shadow: none; vertical-align: 1px; }
 /* Plugins: eingebettete App über die volle Breite und fast die ganze Höhe (Rahmen-Seite /apps/<id>) */
 .plugin-frame-wrap { position: relative; }
 .plugin-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 0; border-radius: 12px; background: var(--card, #fff); }

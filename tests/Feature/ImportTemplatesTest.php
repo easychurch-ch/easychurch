@@ -71,11 +71,13 @@ class ImportTemplatesTest extends TestCase
     {
         $this->actingAs($this->admin());
         $nav = Navigation::for(auth()->user());
-        $system = array_column($nav['system'], 'label');
+        $this->assertContains('Rollen & Rechte', array_column($nav['system'], 'label'));
         $management = array_column($nav['management'], 'label');
         foreach (['Rollen & Rechte', 'Termingruppen', 'Räume & Material', 'Import & Export'] as $l) {
-            $this->assertContains($l, $system, $l);
             $this->assertNotContains($l, $management, $l);
         }
+        // Termingruppen, Räume & Material und Import & Export sind Tabs unter «Inhalte» bzw. «System»
+        $this->get('/admin/event-groups')->assertSeeInOrder(['section-tabs', 'Termingruppen', 'Räume &amp; Material'], false);
+        $this->get('/admin/import')->assertSeeInOrder(['section-tabs', 'Import &amp; Export'], false);
     }
 }
