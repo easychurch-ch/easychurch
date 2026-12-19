@@ -202,7 +202,7 @@ class Navigation
         return null;
     }
 
-    /** @return array{main: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, external: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -275,6 +275,10 @@ class Navigation
         $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
         $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
 
-        return $groups + ['tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        // Synology-Dienste (Anmeldung & SSO): eigener Block nach einer Trennlinie, nicht über die Menü-Matrix
+        $external = Synology::menu($user);
+        $section = collect($external)->firstWhere('active', true) ? 'synology' : $section;
+
+        return $groups + ['external' => $external, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }
