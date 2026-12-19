@@ -1,10 +1,15 @@
-# Release: bei einem Tag «vX.Y.Z» wird ein Zip (mit vendor/, ohne Konfiguration und Daten) gebaut und als GitHub Release veröffentlicht.
-# Ablauf: VERSION anpassen, committen, dann  git tag vX.Y.Z && git push --follow-tags
+# Release: es wird ein Zip (mit vendor/, ohne Konfiguration und Daten) gebaut und als GitHub Release veröffentlicht.
+# Ablauf: VERSION anpassen und auf main bringen – der Workflow setzt den Tag «vX.Y.Z» selbst.
+# Von Hand starten (workflow_dispatch) holt einen fehlenden Tag für die aktuelle VERSION nach.
+# Ein von Hand gepushter Tag «vX.Y.Z» löst das Release ebenfalls aus; gibt es den Tag schon, wird nichts doppelt gemacht.
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths: [VERSION]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,23 +34,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version aus Tag und Datei VERSION müssen übereinstimmen
+      - name: Version bestimmen (Tag und Datei VERSION müssen übereinstimmen)
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          tag="${GITHUB_REF_NAME#v}"
           file="$(tr -d '[:space:]' < VERSION)"
-          if [ "$tag" != "$file" ]; then echo "::error::Tag ($tag) und VERSION ($file) stimmen nicht überein"; exit 1; fi
-          echo "VERSION=$tag" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$tag" != "$file" ]; then echo "::error::Tag ($tag) und VERSION ($file) stimmen nicht überein"; exit 1; fi
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          elif gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${file}" >/dev/null 2>&1; then
+            echo "::notice::Tag v${file} gibt es schon – das Release entsteht über den Tag, hier ist nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "VERSION=$file" >> "$GITHUB_ENV"
 
       - uses: shivammathur/setup-php@v2
+        if: steps.version.outputs.skip != 'true'
         with:
           php-version: '8.2'
           extensions: mbstring, intl, pdo_mysql, zip, curl, gd, fileinfo
           coverage: none
 
       - name: Abhängigkeiten (mit Entwicklungswerkzeugen für die Tests)
+        if: steps.version.outputs.skip != 'true'
         run: composer install --no-interaction --prefer-dist
 
       - name: Tests
+        if: steps.version.outputs.skip != 'true'
         run: |
           cp .env.example .env
           php artisan key:generate
@@ -53,9 +72,11 @@ jobs:
           php artisan test
 
       - name: Produktions-Abhängigkeiten
+        if: steps.version.outputs.skip != 'true'
         run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
       - name: Archiv bauen
+        if: steps.version.outputs.skip != 'true'
         run: |
           mkdir -p dist storage/logs storage/app/backups storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache
           touch storage/logs/.gitkeep storage/app/backups/.gitkeep storage/framework/cache/.gitkeep storage/framework/sessions/.gitkeep storage/framework/views/.gitkeep
@@ -69,8 +90,11 @@ jobs:
           (cd dist && sha256sum "easychurch-${VERSION}.zip" > "easychurch-${VERSION}.zip.sha256")
 
       - name: Release veröffentlichen
+        if: steps.version.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
           files: |
             dist/easychurch-${{ env.VERSION }}.zip
             dist/easychurch-${{ env.VERSION }}.zip.sha256
