@@ -74,7 +74,8 @@ class Synology
     /** Ausgewählte Dienste (Schlüssel). @return list<string> */
     public static function selected(): array
     {
-        return array_values(array_intersect(array_keys(self::SERVICES), (array) AuthSettingsController::get('synology_services', [])));
+        // Reihenfolge wie gespeichert (in der Administration per Ziehen festgelegt)
+        return array_values(array_unique(array_intersect((array) AuthSettingsController::get('synology_services', []), array_keys(self::SERVICES))));
     }
 
     public static function url(string $key): string

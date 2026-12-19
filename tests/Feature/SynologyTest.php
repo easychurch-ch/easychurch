@@ -61,11 +61,12 @@ class SynologyTest extends TestCase
         $admin = $this->user('admin');
         $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
             'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file']])->assertRedirect();
-        $this->assertSame(['file', 'photo'], \App\Support\Synology::selected());
+        $this->assertSame(['photo', 'file'], \App\Support\Synology::selected());   // Reihenfolge wie gesendet (per Ziehen festgelegt)
 
         $html = $this->actingAs($this->user('staff'))->get('/overview')->assertOk()->getContent();
         $this->assertStringContainsString('nav-divider', $html);
         $this->assertGreaterThan(strpos($html, 'nav-divider'), strpos($html, '/synology/file'));
+        $this->assertGreaterThan(strpos($html, '/synology/photo'), strpos($html, '/synology/file'));
         $this->assertStringNotContainsString('/synology/audio', $html);
         $this->assertStringContainsString('<span>Dateiablage</span>', $html);
 
