@@ -406,4 +406,28 @@ class PluginsTest extends TestCase
         $this->actingAs($admin)->get('/admin/plugins/export?format=csv')->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
         $this->actingAs($admin)->get('/admin/plugins/demo')->assertOk()->assertSee('Demo einrichten')->assertSee('plugin.demo.admin');
     }
+
+    public function test_failed_install_keeps_the_package(): void
+    {
+        $this->fakeHooks(500);
+        $admin = $this->user('admin');
+        $staged = PluginPackage::fromZip($this->zip($this->manifest()), 'demo.zip');
+        $this->actingAs($admin)->post('/admin/plugins/staged/'.$staged['token'], ['scopes' => []])->assertSessionHas('error');
+        $this->assertNotNull(PluginPackage::load($staged['token']));
+        $this->actingAs($admin)->get('/admin/plugins/staged/'.$staged['token'])->assertOk()->assertSee('Demo');
+        $this->fakeHooks();
+        $this->actingAs($admin)->post('/admin/plugins/staged/'.$staged['token'], ['scopes' => []])->assertRedirect('/admin/plugins/demo');
+        $this->assertFileExists($this->dir.'/demo/index.php');
+        $this->assertNull(PluginPackage::load($staged['token']));
+    }
+
+    public function test_pending_migration_shows_on_system_page(): void
+    {
+        $admin = $this->user('admin');
+        $this->assertSame(0, Todos::pendingMigrations());
+        DB::table('migrations')->where('migration', '2026_12_22_000100_create_plugins')->delete();
+        Todos::flush();
+        $this->assertSame(1, Todos::pendingMigrations());
+        $this->assertSame('red', Todos::forRoute($admin, 'admin.system')['level']);
+    }
 }

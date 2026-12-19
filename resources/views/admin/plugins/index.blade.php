@@ -8,6 +8,11 @@
     <p class="muted" style="margin-bottom:16px">Plugins sind eigene kleine Apps mit eigenem Repository und eigener Datenbank. Sie erscheinen im Menü und als Kachel, sobald jemand das Recht dazu hat (Rollen &amp; Rechte, Block «Plugins»). An Daten von easychurch kommen sie nur über die Plugin-API und nur mit dem Datenzugriff, den du hier freigibst.</p>
 
     <x-todo-banner route="admin.plugins" hint="Auf der Seite des Plugins aktualisieren." />
+    @if ($notReady)
+        <div class="todo-banner todo-red" role="alert"><span class="badge badge-red">!</span><span><b>Die Datenbank-Anpassung für Plugins fehlt.</b> Bitte das Update unter <a href="{{ route('admin.system') }}">System</a> erneut ausführen oder auf dem Server <code>php artisan migrate --force</code> aufrufen. Bis dahin lassen sich keine Plugins installieren.</span></div>
+    @elseif ($pluginError)
+        <p class="error-text" role="alert">Plugins konnten nicht gelesen werden: {{ $pluginError }}</p>
+    @endif
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif

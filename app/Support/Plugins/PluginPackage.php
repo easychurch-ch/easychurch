@@ -309,6 +309,7 @@ final class PluginPackage
     /** Ordner verschieben (rename, sonst kopieren und löschen). */
     public static function move(string $from, string $to): void
     {
+        [$from, $to] = [rtrim($from, '/'), rtrim($to, '/')];
         @mkdir(dirname($to), 0775, true);
         if (@rename($from, $to)) {
             return;

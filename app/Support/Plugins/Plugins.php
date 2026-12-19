@@ -11,6 +11,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -31,6 +33,8 @@ final class Plugins
 
     private static ?Collection $cache = null;
 
+    private static ?string $error = null;
+
     /** @return Collection<int, object> */
     public static function all(): Collection
     {
@@ -39,8 +43,37 @@ final class Plugins
         }
         try {
             return self::$cache = DB::table('core_plugins')->orderBy('name')->get()->map(fn ($r) => self::hydrate($r));
+        } catch (Throwable $e) {
+            // Beim Start ohne Datenbank (Einrichtung) nicht abbrechen, aber den Grund festhalten (Systemadministration → Plugins zeigt ihn)
+            self::$error = mb_substr($e->getMessage(), 0, 300);
+            Log::warning('Plugins: core_plugins nicht lesbar', ['error' => self::$error]);
+
+            return self::$cache = collect();
+        }
+    }
+
+    /** Fehler beim Lesen der Plugins in diesem Request (z. B. Tabelle fehlt), sonst null. */
+    public static function error(): ?string
+    {
+        self::all();
+
+        return self::$error;
+    }
+
+    /** Tabellen der Plugins vorhanden? Sonst fehlt die Datenbank-Anpassung beim Update. */
+    public static function ready(): bool
+    {
+        try {
+            return Schema::hasTable('core_plugins') && Schema::hasTable('core_plugin_todos');
         } catch (Throwable) {
-            return collect();   // Datenbank noch nicht eingerichtet
+            return false;
+        }
+    }
+
+    public static function assertReady(): void
+    {
+        if (! self::ready()) {
+            throw new PluginException('Die Datenbank-Anpassung für Plugins fehlt (Tabelle core_plugins). Bitte das Update unter Administration → System erneut ausführen oder auf dem Server «php artisan migrate --force» aufrufen. Das Paket bleibt erhalten.');
         }
     }
 
@@ -58,6 +91,7 @@ final class Plugins
     public static function flush(): void
     {
         self::$cache = null;
+        self::$error = null;
         Permissions::flush();
         Todos::flush();
     }
@@ -94,7 +128,7 @@ final class Plugins
     /** Plugin-Rechte zu den festen Rechten hinzufügen (Gate, Matrix, Rollen). Beim Start und nach jeder Installation. */
     public static function registerPermissions(): void
     {
-        self::$cache = null;   // beim Start frisch lesen (in Tests bleibt die Klasse zwischen den Anwendungen bestehen)
+        self::$cache = self::$error = null;   // beim Start frisch lesen (in Tests bleibt die Klasse zwischen den Anwendungen bestehen)
         $base = array_filter((array) config('permissions'), fn ($k) => ! str_starts_with((string) $k, 'plugin.'), ARRAY_FILTER_USE_KEY);
         config(['permissions' => $base + self::permissionDefs()]);
     }
@@ -256,6 +290,7 @@ final class Plugins
      */
     public static function install(array $staged, array $scopes, User $by): object
     {
+        self::assertReady();
         $m = $staged['manifest'];
         $id = $m['id'];
         if (self::find($id)) {
@@ -266,27 +301,34 @@ final class Plugins
             throw new PluginException("Der Ordner plugins/{$id} besteht schon. Bitte zuerst wegräumen.");
         }
         $scopes = array_values(array_intersect($m['scopes'], $scopes));
-        PluginPackage::move($staged['root'], $dir);
-        PluginPackage::discard($staged['token']);
         [$key, $secret] = self::newCredentials();
-        DB::table('core_plugins')->insert([
-            'id' => $id, 'name' => $m['name'], 'version' => $m['version'], 'description' => $m['description'] ?: null,
-            'manifest' => json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'source_type' => $staged['source']['type'], 'source_repo' => $staged['source']['repo'], 'source_ref' => $staged['source']['ref'],
-            'active' => true, 'scopes' => json_encode($scopes), 'api_key_hash' => hash('sha256', $key), 'secret' => Crypt::encryptString($secret),
-            'installed_by' => $by->id, 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        self::flush();
-        $p = self::find($id);
+        $moved = false;
         try {
+            // Erst die Datenbank, dann die Dateien: Scheitert etwas, bleibt das vorbereitete Paket erhalten und lässt sich erneut installieren
+            DB::table('core_plugins')->insert([
+                'id' => $id, 'name' => $m['name'], 'version' => $m['version'], 'description' => $m['description'] ?: null,
+                'manifest' => json_encode($m, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'source_type' => $staged['source']['type'], 'source_repo' => $staged['source']['repo'], 'source_ref' => $staged['source']['ref'],
+                'active' => true, 'scopes' => json_encode($scopes), 'api_key_hash' => hash('sha256', $key), 'secret' => Crypt::encryptString($secret),
+                'installed_by' => $by->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            PluginPackage::move($staged['root'], $dir);
+            $moved = true;
+            self::flush();
+            $p = self::find($id);
             self::writeKeyFile($p, $key, $secret);
             self::callHook($p, 'install');
         } catch (Throwable $e) {
             DB::table('core_plugins')->where('id', $id)->delete();
-            PluginPackage::rrmdir($dir);
+            if ($moved) {
+                @unlink($dir.'/'.self::KEY_FILE);
+                PluginPackage::move($dir, $staged['root']);
+            }
             self::flush();
+            report($e);
             throw $e instanceof PluginException ? $e : new PluginException('Installation fehlgeschlagen: '.mb_substr($e->getMessage(), 0, 200));
         }
+        PluginPackage::discard($staged['token']);
         Audit::log('plugin', $id, 'installed', ['version' => $m['version'], 'source' => self::sourceLabel((object) ['source_type' => $staged['source']['type'], 'source_repo' => $staged['source']['repo'], 'source_ref' => $staged['source']['ref']]).($staged['source']['file'] ? ' ('.$staged['source']['file'].')' : ''), 'scopes' => $scopes], $by->id);
         self::registerPermissions();
 
@@ -302,6 +344,7 @@ final class Plugins
      */
     public static function update(object $p, array $staged, array $scopes, User $by): object
     {
+        self::assertReady();
         $m = $staged['manifest'];
         if ($m['id'] !== $p->id) {
             throw new PluginException("Das Paket gehört zum Plugin «{$m['id']}», nicht zu «{$p->id}».");
@@ -315,7 +358,6 @@ final class Plugins
         $row = (array) DB::table('core_plugins')->where('id', $p->id)->first();
         try {
             PluginPackage::move($staged['root'], $dir);
-            PluginPackage::discard($staged['token']);
             foreach (array_merge([self::KEY_FILE], $m['preserve'], (array) ($p->manifest['preserve'] ?? [])) as $keep) {
                 if (file_exists($backup.'/'.$keep)) {
                     PluginPackage::rrmdir($dir.'/'.$keep);
@@ -341,7 +383,10 @@ final class Plugins
             }
             self::callHook($new, 'update', ['previous_version' => $p->version]);
         } catch (Throwable $e) {
-            PluginPackage::rrmdir($dir);
+            if (is_dir($dir)) {
+                @unlink($dir.'/'.self::KEY_FILE);
+                PluginPackage::move($dir, $staged['root']);   // Paket bleibt für einen neuen Versuch
+            }
             if (is_dir($backup)) {
                 PluginPackage::move($backup, $dir);
             }
@@ -349,6 +394,7 @@ final class Plugins
             self::flush();
             throw $e instanceof PluginException ? $e : new PluginException('Aktualisierung fehlgeschlagen: '.mb_substr($e->getMessage(), 0, 200));
         }
+        PluginPackage::discard($staged['token']);
         self::pruneBackups($p->id);
         Audit::log('plugin', $p->id, 'updated', ['version' => ['from' => $p->version, 'to' => $m['version']], 'scopes' => ['from' => $p->scopes, 'to' => $scopes]], $by->id);
         self::registerPermissions();

@@ -46,6 +46,7 @@ class PluginController extends Controller
 
         return view('admin.plugins.index', [
             'list' => $list, 'result' => $list->page(), 'canEdit' => $canEdit,
+            'notReady' => ! Plugins::ready(), 'pluginError' => Plugins::error(),
             'pluginDir' => $dir, 'dirWritable' => is_dir($dir) ? is_writable($dir) : is_writable(dirname($dir)),
         ]);
     }
@@ -61,6 +62,11 @@ class PluginController extends Controller
     public function stage(Request $request): RedirectResponse
     {
         Gate::authorize('admin.plugins');
+        try {
+            Plugins::assertReady();
+        } catch (PluginException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
         $data = $request->validate([
             'source' => ['required', 'in:git,zip'],
             'repo' => ['required_if:source,git', 'nullable', 'string', 'max:200'],
