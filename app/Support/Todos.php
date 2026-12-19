@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Support\Plugins\Plugins;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -27,6 +28,8 @@ class Todos
         return [
             ['admin.users', 'admin.users', 'orange', ':n Konto mit E-Mail-Abweichung zum SSO-Anbieter|:n Konten mit E-Mail-Abweichung zum SSO-Anbieter',
                 fn () => DB::table('users')->whereNotNull('sso_email')->whereRaw("lower(sso_email) <> lower(coalesce(email, ''))")->count()],
+            ['admin.system', 'admin.system', 'red', ':n Datenbank-Anpassung ausstehend|:n Datenbank-Anpassungen ausstehend',
+                fn () => self::pendingMigrations()],
             ['admin.system', 'admin.system', 'orange', ':n neue Version verfügbar|:n neue Versionen verfügbar',
                 fn () => UpdateCheck::available() ? 1 : 0],
             ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
@@ -38,7 +41,7 @@ class Todos
             ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',
                 fn () => ContactRequests::pendingOfficeCount()],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',
-                fn () => \App\Support\Plugins\Plugins::all()->filter(fn ($p) => \App\Support\Plugins\Plugins::updateAvailable($p))->count()],
+                fn () => Plugins::all()->filter(fn ($p) => Plugins::updateAvailable($p))->count()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
                 fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
         ];
@@ -63,7 +66,10 @@ class Todos
                 continue;
             }
             [$one, $many] = explode('|', $text);
-            $out[$route] = ['count' => $n, 'level' => $level, 'route' => $route, 'label' => str_replace(':n', (string) $n, $n === 1 ? $one : $many)];
+            $label = str_replace(':n', (string) $n, $n === 1 ? $one : $many);
+            $out[$route] = isset($out[$route])   // mehrere Aufgaben auf derselben Seite: zusammenzählen, höchste Stufe
+                ? ['count' => $out[$route]['count'] + $n, 'level' => $out[$route]['level'] === 'red' || $level === 'red' ? 'red' : 'orange', 'route' => $route, 'label' => $out[$route]['label'].' · '.$label]
+                : ['count' => $n, 'level' => $level, 'route' => $route, 'label' => $label];
         }
 
         return self::$cache[$user->id] = $out + self::pluginTasks($user);
@@ -84,11 +90,11 @@ class Todos
             return [];
         }
         foreach ($rows->groupBy('plugin_id') as $id => $todos) {
-            $p = \App\Support\Plugins\Plugins::find((string) $id);
-            if (! $p || ! \App\Support\Plugins\Plugins::canView($p, $user)) {
+            $p = Plugins::find((string) $id);
+            if (! $p || ! Plugins::canView($p, $user)) {
                 continue;
             }
-            $mine = $todos->filter(fn ($t) => ! $t->permission || Permissions::can($user, \App\Support\Plugins\Plugins::permissionKey($p->id, $t->permission)));
+            $mine = $todos->filter(fn ($t) => ! $t->permission || Permissions::can($user, Plugins::permissionKey($p->id, $t->permission)));
             if ($mine->isEmpty()) {
                 continue;
             }
@@ -114,6 +120,18 @@ class Todos
         }
 
         return ['count' => array_sum(array_column($all, 'count')), 'level' => in_array('red', array_column($all, 'level'), true) ? 'red' : 'orange'];
+    }
+
+    /** Datenbank-Anpassungen (Laravel-Migrationen), die im Code liegen, aber noch nicht ausgeführt sind. */
+    public static function pendingMigrations(): int
+    {
+        try {
+            $files = array_map(fn ($f) => basename($f, '.php'), glob(database_path('migrations/*.php')) ?: []);
+
+            return count(array_diff($files, DB::table('migrations')->pluck('migration')->all()));
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     /** Nach Änderungen und in Tests. */
