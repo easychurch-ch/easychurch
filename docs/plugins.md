@@ -260,3 +260,6 @@ Den Plugin-Modus erkennt das Plugin am Vorhandensein von `easychurch.key.php`.
 - `plugin.json`, `*.json`, `*.md`, `*.env`, `*.key.php` sind über die `.htaccess` von easychurch gesperrt. Ein Plugin, das JSON-Dateien
   ausliefern muss, tut das über PHP.
 - Keine echten Personendaten im Repository des Plugins.
+- Daten, die nicht über den Webserver erreichbar sein dürfen (z. B. Schlüssel, SQLite-Datei), gehören nach `<easychurch>/plugin-data/<id>/`.
+  Der Ordner liegt ausserhalb von `plugins/` und `public/`, der Updater von easychurch lässt ihn unangetastet. Er gehört ins Backup.
+- Hooks sind Web-Adressen: Den Ordner mit den Hook-Skripten nicht in der `.htaccess` des Plugins sperren, sondern im Skript die Signatur prüfen.

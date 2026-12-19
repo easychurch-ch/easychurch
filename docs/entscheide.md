@@ -102,4 +102,4 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Kachel. Besucher (Registriert) sehen keine Plugins.
 - Anmeldung im Plugin per Start-Ticket (JWT, 60 Sekunden, einmalig). Schlüssel und Geheimnis legt easychurch in `plugins/<id>/easychurch.key.php` ab; in der Datenbank nur Hash bzw. verschlüsselt. Nie angezeigt.
 - Entfernen in zwei Stufen: Ausschalten (alles gesperrt, Daten bleiben) und Entfernen (Hook `uninstall`, Rechte, Einstellungen, Schlüssel weg; Ordner wahlweise nach `storage/app/plugin-backup/`).
-- Der Updater von easychurch lässt `plugins/` unangetastet.
+- Der Updater von easychurch lässt `plugins/` und `plugin-data/` (Datenordner der Plugins ausserhalb des Webzugriffs) unangetastet.

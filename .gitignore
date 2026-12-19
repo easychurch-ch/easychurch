@@ -32,3 +32,4 @@ Thumbs.db
 
 # Installierte Plugins (eigene Repositories) und ihre Zugangsdaten
 /plugins
+/plugin-data
