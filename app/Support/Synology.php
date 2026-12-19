@@ -46,6 +46,16 @@ class Synology
     }
 
     /** Eingeschaltet und Adresse bekannt. */
+    public const DEFAULT_MENU_LABEL = 'Dateiablage';
+
+    /** Name der Trennlinie über den Synology-Diensten im Menü */
+    public static function menuLabel(): string
+    {
+        $label = trim((string) AuthSettingsController::get('synology_menu_label'));
+
+        return $label !== '' ? $label : self::DEFAULT_MENU_LABEL;
+    }
+
     public static function enabled(): bool
     {
         return self::ssoActive() && (bool) AuthSettingsController::get('synology_embed', false);

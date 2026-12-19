@@ -65,6 +65,12 @@ class SynologyTest extends TestCase
         $this->assertStringContainsString('nav-divider', $html);
         $this->assertGreaterThan(strpos($html, 'nav-divider'), strpos($html, '/synology/file'));
         $this->assertStringNotContainsString('/synology/audio', $html);
+        $this->assertStringContainsString('<span>Dateiablage</span>', $html);
+
+        // eigener Name für die Trennlinie
+        $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
+            'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file'], 'synology_menu_label' => 'NAS der Pfimi'])->assertRedirect();
+        $this->actingAs($this->user('staff'))->get('/overview')->assertSee('<span>NAS der Pfimi</span>', false);
 
         $this->actingAs($admin)->get('/synology/photo')->assertOk()->assertSee('src="https://nas.example.test:5001/photo"', false);
         $this->actingAs($admin)->get('/synology/audio')->assertNotFound();

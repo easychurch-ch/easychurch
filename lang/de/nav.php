@@ -30,4 +30,5 @@ return [
     'reset' => 'Werkreset',
     'mainMenu' => 'Hauptmenü',
     'synology' => 'Synology',
+    'plugins' => 'Plugins',
 ];

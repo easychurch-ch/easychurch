@@ -47,14 +47,13 @@ class HomeController extends Controller
 
         // Kacheln nur für Apps, deren Menüpunkt die Person auch sieht (gleiche Prüfung wie das Menü: Stufe, Recht, Matrix, Dienste)
         $apps = ['Übersicht' => 'overview', 'Personen' => 'people', 'Gruppen' => 'groups', 'Termine' => 'events', 'Reservationen' => 'reservations', 'Dienstplan' => 'rota', 'Austausch' => 'chat'];
-        $mainNav = \App\Support\Navigation::for($user)['main'];
+        $nav = \App\Support\Navigation::for($user);
+        $mainNav = $nav['main'];
         $menu = collect($mainNav)->pluck('key')->all();
         $cards = array_values(array_filter($cards, fn ($c) => ! isset($apps[$c[1]]) || in_array($apps[$c[1]], $menu, true)));
         // Plugins: eine Kachel je Plugin im Menü (gleiche Prüfung wie der Menüpunkt), mit der Zahl offener Aufgaben
-        foreach ($mainNav as $i) {
-            if (str_starts_with($i['key'], 'plugin-')) {
-                $cards[] = [$i['icon'], $i['label'], $i['tile'] ?? '', $i['url'], 'c-link', $i['todo'] ? [$i['todo']['count'], 'offen'] : null, false, []];
-            }
+        foreach ($nav['plugins'] as $i) {
+            $cards[] = [$i['icon'], $i['label'], $i['tile'] ?? '', $i['url'], 'c-link', $i['todo'] ? [$i['todo']['count'], 'offen'] : null, false, []];
         }
 
         if ($guest) {

@@ -202,7 +202,7 @@ class Navigation
         return null;
     }
 
-    /** @return array{main: list<array>, external: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, external: list<array>, externalLabel: string, plugins: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -223,20 +223,18 @@ class Navigation
             ];
         }
 
-        // Plugins: je eingeschaltetes Plugin ein Menüpunkt vor «Austausch», sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        // Plugins: je eingeschaltetes Plugin ein Menüpunkt in einem eigenen Block unter der Dateiablage, sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        $plugins = [];
         if ($user && ! $user->isVisitor()) {
-            $items = [];
             foreach (\App\Support\Plugins\Plugins::active() as $p) {
                 if (! \App\Support\Plugins\Plugins::canView($p, $user)) {
                     continue;
                 }
                 $active = request()->routeIs('apps.show') && request()->route('id') === $p->id;
                 $section = $active ? 'plugin-'.$p->id : $section;
-                $items[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
+                $plugins[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
                     'active' => $active, 'children' => [], 'todo' => Todos::forRoute($user, 'apps.'.$p->id), 'tile' => $p->manifest['menu']['tile'] ?? ''];
             }
-            $chat = array_search('chat', array_column($main, 'key'), true);
-            array_splice($main, $chat === false ? count($main) : $chat, 0, $items);
         }
 
         $groups = ['management' => [], 'system' => []];
@@ -279,6 +277,6 @@ class Navigation
         $external = Synology::menu($user);
         $section = collect($external)->firstWhere('active', true) ? 'synology' : $section;
 
-        return $groups + ['external' => $external, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        return $groups + ['external' => $external, 'externalLabel' => Synology::menuLabel(), 'plugins' => $plugins, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }
