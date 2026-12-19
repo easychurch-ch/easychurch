@@ -1,0 +1,17 @@
+<?php
+
+use App\Http\Controllers\Api\PluginApiController;
+use Illuminate\Support\Facades\Route;
+
+// Plugin-API v1 (/api/plugin/v1): Anmeldung mit dem Schlüssel des Plugins, Begrenzung pro Plugin. Beschreibung: docs/plugins.md
+Route::prefix('plugin/v1')->middleware(['plugin.api', 'throttle:plugin-api'])->name('api.plugin.')->group(function () {
+    $c = PluginApiController::class;
+    Route::get('/', [$c, 'info'])->name('info');
+    Route::post('/ticket', [$c, 'ticket'])->name('ticket');
+    Route::get('/users', [$c, 'users'])->name('users');
+    Route::get('/users/{id}', [$c, 'user'])->whereNumber('id')->name('user');
+    Route::get('/config', [$c, 'config'])->name('config');
+    Route::get('/design', [$c, 'design'])->name('design');
+    Route::put('/todos', [$c, 'todos'])->name('todos');
+    Route::post('/mail', [$c, 'mail'])->middleware('throttle:plugin-mail')->name('mail');
+});

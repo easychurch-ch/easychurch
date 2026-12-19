@@ -94,3 +94,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Nur Registrierung und E-Mail-Bestätigung gehen an die echte Adresse. Alles andere (Einladung, Anmeldehilfe, Rollenwechsel, Testmail) geht an die Testadresse, ohne CC/BCC, mit der eigentlichen Adresse im Betreff.
 - Jede Mail wird als `.eml` abgelegt: `/temp/easychurch/mail/2026-12-14_083122_benutzername.eml` (Ordner änderbar mit `EASYCHURCH_MAIL_DIR`). Die Dateien enthalten auch Links zum Passwortsetzen.
 - Neue Mails werden ohne weiteres Zutun umgeleitet; nur wer `MailTestMode::registration()` setzt, geht nach aussen.
+
+## Plugins
+- Ein Plugin ist eine eigene PHP-App mit eigenem Repository und eigener Datenbank. Es läuft in `plugins/<id>/` neben easychurch und erscheint unter `/apps/<id>` mit Kopf und Menü von easychurch (iframe, gleiche Domain). Beschreibung für Entwickler: `docs/plugins.md`.
+- Installation unter Systemadministration → Plugins (Recht `admin.plugins`, sensibel) aus einem GitHub-Repository (neuestes Release, Tag oder Branch) oder aus einer ZIP-Datei. Kein `git clone` auf dem Server, kein Build-Schritt.
+- Datenzugriff nur über die Plugin-API v1 mit Scopes `user:self`, `users:read`, `mail:send`. Jeder Scope wird bei der Installation einzeln bestätigt; neue Scopes einer neuen Version ebenfalls. Personendaten, Gruppen und sensible Felder sind nicht erreichbar.
+- Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Kachel. Besucher (Registriert) sehen keine Plugins.
+- Anmeldung im Plugin per Start-Ticket (JWT, 60 Sekunden, einmalig). Schlüssel und Geheimnis legt easychurch in `plugins/<id>/easychurch.key.php` ab; in der Datenbank nur Hash bzw. verschlüsselt. Nie angezeigt.
+- Entfernen in zwei Stufen: Ausschalten (alles gesperrt, Daten bleiben) und Entfernen (Hook `uninstall`, Rechte, Einstellungen, Schlüssel weg; Ordner wahlweise nach `storage/app/plugin-backup/`).
+- Der Updater von easychurch lässt `plugins/` unangetastet.

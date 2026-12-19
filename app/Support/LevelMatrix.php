@@ -25,7 +25,7 @@ class LevelMatrix
     /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
         'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'search' => 'Personensuche', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
-        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
+        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch', 'plugins' => 'Plugins', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
     ];
 
     /**
@@ -39,7 +39,7 @@ class LevelMatrix
     ];
 
     /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
-    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles', 'chat.manage'];
+    public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles', 'chat.manage', 'admin.plugins'];
 
     /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
     public static function menuDefaultLevel(string $key): string
@@ -58,7 +58,7 @@ class LevelMatrix
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.groups.roles' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
         'events.write' => 'events', 'reservations.manage' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota', 'chat.use' => 'chat', 'chat.manage' => 'chat',
-        'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system',
+        'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system', 'admin.plugins' => 'system',
     ];
 
     /** @return list<string> */
@@ -88,7 +88,7 @@ class LevelMatrix
             $themes[$m['theme']]['menu'][] = ['key' => $m['key'], 'label' => $m['label'], 'kind' => 'menu', 'sensitive' => false];
         }
         foreach (config('permissions') as $key => $d) {
-            $theme = self::RIGHT_THEME[$key] ?? 'management';
+            $theme = self::RIGHT_THEME[$key] ?? (str_starts_with((string) $key, 'plugin.') ? 'plugins' : 'management');
             $row = ['key' => $key, 'label' => $d['label'], 'kind' => 'right', 'sensitive' => (bool) ($d['sensitive'] ?? false), 'hint' => $key];
             $themes[$theme][$row['sensitive'] ? 'strong' : 'weak'][] = $row;
         }
@@ -171,7 +171,8 @@ class LevelMatrix
         }
         // Rechte: alle, auch die sensiblen, ab «Angestellte»; die Matrix ändert nur der Administrator
         foreach (array_keys(config('permissions')) as $key) {
-            if (in_array($key, self::ADMIN_ONLY, true)) {
+            // Plugin-Rechte haben keinen Ausgangsstand: Wer ein Plugin sieht, bestimmt die Systemadministration in der Matrix
+            if (in_array($key, self::ADMIN_ONLY, true) || str_starts_with((string) $key, 'plugin.')) {
                 continue;
             }
             $rows[] = ['level' => self::DEFAULT_LEVEL[$key] ?? 'employee', 'key' => $key];

@@ -17,6 +17,7 @@ return [
     'admin.views' => ['module' => 'core', 'label' => 'Vorgeschlagene Listen-Ansichten für alle bewilligen, zurückziehen und löschen (Systemadministration)'],
     'admin.import' => ['module' => 'core', 'label' => 'Import und Migration ausführen (zusätzlich das Import-Recht des Moduls)', 'sensitive' => true],
     'admin.fields' => ['module' => 'core', 'label' => 'Zusatzfelder verwalten', 'sensitive' => true],
+    'admin.plugins' => ['module' => 'core', 'label' => 'Plugins installieren, konfigurieren, aktualisieren und entfernen, Datenzugriff (Scopes) freigeben', 'sensitive' => true],
 
     // Personen
     'people.search' => ['module' => 'people', 'label' => 'Personen suchen (stark eingeschränkt: nur Name, ab zwei Buchstaben)'],

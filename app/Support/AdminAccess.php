@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\Gate;
  */
 class AdminAccess
 {
-    /** Seite öffnen. Gibt zurück, ob die Person auch ändern darf; sonst 403 oder Nur-Lesen-Modus. */
-    public static function view(string $right): bool
+    /** Seite öffnen ($menuRoute: Menüpunkt, zu dem eine Unterseite gehört). Gibt zurück, ob die Person auch ändern darf; sonst 403 oder Nur-Lesen-Modus. */
+    public static function view(string $right, ?string $menuRoute = null): bool
     {
         if (Gate::allows($right)) {
             return true;
         }
         $user = auth()->user();
-        $route = request()->route()?->getName();
+        $route = $menuRoute ?? request()->route()?->getName();
         abort_unless($user && $route && $user->hasTier('staff') && Permissions::can($user, 'menu.'.$route), 403);
         request()->attributes->set('admin.readonly', true);
 

@@ -93,4 +93,8 @@ return [
     'chat_votes' => 'data',
     'chat_mentions' => 'data',
     'chat_ticket_counters' => 'data',
+
+    // Plugins: Installation und Freigaben sind Einstellungen, gemeldete Aufgaben Systemzustand
+    'core_plugins' => 'config',
+    'core_plugin_todos' => 'system',
 ];

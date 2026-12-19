@@ -1395,3 +1395,10 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .ov-pick summary::-webkit-details-marker { display: none; }
 .ov-pick-box { position: absolute; top: calc(100% + 6px); left: 0; z-index: 70; display: flex; flex-direction: column; gap: 6px; min-width: 240px; max-height: 60vh; overflow: auto; padding: 12px 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); }
 .ov-pick-foot { display: flex; align-items: center; gap: 10px; position: sticky; bottom: -12px; padding: 8px 0; background: var(--bg); }
+
+/* Plugins: eingebettete App über die volle Breite und fast die ganze Höhe (Rahmen-Seite /apps/<id>) */
+.plugin-frame-wrap { position: relative; }
+.plugin-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 0; border-radius: 12px; background: var(--card, #fff); }
+.check-block { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.check-block input { margin-top: 3px; flex: none; }
+.plugin-window-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 6px; }

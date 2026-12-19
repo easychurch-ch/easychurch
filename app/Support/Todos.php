@@ -37,6 +37,8 @@ class Todos
                 fn (User $u) => ContactRequests::pendingFor($u)->count()],
             ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',
                 fn () => ContactRequests::pendingOfficeCount()],
+            ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',
+                fn () => \App\Support\Plugins\Plugins::all()->filter(fn ($p) => \App\Support\Plugins\Plugins::updateAvailable($p))->count()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
                 fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
         ];
@@ -64,7 +66,37 @@ class Todos
             $out[$route] = ['count' => $n, 'level' => $level, 'route' => $route, 'label' => str_replace(':n', (string) $n, $n === 1 ? $one : $many)];
         }
 
-        return self::$cache[$user->id] = $out;
+        return self::$cache[$user->id] = $out + self::pluginTasks($user);
+    }
+
+    /**
+     * Aufgaben, die Plugins über die Plugin-API melden (core_plugin_todos), zusammengefasst je Plugin unter «apps.<id>»:
+     * Zahl am Menüpunkt des Plugins und Hinweis auf seiner Rahmen-Seite. Recht: plugin.<id>.<permission>, sonst das Recht zum Ansehen.
+     *
+     * @return array<string, array{count: int, level: string, label: string, route: string}>
+     */
+    private static function pluginTasks(User $user): array
+    {
+        $out = [];
+        try {
+            $rows = DB::table('core_plugin_todos')->get();
+        } catch (\Throwable) {
+            return [];
+        }
+        foreach ($rows->groupBy('plugin_id') as $id => $todos) {
+            $p = \App\Support\Plugins\Plugins::find((string) $id);
+            if (! $p || ! \App\Support\Plugins\Plugins::canView($p, $user)) {
+                continue;
+            }
+            $mine = $todos->filter(fn ($t) => ! $t->permission || Permissions::can($user, \App\Support\Plugins\Plugins::permissionKey($p->id, $t->permission)));
+            if ($mine->isEmpty()) {
+                continue;
+            }
+            $out['apps.'.$p->id] = ['count' => (int) $mine->sum('count'), 'level' => $mine->contains('level', 'red') ? 'red' : 'orange', 'route' => 'apps.'.$p->id,
+                'label' => $mine->pluck('text')->implode(' · ')];
+        }
+
+        return $out;
     }
 
     /** Aufgabe zu einer Seite (für den Hinweis auf der Seite und das Menü). @return array{count: int, level: string, label: string, route: string}|null */
