@@ -322,6 +322,7 @@ final class Plugins
             DB::table('core_plugins')->where('id', $id)->delete();
             if ($moved) {
                 @unlink($dir.'/'.self::KEY_FILE);
+                self::forgetCached($dir.'/'.self::KEY_FILE);
                 PluginPackage::move($dir, $staged['root']);
             }
             self::flush();
@@ -557,6 +558,17 @@ final class Plugins
             throw new PluginException('Zugangsdaten können nicht nach plugins/'.$p->id.'/'.self::KEY_FILE.' geschrieben werden (Schreibrechte?).');
         }
         @chmod($file, 0640);
+        // Der Server merkt sich PHP-Dateien (OPcache). Ohne das liest das Plugin beim Hook womöglich noch die alten Zugangsdaten
+        // eines früheren Versuchs und lehnt die Signatur ab.
+        self::forgetCached($file);
+    }
+
+    private static function forgetCached(string $file): void
+    {
+        clearstatcache(true, $file);
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($file, true);
+        }
     }
 
     private static function pruneBackups(string $id): void
