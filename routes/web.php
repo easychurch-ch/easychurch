@@ -326,6 +326,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/import/wizard/{token}', [ImportController::class, 'wizardMap'])->name('import.wizard.map');
         Route::post('/import/wizard/{token}', [ImportController::class, 'wizardSave'])->name('import.wizard.save');
 
+        Route::view('/plugins', 'admin.plugins')->name('plugins');   // Platzhalter, bis die Plugin-Verwaltung steht
+
         Route::get('/design', [DesignController::class, 'index'])->name('design');
         Route::put('/design', [DesignController::class, 'save'])->name('design.save');
 

@@ -176,6 +176,13 @@
             @if (session('error'))
                 <div class="flash flash-err" role="alert">{{ session('error') }}</div>
             @endif
+            @if ($nav['tabs'])
+                <nav class="tabs section-tabs" aria-label="Unterseiten">
+                    @foreach ($nav['tabs'] as $t)
+                        <a class="tab{{ $t['active'] ? ' active' : '' }}" href="{{ $t['url'] }}" @if ($t['active']) aria-current="page" @endif>{{ $t['label'] }}@if ($t['todo'])<span class="badge badge-{{ $t['todo']['level'] }}" title="{{ $t['todo']['label'] }}">{{ $t['todo']['count'] }}</span>@endif</a>
+                    @endforeach
+                </nav>
+            @endif
             @if (request()->attributes->get('admin.readonly'))
                 <div class="flash" role="status">Nur ansehen: Zum Ändern fehlt dir in dieser Systemadministration das Recht. Die Stufen und Rechte legt die Matrix unter «Rollen & Rechte» fest.</div>
                 <fieldset disabled style="border:0;padding:0;margin:0;min-width:0">@yield('content')</fieldset>

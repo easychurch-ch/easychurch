@@ -100,8 +100,38 @@ class Navigation
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', null],
                 ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', null],
                 ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', null],
+                ['admin.plugins', 'admin.plugins*', 'Plugins', 'grid', 'staff', null],
             ],
         ];
+    }
+
+    /**
+     * Systemadministration im Zahnrad-Panel: wenige Hauptpunkte, die Seiten darunter erscheinen als Tabs oben auf der Seite.
+     * Jeder Tab ist eine eigene Seite (eigene URL, Menüpunkt in der Matrix wie bisher). [Schlüssel, Text, Icon, Tabs: Route => Tab-Text oder null (Text aus admin())]
+     *
+     * @return list<array{0: string, 1: string, 2: string, 3: array<string, ?string>}>
+     */
+    private static function systemSections(): array
+    {
+        return [
+            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]],
+            ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
+            ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.resources' => null, 'admin.support' => null]],
+            ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null]],
+            ['plugins', 'Plugins', 'grid', ['admin.plugins' => null]],
+        ];
+    }
+
+    /** Ampel mehrerer Seiten zusammenfassen (Summe, höchste Stufe). */
+    private static function sumTodos(array $todos): ?array
+    {
+        $todos = array_values(array_filter($todos));
+        if (! $todos) {
+            return null;
+        }
+        $count = array_sum(array_column($todos, 'count'));
+
+        return ['count' => $count, 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange', 'label' => count($todos) === 1 ? $todos[0]['label'] : $count.' offene Aufgaben'];
     }
 
     /**
@@ -172,7 +202,7 @@ class Navigation
         return null;
     }
 
-    /** @return array{main: list<array>, management: list<array>, system: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -199,14 +229,36 @@ class Navigation
                 if (! $user || ! Route::has($route) || ! self::visible($user, 'menu.'.$route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))) {
                     continue;
                 }
-                $groups[$group][] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];
+                $groups[$group][$route] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];
             }
+        }
+        $groups['management'] = array_values($groups['management']);
+
+        // Systemadministration: Hauptpunkte mit Tabs; der Hauptpunkt führt auf den ersten sichtbaren Tab
+        $pages = $groups['system'];
+        $groups['system'] = [];
+        $tabs = [];
+        foreach (self::systemSections() as [$key, $label, $icon, $routes]) {
+            $sectionTabs = [];
+            foreach ($routes as $route => $tabLabel) {
+                if (isset($pages[$route])) {
+                    $sectionTabs[] = ['label' => $tabLabel ?? $pages[$route]['label']] + $pages[$route];
+                }
+            }
+            if (! $sectionTabs) {
+                continue;
+            }
+            $active = in_array(true, array_column($sectionTabs, 'active'), true);
+            if ($active && count($sectionTabs) > 1) {
+                $tabs = $sectionTabs;
+            }
+            $groups['system'][] = ['key' => $key, 'url' => $sectionTabs[0]['url'], 'active' => $active, 'label' => $label, 'icon' => $icon, 'todo' => self::sumTodos(array_column($sectionTabs, 'todo'))];
         }
 
         // Ampel am Zahnrad: Summe der offenen Aufgaben in den sichtbaren Administrationsseiten, höchste Stufe
         $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
         $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
 
-        return $groups + ['todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        return $groups + ['tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }
