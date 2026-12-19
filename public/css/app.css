@@ -1400,6 +1400,10 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .section-tabs .badge { margin-left: 6px; box-shadow: none; vertical-align: 1px; }
 /* Plugins: eingebettete App über die volle Breite und fast die ganze Höhe (Rahmen-Seite /apps/<id>) */
 .plugin-frame-wrap { position: relative; }
+.frame-loading { display: none; position: absolute; inset: 0 0 auto; height: min(calc(100vh - 150px), 480px); align-items: center; justify-content: center; gap: 10px; color: var(--muted); pointer-events: none; z-index: 1; }
+.is-loading .frame-loading { display: flex; }
+.frame-spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: frame-spin .8s linear infinite; }
+@keyframes frame-spin { to { transform: rotate(360deg); } }
 .plugin-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 0; border-radius: 12px; background: var(--card, #fff); }
 .check-block { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
 .check-block input { margin-top: 3px; flex: none; }

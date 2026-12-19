@@ -26,7 +26,7 @@
             @if ($synology)
                 <input type="hidden" name="synology_present" value="1">
                 <label class="check-inline"><input type="checkbox" id="a-syn" name="synology_embed" value="1" @checked(old('synology_embed', $s['synology_embed']))> Synology-Dienste einbetten</label>
-                <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
+                <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sehen kann sie nur, wer sich schon einmal per SSO angemeldet hat (also ein Konto auf der Synology hat). «DSM» bettet die ganze Oberfläche der Synology ein. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
                 <div id="a-syn-services" @unless (old('synology_embed', $s['synology_embed'])) hidden @endunless>
                     <label for="a-synlabel">Name im Menü <small class="muted">(Überschrift der Trennlinie)</small></label><input id="a-synlabel" name="synology_menu_label" maxlength="40" value="{{ old('synology_menu_label', $s['synology_menu_label']) }}" placeholder="{{ \App\Support\Synology::DEFAULT_MENU_LABEL }}">
                     <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft)</small></p>
