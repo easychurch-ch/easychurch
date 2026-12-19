@@ -9,6 +9,7 @@
     <form method="post" action="{{ route('admin.auth.save') }}" class="admin-grid">
         @method('put')
         @csrf
+        <div class="admin-col">
         <section class="card pad">
             <h2 class="h2">{!! Icon::svg('key', 16) !!}Anmeldung</h2>
             <label class="check-inline"><input type="checkbox" name="registration_open" value="1" @checked(old('registration_open', $s['registration_open']))> Selbst-Registrierung erlauben (Anfragen erscheinen unter Registrierungen)</label>
@@ -20,6 +21,30 @@
             <label for="a-min">Mindestlänge Passwort</label><input id="a-min" type="number" min="8" max="64" name="password_min" value="{{ old('password_min', $s['password_min'] ?: 10) }}">
             <p class="muted small">Der eingebaute Administrator aus der <code>.env</code> kann sich immer anmelden, auch wenn SSO nicht funktioniert.</p>
         </section>
+        <section class="card pad">
+            <h2 class="h2">{!! Icon::svg('external', 16) !!}Synology-Dienste</h2>
+            @if ($synology)
+                <input type="hidden" name="synology_present" value="1">
+                <label class="check-inline"><input type="checkbox" id="a-syn" name="synology_embed" value="1" @checked(old('synology_embed', $s['synology_embed']))> Synology-Dienste einbetten</label>
+                <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
+                <div id="a-syn-services" @unless (old('synology_embed', $s['synology_embed'])) hidden @endunless>
+                    <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft)</small></p>
+                    @foreach (\App\Support\Synology::SERVICES as $key => [$label, $path, $icon])
+                        @php $up = $synology['running'][$key] ?? false; $on = in_array($key, (array) old('synology_services', $s['synology_services']), true); @endphp
+                        <label class="check-block{{ $up ? '' : ' muted' }}"><input type="checkbox" name="synology_services[]" value="{{ $key }}" @checked($on) @disabled(! $up && ! $on)> <span>{!! Icon::svg($icon, 14) !!} {{ $label }} <code>{{ $path }}</code>@unless ($up) – läuft nicht @endunless</span></label>
+                    @endforeach
+                    <p class="muted small"><a href="{{ route('admin.auth', ['check' => 1]) }}">Neu prüfen</a> (sonst alle 10 Minuten)</p>
+                    <label for="a-synurl">Adresse der Synology <small class="muted">(leer = aus dem OIDC Issuer)</small></label><input id="a-synurl" name="synology_url" value="{{ old('synology_url', $s['synology_url']) }}" placeholder="{{ $synology['base'] }}">
+                    <p class="hint">Damit die Dienste im Rahmen erscheinen, muss die Synology das Einbetten erlauben: DSM → Systemsteuerung → Sicherheit → «Einbetten von DSM in iFrames» für die Adresse von easychurch zulassen. Sonst bleibt die Fläche leer; der Link «In eigenem Fenster öffnen» geht immer.</p>
+                </div>
+                <script>
+                    document.getElementById('a-syn').addEventListener('change', e => { document.getElementById('a-syn-services').hidden = ! e.target.checked; });
+                </script>
+            @else
+                <p class="muted small">Läuft easychurch mit SSO über eine Synology, lassen sich hier Dienste der Synology (File Station, Audio Station, Office, Photos) ins Hauptmenü einbetten. Dazu zuerst oben «OpenID Connect» mit dem Issuer der Synology einrichten und speichern.</p>
+            @endif
+        </section>
+        </div>
         <section class="card pad">
             <h2 class="h2">Single Sign-On (OIDC)</h2>
             <p class="muted small">Anmeldung mit einem OpenID-Connect-Anbieter (Authorization Code mit PKCE). Das Secret wird verschlüsselt gespeichert. Die Stufe der Person ergibt sich bei jeder Anmeldung aus ihren Gruppen.</p>

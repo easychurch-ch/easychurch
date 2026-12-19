@@ -41,6 +41,14 @@
                         </li>
                     @endforeach
                 </ul>
+                @if ($nav['external'])
+                    <div class="nav-divider" role="separator"><span>{{ __('nav.synology') }}</span></div>
+                    <ul class="nav nav-external">
+                        @foreach ($nav['external'] as $i)
+                            <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a></li>
+                        @endforeach
+                    </ul>
+                @endif
                 @yield('sidebar')
             </nav>
             @if ($hasAdmin)
