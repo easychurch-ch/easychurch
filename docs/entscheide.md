@@ -110,3 +110,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie.
 - Eigene Menüpunkte: Name, Symbol, sichtbar ab Stufe, Tabs (Name + Adresse), eingebettet im Rahmen. Gespeichert in den Einstellungen, ändern mit `admin.design`.
 - Synology-Dienste sieht nur, wer sich schon per SSO angemeldet hat (`oidc_sub`). Name der Trennlinie einstellbar (Standard «Dateiablage»), Reihenfolge per Ziehen.
+
+## Spezialrechte bei der Migration mit Leeren (20.12.2026)
+
+- Spezialrechte (Rollen-Gruppen mit Basisrolle und Zusatzrechten) bleiben beim Leeren erhalten. Vor dem Leeren werden sie gemerkt, nach dem Einlesen der neuen Gruppe zugeordnet: zuerst über die kOOL-ID der Gruppe, sonst über den Namen (bei mehreren gleichen Namen über den Pfad «Obergruppe / Gruppe»).
+- Was nicht eindeutig passt, bleibt in `people_role_rights_kept` (Klasse config) und erscheint unter Rollen & Rechte → Spezialrechte (Ampel orange) zum Zuweisen oder Verwerfen. Die nächste Migration versucht die Zuordnung erneut.

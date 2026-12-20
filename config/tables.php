@@ -55,6 +55,7 @@ return [
     'rota_duties' => 'data',
     'people_groups' => 'data',
     'people_group_grants' => 'data',
+    'people_role_rights_kept' => 'config',
     'people_member_requests' => 'data',
     'people_group_change_requests' => 'data',
     'people_contact_requests' => 'data',

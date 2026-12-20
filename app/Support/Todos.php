@@ -42,6 +42,8 @@ class Todos
                 fn () => ContactRequests::pendingOfficeCount()],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',
                 fn () => Plugins::all()->filter(fn ($p) => Plugins::updateAvailable($p))->count()],
+            ['admin.roles', 'admin.roles', 'orange', ':n Spezialrecht ohne Gruppe nach der Migration|:n Spezialrechte ohne Gruppe nach der Migration',
+                fn () => DB::table('people_role_rights_kept')->count()],
             ['admin.views', 'admin.views', 'orange', ':n Ansicht wartet auf Freigabe|:n Ansichten warten auf Freigabe',
                 fn () => DB::table('core_views')->where(fn ($w) => $w->where('share_status', 'pending')->orWhere(fn ($x) => $x->where('share_status', 'approved')->whereNotNull('proposed_state')))->count()],
         ];

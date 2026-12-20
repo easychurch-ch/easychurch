@@ -1,5 +1,5 @@
 @php
-    /** @var array $themes @var array<string,string> $lowest @var list<object> $roleGroups @var iterable $otherGroups @var bool $isAdmin */
+    /** @var array $themes @var array<string,string> $lowest @var list<object> $roleGroups @var iterable $otherGroups @var bool $isAdmin @var list<object> $kept @var iterable $allGroups */
     $rank = array_flip($levels);
 @endphp
 <section class="card pad">
@@ -20,6 +20,43 @@
         <p class="muted small">Nur ein Administrator kann Rollen-Gruppen festlegen und ändern.</p>
     @endif
 </section>
+
+@if ($kept)
+    <section class="card pad todo-card todo-orange" id="kept">
+        <h2>Spezialrechte ohne Gruppe</h2>
+        <p class="muted">Diese Spezialrechte stammen aus einer Migration mit Leeren. Ihre Gruppe gab es danach nicht mehr (weder über die kOOL-ID noch über den Namen eindeutig zu finden).
+            Sie gehen nicht verloren: Weise sie einer Gruppe zu oder verwirf sie. Bei der nächsten Migration wird die Zuordnung erneut versucht.</p>
+        <table class="data">
+            <thead><tr><th>Frühere Gruppe</th><th>Basisrolle</th><th>Zusatzrechte</th><th></th></tr></thead>
+            <tbody>
+            @foreach ($kept as $k)
+                <tr>
+                    <td><b>{{ $k->group_name }}</b>@if ($k->is_team) <span class="tag">Team</span>@endif
+                        @if ($k->group_path && $k->group_path !== $k->group_name)<div class="muted small">{{ $k->group_path }}</div>@endif</td>
+                    <td>{{ $k->grants_level ? __("tier.level.{$k->grants_level}") : '–' }}</td>
+                    <td>{{ count($k->grant_keys) }}</td>
+                    <td>
+                        @if ($isAdmin)
+                            <form method="post" action="{{ route('admin.roles.kept.assign', $k->id) }}" class="add-row" style="margin:0">
+                                @csrf
+                                <select name="group_id" required aria-label="Gruppe für «{{ $k->group_name }}»">
+                                    <option value="">– Gruppe wählen –</option>
+                                    @foreach ($allGroups as $g)<option value="{{ $g->id }}">{{ $g->name }}@if ($g->is_team) (Team)@endif</option>@endforeach
+                                </select>
+                                <button class="btn btn-dark" type="submit">Zuweisen</button>
+                            </form>
+                            <form method="post" action="{{ route('admin.roles.kept.discard', $k->id) }}" onsubmit="return confirm('Diese Spezialrechte endgültig verwerfen?')" style="margin-top:4px">
+                                @csrf @method('delete')
+                                <button class="btn-link" type="submit" style="color:var(--danger)">Verwerfen</button>
+                            </form>
+                        @endif
+                    </td>
+                </tr>
+            @endforeach
+            </tbody>
+        </table>
+    </section>
+@endif
 
 @forelse ($roleGroups as $g)
     @php

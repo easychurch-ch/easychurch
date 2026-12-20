@@ -40,6 +40,8 @@ class RoleController extends Controller
             'groupNames' => DB::table('people_groups')->orderBy('name')->distinct()->pluck('name'),
             'roleGroups' => \App\Support\LevelMatrix::roleGroups(),
             'otherGroups' => DB::table('people_groups')->where('is_role', false)->orderBy('name')->get(['id', 'name', 'is_team']),
+            'kept' => \App\Support\RoleRightsKeeper::kept(),
+            'allGroups' => DB::table('people_groups')->orderBy('name')->get(['id', 'name', 'is_team']),
         ]);
     }
 
@@ -116,6 +118,31 @@ class RoleController extends Controller
 
         return redirect()->to(route('admin.roles', ['tab' => 'special']))->with('status', 'Die Gruppe ist keine Rolle mehr.');
     }
+    /** Spezialrechte, die nach einer Migration keine Gruppe mehr hatten, von Hand einer Gruppe zuweisen. */
+    public function keptAssign(Request $request, int $id): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403);
+        $gid = $request->validate(['group_id' => ['required', 'exists:people_groups,id']], ['group_id.required' => 'Bitte eine Gruppe wählen.'])['group_id'];
+        $k = DB::table('people_role_rights_kept')->where('id', $id)->first() ?? abort(404);
+        \App\Support\RoleRightsKeeper::assign($id, $gid);
+        Audit::log('people_group', $gid, 'rights_updated', ['restored_from' => ['from' => $k->group_name, 'to' => null]]);
+
+        return redirect()->to(route('admin.roles', ['tab' => 'special']).'#g-'.$gid)->with('status', 'Spezialrechte von «'.$k->group_name.'» zugewiesen.');
+    }
+
+    /** Nicht zugeordnete Spezialrechte verwerfen. */
+    public function keptDiscard(Request $request, int $id): RedirectResponse
+    {
+        Gate::authorize('admin.roles');
+        abort_unless($request->user()->tier === 'admin', 403);
+        $k = DB::table('people_role_rights_kept')->where('id', $id)->first() ?? abort(404);
+        DB::table('people_role_rights_kept')->where('id', $id)->delete();
+        Audit::log('people_role_rights_kept', (string) $id, 'deleted', ['group_name' => ['from' => $k->group_name, 'to' => null]]);
+
+        return redirect()->to(route('admin.roles', ['tab' => 'special']))->with('status', 'Spezialrechte von «'.$k->group_name.'» verworfen.');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         return $this->save($request, null);
