@@ -42,39 +42,14 @@
                         </li>
                     @endforeach
                 </ul>
-                @if ($nav['custom'])
-                    @if ($nav['customHeading'] !== '')<div class="nav-divider" role="separator"><span>{{ $nav['customHeading'] }}</span></div>@endif
-                    <ul class="nav nav-custom">
-                        @foreach ($nav['custom'] as $i)
-                            <li>
-                                <a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a>
-                                @if ($i['active'] && $i['children'])
-                                    <ul class="subnav">
-                                        @foreach ($i['children'] as $c)
-                                            <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a></li>
-                                        @endforeach
-                                    </ul>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
+                {{-- Eigene Menüpunkte und Plugins ohne Abschnitt: zuunterst im ersten Abschnitt; danach die Abschnitte (Darstellung → Menü) --}}
+                @if ($nav['extra'])
+                    @include('layouts.nav-items', ['items' => $nav['extra']])
                 @endif
-                @if ($nav['external'])
-                    <div class="nav-divider" role="separator"><span>{{ $nav['externalLabel'] }}</span></div>
-                    <ul class="nav nav-external">
-                        @foreach ($nav['external'] as $i)
-                            <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a></li>
-                        @endforeach
-                    </ul>
-                @endif
-                @if ($nav['plugins'])
-                    <div class="nav-divider" role="separator"><span>{{ __('nav.plugins') }}</span></div>
-                    <ul class="nav nav-plugins">
-                        @foreach ($nav['plugins'] as $i)
-                            <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
-                        @endforeach
-                    </ul>
-                @endif
+                @foreach ($nav['sections'] as $s)
+                    <div class="nav-divider" role="separator"><span>{{ $s['label'] }}</span></div>
+                    @include('layouts.nav-items', ['items' => $s['items']])
+                @endforeach
                 @yield('sidebar')
             </nav>
             @if ($hasAdmin)

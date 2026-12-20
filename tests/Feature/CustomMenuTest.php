@@ -20,6 +20,8 @@ class CustomMenuTest extends TestCase
         parent::setUp();
         Settings::set('menu', 'custom', []);
         Settings::set('menu', 'custom_heading', null);
+        Settings::set('menu', 'sections', null);
+        Settings::set('menu', 'plugin_sections', null);
     }
 
     private function user(string $tier, string $level): User
@@ -40,7 +42,7 @@ class CustomMenuTest extends TestCase
     public function test_items_with_tabs_appear_for_staff_only(): void
     {
         $admin = $this->user('admin', 'leadership');
-        $this->actingAs($admin)->put('/admin/menu', ['heading' => '', 'items' => [
+        $this->actingAs($admin)->put('/admin/menu', ['items' => [
             ['id' => '', 'label' => 'Infrastruktur', 'icon' => 'building', 'level' => 'staff', 'tabs' => "Projektoren/Beamer | /beamer\nNetz | https://net.example.test/"],
             ['id' => '', 'label' => '', 'icon' => 'grid', 'level' => 'staff', 'tabs' => ''],
         ]])->assertRedirect()->assertSessionHasNoErrors();
@@ -62,14 +64,54 @@ class CustomMenuTest extends TestCase
         $this->actingAs($member)->get('/seiten/infrastruktur')->assertNotFound();
     }
 
-    public function test_invalid_address_is_rejected_and_heading_adds_divider(): void
+    public function test_invalid_address_is_rejected(): void
     {
         $admin = $this->user('admin', 'leadership');
         $this->actingAs($admin)->put('/admin/menu', ['items' => [['label' => 'X', 'level' => 'staff', 'tabs' => 'Seite | javascript:alert(1)']]])->assertSessionHasErrors();
         $this->assertSame([], CustomMenu::items());
+    }
 
-        $this->actingAs($admin)->put('/admin/menu', ['heading' => 'Extern', 'items' => [['label' => 'Infrastruktur', 'level' => 'staff', 'tabs' => 'Beamer | /beamer']]])->assertSessionHasNoErrors();
-        $this->actingAs($admin)->get('/overview')->assertSee('<span>Extern</span>', false);
+    public function test_sections_are_created_freely_and_items_assigned(): void
+    {
+        $admin = $this->user('admin', 'leadership');
+        $item = ['label' => 'Infrastruktur', 'level' => 'staff', 'tabs' => 'Beamer | /beamer'];
+        // Neuer Abschnitt, leer: Menüpunkt steht ohne Trennlinie bei den easychurch-Punkten
+        $this->actingAs($admin)->put('/admin/menu', ['sections' => [['id' => '', 'label' => 'Technik'], ['id' => 'synology', 'label' => '']], 'items' => [$item]])->assertSessionHasNoErrors();
+        $this->assertSame(['technik', 'synology'], array_column(CustomMenu::sections(), 'id'));
+        $html = $this->actingAs($admin)->get('/overview')->getContent();
+        $this->assertStringNotContainsString('<span>Technik</span>', $html);   // ohne Punkte keine Trennlinie
+        $this->assertSame(['custom-infrastruktur'], array_column(\App\Support\Navigation::for($admin)['extra'], 'key'));
+
+        // Zuweisen: Trennlinie erscheint mit dem Menüpunkt darunter
+        $this->actingAs($admin)->put('/admin/menu', ['sections' => [['id' => 'technik', 'label' => 'Technik'], ['id' => 'synology', 'label' => '']], 'items' => [$item + ['id' => 'infrastruktur', 'section' => 'technik']]])->assertSessionHasNoErrors();
+        $html = $this->actingAs($admin)->get('/overview')->getContent();
+        $this->assertGreaterThan(strpos($html, '<span>Technik</span>'), strpos($html, route('links.show', 'infrastruktur')));
+        $nav = \App\Support\Navigation::for($admin);
+        $this->assertSame([], $nav['extra']);
+        $this->assertSame(['technik'], array_column($nav['sections'], 'key'));
+
+        // Abschnitt entfernen: Menüpunkt rückt zu den easychurch-Punkten
+        $this->actingAs($admin)->put('/admin/menu', ['sections' => [['id' => 'technik', 'label' => 'Technik', 'delete' => 1]], 'items' => [$item + ['id' => 'infrastruktur', 'section' => 'technik']]])->assertSessionHasNoErrors();
+        $this->assertSame('', CustomMenu::items()[0]['section']);
+        $this->assertSame(['synology'], array_column(CustomMenu::sections(), 'id'));
+    }
+
+    public function test_items_can_be_added_to_file_storage_section(): void
+    {
+        $admin = $this->user('admin', 'leadership');
+        $this->actingAs($admin)->put('/admin/menu', ['sections' => [['id' => 'synology', 'label' => 'Ablage']], 'items' => [['label' => 'Drive', 'level' => 'staff', 'section' => 'synology', 'tabs' => 'Drive | /drive']]])->assertSessionHasNoErrors();
+        $this->assertSame('Ablage', \App\Support\Synology::menuLabel());
+        $html = $this->actingAs($admin)->get('/overview')->getContent();
+        $this->assertGreaterThan(strpos($html, '<span>Ablage</span>'), strpos($html, route('links.show', 'drive')));
+        Settings::set('auth', 'synology_menu_label', null);
+    }
+
+    public function test_old_heading_becomes_section(): void
+    {
+        Settings::set('menu', 'custom', [['id' => 'infra', 'label' => 'Infrastruktur', 'level' => 'staff', 'tabs' => [['label' => 'Beamer', 'url' => '/beamer']]]]);
+        Settings::set('menu', 'custom_heading', 'Infrastruktur');
+        $this->assertSame(['infrastruktur', 'synology'], array_column(CustomMenu::sections(), 'id'));
+        $this->assertSame('infrastruktur', CustomMenu::items()[0]['section']);
     }
 
     public function test_only_design_right_may_save(): void

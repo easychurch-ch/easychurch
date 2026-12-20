@@ -613,9 +613,14 @@ return [
             ],
         ],
         'admin-menu' => [
-            'area' => 'admin', 'title' => 'Eigene Menüpunkte', 'menu' => 'admin', 'routes' => ['admin.menu'],
-            'intro' => 'Eigene Menüpunkte für Seiten ausserhalb von easychurch. Sie erscheinen im Hauptmenü nach den easychurch-Punkten.',
+            'area' => 'admin', 'title' => 'Menü: Abschnitte und eigene Menüpunkte', 'menu' => 'admin', 'routes' => ['admin.menu'],
+            'intro' => 'Abschnitte im Hauptmenü anlegen, eigene Menüpunkte für Seiten ausserhalb von easychurch erfassen und Menüpunkte sowie Plugins einem Abschnitt zuweisen.',
             'faq' => [
+                ['Wie mache ich einen neuen Abschnitt wie «Infrastruktur»?', 'Unter «Abschnitte» bei «Neuer Abschnitt» eine Überschrift eintragen und speichern. Danach kannst du bei Menüpunkten und Plugins diesen Abschnitt auswählen.'],
+                ['Warum sehe ich meinen Abschnitt nicht im Menü?', 'Ein Abschnitt erscheint erst, wenn ihm Menüpunkte oder Plugins zugewiesen sind, die die Person sehen darf.'],
+                ['Wo erscheint ein Menüpunkt ohne Abschnitt?', 'Zuunterst bei den easychurch-Punkten, vor der ersten Trennlinie.'],
+                ['Kann ich bei der Dateiablage eigene Punkte ergänzen?', 'Ja. Der Abschnitt «Dateiablage» zeigt zuerst die eingeblendeten Synology-Dienste, danach alles, was du ihm zuweist. Die Überschrift kannst du hier ändern.'],
+                ['Wo erscheinen Plugins?', 'Im Abschnitt, den du unter «Plugins» auswählst. Ohne Auswahl stehen sie bei den easychurch-Punkten.'],
                 ['Die eingebettete Seite bleibt leer.', 'Die Seite muss das Einbetten erlauben. Seiten auf demselben Server gehen meist ohne Weiteres; bei fremden Seiten hilft nur, sie in einem neuen Fenster zu öffnen.'],
                 ['Wie mache ich mehrere Tabs?', 'Je Zeile «Name | Adresse». Jeder Tab öffnet eine eigene Seite.'],
             ],
