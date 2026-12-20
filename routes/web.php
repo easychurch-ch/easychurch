@@ -246,6 +246,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/roles/special', [RoleController::class, 'specialAdd'])->name('roles.special.add');
         Route::put('/roles/special/{id}', [RoleController::class, 'specialSave'])->name('roles.special.save');
         Route::delete('/roles/special/{id}', [RoleController::class, 'specialRemove'])->name('roles.special.remove');
+        Route::post('/roles/kept/{id}', [RoleController::class, 'keptAssign'])->whereNumber('id')->name('roles.kept.assign');
+        Route::delete('/roles/kept/{id}', [RoleController::class, 'keptDiscard'])->whereNumber('id')->name('roles.kept.discard');
         Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
         Route::put('/roles/{id}', [RoleController::class, 'update'])->name('roles.update');
         Route::delete('/roles/{id}', [RoleController::class, 'destroy'])->name('roles.destroy');

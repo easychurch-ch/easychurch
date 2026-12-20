@@ -6,7 +6,7 @@
     $fmt = fn ($n) => number_format((int) $n, 0, '.', "'");
     $label = fn ($t) => $tables[$t] ?? $t;
     // Reihenfolge wie im Menü der Bereiche (MySQL sortiert JSON-Schlüssel um)
-    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, 'log_warnings')));
+    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, ['log_warnings', 'role_rights'])));
 @endphp
 
 @section('content')
@@ -32,6 +32,11 @@
                     @endforeach
                     </tbody>
                 </table>
+                @if (isset($r['stats']['role_rights']))
+                    @php $rr = $r['stats']['role_rights']; @endphp
+                    <p>Spezialrechte: {{ $fmt($rr['restored']) }} wieder ihrer Gruppe zugeordnet.
+                        @if ($rr['kept'])<b>{{ $fmt($rr['kept']) }} ohne passende Gruppe</b> – bitte unter <a href="{{ route('admin.roles', ['tab' => 'special']) }}">Rollen &amp; Rechte → Spezialrechte</a> von Hand zuweisen.@endif</p>
+                @endif
                 @if ($w = ($r['stats']['log_warnings']['created'] ?? 0))
                     <p>{{ $fmt($w) }} Angaben konnten nicht übernommen werden (z. B. Datumsfelder mit Freitext). Sie stehen in <code>storage/logs/kool-migration.log</code> und können vom Sekretariat nachgetragen werden.</p>
                 @endif
@@ -84,6 +89,7 @@
                 <input type="checkbox" name="reset" value="1" id="reset" @checked(old('reset'))>
                 <span>Vorher alle Fachdaten leeren
                     <small>Löscht Personen, Haushalte, Adressen, Kontakte, Beziehungen und frühere Importläufe. Benutzerkonten, Einstellungen und Protokoll bleiben.
+                        Spezialrechte von Gruppen und Teams bleiben ebenfalls: Sie werden nach dem Einlesen wieder der gleichen Gruppe zugeordnet (über die kOOL-ID, sonst über den Namen).
                         @if ($resetOnDeploy) In dieser Instanz ist <code>reset_on_deploy</code> eingeschaltet. @endif</small>
                 </span>
             </label>

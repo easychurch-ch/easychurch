@@ -16,6 +16,7 @@
             <p class="muted">Standardrollen legen fest, was jede Freischaltstufe sehen und tun darf. Spezialrechte ergänzen einzelne Gruppen oder Teams. Die Stufe Administration hat immer alles.</p>
         </div>
     </div>
+    <x-todo-banner route="admin.roles" />
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif

@@ -4,6 +4,7 @@ namespace App\Modules\Kool;
 
 use App\Support\Audit;
 use App\Support\DataReset;
+use App\Support\RoleRightsKeeper;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -25,12 +26,19 @@ class KoolMigrationRunner
 
         try {
             DB::beginTransaction();
+            $keep = null;
             if ($reset) {
+                // Spezialrechte (Rollen-Gruppen) merken: Gruppen sind Fachdaten und werden mitgeleert, die Rechte sollen aber bleiben.
+                $keep = RoleRightsKeeper::snapshot();
                 $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId));
                 // Der Importlauf gehört zu den Fachdaten und wurde eben mitgelöscht – neu anlegen.
                 $runId = $this->startRun(false, $userId);
             }
             $stats = (new KoolPeopleMigration)->run() + (new KoolEventsMigration)->run();
+            if ($keep !== null) {
+                $r = RoleRightsKeeper::restore($keep);
+                $stats['role_rights'] = ['restored' => $r['restored'], 'kept' => $r['kept']];
+            }
             // Regeln der Standardrollen auf alle Personen anwenden: Stufen bestehender Konten setzen (Konten entstehen erst bei der Anmeldung)
             \App\Support\LevelRules::syncAll();
             $dryRun ? DB::rollBack() : DB::commit();
