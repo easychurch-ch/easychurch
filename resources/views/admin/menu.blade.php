@@ -5,7 +5,7 @@
 
 @section('content')
     <h1>Menü</h1>
-    <p class="muted" style="margin-bottom:18px">Eigene Menüpunkte für Seiten ausserhalb von easychurch. Sie stehen im Hauptmenü nach den easychurch-Punkten und vor der Dateiablage. Jeder Tab öffnet eine Seite eingebettet im Rahmen von easychurch. Reihenfolge durch Ziehen am Griff festlegen.</p>
+    <p class="muted" style="margin-bottom:18px">Abschnitte im Hauptmenü (Trennlinie mit Überschrift), eigene Menüpunkte für Seiten ausserhalb von easychurch und der Platz der Plugins. Menüpunkte und Plugins ohne Abschnitt stehen zuunterst bei den easychurch-Punkten, vor der ersten Trennlinie. Ein Abschnitt erscheint nur, wenn er für die Person Menüpunkte hat. Reihenfolge durch Ziehen am Griff festlegen.</p>
     @if ($errors->any())
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
@@ -18,16 +18,35 @@
         if ($example) {
             $rows = [['id' => '', 'label' => 'Infrastruktur', 'icon' => 'building', 'level' => 'staff', 'tabs' => 'Projektoren/Beamer | /beamer']];
         }
-        $rows[] = ['id' => '', 'label' => '', 'icon' => 'grid', 'level' => 'staff', 'tabs' => ''];
+        $rows[] = ['id' => '', 'label' => '', 'icon' => 'grid', 'level' => 'staff', 'section' => '', 'tabs' => ''];
+        $secRows = old('sections') ? array_values(old('sections')) : $sections;
+        $secRows[] = ['id' => '', 'label' => ''];
+        // Auswahl «Abschnitt» für Menüpunkte und Plugins (nur gespeicherte Abschnitte)
+        $choices = ['' => '– ohne (bei den easychurch-Punkten) –'] + array_column($sections, 'label', 'id');
     @endphp
 
     <form method="post" action="{{ route('admin.menu.save') }}">
         @csrf @method('put')
         <fieldset @disabled($readonly) style="border:0;padding:0;margin:0">
-            <div class="card pad" style="margin-bottom:16px">
-                <label for="m-heading">Überschrift der Trennlinie <small class="muted">(leer = keine Trennlinie, die Punkte folgen direkt dem Hauptmenü)</small></label>
-                <input id="m-heading" name="heading" maxlength="40" value="{{ old('heading', $heading) }}" style="max-width:360px">
+            <h2>Abschnitte</h2>
+            <div class="menu-grid sort-list" id="m-sections" style="margin-bottom:8px">
+                @foreach ($secRows as $n => $sec)
+                    @php $syn = ($sec['id'] ?? '') === CustomMenu::SYNOLOGY; $newSec = $loop->last; @endphp
+                    <section class="card pad sort-item" draggable="true">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+                            <h3 style="margin:0"><span class="sort-grip" title="Ziehen zum Sortieren" aria-hidden="true">{!! Icon::svg('grip', 14) !!}</span> {{ $newSec ? 'Neuer Abschnitt' : ($syn ? 'Dateiablage (Synology)' : 'Abschnitt') }}</h3>
+                            @unless ($newSec || $syn)<label class="check-inline small"><input type="checkbox" name="sections[{{ $n }}][delete]" value="1"> Entfernen</label>@endunless
+                        </div>
+                        <input type="hidden" name="sections[{{ $n }}][id]" value="{{ $sec['id'] ?? '' }}">
+                        <label for="s-{{ $n }}-label">Überschrift</label>
+                        <input id="s-{{ $n }}-label" name="sections[{{ $n }}][label]" maxlength="40" value="{{ $sec['label'] ?? '' }}" @if ($newSec) placeholder="z. B. Infrastruktur" @elseif ($syn) placeholder="{{ \App\Support\Synology::DEFAULT_MENU_LABEL }}" @endif>
+                        @if ($syn)<p class="hint" style="margin:6px 0 0">Zeigt zuerst die Synology-Dienste, die unter Anmeldung &amp; SSO eingeblendet sind, danach die Menüpunkte und Plugins dieses Abschnitts.</p>@endif
+                    </section>
+                @endforeach
             </div>
+            <p class="hint" style="margin-bottom:18px">Einen neuen Abschnitt zuerst speichern, danach kann man ihm Menüpunkte und Plugins zuweisen. Wird ein Abschnitt entfernt, rücken seine Punkte zu den easychurch-Punkten.</p>
+
+            <h2>Eigene Menüpunkte</h2>
             @if ($example)
                 <p class="hint">Vorschlag für den ersten Menüpunkt. Mit «Speichern» übernehmen oder anpassen.</p>
             @endif
@@ -56,18 +75,36 @@
                                 </select>
                             </div>
                         </div>
+                        <label for="m-{{ $n }}-section">Abschnitt</label>
+                        <select id="m-{{ $n }}-section" name="items[{{ $n }}][section]">
+                            @foreach ($choices as $sid => $slabel)<option value="{{ $sid }}" @selected(($r['section'] ?? '') === (string) $sid)>{{ $slabel }}</option>@endforeach
+                        </select>
                         <label for="m-{{ $n }}-tabs">Tabs <small class="muted">(je Zeile «Name | Adresse», Adresse mit https:// oder / für diesen Server)</small></label>
                         <textarea id="m-{{ $n }}-tabs" name="items[{{ $n }}][tabs]" rows="3" placeholder="Projektoren/Beamer | /beamer">{{ $r['tabs'] }}</textarea>
                     </section>
                 @endforeach
             </div>
+
+            @if ($plugins->isNotEmpty())
+                <h2 style="margin-top:18px">Plugins</h2>
+                <div class="menu-grid">
+                    @foreach ($plugins as $p)
+                        <section class="card pad">
+                            <label for="p-{{ $p->id }}">{{ $p->manifest['menu']['label'] ?? '' ?: $p->name }} @unless ($p->active)<small class="muted">(ausgeschaltet)</small>@endunless</label>
+                            <select id="p-{{ $p->id }}" name="plugins[{{ $p->id }}]">
+                                @foreach ($choices as $sid => $slabel)<option value="{{ $sid }}" @selected(old('plugins.'.$p->id, $pluginSections[$p->id] ?? '') === (string) $sid)>{{ $slabel }}</option>@endforeach
+                            </select>
+                        </section>
+                    @endforeach
+                </div>
+            @endif
             @unless ($readonly)<button class="btn btn-dark" type="submit" style="margin-top:12px">Speichern</button>@endunless
         </fieldset>
     </form>
     <p class="hint" style="margin-top:12px">Die eingebettete Seite muss das Einbetten erlauben. Seiten auf demselben Server (Adresse mit /) gehen in der Regel ohne Weiteres.</p>
     <script>
-        (() => {
-            const list = document.getElementById('m-order');
+        [['m-order', 'items'], ['m-sections', 'sections']].forEach(([listId, field]) => {
+            const list = document.getElementById(listId);
             let dragged = null;
             list.addEventListener('dragstart', e => { if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return; dragged = e.target.closest('.sort-item'); dragged?.classList.add('dragging'); });
             list.addEventListener('dragend', () => { dragged?.classList.remove('dragging'); dragged = null; });
@@ -79,8 +116,8 @@
             });
             // Felder in der neuen Reihenfolge nummerieren, damit sie so gespeichert werden
             list.closest('form').addEventListener('submit', () => {
-                [...list.querySelectorAll('.sort-item')].forEach((card, i) => card.querySelectorAll('[name^="items["]').forEach(f => { f.name = f.name.replace(/^items\[\d+\]/, 'items[' + i + ']'); }));
+                [...list.querySelectorAll('.sort-item')].forEach((card, i) => card.querySelectorAll('[name^="' + field + '["]').forEach(f => { f.name = f.name.replace(new RegExp('^' + field + '\\[\\d+\\]'), field + '[' + i + ']'); }));
             });
-        })();
+        });
     </script>
 @endsection
