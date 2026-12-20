@@ -252,6 +252,12 @@ Den Plugin-Modus erkennt das Plugin am Vorhandensein von `easychurch.key.php`.
 - Release mit einer ZIP-Datei, in der `plugin.json` im Wurzelordner liegt, inklusive `vendor/` (ohne Tests, ohne `.git`).
 - Ohne ZIP-Datei nimmt easychurch den Quellcode des Tags – dann darf das Plugin keinen Build-Schritt brauchen.
 
+## Lizenz
+
+- easychurch selbst steht unter PolyForm Noncommercial 1.0.0 (siehe `LICENSE`).
+- Plugins liegen in eigenen Repositories und wählen ihre Lizenz selbst. Sie sprechen easychurch nur über die Plugin-API an und übernehmen keinen Code aus easychurch.
+- Das gemeinsame Plugin-SDK und das Template-Repository stehen unter MIT, damit auch andere Plugins bauen und frei lizenzieren dürfen.
+
 ## Sicherheit
 
 - Plugins laufen auf demselben Server unter demselben Webserver-Benutzer. Darum nur eigene, vertrauenswürdige Plugins installieren.
