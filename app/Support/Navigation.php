@@ -203,7 +203,7 @@ class Navigation
         return null;
     }
 
-    /** @return array{main: list<array>, custom: list<array>, customHeading: string, external: list<array>, externalLabel: string, plugins: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -224,7 +224,7 @@ class Navigation
             ];
         }
 
-        // Plugins: je eingeschaltetes Plugin ein Menüpunkt in einem eigenen Block unter der Dateiablage, sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        // Plugins: je eingeschaltetes Plugin ein Menüpunkt im zugewiesenen Abschnitt (Darstellung → Menü), sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
         $plugins = [];
         if ($user && ! $user->isVisitor()) {
             foreach (\App\Support\Plugins\Plugins::active() as $p) {
@@ -234,7 +234,7 @@ class Navigation
                 $active = request()->routeIs('apps.show') && request()->route('id') === $p->id;
                 $section = $active ? 'plugin-'.$p->id : $section;
                 $plugins[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
-                    'active' => $active, 'children' => [], 'todo' => Todos::forRoute($user, 'apps.'.$p->id), 'tile' => $p->manifest['menu']['tile'] ?? ''];
+                    'active' => $active, 'children' => [], 'todo' => Todos::forRoute($user, 'apps.'.$p->id), 'tile' => $p->manifest['menu']['tile'] ?? '', 'section' => \App\Support\CustomMenu::pluginSection($p->id)];
             }
         }
 
@@ -274,14 +274,23 @@ class Navigation
         $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
         $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
 
-        // Eigene Menüpunkte (Darstellung → Menü): Block nach dem Hauptmenü, vor der Dateiablage
+        // Eigene Menüpunkte (Darstellung → Menü) und Synology-Dienste (Anmeldung & SSO), nicht über die Menü-Matrix
         $custom = \App\Support\CustomMenu::menu($user);
         $section = collect($custom)->firstWhere('active', true) ? 'custom' : $section;
-
-        // Synology-Dienste (Anmeldung & SSO): eigener Block nach einer Trennlinie, nicht über die Menü-Matrix
         $external = Synology::menu($user);
         $section = collect($external)->firstWhere('active', true) ? 'synology' : $section;
 
-        return $groups + ['custom' => $custom, 'customHeading' => \App\Support\CustomMenu::heading(), 'external' => $external, 'externalLabel' => Synology::menuLabel(), 'plugins' => $plugins, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        // Abschnitte: ohne Zuordnung zuunterst im ersten Abschnitt, sonst unter der jeweiligen Trennlinie (Dateiablage zuerst mit den Synology-Diensten)
+        $extra = array_merge(array_filter($custom, fn ($i) => $i['section'] === ''), array_filter($plugins, fn ($i) => $i['section'] === ''));
+        $sections = [];
+        foreach (\App\Support\CustomMenu::sections() as $s) {
+            $items = array_merge($s['id'] === \App\Support\CustomMenu::SYNOLOGY ? $external : [],
+                array_filter($custom, fn ($i) => $i['section'] === $s['id']), array_filter($plugins, fn ($i) => $i['section'] === $s['id']));
+            if ($items) {
+                $sections[] = ['key' => $s['id'], 'label' => $s['label'], 'items' => array_values($items)];
+            }
+        }
+
+        return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }

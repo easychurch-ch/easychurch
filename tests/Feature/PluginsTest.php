@@ -266,13 +266,14 @@ class PluginsTest extends TestCase
         // Menüpunkt und Kachel
         Todos::flush();
         $this->actingAs($user)->get('/')->assertSee(route('apps.show', 'demo'));
-        // eigener Block «Plugins» mit Trennlinie, nicht im Hauptmenü
+        // ohne Abschnitt zuunterst im ersten Abschnitt (keine eigene Trennlinie «Plugins»), nicht in den easychurch-Punkten
         $this->actingAs($user);
+        \App\Support\Settings::set('menu', 'plugin_sections', null);
         $nav = \App\Support\Navigation::for($user);
         $this->assertSame(['plugin-demo'], array_column($nav['plugins'], 'key'));
         $this->assertNotContains('plugin-demo', array_column($nav['main'], 'key'));
-        $html = $this->get('/overview')->getContent();
-        $this->assertGreaterThan(strpos($html, 'nav-plugins'), strrpos($html, route('apps.show', 'demo')));
+        $this->assertSame(['plugin-demo'], array_column($nav['extra'], 'key'));
+        $this->assertStringContainsString(route('apps.show', 'demo'), $this->get('/overview')->getContent());
         // Ausgeschaltet: weder Seite noch API
         Plugins::setActive($p, false, $user);
         $this->actingAs($user)->get('/apps/demo')->assertNotFound();

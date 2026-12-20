@@ -6,9 +6,13 @@ use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
- * Eigene Menüpunkte für externe Seiten (Administration → Darstellung → Menü). Ein Menüpunkt hat Name, Symbol, Sichtbarkeit
- * ab Stufe und Tabs (Name + Adresse). Die Seiten erscheinen eingebettet im Rahmen von easychurch (wie Synology-Dienste).
- * Gespeichert in core_settings (menu.custom), Block im Hauptmenü zwischen den easychurch-Punkten und der Dateiablage.
+ * Eigene Menüpunkte für externe Seiten und Abschnitte im Hauptmenü (Administration → Darstellung → Menü).
+ * Ein Menüpunkt hat Name, Symbol, Sichtbarkeit ab Stufe, Tabs (Name + Adresse) und einen Abschnitt. Die Seiten erscheinen
+ * eingebettet im Rahmen von easychurch (wie Synology-Dienste).
+ * Abschnitte (Trennlinie mit Überschrift) legt man frei an; der Abschnitt «synology» (Dateiablage) ist fest und zeigt
+ * zuerst die eingeblendeten Synology-Dienste. Menüpunkte und Plugins ohne Abschnitt stehen zuunterst im ersten Abschnitt
+ * (nach den easychurch-Punkten, vor der ersten Trennlinie). Ein Abschnitt erscheint nur, wenn er für die Person Punkte hat.
+ * Gespeichert in core_settings: menu.custom (Menüpunkte), menu.sections (Reihenfolge und Namen), menu.plugin_sections.
  */
 class CustomMenu
 {
@@ -19,23 +23,112 @@ class CustomMenu
     /** Stufen, ab denen ein Menüpunkt sichtbar ist (Besucher nie) */
     public const LEVELS = ['member', 'staff', 'leader', 'employee', 'leadership'];
 
-    /** @return list<array{id: string, label: string, icon: string, level: string, tabs: list<array{id: string, label: string, url: string}>}> */
+    /** Fester Abschnitt der Dateiablage (Synology-Dienste); Name kommt aus Anmeldung & SSO */
+    public const SYNOLOGY = 'synology';
+
+    /**
+     * Abschnitte in der Reihenfolge im Menü. Der Abschnitt der Dateiablage ist immer dabei.
+     *
+     * @return list<array{id: string, label: string, fixed: bool}>
+     */
+    public static function sections(): array
+    {
+        $stored = Settings::get(self::NS, 'sections');
+        if ($stored === null) {
+            // Früher: eine Überschrift für alle eigenen Menüpunkte, danach die Dateiablage
+            $stored = array_filter([self::legacySection(), ['id' => self::SYNOLOGY]]);
+        }
+        $out = [];
+        foreach ((array) $stored as $s) {
+            $s = (array) $s;
+            $id = preg_replace('/[^a-z0-9-]/', '', (string) ($s['id'] ?? ''));
+            if ($id === '' || isset($out[$id])) {
+                continue;
+            }
+            if ($id === self::SYNOLOGY) {
+                $out[$id] = ['id' => $id, 'label' => Synology::menuLabel(), 'fixed' => true];
+
+                continue;
+            }
+            $label = mb_substr(trim((string) ($s['label'] ?? '')), 0, 40);
+            if ($label !== '') {
+                $out[$id] = ['id' => $id, 'label' => $label, 'fixed' => false];
+            }
+        }
+        $out[self::SYNOLOGY] ??= ['id' => self::SYNOLOGY, 'label' => Synology::menuLabel(), 'fixed' => true];
+
+        return array_values($out);
+    }
+
+    /** Abschnitt aus der früheren Einstellung «Überschrift der Trennlinie» (bis zum ersten Speichern). */
+    private static function legacySection(): ?array
+    {
+        $heading = trim((string) Settings::get(self::NS, 'custom_heading', ''));
+
+        return $heading === '' ? null : ['id' => Str::slug($heading) ?: 'abschnitt', 'label' => $heading];
+    }
+
+    /** Zuordnung Plugin → Abschnitt ('' = erster Abschnitt). @return array<string, string> */
+    public static function pluginSections(): array
+    {
+        $ids = array_column(self::sections(), 'id');
+
+        return array_filter(array_map('strval', (array) Settings::get(self::NS, 'plugin_sections', [])), fn ($s) => in_array($s, $ids, true));
+    }
+
+    public static function pluginSection(string $pluginId): string
+    {
+        return self::pluginSections()[$pluginId] ?? '';
+    }
+
+    /** @return list<array{id: string, label: string, icon: string, level: string, section: string, tabs: list<array{id: string, label: string, url: string}>}> */
     public static function items(): array
     {
-        return array_values(array_filter(array_map(self::normalize(...), (array) Settings::get(self::NS, 'custom', [])), fn ($i) => $i['label'] !== '' && $i['tabs']));
+        $ids = array_column(self::sections(), 'id');
+        $legacy = Settings::get(self::NS, 'sections') === null ? (self::legacySection()['id'] ?? '') : '';
+        $items = [];
+        foreach ((array) Settings::get(self::NS, 'custom', []) as $raw) {
+            $i = self::normalize($raw);
+            if ($i['label'] === '' || ! $i['tabs']) {
+                continue;
+            }
+            $section = array_key_exists('section', (array) $raw) ? $i['section'] : $legacy;
+            $i['section'] = in_array($section, $ids, true) ? $section : '';
+            $items[] = $i;
+        }
+
+        return $items;
     }
 
-    public static function heading(): string
+    /**
+     * Menüpunkte, Abschnitte und Zuordnung der Plugins speichern.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  list<array{id: string, label: string}>  $sections  Reihenfolge; der Abschnitt der Dateiablage mit id «synology»
+     * @param  array<string, string>  $pluginSections
+     */
+    public static function save(array $items, array $sections, array $pluginSections = []): void
     {
-        return trim((string) Settings::get(self::NS, 'custom_heading', ''));
-    }
-
-    /** @param  list<array<string, mixed>>  $items */
-    public static function save(array $items, string $heading): void
-    {
+        $clean = [];
+        foreach ($sections as $s) {
+            $id = preg_replace('/[^a-z0-9-]/', '', (string) ($s['id'] ?? ''));
+            $label = mb_substr(trim((string) ($s['label'] ?? '')), 0, 40);
+            if ($id === self::SYNOLOGY) {
+                $clean[] = ['id' => $id];
+            } elseif ($id !== '' && $label !== '') {
+                $clean[] = ['id' => $id, 'label' => $label];
+            }
+        }
+        if (! in_array(self::SYNOLOGY, array_column($clean, 'id'), true)) {
+            $clean[] = ['id' => self::SYNOLOGY];
+        }
+        $ids = array_column($clean, 'id');
         $items = array_values(array_filter(array_map(self::normalize(...), $items), fn ($i) => $i['label'] !== '' && $i['tabs']));
+        $items = array_map(fn ($i) => ['section' => in_array($i['section'], $ids, true) ? $i['section'] : ''] + $i, $items);
+        Settings::set(self::NS, 'sections', $clean);
         Settings::set(self::NS, 'custom', $items);
-        Settings::set(self::NS, 'custom_heading', trim($heading) ?: null);
+        Settings::set(self::NS, 'plugin_sections', array_filter(array_map('strval', $pluginSections), fn ($s) => in_array($s, $ids, true)) ?: null);
+        Settings::set(self::NS, 'custom_heading', null);
     }
 
     public static function find(string $id): ?array
@@ -68,7 +161,7 @@ class CustomMenu
             $out[] = [
                 'key' => 'custom-'.$i['id'], 'label' => $i['label'], 'icon' => $i['icon'], 'url' => route('links.show', $i['id']), 'active' => $active === $i['id'],
                 'children' => array_map(fn ($t) => ['key' => $t['id'], 'label' => $t['label'], 'url' => route('links.show', [$i['id'], $t['id']]), 'active' => $t['id'] === $current], $i['tabs']),
-                'todo' => null,
+                'todo' => null, 'section' => $i['section'],
             ];
         }
 
@@ -121,6 +214,7 @@ class CustomMenu
             'label' => $label,
             'icon' => in_array($i['icon'] ?? null, self::ICONS, true) ? $i['icon'] : 'grid',
             'level' => in_array($i['level'] ?? null, self::LEVELS, true) ? $i['level'] : 'staff',
+            'section' => preg_replace('/[^a-z0-9-]/', '', (string) ($i['section'] ?? '')),
             'tabs' => $tabs,
         ];
     }
