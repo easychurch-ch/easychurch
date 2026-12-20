@@ -17,6 +17,8 @@
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
 
+    <h2 class="h2 plugin-heading">{!! Icon::svg('check-circle', 16) !!} Installierte Plugins</h2>
+
     @if ($canEdit && $updates->isNotEmpty())
         <section class="card pad todo-card todo-orange plugin-updates" style="margin-bottom:16px">
             <h2>{!! Icon::svg('download', 16) !!} Neue Versionen</h2>
@@ -36,9 +38,14 @@
     <x-list-view :list="$list" :result="$result" :action="route('admin.plugins')" />
 
     @if ($canEdit)
-        <div class="grid mt">
-            <section class="card pad plugin-catalog">
-                <h2>{!! Icon::svg('puzzle', 16) !!} Offizielle Plugins</h2>
+        @php $tab = ['git' => 'github', 'zip' => 'zip'][old('source')] ?? 'official'; @endphp
+        <nav class="tabs plugin-tabs mt" role="tablist" aria-label="Plugin hinzufügen">
+            @foreach (['official' => ['puzzle', 'Offizielle Plugins'], 'github' => ['globe', 'Aus GitHub hinzufügen'], 'zip' => ['upload', 'Aus ZIP-Datei hinzufügen'], 'storage' => ['info', 'Ablage']] as $key => [$icon, $label])
+                <a href="#plugin-{{ $key }}" role="tab" id="plugin-tab-{{ $key }}" aria-controls="plugin-{{ $key }}" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" @class(['active' => $tab === $key])>{!! Icon::svg($icon, 15) !!} {{ $label }}</a>
+            @endforeach
+        </nav>
+        <div class="plugin-panels">
+            <section class="card pad plugin-catalog" id="plugin-official" role="tabpanel" aria-labelledby="plugin-tab-official" @if ($tab !== 'official') hidden @endif>
                 @if (! $catalogUrl)
                     <p class="muted">Ausgeschaltet (<code>EASYCHURCH_PLUGIN_CATALOG</code> in der .env ist leer).</p>
                 @else
@@ -74,8 +81,7 @@
                     </form>
                 @endif
             </section>
-            <section class="card pad">
-                <h2>{!! Icon::svg('globe', 16) !!} Aus GitHub hinzufügen</h2>
+            <section class="card pad" id="plugin-github" role="tabpanel" aria-labelledby="plugin-tab-github" @if ($tab !== 'github') hidden @endif>
                 <form method="post" action="{{ route('admin.plugins.stage') }}">
                     @csrf
                     <input type="hidden" name="source" value="git">
@@ -90,8 +96,7 @@
                     <button class="btn btn-dark" type="submit">{!! Icon::svg('download', 15) !!}Paket laden und prüfen</button>
                 </form>
             </section>
-            <section class="card pad">
-                <h2>{!! Icon::svg('upload', 16) !!} Aus ZIP-Datei hinzufügen</h2>
+            <section class="card pad" id="plugin-zip" role="tabpanel" aria-labelledby="plugin-tab-zip" @if ($tab !== 'zip') hidden @endif>
                 <form method="post" action="{{ route('admin.plugins.stage') }}" enctype="multipart/form-data">
                     @csrf
                     <input type="hidden" name="source" value="zip">
@@ -103,8 +108,7 @@
                 </form>
                 <p class="hint" style="margin-top:12px">Noch wird nichts installiert: Im nächsten Schritt siehst du Name, Version, Rechte und den verlangten Datenzugriff und bestätigst ihn.</p>
             </section>
-            <section class="card pad">
-                <h2>{!! Icon::svg('info', 16) !!} Ablage</h2>
+            <section class="card pad" id="plugin-storage" role="tabpanel" aria-labelledby="plugin-tab-storage" @if ($tab !== 'storage') hidden @endif>
                 <dl class="facts">
                     <dt>Ordner</dt><dd><code class="small">{{ $pluginDir }}</code></dd>
                     <dt>Schreibbar</dt><dd>{{ $dirWritable ? 'ja' : 'nein – bitte Schreibrechte für den Webserver geben' }}</dd>
@@ -113,5 +117,24 @@
                 <p class="hint">Beschreibung für Entwickler: <code>docs/plugins.md</code>.</p>
             </section>
         </div>
+        <script>
+            (function () {
+                var tabs = document.querySelectorAll('.plugin-tabs [role=tab]');
+                function show(id, push) {
+                    var found = false;
+                    tabs.forEach(function (t) { if (t.getAttribute('aria-controls') === id) found = true; });
+                    if (!found) return;
+                    tabs.forEach(function (t) {
+                        var on = t.getAttribute('aria-controls') === id;
+                        t.classList.toggle('active', on);
+                        t.setAttribute('aria-selected', on ? 'true' : 'false');
+                        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+                    });
+                    if (push) history.replaceState(null, '', '#' + id);
+                }
+                tabs.forEach(function (t) { t.addEventListener('click', function (e) { e.preventDefault(); show(t.getAttribute('aria-controls'), true); }); });
+                if (location.hash) show(location.hash.slice(1), false);
+            })();
+        </script>
     @endif
 @endsection

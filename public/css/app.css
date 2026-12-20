@@ -1473,6 +1473,10 @@ html[data-theme="dark"] .help-modal .news-modal-head { background: #2a6db3 !impo
 @media (max-width: 520px) { .help-grid, .help-toc { grid-template-columns: 1fr; } .help-esc { display: none; } }
 
 /* Plugins: offizielle Plugins und neue Versionen (Systemadministration → Plugins) */
+h2.plugin-heading { margin: 4px 0 12px; }
+.plugin-tabs { margin-bottom: 0; border-bottom: 0; }
+.plugin-tabs a { display: inline-flex; align-items: center; gap: 6px; }
+.plugin-panels > .card { border-top-left-radius: 0; }
 .plugin-rows { list-style: none; margin: 0; padding: 0; }
 .plugin-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .plugin-rows li:first-child { border-top: 0; padding-top: 0; }

@@ -127,7 +127,7 @@ class PluginCatalogTest extends TestCase
         $this->assertSame(['catdemo', 'Catdemo offiziell', '1.2.0'], [$s['items'][0]['id'], $s['items'][0]['name'], $s['items'][0]['version']]);
 
         $this->actingAs($this->admin())->get('/admin/plugins')->assertOk()
-            ->assertSeeInOrder(['Offizielle Plugins', 'Catdemo offiziell', 'Installieren', 'Aus GitHub hinzufügen']);
+            ->assertSeeInOrder(['Installierte Plugins', 'Offizielle Plugins', 'Aus GitHub hinzufügen', 'Catdemo offiziell', 'Installieren']);
     }
 
     public function test_install_from_catalog_uses_latest_release(): void
