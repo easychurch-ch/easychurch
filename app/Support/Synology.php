@@ -78,6 +78,14 @@ class Synology
         return array_values(array_unique(array_intersect((array) AuthSettingsController::get('synology_services', []), array_keys(self::SERVICES))));
     }
 
+    /** Name des Dienstes im Menü: eigener Name aus der Administration, sonst der Standardname. */
+    public static function label(string $key): string
+    {
+        $own = trim((string) (((array) AuthSettingsController::get('synology_service_labels', []))[$key] ?? ''));
+
+        return $own !== '' ? $own : self::SERVICES[$key][0];
+    }
+
     public static function url(string $key): string
     {
         return self::baseUrl().self::SERVICES[$key][1];
@@ -128,7 +136,7 @@ class Synology
         $current = request()->routeIs('synology.show') ? request()->route('service') : null;
 
         return array_map(fn ($k) => [
-            'key' => 'synology-'.$k, 'label' => self::SERVICES[$k][0], 'icon' => self::SERVICES[$k][2],
+            'key' => 'synology-'.$k, 'label' => self::label($k), 'icon' => self::SERVICES[$k][2],
             'url' => route('synology.show', $k), 'external' => self::url($k), 'active' => $current === $k,
         ], self::selected());
     }
