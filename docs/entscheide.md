@@ -115,3 +115,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Spezialrechte (Rollen-Gruppen mit Basisrolle und Zusatzrechten) bleiben beim Leeren erhalten. Vor dem Leeren werden sie gemerkt, nach dem Einlesen der neuen Gruppe zugeordnet: zuerst über die kOOL-ID der Gruppe, sonst über den Namen (bei mehreren gleichen Namen über den Pfad «Obergruppe / Gruppe»).
 - Was nicht eindeutig passt, bleibt in `people_role_rights_kept` (Klasse config) und erscheint unter Rollen & Rechte → Spezialrechte (Ampel orange) zum Zuweisen oder Verwerfen. Die nächste Migration versucht die Zuordnung erneut.
+
+## Hilfe für Anwender (20.12.2026)
+
+- Fragezeichen oben rechts zwischen Hell/Dunkel und Benutzermenü öffnet die ganze Hilfe (`/help`) mit Suche; es springt zum Thema der aktuellen Seite.
+- Kontexthilfe: blaues (i) beim Seitentitel (automatisch über die Route) und bei einzelnen Abschnitten (`<x-help topic="…" />`, z. B. in jeder Liste, «Automatisch einteilen», Kalender-Abo, Austausch-Kanäle). Klick zeigt das Thema in einem Fenster.
+- Texte in `lang/de/help.php`: je Thema Einleitung und Fragen/Antworten aus Sicht der Anwender, «du», einfaches Deutsch. Ein Thema erscheint in der Hilfe nur, wenn die Person den Menüpunkt bzw. das Recht hat. Besucher (Registriert) sehen die Hilfe auch.

@@ -36,7 +36,7 @@
         </section>
         @if (! empty($ownPerson))
             <section class="card pad" style="margin-top:16px" data-ical="{{ route('rota.ical.link', $ownPerson) }}">
-                <h3 style="margin-top:0">Einsätze im eigenen Kalender</h3>
+                <h3 style="margin-top:0">Einsätze im eigenen Kalender <x-help topic="rota-ical-own" /></h3>
                 <p class="muted small">Mit deinem persönlichen Link siehst du deine Dienste automatisch in Kalender-Apps (iPhone, Android, Outlook). Der Link ist geheim.</p>
                 <div class="inline" style="gap:8px"><input class="ical-url" readonly hidden aria-label="Link" style="flex:1"><button type="button" class="btn btn-light" data-ical-show>Link anzeigen und kopieren</button><button type="button" class="btn-link" data-ical-renew hidden>Erneuern</button></div>
             </section>

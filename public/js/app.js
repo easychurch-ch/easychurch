@@ -306,3 +306,50 @@
     window.addEventListener('scroll', function () { closeMenus(); }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); } });
 })();
+
+// Hilfe: blaues (i) neben dem Seitentitel und bei Abschnitten öffnet das passende Hilfethema im Fenster
+(function () {
+  'use strict';
+  var dialog = document.getElementById('help-dialog');
+  if (!dialog) return;
+  var body = document.getElementById('help-dialog-body'), title = dialog.querySelector('#help-dialog-title span'), all = document.getElementById('help-dialog-all');
+  var base = dialog.getAttribute('data-url'), cache = {};
+
+  // (i) beim Seitentitel: Thema der Seite (aus der Route), vor dem Untertitel (<small>)
+  var main = document.getElementById('main'), page = main && main.getAttribute('data-help-page');
+  var h1 = main && main.querySelector('h1');
+  if (page && h1 && !h1.querySelector('[data-help]') && !document.querySelector('.help-page')) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'help-i'; b.setAttribute('data-help', page);
+    b.setAttribute('aria-haspopup', 'dialog'); b.title = 'Hilfe zu dieser Seite'; b.setAttribute('aria-label', 'Hilfe zu dieser Seite');
+    b.innerHTML = '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-1.2 8.6V17h2.4v-6.4zm0-3.8v2.3h2.4V6.8z"/></svg>';
+    var small = h1.querySelector(':scope > small');
+    if (small) h1.insertBefore(b, small); else h1.appendChild(b);
+  }
+
+  function show(topic) {
+    all.href = base + '?t=' + encodeURIComponent(topic) + '#' + topic;
+    var fill = function (html) {
+      body.innerHTML = html;
+      var t = body.querySelector('[data-help-title]');
+      title.textContent = t ? t.getAttribute('data-help-title') : 'Hilfe';
+      var q = body.querySelectorAll('.help-q');
+      if (q.length === 1) q[0].open = true;   // eine einzige Frage gleich offen
+    };
+    if (cache[topic]) fill(cache[topic]);
+    else {
+      title.textContent = 'Hilfe'; body.innerHTML = '<p class="muted">Hilfe wird geladen …</p>';
+      fetch(base + '/' + encodeURIComponent(topic), { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+        .then(function (r) { if (!r.ok) throw new Error(); return r.text(); })
+        .then(function (html) { cache[topic] = html; fill(html); })
+        .catch(function () { body.innerHTML = '<p class="muted">Die Hilfe konnte nicht geladen werden. Bitte versuch es nochmals.</p>'; });
+    }
+    if (!dialog.open) dialog.showModal();
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-help]');
+    if (b) { e.preventDefault(); e.stopPropagation(); show(b.getAttribute('data-help')); return; }
+    if (e.target === dialog) dialog.close();   // Klick neben das Fenster schliesst es
+  });
+})();
