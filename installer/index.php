@@ -61,6 +61,9 @@ function http_get(string $url, ?string $token, string $accept, ?string $dest = n
     if ($fh) {
         fclose($fh);
     }
+    if ($token && in_array($status, [401, 403, 404], true)) {
+        return http_get($url, null, $accept, $dest);   // öffentliches Repository: ohne Token nochmals
+    }
 
     return [$status, $fh ? '' : (string) $body, $err];
 }
