@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use App\Support\Plugins\Manifest;
+use App\Support\Plugins\PluginCatalog;
 use App\Support\Plugins\PluginException;
 use App\Support\Plugins\PluginLists;
 use App\Support\Plugins\PluginPackage;
@@ -43,8 +44,14 @@ class PluginController extends Controller
         $canEdit = AdminAccess::view('admin.plugins');
         $list = $this->list($request);
         $dir = (string) config('easychurch.plugin_dir');
+        if ($canEdit && Plugins::ready() && PluginCatalog::stale()) {
+            PluginCatalog::refresh();   // höchstens einmal am Tag, sonst hält die tägliche Prüfung den Stand frisch
+        }
+        $installed = Plugins::all()->keyBy('id');
 
         return view('admin.plugins.index', [
+            'catalog' => PluginCatalog::state(), 'catalogUrl' => PluginCatalog::url(), 'installed' => $installed,
+            'updates' => $installed->filter(fn ($p) => Plugins::updateAvailable($p) && Plugins::updateRepo($p))->values(),
             'list' => $list, 'result' => $list->page(), 'canEdit' => $canEdit,
             'notReady' => ! Plugins::ready(), 'pluginError' => Plugins::error(),
             'pluginDir' => $dir, 'dirWritable' => is_dir($dir) ? is_writable($dir) : is_writable(dirname($dir)),
@@ -90,15 +97,27 @@ class PluginController extends Controller
         return redirect()->route('admin.plugins.confirm', $staged['token']);
     }
 
-    /** Aktualisieren aus dem Repository, aus dem das Plugin stammt (neuestes Release oder angegebener Tag/Branch). */
+    /** Offizielle Plugins neu von GitHub lesen. */
+    public function refreshCatalog(): RedirectResponse
+    {
+        Gate::authorize('admin.plugins');
+        $s = PluginCatalog::refresh();
+
+        return back()->with($s['error'] ? 'error' : 'status', $s['error'] ? 'Offizielle Plugins: '.$s['error'] : 'Die Liste der offiziellen Plugins ist aktuell.');
+    }
+
+    /**
+     * Aktualisieren aus dem Repository, aus dem das Plugin stammt (neuestes Release oder angegebener Tag/Branch).
+     * Aus einer ZIP-Datei installierte Plugins kommen aus der offiziellen Quelle mit derselben ID; danach gilt diese als Quelle.
+     */
     public function updateFromGit(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('admin.plugins');
         $p = $this->plugin($id);
-        abort_unless($p->source_type === 'git' && $p->source_repo, 422);
-        $ref = trim((string) $request->validate(['ref' => ['nullable', 'string', 'max:120']])['ref']) ?: null;
+        $repo = Plugins::updateRepo($p) ?? abort(422);
+        $ref = trim((string) ($request->validate(['ref' => ['nullable', 'string', 'max:120']])['ref'] ?? '')) ?: null;
         try {
-            $staged = PluginPackage::fromGitHub($p->source_repo, $ref);
+            $staged = PluginPackage::fromGitHub($repo, $ref);
         } catch (PluginException $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -157,6 +176,7 @@ class PluginController extends Controller
             'p' => $p, 'canEdit' => $canEdit, 'config' => Plugins::config($p, false), 'scopeLabels' => Manifest::SCOPES,
             'permissions' => collect($p->manifest['permissions'] ?? [])->map(fn ($label, $s) => ['key' => Plugins::permissionKey($p->id, $s), 'label' => $label])->values(),
             'dirExists' => is_dir($dir), 'keyFile' => is_file($dir.'/'.Plugins::KEY_FILE), 'entryUrl' => Plugins::entryUrl($p), 'update' => Plugins::updateAvailable($p),
+            'updateRepo' => Plugins::updateRepo($p),
         ]);
     }
 

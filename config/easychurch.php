@@ -50,5 +50,7 @@ return [
     'plugin_dir' => env('EASYCHURCH_PLUGIN_DIR') ?: base_path('plugins'),
     'plugin_url' => env('EASYCHURCH_PLUGIN_URL') ?: null,
     'github_api' => env('EASYCHURCH_GITHUB_API') ?: 'https://api.github.com',
+    // Offizielle Plugins: öffentliche Repositories dieses GitHub-Kontos mit dem Topic «easychurch-plugin» (leer = keine Liste)
+    'plugin_catalog' => env('EASYCHURCH_PLUGIN_CATALOG', 'easychurch-ch'),
     'plugin_token' => env('EASYCHURCH_PLUGIN_TOKEN') ?: env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
 ];

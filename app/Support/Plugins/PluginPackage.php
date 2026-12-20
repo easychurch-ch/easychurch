@@ -255,6 +255,12 @@ final class PluginPackage
         return $req;
     }
 
+    /** GitHub-API lesen (Pfad wie «/repos/x/y/releases/latest»): Antwort oder null bei 404. @return array<int|string, mixed>|null */
+    public static function api(string $path): ?array
+    {
+        return self::github(self::apiBase().$path);
+    }
+
     /** Release-Angaben oder null (kein Release). @return array<string, mixed>|null */
     private static function github(string $url): ?array
     {
