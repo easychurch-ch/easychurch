@@ -14,7 +14,7 @@ class SynologyController extends Controller
 {
     public function show(Request $request, string $service): View
     {
-        abort_unless(isset(Synology::SERVICES[$service]) && in_array($service, Synology::selected(), true) && Synology::enabled(), 404);
+        abort_unless(isset(Synology::SERVICES[$service]) && in_array($service, Synology::selected(), true) && Synology::availableFor($request->user()), 404);
         abort_if($request->user()->isVisitor(), 403);
 
         return view('synology.show', ['label' => Synology::SERVICES[$service][0], 'src' => Synology::url($service)]);

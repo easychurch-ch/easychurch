@@ -44,6 +44,7 @@ class AuthSettingsController extends Controller
         $s['notify_role_change'] = (bool) self::get('notify_role_change', false);
         $s['synology_embed'] = (bool) self::get('synology_embed', false);
         $s['synology_url'] = self::get('synology_url');
+        $s['synology_menu_label'] = self::get('synology_menu_label');
         $s['synology_services'] = Synology::selected();
 
         // Synology-Dienste: nur prüfen, wenn SSO eingerichtet ist (?check=1 prüft neu statt aus dem Zwischenspeicher)
@@ -60,7 +61,7 @@ class AuthSettingsController extends Controller
             'oidc_issuer' => ['nullable', 'url', 'max:255'], 'oidc_client_id' => ['nullable', 'string', 'max:255'], 'oidc_client_secret' => ['nullable', 'string', 'max:500'],
             'oidc_community_group' => ['nullable', 'string', 'max:120'], 'oidc_admin_group' => ['nullable', 'string', 'max:120'],
             'sso_display_name' => ['nullable', 'string', 'max:80'], 'oidc_groups_claim' => ['nullable', 'string', 'max:60'],
-            'synology_url' => ['nullable', 'url', 'max:255'], 'synology_services' => ['nullable', 'array'], 'synology_services.*' => ['string', 'in:'.implode(',', array_keys(Synology::SERVICES))],
+            'synology_url' => ['nullable', 'url', 'max:255'], 'synology_menu_label' => ['nullable', 'string', 'max:40'], 'synology_services' => ['nullable', 'array'], 'synology_services.*' => ['string', 'in:'.implode(',', array_keys(Synology::SERVICES))],
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
         Settings::set(self::NS, 'email_confirmation', $request->boolean('email_confirmation'));
@@ -68,6 +69,7 @@ class AuthSettingsController extends Controller
         if ($request->has('synology_present')) {   // Abschnitt nur sichtbar, wenn SSO eingerichtet ist
             Settings::set(self::NS, 'synology_embed', $request->boolean('synology_embed'));
             Settings::set(self::NS, 'synology_url', isset($d['synology_url']) ? rtrim(trim($d['synology_url']), '/') : null);
+            Settings::set(self::NS, 'synology_menu_label', trim((string) ($d['synology_menu_label'] ?? '')) ?: null);
             Settings::set(self::NS, 'synology_services', array_values(array_unique($d['synology_services'] ?? [])));
         }
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {

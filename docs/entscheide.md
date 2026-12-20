@@ -104,3 +104,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Anmeldung im Plugin per Start-Ticket (JWT, 60 Sekunden, einmalig). Schlüssel und Geheimnis legt easychurch in `plugins/<id>/easychurch.key.php` ab; in der Datenbank nur Hash bzw. verschlüsselt. Nie angezeigt.
 - Entfernen in zwei Stufen: Ausschalten (alles gesperrt, Daten bleiben) und Entfernen (Hook `uninstall`, Rechte, Einstellungen, Schlüssel weg; Ordner wahlweise nach `storage/app/plugin-backup/`).
 - Der Updater von easychurch lässt `plugins/` und `plugin-data/` (Datenordner der Plugins ausserhalb des Webzugriffs) unangetastet.
+
+## Menü: externe Seiten, Dateiablage, Plugins (19.12.2026)
+
+- Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie.
+- Eigene Menüpunkte: Name, Symbol, sichtbar ab Stufe, Tabs (Name + Adresse), eingebettet im Rahmen. Gespeichert in den Einstellungen, ändern mit `admin.design`.
+- Synology-Dienste sieht nur, wer sich schon per SSO angemeldet hat (`oidc_sub`). Name der Trennlinie einstellbar (Standard «Dateiablage»), Reihenfolge per Ziehen.

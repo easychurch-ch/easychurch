@@ -6,7 +6,7 @@
     $user = auth()->user();
     $nav = Navigation::for($user);
     $hasAdmin = $nav['management'] || $nav['system'];
-    $current = collect($nav['main'])->firstWhere('active', true);
+    $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
     $theme = \App\Support\Design::current()['theme'] ?? 'light';
 @endphp
@@ -41,11 +41,36 @@
                         </li>
                     @endforeach
                 </ul>
+                @if ($nav['custom'])
+                    @if ($nav['customHeading'] !== '')<div class="nav-divider" role="separator"><span>{{ $nav['customHeading'] }}</span></div>@endif
+                    <ul class="nav nav-custom">
+                        @foreach ($nav['custom'] as $i)
+                            <li>
+                                <a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a>
+                                @if ($i['active'] && $i['children'])
+                                    <ul class="subnav">
+                                        @foreach ($i['children'] as $c)
+                                            <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a></li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
                 @if ($nav['external'])
-                    <div class="nav-divider" role="separator"><span>{{ __('nav.synology') }}</span></div>
+                    <div class="nav-divider" role="separator"><span>{{ $nav['externalLabel'] }}</span></div>
                     <ul class="nav nav-external">
                         @foreach ($nav['external'] as $i)
                             <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span></a></li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if ($nav['plugins'])
+                    <div class="nav-divider" role="separator"><span>{{ __('nav.plugins') }}</span></div>
+                    <ul class="nav nav-plugins">
+                        @foreach ($nav['plugins'] as $i)
+                            <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
                         @endforeach
                     </ul>
                 @endif

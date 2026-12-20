@@ -26,19 +26,39 @@
             @if ($synology)
                 <input type="hidden" name="synology_present" value="1">
                 <label class="check-inline"><input type="checkbox" id="a-syn" name="synology_embed" value="1" @checked(old('synology_embed', $s['synology_embed']))> Synology-Dienste einbetten</label>
-                <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
+                <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sehen kann sie nur, wer sich schon einmal per SSO angemeldet hat (also ein Konto auf der Synology hat). «DSM» bettet die ganze Oberfläche der Synology ein. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
                 <div id="a-syn-services" @unless (old('synology_embed', $s['synology_embed'])) hidden @endunless>
-                    <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft)</small></p>
-                    @foreach (\App\Support\Synology::SERVICES as $key => [$label, $path, $icon])
-                        @php $up = $synology['running'][$key] ?? false; $on = in_array($key, (array) old('synology_services', $s['synology_services']), true); @endphp
-                        <label class="check-block{{ $up ? '' : ' muted' }}"><input type="checkbox" name="synology_services[]" value="{{ $key }}" @checked($on) @disabled(! $up && ! $on)> <span>{!! Icon::svg($icon, 14) !!} {{ $label }} <code>{{ $path }}</code>@unless ($up) – läuft nicht @endunless</span></label>
-                    @endforeach
+                    <label for="a-synlabel">Name im Menü <small class="muted">(Überschrift der Trennlinie)</small></label><input id="a-synlabel" name="synology_menu_label" maxlength="40" value="{{ old('synology_menu_label', $s['synology_menu_label']) }}" placeholder="{{ \App\Support\Synology::DEFAULT_MENU_LABEL }}">
+                    <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft; Reihenfolge durch Ziehen festlegen)</small></p>
+                    @php
+                        $chosen = (array) old('synology_services', $s['synology_services']);
+                        $order = array_values(array_unique(array_merge(array_intersect($chosen, array_keys(\App\Support\Synology::SERVICES)), array_keys(\App\Support\Synology::SERVICES))));
+                    @endphp
+                    <div class="sort-list" id="a-syn-order">
+                        @foreach ($order as $key)
+                            @php [$label, $path, $icon] = \App\Support\Synology::SERVICES[$key]; $up = $synology['running'][$key] ?? false; $on = in_array($key, $chosen, true); @endphp
+                            <label class="check-block sort-item{{ $up ? '' : ' muted' }}" draggable="true"><span class="sort-grip" title="Ziehen zum Sortieren" aria-hidden="true">{!! Icon::svg('grip', 14) !!}</span><input type="checkbox" name="synology_services[]" value="{{ $key }}" @checked($on) @disabled(! $up && ! $on)> <span>{!! Icon::svg($icon, 14) !!} {{ $label }} <code>{{ $path }}</code>@unless ($up) – läuft nicht @endunless</span></label>
+                        @endforeach
+                    </div>
                     <p class="muted small"><a href="{{ route('admin.auth', ['check' => 1]) }}">Neu prüfen</a> (sonst alle 10 Minuten)</p>
                     <label for="a-synurl">Adresse der Synology <small class="muted">(leer = aus dem OIDC Issuer)</small></label><input id="a-synurl" name="synology_url" value="{{ old('synology_url', $s['synology_url']) }}" placeholder="{{ $synology['base'] }}">
                     <p class="hint">Damit die Dienste im Rahmen erscheinen, muss die Synology das Einbetten erlauben: DSM → Systemsteuerung → Sicherheit → «Einbetten von DSM in iFrames» für die Adresse von easychurch zulassen. Sonst bleibt die Fläche leer; der Link «In eigenem Fenster öffnen» geht immer.</p>
                 </div>
                 <script>
                     document.getElementById('a-syn').addEventListener('change', e => { document.getElementById('a-syn-services').hidden = ! e.target.checked; });
+                    // Reihenfolge per Ziehen: die Checkboxen werden in dieser Reihenfolge gesendet und so gespeichert
+                    (() => {
+                        const list = document.getElementById('a-syn-order');
+                        let dragged = null;
+                        list.addEventListener('dragstart', e => { dragged = e.target.closest('.sort-item'); dragged?.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+                        list.addEventListener('dragend', () => { dragged?.classList.remove('dragging'); dragged = null; });
+                        list.addEventListener('dragover', e => {
+                            if (! dragged) return;
+                            e.preventDefault();
+                            const after = [...list.querySelectorAll('.sort-item:not(.dragging)')].find(el => e.clientY < el.getBoundingClientRect().top + el.offsetHeight / 2);
+                            list.insertBefore(dragged, after ?? null);
+                        });
+                    })();
                 </script>
             @else
                 <p class="muted small">Läuft easychurch mit SSO über eine Synology, lassen sich hier Dienste der Synology (File Station, Audio Station, Office, Photos) ins Hauptmenü einbetten. Dazu zuerst oben «OpenID Connect» mit dem Issuer der Synology einrichten und speichern.</p>

@@ -99,6 +99,7 @@ class Navigation
                 ['admin.views', 'admin.views*', 'Ansichten', 'list', 'staff', null],
                 ['admin.plugins', 'admin.plugins*', 'Plugins', 'puzzle', 'staff', null],
                 ['admin.design', 'admin.design*', __('nav.design'), 'palette', 'staff', null],
+                ['admin.menu', 'admin.menu*', 'Menü', 'list', 'staff', null],
                 ['admin.fields', 'admin.fields*', __('nav.fields'), 'fields', 'staff', null],
                 ['admin.settings', 'admin.settings*', __('nav.settings'), 'settings', 'staff', null],
             ],
@@ -117,7 +118,7 @@ class Navigation
             ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]],
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
             ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.resources' => null, 'admin.support' => null]],
-            ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null]],
+            ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null, 'admin.menu' => null]],
             ['plugins', 'Plugins', 'puzzle', ['admin.plugins' => null]],
         ];
     }
@@ -202,7 +203,7 @@ class Navigation
         return null;
     }
 
-    /** @return array{main: list<array>, external: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, custom: list<array>, customHeading: string, external: list<array>, externalLabel: string, plugins: list<array>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -223,20 +224,18 @@ class Navigation
             ];
         }
 
-        // Plugins: je eingeschaltetes Plugin ein Menüpunkt vor «Austausch», sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        // Plugins: je eingeschaltetes Plugin ein Menüpunkt in einem eigenen Block unter der Dateiablage, sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
+        $plugins = [];
         if ($user && ! $user->isVisitor()) {
-            $items = [];
             foreach (\App\Support\Plugins\Plugins::active() as $p) {
                 if (! \App\Support\Plugins\Plugins::canView($p, $user)) {
                     continue;
                 }
                 $active = request()->routeIs('apps.show') && request()->route('id') === $p->id;
                 $section = $active ? 'plugin-'.$p->id : $section;
-                $items[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
+                $plugins[] = ['key' => 'plugin-'.$p->id, 'label' => $p->manifest['menu']['label'] ?: $p->name, 'icon' => $p->manifest['menu']['icon'] ?? 'grid', 'url' => route('apps.show', $p->id),
                     'active' => $active, 'children' => [], 'todo' => Todos::forRoute($user, 'apps.'.$p->id), 'tile' => $p->manifest['menu']['tile'] ?? ''];
             }
-            $chat = array_search('chat', array_column($main, 'key'), true);
-            array_splice($main, $chat === false ? count($main) : $chat, 0, $items);
         }
 
         $groups = ['management' => [], 'system' => []];
@@ -275,10 +274,14 @@ class Navigation
         $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
         $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
 
+        // Eigene Menüpunkte (Darstellung → Menü): Block nach dem Hauptmenü, vor der Dateiablage
+        $custom = \App\Support\CustomMenu::menu($user);
+        $section = collect($custom)->firstWhere('active', true) ? 'custom' : $section;
+
         // Synology-Dienste (Anmeldung & SSO): eigener Block nach einer Trennlinie, nicht über die Menü-Matrix
         $external = Synology::menu($user);
         $section = collect($external)->firstWhere('active', true) ? 'synology' : $section;
 
-        return $groups + ['external' => $external, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        return $groups + ['custom' => $custom, 'customHeading' => \App\Support\CustomMenu::heading(), 'external' => $external, 'externalLabel' => Synology::menuLabel(), 'plugins' => $plugins, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
     }
 }

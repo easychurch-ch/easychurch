@@ -79,6 +79,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Plugins: Rahmen-Seite mit dem eingebetteten Plugin (Recht plugin.<id>.view, Prüfung im Controller)
     Route::get('/apps/{id}/{path?}', [\App\Http\Controllers\PluginAppController::class, 'show'])->where('id', '[a-z][a-z0-9-]{1,39}')->where('path', '.*')->name('apps.show');
     // Synology-Dienste (Anmeldung & SSO → «Synology-Dienste einbetten»): Rahmen-Seite mit dem Dienst der Synology
+    Route::get('/seiten/{item}/{tab?}', [\App\Http\Controllers\LinkPageController::class, 'show'])->where(['item' => '[a-z0-9-]+', 'tab' => '[a-z0-9-]+'])->name('links.show');
     Route::get('/synology/{service}', [\App\Http\Controllers\SynologyController::class, 'show'])->where('service', '[a-z]+')->name('synology.show');
     Route::get('/rota', [\App\Http\Controllers\Rota\RotaController::class, 'index'])->name('rota.index');
     // Dienstplan einteilen (rota.write) – Prüfung im Controller
@@ -347,6 +348,8 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/plugins/{id}', [$pl, 'destroy'])->name('plugins.destroy');
 
         Route::get('/design', [DesignController::class, 'index'])->name('design');
+        Route::get('/menu', [\App\Http\Controllers\Admin\MenuController::class, 'index'])->name('menu');
+        Route::put('/menu', [\App\Http\Controllers\Admin\MenuController::class, 'save'])->name('menu.save');
         Route::put('/design', [DesignController::class, 'save'])->name('design.save');
 
         Route::middleware('tier:admin')->group(function () {

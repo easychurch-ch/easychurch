@@ -1316,6 +1316,11 @@ form.inline { display: inline; }
 .board-col.over { outline: 2px dashed var(--link); }
 .board-col h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
 .board-card { display: block; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; margin-bottom: 8px; color: var(--ink); text-decoration: none; }
+.sort-list { display: grid; gap: 2px; }
+.menu-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.menu-grid textarea { width: 100%; font-family: inherit; }
+.sort-item { cursor: grab; } .sort-item.dragging { opacity: .5; }
+.sort-grip { display: inline-flex; color: var(--faint); margin-right: 2px; }
 .board-card[draggable=true] { cursor: grab; } .board-card.dragging { opacity: .5; }
 .board-card b { display: block; margin-bottom: 2px; }
 .cat-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; align-items: center; }
@@ -1400,6 +1405,10 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .section-tabs .badge { margin-left: 6px; box-shadow: none; vertical-align: 1px; }
 /* Plugins: eingebettete App über die volle Breite und fast die ganze Höhe (Rahmen-Seite /apps/<id>) */
 .plugin-frame-wrap { position: relative; }
+.frame-loading { display: none; position: absolute; inset: 0 0 auto; height: min(calc(100vh - 150px), 480px); align-items: center; justify-content: center; gap: 10px; color: var(--muted); pointer-events: none; z-index: 1; }
+.is-loading .frame-loading { display: flex; }
+.frame-spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: frame-spin .8s linear infinite; }
+@keyframes frame-spin { to { transform: rotate(360deg); } }
 .plugin-frame { display: block; width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 0; border-radius: 12px; background: var(--card, #fff); }
 .check-block { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
 .check-block input { margin-top: 3px; flex: none; }

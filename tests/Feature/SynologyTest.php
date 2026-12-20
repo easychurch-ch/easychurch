@@ -32,9 +32,11 @@ class SynologyTest extends TestCase
         ]);
     }
 
-    private function user(string $tier): User
+    private function user(string $tier, bool $sso = true): User
     {
-        $u = User::create(['username' => 'syn-'.Str::random(8), 'name' => 'Syn '.Str::random(4), 'email' => Str::random(6).'@example.test', 'tier' => $tier]);
+        $u = User::create(['username' => 'syn-'.Str::random(8), 'name' => 'Syn '.Str::random(4), 'email' => Str::random(6).'@example.test', 'tier' => $tier,
+            'oidc_sub' => $sso ? 'sub-'.Str::random(8) : null]);
+        $u->forceFill(['email_verified_at' => now(), 'level' => $tier === 'admin' ? 'leadership' : 'staff'])->save();
         Permissions::flush();
 
         return $u;
@@ -59,15 +61,34 @@ class SynologyTest extends TestCase
         $admin = $this->user('admin');
         $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
             'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file']])->assertRedirect();
-        $this->assertSame(['file', 'photo'], \App\Support\Synology::selected());
+        $this->assertSame(['photo', 'file'], \App\Support\Synology::selected());   // Reihenfolge wie gesendet (per Ziehen festgelegt)
 
         $html = $this->actingAs($this->user('staff'))->get('/overview')->assertOk()->getContent();
         $this->assertStringContainsString('nav-divider', $html);
         $this->assertGreaterThan(strpos($html, 'nav-divider'), strpos($html, '/synology/file'));
+        $this->assertGreaterThan(strpos($html, '/synology/photo'), strpos($html, '/synology/file'));
         $this->assertStringNotContainsString('/synology/audio', $html);
+        $this->assertStringContainsString('<span>Dateiablage</span>', $html);
+
+        // eigener Name für die Trennlinie
+        $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
+            'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file'], 'synology_menu_label' => 'NAS der Pfimi'])->assertRedirect();
+        $this->actingAs($this->user('staff'))->get('/overview')->assertSee('<span>NAS der Pfimi</span>', false);
 
         $this->actingAs($admin)->get('/synology/photo')->assertOk()->assertSee('src="https://nas.example.test:5001/photo"', false);
         $this->actingAs($admin)->get('/synology/audio')->assertNotFound();
+    }
+
+    public function test_hidden_for_people_without_sso_account(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
+            'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['file', 'dsm']])->assertRedirect();
+        $this->actingAs($admin)->get('/synology/dsm')->assertOk()->assertSee('src="https://nas.example.test:5001/"', false);
+
+        $local = $this->user('staff', false);
+        $this->actingAs($local)->get('/overview')->assertOk()->assertDontSee('/synology/file');
+        $this->actingAs($local)->get('/synology/file')->assertNotFound();
     }
 
     public function test_menu_empty_when_switched_off(): void

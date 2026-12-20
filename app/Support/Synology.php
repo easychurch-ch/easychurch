@@ -21,6 +21,7 @@ class Synology
         'audio' => ['Audio Station', '/audio', 'music'],
         'office' => ['Synology Office', '/office', 'doc'],
         'photo' => ['Synology Photos', '/photo', 'image'],
+        'dsm' => ['DSM', '/', 'grid'],   // ganze Oberfläche der Synology mit allen Apps, für die die Person ein Recht hat
     ];
 
     /** Adresse der Synology (ohne / am Schluss) oder null. */
@@ -46,6 +47,25 @@ class Synology
     }
 
     /** Eingeschaltet und Adresse bekannt. */
+    public const DEFAULT_MENU_LABEL = 'Dateiablage';
+
+    /** Name der Trennlinie über den Synology-Diensten im Menü */
+    public static function menuLabel(): string
+    {
+        $label = trim((string) AuthSettingsController::get('synology_menu_label'));
+
+        return $label !== '' ? $label : self::DEFAULT_MENU_LABEL;
+    }
+
+    /**
+     * Darf die Person die Dienste sehen? Nur wer sich schon einmal per SSO angemeldet hat (oidc_sub), sonst hat sie
+     * auf der Synology kein Konto und die Menüpunkte bringen nichts. Besucher nie.
+     */
+    public static function availableFor(?User $user): bool
+    {
+        return $user && ! $user->isVisitor() && (string) $user->oidc_sub !== '' && self::enabled();
+    }
+
     public static function enabled(): bool
     {
         return self::ssoActive() && (bool) AuthSettingsController::get('synology_embed', false);
@@ -54,7 +74,8 @@ class Synology
     /** Ausgewählte Dienste (Schlüssel). @return list<string> */
     public static function selected(): array
     {
-        return array_values(array_intersect(array_keys(self::SERVICES), (array) AuthSettingsController::get('synology_services', [])));
+        // Reihenfolge wie gespeichert (in der Administration per Ziehen festgelegt)
+        return array_values(array_unique(array_intersect((array) AuthSettingsController::get('synology_services', []), array_keys(self::SERVICES))));
     }
 
     public static function url(string $key): string
@@ -95,13 +116,13 @@ class Synology
     }
 
     /**
-     * Menüpunkte für das Hauptmenü (nach einer Trennlinie). Angemeldete Personen ausser Besuchern.
+     * Menüpunkte für das Hauptmenü (nach einer Trennlinie). Nur für Personen mit SSO-Konto (siehe availableFor).
      *
      * @return list<array{key: string, label: string, icon: string, url: string, external: string, active: bool}>
      */
     public static function menu(?User $user): array
     {
-        if (! $user || $user->isVisitor() || ! self::enabled()) {
+        if (! self::availableFor($user)) {
             return [];
         }
         $current = request()->routeIs('synology.show') ? request()->route('service') : null;
