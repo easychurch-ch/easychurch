@@ -1419,3 +1419,7 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 .nav-divider::before, .nav-divider::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .16); }
 .nav-divider::before { flex: 0 0 8px; }
 .admin-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+/* Synology-Dienste (Anmeldung & SSO): Zeile mit Auswahl links, eigener Name rechts */
+.syn-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.syn-row .check-block { flex: 1 1 260px; margin: 4px 0; }
+.syn-row .syn-name { flex: 0 1 240px; margin: 0; }
