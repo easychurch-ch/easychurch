@@ -481,14 +481,23 @@ final class Plugins
         }
     }
 
-    /** Neuestes Release auf GitHub nachsehen (nur Plugins aus einem Repository). Ergebnis in core_plugins.latest_*. */
+    /**
+     * Repository, aus dem sich das Plugin aktualisieren lässt: seine Quelle, bei einer ZIP-Installation die offizielle Quelle
+     * mit derselben Plugin-ID (PluginCatalog), sonst null.
+     */
+    public static function updateRepo(object $p): ?string
+    {
+        return $p->source_type === 'git' && $p->source_repo ? $p->source_repo : PluginCatalog::repoFor($p->id);
+    }
+
+    /** Neuestes Release auf GitHub nachsehen (Quelle des Plugins oder offizielle Quelle). Ergebnis in core_plugins.latest_*. */
     public static function checkLatest(object $p): void
     {
-        if ($p->source_type !== 'git' || ! $p->source_repo) {
+        if (! $repo = self::updateRepo($p)) {
             return;
         }
         try {
-            $rel = PluginPackage::latestRelease($p->source_repo);
+            $rel = PluginPackage::latestRelease($repo);
             $data = ['latest_version' => $rel ? ltrim((string) ($rel['tag_name'] ?? ''), 'vV') ?: null : null, 'latest_error' => $rel ? null : 'Noch kein Release im Repository.'];
         } catch (PluginException $e) {
             $data = ['latest_error' => mb_substr($e->getMessage(), 0, 250)];

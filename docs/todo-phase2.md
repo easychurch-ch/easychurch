@@ -51,7 +51,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [x] Plugin-Verwaltung, Start-Ticket und Plugin-API v1 (user:self, users:read, mail:send, config, design, todos) – erledigt 19.12.2026
 - [ ] Repository `easychurch-plugin-sdk` (Ticket prüfen, API-Client, Design-CSS) und Vorlage `easychurch-plugin-template` – René legt die Repositories an
 - [ ] Hook `user-deleted`: Plugins mit `users:read` informieren, wenn ein Konto gelöscht wird
-- [ ] Update-Prüfung für Plugins täglich automatisch (heute: «Jetzt prüfen» auf der Seite des Plugins)
+- [x] Update-Prüfung für Plugins täglich automatisch, offizielle Plugins (easychurch-ch, Topic easychurch-plugin) mit «Installieren» und «Update» – erledigt 20.12.2026
 - [ ] Weitere Scopes nach Bedarf (`groups:read`, `people:basic`)
 - [ ] Plugins aus anderen Git-Hostern als GitHub
 - [ ] Einfache Liste im Stil von `<x-list-view>` für Plugins (im SDK)

@@ -1,0 +1,199 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Support\Permissions;
+use App\Support\Plugins\PluginCatalog;
+use App\Support\Plugins\PluginPackage;
+use App\Support\Plugins\Plugins;
+use App\Support\Settings;
+use App\Support\Todos;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+use ZipArchive;
+
+/** Offizielle Plugins (GitHub-Organisation mit Topic easychurch-plugin): Liste, Installieren, Update auch für ZIP-Installationen. */
+class PluginCatalogTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private const API = 'https://api.github.com';
+
+    private string $dir;
+
+    /** @var array<string, mixed> Antworten für GitHub-Adressen */
+    private array $github = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir().'/ec-catalog-'.Str::random(8);
+        config(['easychurch.plugin_dir' => $this->dir, 'easychurch.plugin_url' => 'http://plugins.test', 'easychurch.plugin_catalog' => 'easychurch-ch', 'easychurch.plugin_token' => '']);
+        DB::table('core_settings')->where(['namespace' => 'core', 'key' => PluginCatalog::KEY])->delete();
+        Settings::flush();
+        Plugins::flush();
+        Plugins::registerPermissions();
+        Permissions::flush();
+        Http::fake(function (HttpRequest $r) {
+            foreach ($this->github as $url => $response) {
+                if ($r->url() === $url) {
+                    return is_string($response) ? Http::response($response, 200, ['Content-Type' => 'application/octet-stream']) : Http::response($response);
+                }
+            }
+
+            return Http::response(['message' => 'Not Found'], 404);
+        });
+    }
+
+    protected function tearDown(): void
+    {
+        PluginPackage::rrmdir($this->dir);
+        foreach (glob(PluginPackage::stagingRoot().'/*/meta.json') ?: [] as $f) {
+            if (in_array(json_decode((string) file_get_contents($f), true)['manifest']['id'] ?? null, ['catdemo', 'other'], true)) {
+                PluginPackage::rrmdir(dirname($f));
+            }
+        }
+        foreach (glob(storage_path('app/plugin-backup/catdemo-*'), GLOB_ONLYDIR) ?: [] as $d) {
+            PluginPackage::rrmdir($d);
+        }
+        Plugins::flush();
+        parent::tearDown();
+    }
+
+    private function admin(): User
+    {
+        return User::create(['username' => 'test-'.Str::random(8), 'name' => 'Test '.Str::random(4), 'email' => Str::random(6).'@example.test', 'tier' => 'admin']);
+    }
+
+    private function manifest(string $id, string $version): array
+    {
+        return ['id' => $id, 'name' => ucfirst($id).' offiziell', 'version' => $version, 'description' => 'Beispiel', 'entry' => 'index.php',
+            'scopes' => ['user:self'], 'permissions' => ['view' => 'nutzen']];
+    }
+
+    private function zip(array $manifest): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ecz').'.zip';
+        $z = new ZipArchive;
+        $z->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        $z->addFromString('plugin.json', json_encode($manifest));
+        $z->addFromString('index.php', '<?php echo "Hallo";');
+        $z->close();
+
+        return $file;
+    }
+
+    /** Organisation mit einem Plugin-Repository (catdemo, Release v1.2.0), einem ohne Topic und einem archivierten. */
+    private function fakeOrg(string $version = '1.2.0'): void
+    {
+        $repo = fn ($name, $topics, $extra = []) => $extra + ['full_name' => "easychurch-ch/{$name}", 'name' => $name, 'html_url' => "https://github.com/easychurch-ch/{$name}",
+            'description' => "Plugin {$name}", 'topics' => $topics, 'private' => false, 'archived' => false, 'fork' => false];
+        $this->github = [
+            self::API.'/orgs/easychurch-ch/repos?type=public&per_page=100' => [
+                $repo('easychurch', []), $repo('easychurch-catdemo', ['easychurch-plugin']), $repo('easychurch-alt', ['easychurch-plugin'], ['archived' => true]),
+                $repo('easychurch-other', []), $repo('easychurch-website', []),
+            ],
+            // ohne Topic, aber mit plugin.json im Release: zählt auch; easychurch-website ohne plugin.json nicht
+            self::API.'/repos/easychurch-ch/easychurch-other/releases/latest' => ['tag_name' => 'v0.1.0', 'assets' => []],
+            self::API.'/repos/easychurch-ch/easychurch-other/contents/plugin.json?ref=v0.1.0' => ['content' => base64_encode(json_encode($this->manifest('other', '0.1.0')))],
+            self::API.'/repos/easychurch-ch/easychurch-website/releases/latest' => ['tag_name' => 'v1.0.0', 'assets' => []],
+            self::API.'/repos/easychurch-ch/easychurch-catdemo/releases/latest' => ['tag_name' => "v{$version}", 'published_at' => '2026-12-20T10:00:00Z',
+                'assets' => [['name' => "catdemo-{$version}.zip", 'url' => self::API.'/repos/easychurch-ch/easychurch-catdemo/releases/assets/7']]],
+            self::API.'/repos/easychurch-ch/easychurch-catdemo/contents/plugin.json?ref=v'.$version => ['content' => base64_encode(json_encode($this->manifest('catdemo', $version)))],
+            self::API.'/repos/easychurch-ch/easychurch-catdemo/releases/assets/7' => (string) file_get_contents($this->zip($this->manifest('catdemo', $version))),
+        ];
+    }
+
+    private function installFromZip(string $id, string $version): object
+    {
+        $staged = PluginPackage::fromZip($this->zip($this->manifest($id, $version)), "{$id}.zip");
+        Plugins::install(PluginPackage::load($staged['token']), ['user:self'], $this->admin());
+        Plugins::flush();
+
+        return Plugins::find($id);
+    }
+
+    public function test_lists_only_public_repositories_with_topic(): void
+    {
+        $this->fakeOrg();
+        $s = PluginCatalog::refresh();
+        $this->assertNull($s['error']);
+        $this->assertSame(['easychurch-ch/easychurch-catdemo', 'easychurch-ch/easychurch-other'], array_column($s['items'], 'repo'));
+        $this->assertSame(['catdemo', 'Catdemo offiziell', '1.2.0'], [$s['items'][0]['id'], $s['items'][0]['name'], $s['items'][0]['version']]);
+
+        $this->actingAs($this->admin())->get('/admin/plugins')->assertOk()
+            ->assertSeeInOrder(['Installierte Plugins', 'Offizielle Plugins', 'Aus GitHub hinzufügen', 'Catdemo offiziell', 'Installieren']);
+    }
+
+    public function test_install_from_catalog_uses_latest_release(): void
+    {
+        $this->fakeOrg();
+        PluginCatalog::refresh();
+        $admin = $this->admin();
+        $res = $this->actingAs($admin)->post('/admin/plugins/stage', ['source' => 'git', 'repo' => 'easychurch-ch/easychurch-catdemo']);
+        $token = basename(parse_url($res->headers->get('Location'), PHP_URL_PATH));
+        $this->actingAs($admin)->post('/admin/plugins/staged/'.$token, ['scopes' => ['user:self']])->assertRedirect('/admin/plugins/catdemo');
+        Plugins::flush();
+        $p = Plugins::find('catdemo');
+        $this->assertSame(['1.2.0', 'git', 'easychurch-ch/easychurch-catdemo'], [$p->version, $p->source_type, $p->source_repo]);
+
+        $this->actingAs($admin)->get('/admin/plugins')->assertOk()->assertSee('installiert 1.2.0')->assertDontSee('Neue Versionen');
+    }
+
+    public function test_zip_installation_gets_update_from_official_source(): void
+    {
+        $p = $this->installFromZip('catdemo', '1.0.0');
+        $this->assertNull(Plugins::updateRepo($p));
+        $this->fakeOrg('1.2.0');
+        PluginCatalog::refresh();
+        $p = Plugins::find('catdemo');
+        $this->assertSame('1.2.0', Plugins::updateAvailable($p));
+        $this->assertSame('easychurch-ch/easychurch-catdemo', Plugins::updateRepo($p));
+        $admin = $this->admin();
+        Todos::flush();
+        $this->assertSame(1, Todos::forRoute($admin, 'admin.plugins')['count'] ?? null);
+
+        $this->actingAs($admin)->get('/admin/plugins')->assertOk()->assertSeeInOrder(['Neue Versionen', 'Catdemo offiziell', '1.0.0', '1.2.0', 'Update']);
+
+        $res = $this->actingAs($admin)->post('/admin/plugins/catdemo/update');
+        $token = basename(parse_url($res->headers->get('Location'), PHP_URL_PATH));
+        $this->actingAs($admin)->get('/admin/plugins/staged/'.$token)->assertOk()->assertSee('easychurch-ch/easychurch-catdemo @ v1.2.0');
+        $this->actingAs($admin)->post('/admin/plugins/staged/'.$token, ['scopes' => ['user:self']])->assertRedirect('/admin/plugins/catdemo');
+        Plugins::flush();
+        $p = Plugins::find('catdemo');
+        $this->assertSame(['1.2.0', 'git', 'easychurch-ch/easychurch-catdemo'], [$p->version, $p->source_type, $p->source_repo]);
+        $this->assertNull(Plugins::updateAvailable($p));
+    }
+
+    public function test_plugin_from_other_repository_is_not_touched(): void
+    {
+        $this->installFromZip('catdemo', '1.0.0');
+        DB::table('core_plugins')->where('id', 'catdemo')->update(['source_type' => 'git', 'source_repo' => 'jemand/eigenes-catdemo', 'latest_version' => null]);
+        Plugins::flush();
+        $this->fakeOrg();
+        PluginCatalog::refresh();
+        $p = Plugins::find('catdemo');
+        $this->assertNull($p->latest_version);
+        $this->assertSame('jemand/eigenes-catdemo', Plugins::updateRepo($p));
+    }
+
+    public function test_errors_keep_old_list_and_empty_owner_turns_it_off(): void
+    {
+        $this->fakeOrg();
+        PluginCatalog::refresh();
+        $this->github = [];
+        $s = PluginCatalog::refresh();
+        $this->assertStringContainsString('easychurch-ch', (string) $s['error']);
+        $this->assertCount(2, $s['items']);
+
+        config(['easychurch.plugin_catalog' => '']);
+        $this->assertNull(PluginCatalog::url());
+        $this->assertFalse(PluginCatalog::stale());
+        $this->actingAs($this->admin())->get('/admin/plugins')->assertOk()->assertSee('Ausgeschaltet');
+    }
+}

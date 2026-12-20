@@ -19,7 +19,11 @@ Verwaltung: Administration → Systemadministration → **Plugins** (Recht `admi
 
 ## Installation
 
-Zwei Wege, beide unter Systemadministration → Plugins:
+Unter Systemadministration → Plugins:
+
+0. **Offizielle Plugins**: Die Box listet alle öffentlichen Repositories des Kontos `easychurch-ch` mit dem Topic `easychurch-plugin`
+   (neuestes Release und dessen `plugin.json`). «Installieren» lädt das neueste Release wie unter 1. Anderes Konto oder ausschalten:
+   `EASYCHURCH_PLUGIN_CATALOG` in der `.env` (leer = aus). Ein neues offizielles Plugin braucht also nur das Topic und ein Release.
 
 1. **Aus GitHub**: Repository `besitzer/name` (oder die Adresse), optional Tag oder Branch.
    - Ohne Angabe: neuestes Release. Hat das Release eine `.zip`-Datei, wird diese genommen, sonst der Quellcode des Tags.
@@ -41,7 +45,10 @@ Das Plugin muss **ohne Build-Schritt** lauffähig sein: `vendor/` (falls Compose
 **Aktualisieren**: auf der Seite des Plugins aus dem Repository laden (neuestes Release oder Tag/Branch) oder ein neues ZIP hochladen.
 Die alte Version wird nach `storage/app/plugin-backup/` gesichert; `easychurch.key.php` und die Pfade aus `preserve` werden übernommen.
 Neue Scopes müssen bestätigt werden. Meldet der Hook `update` einen Fehler, kommt die alte Version zurück.
-«Jetzt prüfen» sieht auf GitHub nach einem neueren Release; eine neue Version erscheint in der Ampel.
+«Jetzt prüfen» sieht auf GitHub nach einem neueren Release; eine neue Version erscheint in der Ampel und oben auf der Plugin-Seite
+mit dem Knopf «Update». Täglich um 04:10 prüft `php artisan easychurch:plugin-check` alle Plugins und liest die offiziellen neu.
+Ein aus einer ZIP-Datei installiertes Plugin, dessen ID es offiziell gibt, erhält Updates aus der offiziellen Quelle; nach dem Update
+gilt diese als Quelle. Plugins aus einem anderen Repository (eigene Abwandlung) bleiben bei ihrer Quelle.
 
 **Ausschalten**: Menüpunkt, Kachel und API sind sofort gesperrt, alles andere bleibt.
 

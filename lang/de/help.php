@@ -629,6 +629,8 @@ return [
             'area' => 'admin', 'title' => 'Plugins verwalten', 'menu' => 'admin', 'routes' => ['admin.plugins', 'admin.plugins.show', 'admin.plugins.confirm'],
             'intro' => 'Zusatz-Apps aus einem GitHub-Repository oder einer ZIP-Datei installieren, konfigurieren, aktualisieren und entfernen.',
             'faq' => [
+                ['Was sind offizielle Plugins?', 'Die Box «Offizielle Plugins» listet alle öffentlichen Plugins von easychurch auf GitHub (Organisation easychurch-ch, Topic «easychurch-plugin»). Mit «Installieren» lädst du das neueste Release; vor der Installation bestätigst du wie immer den Datenzugriff. Die Liste wird täglich und mit «Neu prüfen» aktualisiert.'],
+                ['Wie erfahre ich von einer neuen Version?', 'easychurch prüft täglich. Gibt es eine neuere Version, erscheint eine Zahl beim Menüpunkt und oben auf der Seite die Box «Neue Versionen» mit dem Knopf «Update». Das gilt auch für Plugins, die du aus einer ZIP-Datei installiert hast, sobald es sie offiziell gibt: Das Update kommt dann aus der offiziellen Quelle.'],
                 ['Was muss ich bei der Installation bestätigen?', 'Jeden Datenzugriff (Scope) einzeln, zum Beispiel «Benutzer lesen» oder «E-Mails senden». Plugins erreichen nie Personendaten, Gruppen oder sensible Felder.'],
                 ['Warum sieht niemand das neue Plugin?', 'Plugins haben anfangs keine Rechte. Gib unter Rollen &amp; Rechte im Block «Plugins» das Recht «ansehen» an die gewünschten Stufen.'],
                 ['Was ist der Unterschied zwischen Ausschalten und Entfernen?', '<b>Ausschalten</b> sperrt das Plugin, die Daten bleiben. <b>Entfernen</b> löscht Rechte, Einstellungen und Schlüssel; den Ordner kannst du vorher sichern lassen.'],

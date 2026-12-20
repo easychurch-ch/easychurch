@@ -106,7 +106,8 @@
     <div class="grid mt">
         <section class="card pad">
             <h2>{!! Icon::svg('download', 16) !!} Aktualisieren</h2>
-            @if ($p->source_type === 'git')
+            @if ($updateRepo)
+                @if ($p->source_type !== 'git')<p class="muted small">Installiert aus einer ZIP-Datei. Es gibt eine offizielle Quelle mit derselben Plugin-ID: Ein Update kommt von dort, danach gilt sie als Quelle.</p>@endif
                 <dl class="facts">
                     <dt>Installiert</dt><dd>{{ $p->version }}</dd>
                     <dt>Neueste Version</dt><dd>{{ $p->latest_version ?? '–' }}</dd>
@@ -116,7 +117,7 @@
                 <form method="post" action="{{ route('admin.plugins.update', $p->id) }}" style="margin-top:10px">
                     @csrf
                     <label class="field">Tag oder Branch (optional)<input type="text" name="ref" maxlength="120" placeholder="leer = neuestes Release"></label>
-                    <button class="btn btn-dark">Aus {{ $p->source_repo }} laden</button>
+                    <button class="btn btn-dark">Aus {{ $updateRepo }} laden</button>
                 </form>
             @endif
             <form method="post" action="{{ route('admin.plugins.stage') }}" enctype="multipart/form-data" style="margin-top:12px">
