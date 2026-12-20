@@ -45,6 +45,7 @@
             @if ($state->viewId)<input type="hidden" name="view" value="{{ $state->viewId }}">@endif
             <input type="hidden" name="per" value="{{ $state->perPage }}">
             <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
+            <x-help topic="lists" />
 
             <button type="button" class="btn lv-filter-toggle" data-lv-filter-toggle aria-pressed="false" title="{{ __('view.filterShow') }}">
                 {!! Icon::svg('filter', 14) !!}<span class="lv-filter-text">{{ $activeFilters ? __('view.filterActiveCount', ['amount' => $activeFilters]) : __('view.filter') }}</span>

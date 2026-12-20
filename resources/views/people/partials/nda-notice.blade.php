@@ -10,7 +10,7 @@
 @endif
 @if ($locked)
     <section class="card pad ps-locked">
-        <h2>Zuerst bestätigen</h2>
+        <h2>Zuerst bestätigen <x-help topic="nda" /></h2>
         @if (\App\Support\Impersonation::active())
             <p>Dieser Benutzer hat den Hinweis zum Schutz von Personendaten noch nicht bestätigt. Das kann nur er selbst; bestätige ihn in deinem eigenen Konto, um die Personen beim Support zu sehen.</p>
             <button class="btn" type="button" data-nda-open>Hinweis ansehen</button>

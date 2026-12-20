@@ -14,6 +14,9 @@ Spalten-Beschriftungen stehen in `lang/de/*.php` (UI deutsch, Technisches englis
 ## Ampel für offene Aufgaben
 Alles, was jemand erledigen muss (Abweichungen, offene Anfragen, Freigaben …), wird zentral in `App\Support\Todos::tasks()` angemeldet (Routenname, Recht, Stufe orange/rot, Text, Zähler). Die Anzeige ist automatisch: Zahl im Menüpunkt, Summe am Zahnrad (ausserhalb der Administration) und `<x-todo-banner route="…" />` oben auf der Seite; Detailkarten mit Klasse `todo-card todo-orange`. Nie eigene Zähler im Menü bauen.
 
+## Hilfe für Anwender
+Jede neue Seite bekommt ein Hilfethema in `lang/de/help.php` (Route unter `routes`, Fragen aus Sicht der Anwender, «du»). Das blaue (i) beim Titel erscheint dann automatisch; für einzelne Abschnitte `<x-help topic="…" />`. Ändert sich ein Ablauf, die Antwort mitändern. `HelpTest` prüft Routen und Rechte der Themen.
+
 ## Zusammenarbeit mit René
 - Antworten in einfachem, klarem Deutsch. «Mitarbeiter», nicht «Mitarbeitende».
 - «Migration» heisst nur das Einlesen der kOOL-Datenbank (Administration → Migration). Datenbank-Migrationen von Laravel ihm gegenüber «Datenbank-Anpassung beim Update» nennen.

@@ -73,6 +73,7 @@
 </script>
 
 <div class="card pad ov-plan">
+    <x-help topic="rota-auto" />
     @if (! $draft || ! $same)
         <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an das Angezeigte angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
             @csrf {!! $rangeFields !!}

@@ -28,7 +28,7 @@
             @if ($channel)
                 <header class="chat-head">
                     <div>
-                        <h2 class="chat-title"><span class="chat-hash">{{ ['ideas' => '💡', 'tickets' => '🎫'][$channel->type] ?? '#' }}</span> {{ $channel->name }}</h2>
+                        <h2 class="chat-title"><span class="chat-hash">{{ ['ideas' => '💡', 'tickets' => '🎫'][$channel->type] ?? '#' }}</span> {{ $channel->name }} <x-help :topic="['ideas' => 'chat-ideas', 'tickets' => 'chat-tickets'][$channel->type] ?? 'chat'" /></h2>
                         @if ($channel->description)<div class="muted small">{{ $channel->description }}</div>@endif
                     </div>
                 </header>

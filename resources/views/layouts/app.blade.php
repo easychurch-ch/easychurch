@@ -9,6 +9,7 @@
     $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
     $theme = \App\Support\Design::current()['theme'] ?? 'light';
+    $helpTopic = $user ? \App\Support\Help::forRequest() : null;
 @endphp
 <!DOCTYPE html>
 <html lang="de">
@@ -146,6 +147,9 @@
             <a class="topbar-brand" href="{{ route('home') }}">{{ site_name() }}</a>
             <div class="topbar-actions">
                 <button type="button" class="icon-btn" id="mode-btn" aria-label="Dunkles Design umschalten">{!! Icon::svg('moon', 20, 'ic ic-moon') !!}{!! Icon::svg('sun', 20, 'ic ic-sun') !!}</button>
+                @if ($user)
+                    <a class="icon-btn help-btn" id="help-btn" href="{{ route('help.index', $helpTopic ? ['t' => $helpTopic] : []) }}{{ $helpTopic ? '#'.$helpTopic : '' }}" title="Hilfe" aria-label="Hilfe">{!! Icon::svg('help', 22) !!}</a>
+                @endif
                 <div class="user-menu">
                     <button type="button" class="btn btn-dark btn-sm" id="user-btn" aria-haspopup="true" aria-expanded="{{ $openLogin ? 'true' : 'false' }}">{!! Icon::svg('user', 15) !!}<span>{{ $user ? $user->name : 'Anmelden' }}</span></button>
                     <div class="popover{{ $openLogin ? ' open' : '' }}" id="user-pop" role="dialog" aria-label="{{ $user ? 'Benutzermenü' : 'Anmelden' }}">
@@ -202,7 +206,7 @@
         @endif
 
         <div class="content-body {{ View::hasSection('rightbar') ? 'with-rightbar' : '' }}">
-        <main id="main" role="main" class="main">
+        <main id="main" role="main" class="main" @if ($helpTopic) data-help-page="{{ $helpTopic }}" @endif>
             @if (session('status'))
                 <div class="flash flash-ok" role="status">{{ session('status') }}</div>
             @endif
@@ -247,6 +251,14 @@
         <a href="{{ request()->url() }}?login=1" data-open-login>{!! Icon::svg('user', 18) !!}<span>Anmelden</span></a>
     @endif
 </nav>
+@if ($user)
+    {{-- Kontexthilfe: Fenster für das blaue (i); Inhalt kommt von /help/{thema} --}}
+    <dialog class="news-modal help-modal" id="help-dialog" aria-labelledby="help-dialog-title" data-url="{{ url('/help') }}">
+        <form method="dialog" class="news-modal-head"><h3 id="help-dialog-title" class="help-head-title">{!! Icon::svg('info', 20) !!}<span>Hilfe</span></h3><button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 16) !!}</button></form>
+        <div class="help-modal-body" id="help-dialog-body"></div>
+        <div class="help-modal-foot"><a href="{{ route('help.index') }}" id="help-dialog-all">Ganze Hilfe öffnen ›</a><span class="muted help-esc">Schliessen mit Esc</span></div>
+    </dialog>
+@endif
 <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
 </body>
 </html>

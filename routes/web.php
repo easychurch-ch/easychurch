@@ -76,6 +76,9 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::post('/search/people/{id}/request', [\App\Http\Controllers\People\PersonSearchController::class, 'request'])->middleware('throttle:10,1')->name('persons.contact-request');
     Route::post('/search/people/{id}/invite', [\App\Http\Controllers\People\PersonSearchController::class, 'invite'])->middleware('throttle:10,1')->name('persons.invite');
     Route::get('/info/{slug}', [\App\Http\Controllers\InfoController::class, 'show'])->name('info.show');
+    // Hilfe für Anwender: ganze Hilfe und ein Thema als Fenster (Kontexthilfe, blaues i)
+    Route::get('/help', [\App\Http\Controllers\HelpController::class, 'index'])->name('help.index');
+    Route::get('/help/{topic}', [\App\Http\Controllers\HelpController::class, 'show'])->where('topic', '[a-z0-9-]+')->name('help.show');
     // Plugins: Rahmen-Seite mit dem eingebetteten Plugin (Recht plugin.<id>.view, Prüfung im Controller)
     Route::get('/apps/{id}/{path?}', [\App\Http\Controllers\PluginAppController::class, 'show'])->where('id', '[a-z][a-z0-9-]{1,39}')->where('path', '.*')->name('apps.show');
     // Synology-Dienste (Anmeldung & SSO → «Synology-Dienste einbetten»): Rahmen-Seite mit dem Dienst der Synology

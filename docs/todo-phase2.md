@@ -59,3 +59,10 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 ## Synology-Dienste im Menü
 - [ ] Untere Leiste auf dem Handy: Synology-Dienste dort noch nicht (nur im Seitenmenü)
 - [ ] Prüfen an der echten Synology, ob `/file`, `/audio`, `/office`, `/photo` bei gestopptem Dienst wirklich 404 liefern (Erkennung «läuft»)
+
+## Hilfe für Anwender
+- [x] Fragezeichen oben rechts (ganze Hilfe mit Suche), blaues (i) beim Seitentitel und bei Abschnitten (Kontexthilfe im Fenster) – erledigt 20.12.2026
+- [ ] Hilfe auch ohne Anmeldung (Anmelden, Registrieren, Passwort vergessen) – heute nur für Angemeldete
+- [ ] Bilder oder kurze Videos zu den wichtigsten Abläufen (Raum reservieren, Verfügbarkeit, Einteilen)
+- [ ] Hilfetexte der Administration mit den Angestellten durchgehen und ergänzen
+- [ ] Plugins: eigene Hilfethemen über das Manifest anmelden
