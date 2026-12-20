@@ -127,4 +127,4 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - easychurch: PolyForm Noncommercial License 1.0.0 (`LICENSE`, Required Notice: Copyright René Zimmerli). Nicht-kommerzielle Nutzung frei, ausdrücklich auch für Kirchen und gemeinnützige Organisationen. Die Software kostet nichts; René verrechnet Dienstleistungen (z. B. Sorglos-Paket). Kommerzielle Nutzung durch Dritte nur mit eigener Lizenz.
 - Gilt nicht als «Open Source» (OSI), sondern als «Quellcode offen». Versionen bis 0.8.8 hatten keine Lizenzdatei (nur «MIT» in composer.json).
 - Plugin-SDK und Template-Repository: MIT. Plugins wählen ihre Lizenz selbst.
-- Beiträge von aussen nur mit Zustimmung (CLA), damit René weiter Lizenzen vergeben kann.
+- Offen (Empfehlung): Beiträge von aussen nur mit Zustimmung (CLA), damit René weiter Lizenzen vergeben kann.
