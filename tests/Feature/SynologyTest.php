@@ -75,6 +75,17 @@ class SynologyTest extends TestCase
             'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file'], 'synology_menu_label' => 'NAS der Pfimi'])->assertRedirect();
         $this->actingAs($this->user('staff'))->get('/overview')->assertSee('<span>NAS der Pfimi</span>', false);
 
+        // eigene Namen der Dienste im Menü (leer = Standardname)
+        $this->actingAs($admin)->put('/admin/auth', ['password_min' => 10, 'sso_provider' => 'oidc', 'oidc_issuer' => 'https://nas.example.test:5001/webman/sso',
+            'synology_present' => 1, 'synology_embed' => 1, 'synology_services' => ['photo', 'file'], 'synology_service_labels' => ['photo' => ' Fotos ', 'file' => '']])->assertRedirect();
+        $html = $this->actingAs($this->user('staff'))->get('/overview')->assertOk()->getContent();
+        $this->assertStringContainsString('Fotos', $html);
+        $this->assertStringContainsString('File Station', $html);
+        $this->assertStringNotContainsString('Synology Photos', $html);
+        $this->assertSame(['photo' => 'Fotos'], \App\Support\Settings::get('auth', 'synology_service_labels'));
+        $this->actingAs($admin)->get('/synology/photo')->assertOk()->assertSee('Fotos');
+        $this->actingAs($admin)->get('/admin/auth')->assertOk()->assertSee('name="synology_service_labels[photo]" maxlength="40" value="Fotos"', false);
+
         $this->actingAs($admin)->get('/synology/photo')->assertOk()->assertSee('src="https://nas.example.test:5001/photo"', false);
         $this->actingAs($admin)->get('/synology/audio')->assertNotFound();
     }

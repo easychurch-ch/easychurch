@@ -29,15 +29,19 @@
                 <p class="muted small">Die gewählten Dienste erscheinen im Hauptmenü unter einer Trennlinie, damit man sieht, dass sie nicht von easychurch stammen. Sehen kann sie nur, wer sich schon einmal per SSO angemeldet hat (also ein Konto auf der Synology hat). «DSM» bettet die ganze Oberfläche der Synology ein. Sie öffnen sich im Rahmen von easychurch; angemeldet wird über dasselbe SSO.</p>
                 <div id="a-syn-services" @unless (old('synology_embed', $s['synology_embed'])) hidden @endunless>
                     <label for="a-synlabel">Name im Menü <small class="muted">(Überschrift der Trennlinie)</small></label><input id="a-synlabel" name="synology_menu_label" maxlength="40" value="{{ old('synology_menu_label', $s['synology_menu_label']) }}" placeholder="{{ \App\Support\Synology::DEFAULT_MENU_LABEL }}">
-                    <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft; Reihenfolge durch Ziehen festlegen)</small></p>
+                    <p class="small">Dienste im Menü <small class="muted">(angeboten wird, was auf <code>{{ $synology['base'] }}</code> läuft; Reihenfolge durch Ziehen festlegen; rechts ein eigener Name fürs Menü, leer = Standardname)</small></p>
                     @php
                         $chosen = (array) old('synology_services', $s['synology_services']);
+                        $names = (array) old('synology_service_labels', $s['synology_service_labels']);
                         $order = array_values(array_unique(array_merge(array_intersect($chosen, array_keys(\App\Support\Synology::SERVICES)), array_keys(\App\Support\Synology::SERVICES))));
                     @endphp
                     <div class="sort-list" id="a-syn-order">
                         @foreach ($order as $key)
                             @php [$label, $path, $icon] = \App\Support\Synology::SERVICES[$key]; $up = $synology['running'][$key] ?? false; $on = in_array($key, $chosen, true); @endphp
-                            <label class="check-block sort-item{{ $up ? '' : ' muted' }}" draggable="true"><span class="sort-grip" title="Ziehen zum Sortieren" aria-hidden="true">{!! Icon::svg('grip', 14) !!}</span><input type="checkbox" name="synology_services[]" value="{{ $key }}" @checked($on) @disabled(! $up && ! $on)> <span>{!! Icon::svg($icon, 14) !!} {{ $label }} <code>{{ $path }}</code>@unless ($up) – läuft nicht @endunless</span></label>
+                            <div class="sort-item syn-row{{ $up ? '' : ' muted' }}" draggable="true">
+                                <label class="check-block"><span class="sort-grip" title="Ziehen zum Sortieren" aria-hidden="true">{!! Icon::svg('grip', 14) !!}</span><input type="checkbox" name="synology_services[]" value="{{ $key }}" @checked($on) @disabled(! $up && ! $on)> <span>{!! Icon::svg($icon, 14) !!} {{ $label }} <code>{{ $path }}</code>@unless ($up) – läuft nicht @endunless</span></label>
+                                <input class="syn-name" name="synology_service_labels[{{ $key }}]" maxlength="40" value="{{ $names[$key] ?? '' }}" placeholder="{{ $label }}" aria-label="Name im Menü für {{ $label }}" title="Name im Menü (leer = {{ $label }})">
+                            </div>
                         @endforeach
                     </div>
                     <p class="muted small"><a href="{{ route('admin.auth', ['check' => 1]) }}">Neu prüfen</a> (sonst alle 10 Minuten)</p>
@@ -50,6 +54,8 @@
                     (() => {
                         const list = document.getElementById('a-syn-order');
                         let dragged = null;
+                        // im Namensfeld Text markieren statt die Zeile ziehen
+                        list.addEventListener('pointerdown', e => { const row = e.target.closest('.sort-item'); if (row) row.draggable = ! e.target.matches('.syn-name'); });
                         list.addEventListener('dragstart', e => { dragged = e.target.closest('.sort-item'); dragged?.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
                         list.addEventListener('dragend', () => { dragged?.classList.remove('dragging'); dragged = null; });
                         list.addEventListener('dragover', e => {

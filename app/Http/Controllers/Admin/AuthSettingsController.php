@@ -46,6 +46,7 @@ class AuthSettingsController extends Controller
         $s['synology_url'] = self::get('synology_url');
         $s['synology_menu_label'] = self::get('synology_menu_label');
         $s['synology_services'] = Synology::selected();
+        $s['synology_service_labels'] = (array) self::get('synology_service_labels', []);
 
         // Synology-Dienste: nur prüfen, wenn SSO eingerichtet ist (?check=1 prüft neu statt aus dem Zwischenspeicher)
         $synology = Synology::ssoActive() ? ['base' => Synology::baseUrl(), 'running' => Synology::running(request()->boolean('check'))] : null;
@@ -62,6 +63,7 @@ class AuthSettingsController extends Controller
             'oidc_community_group' => ['nullable', 'string', 'max:120'], 'oidc_admin_group' => ['nullable', 'string', 'max:120'],
             'sso_display_name' => ['nullable', 'string', 'max:80'], 'oidc_groups_claim' => ['nullable', 'string', 'max:60'],
             'synology_url' => ['nullable', 'url', 'max:255'], 'synology_menu_label' => ['nullable', 'string', 'max:40'], 'synology_services' => ['nullable', 'array'], 'synology_services.*' => ['string', 'in:'.implode(',', array_keys(Synology::SERVICES))],
+            'synology_service_labels' => ['nullable', 'array'], 'synology_service_labels.*' => ['nullable', 'string', 'max:40'],
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
         Settings::set(self::NS, 'email_confirmation', $request->boolean('email_confirmation'));
@@ -71,6 +73,9 @@ class AuthSettingsController extends Controller
             Settings::set(self::NS, 'synology_url', isset($d['synology_url']) ? rtrim(trim($d['synology_url']), '/') : null);
             Settings::set(self::NS, 'synology_menu_label', trim((string) ($d['synology_menu_label'] ?? '')) ?: null);
             Settings::set(self::NS, 'synology_services', array_values(array_unique($d['synology_services'] ?? [])));
+            // eigene Namen der Dienste im Menü (leer = Standardname); nur bekannte Dienste
+            $labels = array_filter(array_map(fn ($v) => trim((string) $v), array_intersect_key($d['synology_service_labels'] ?? [], Synology::SERVICES)), fn ($v) => $v !== '');
+            Settings::set(self::NS, 'synology_service_labels', $labels ?: null);
         }
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $v = $d[$k] ?? null;
