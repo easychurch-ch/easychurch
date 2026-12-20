@@ -121,3 +121,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Fragezeichen oben rechts zwischen Hell/Dunkel und Benutzermenü öffnet die ganze Hilfe (`/help`) mit Suche; es springt zum Thema der aktuellen Seite.
 - Kontexthilfe: blaues (i) beim Seitentitel (automatisch über die Route) und bei einzelnen Abschnitten (`<x-help topic="…" />`, z. B. in jeder Liste, «Automatisch einteilen», Kalender-Abo, Austausch-Kanäle). Klick zeigt das Thema in einem Fenster.
 - Texte in `lang/de/help.php`: je Thema Einleitung und Fragen/Antworten aus Sicht der Anwender, «du», einfaches Deutsch. Ein Thema erscheint in der Hilfe nur, wenn die Person den Menüpunkt bzw. das Recht hat. Besucher (Registriert) sehen die Hilfe auch.
+
+## Lizenz (20.12.2026)
+
+- easychurch: PolyForm Noncommercial License 1.0.0 (`LICENSE`, Required Notice: Copyright René Zimmerli). Nicht-kommerzielle Nutzung frei, ausdrücklich auch für Kirchen und gemeinnützige Organisationen. Die Software kostet nichts; René verrechnet Dienstleistungen (z. B. Sorglos-Paket). Kommerzielle Nutzung durch Dritte nur mit eigener Lizenz.
+- Gilt nicht als «Open Source» (OSI), sondern als «Quellcode offen». Versionen bis 0.8.8 hatten keine Lizenzdatei (nur «MIT» in composer.json).
+- Plugin-SDK und Template-Repository: MIT. Plugins wählen ihre Lizenz selbst.
+- Offen (Empfehlung): Beiträge von aussen nur mit Zustimmung (CLA), damit René weiter Lizenzen vergeben kann.

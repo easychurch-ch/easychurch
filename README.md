@@ -26,3 +26,6 @@ Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo 
 - Technisches englisch (Tabellen, Spalten, gespeicherte Werte), Texte für Menschen deutsch.
 - Fachliche Entscheide (Stufen, Zugang, Datenschutz, Betrieb): `docs/entscheide.md`; offene Punkte: `docs/todo-phase2.md`.
 - Der alte Craft-Prototyp liegt in `legacy/` (nicht im Repository), ebenso der Dump seiner Datenbank.
+
+## Lizenz
+easychurch steht unter der [PolyForm Noncommercial License 1.0.0](LICENSE). Erlaubt ist jede nicht-kommerzielle Nutzung, ausdrücklich auch durch Kirchen, Vereine und andere gemeinnützige Organisationen. Kommerzielle Nutzung (z. B. als bezahlter Dienst für Dritte) braucht eine eigene Lizenz – Anfrage an info@easychurch.ch.
