@@ -236,7 +236,7 @@
         </div>
 
         <footer class="footer">
-            easychurch – © René Zimmerli
+            <a href="https://easychurch.ch" target="_blank" rel="noopener">easychurch.ch</a> – © René Zimmerli
         </footer>
     </div>
 </div>
