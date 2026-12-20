@@ -59,6 +59,11 @@ class UpdateCheck
                 $req = $req->withToken($token);
             }
             $res = $req->get("https://api.github.com/repos/{$repo}/releases/latest");
+            if ($token && in_array($res->status(), [401, 403, 404], true)) {
+                // Öffentliches Repository: ein abgelaufener oder fremder Token soll die Prüfung nicht verhindern
+                $res = Http::timeout(10)->acceptJson()->withHeaders(['X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'easychurch-update-check'])
+                    ->get("https://api.github.com/repos/{$repo}/releases/latest");
+            }
         } catch (Throwable $e) {
             return self::store(['error' => 'GitHub nicht erreichbar: '.mb_substr($e->getMessage(), 0, 160)]);
         }

@@ -22,7 +22,7 @@ const EC_TOOL = 'Updater';
 const EC_HEADLINE = 'easychurch aktualisieren';
 const EC_SUB = 'Gemeindeverwaltung – Update auf die neueste Version';
 const EC_STEPS = [1 => 'Prüfen', 2 => 'Aktualisieren', 3 => 'Fertig'];
-const EC_DEFAULT_REPO = 'zimmerlis/easychurch';
+const EC_DEFAULT_REPO = 'easychurch-ch/easychurch';
 const EC_KEY_FILE = 'easychurch-updater.key.php';
 const EC_AUTO_FILE = 'easychurch-updater.auto.php';   // Einmal-Token der Anwendung («Jetzt aktualisieren»): 5 Minuten gültig, wird beim ersten Gebrauch gelöscht
 

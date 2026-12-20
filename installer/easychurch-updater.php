@@ -22,7 +22,7 @@ const EC_TOOL = 'Updater';
 const EC_HEADLINE = 'easychurch aktualisieren';
 const EC_SUB = 'Gemeindeverwaltung – Update auf die neueste Version';
 const EC_STEPS = [1 => 'Prüfen', 2 => 'Aktualisieren', 3 => 'Fertig'];
-const EC_DEFAULT_REPO = 'zimmerlis/easychurch';
+const EC_DEFAULT_REPO = 'easychurch-ch/easychurch';
 const EC_KEY_FILE = 'easychurch-updater.key.php';
 const EC_AUTO_FILE = 'easychurch-updater.auto.php';   // Einmal-Token der Anwendung («Jetzt aktualisieren»): 5 Minuten gültig, wird beim ersten Gebrauch gelöscht
 
@@ -71,6 +71,9 @@ function http_get(string $url, ?string $token = null, string $accept = 'applicat
     $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $err = curl_error($ch);
     curl_close($ch);
+    if ($token && in_array($status, [401, 403, 404], true)) {
+        return http_get($url, null, $accept, $unused, $timeout);   // öffentliches Repository: abgelaufener oder fremder Token soll nicht stören
+    }
 
     return [$status, (string) $body, $err];
 }
@@ -130,6 +133,9 @@ function http_download(string $url, ?string $token, string $dest, int $offset, f
     fflush($fh);
     fclose($fh);
     clearstatcache(true, $dest);
+    if ($token && in_array($status, [401, 403, 404], true)) {
+        return http_download($url, null, $dest, $offset, $seconds);   // öffentliches Repository: ohne Token nochmals
+    }
 
     return ['status' => $status, 'errno' => $errno, 'error' => $error, 'size' => is_file($dest) ? (int) filesize($dest) : 0];
 }

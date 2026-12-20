@@ -24,7 +24,7 @@ const EC_TOOL = 'Installer';
 const EC_HEADLINE = 'easychurch installieren';
 const EC_SUB = 'Gemeindeverwaltung – Installation in wenigen Schritten';
 const EC_STEPS = [1 => 'Datenbank', 2 => 'Dateien', 3 => 'Konfiguration', 4 => 'Fertig'];
-const EC_DEFAULT_REPO = 'zimmerlis/easychurch';
+const EC_DEFAULT_REPO = 'easychurch-ch/easychurch';
 const EC_KEY_FILE = 'easychurch-installer.key.php';
 
 $dir = __DIR__;

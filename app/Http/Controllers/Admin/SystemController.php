@@ -82,6 +82,10 @@ class SystemController extends Controller
                 $req = $req->withToken($token);
             }
             $res = $req->get($a['updater']);
+            if ($token && in_array($res->status(), [401, 403, 404], true)) {
+                // Öffentliches Repository: ohne (abgelaufenen oder fremden) Token nochmals
+                $res = \Illuminate\Support\Facades\Http::timeout(30)->withHeaders(['User-Agent' => 'easychurch-update', 'Accept' => 'application/octet-stream'])->get($a['updater']);
+            }
         } catch (\Throwable $e) {
             return back()->with('error', 'Der Updater konnte nicht geladen werden: '.mb_substr($e->getMessage(), 0, 160));
         }

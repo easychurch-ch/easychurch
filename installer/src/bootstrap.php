@@ -16,7 +16,7 @@
 declare(strict_types=1);
 
 const EC_BOOTSTRAP = 'easychurch-bootstrap';
-const EC_REPO = 'zimmerlis/easychurch';
+const EC_REPO = 'easychurch-ch/easychurch';
 const EC_TOKEN = '';   // <- hier das GitHub-Token eintragen (nur in deiner lokalen Kopie)
 const EC_INSTALLER = 'easychurch-installer.php';
 const EC_LOGO = '__LOGO__';
@@ -60,6 +60,9 @@ function http_get(string $url, ?string $token, string $accept, ?string $dest = n
     curl_close($ch);
     if ($fh) {
         fclose($fh);
+    }
+    if ($token && in_array($status, [401, 403, 404], true)) {
+        return http_get($url, null, $accept, $dest);   // öffentliches Repository: ohne Token nochmals
     }
 
     return [$status, $fh ? '' : (string) $body, $err];
