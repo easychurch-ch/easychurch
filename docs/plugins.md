@@ -53,18 +53,18 @@ der Hook `uninstall` auf (bei `keep_data: false`).
 
 ```json
 {
-  "id": "kontaktanker",
-  "name": "Kontaktanker",
+  "id": "contactcards",
+  "name": "Kontaktkarten",
   "version": "1.0.0",
   "description": "Karten drucken und mit PIN einlösen",
   "api": "1",
   "entry": "index.php",
   "scopes": ["user:self", "users:read", "mail:send"],
   "permissions": {
-    "view": "Kontaktanker nutzen",
-    "admin": "Kontaktanker einrichten"
+    "view": "Kontaktkarten nutzen",
+    "admin": "Kontaktkarten einrichten"
   },
-  "menu": { "label": "Kontaktanker", "icon": "card", "permission": "view", "tile": "Karten drucken und einlösen" },
+  "menu": { "label": "Kontaktkarten", "icon": "card", "permission": "view", "tile": "Karten drucken und einlösen" },
   "config": [
     { "key": "public_url", "label": "Öffentliche Adresse (QR-Code)", "type": "url", "required": true },
     { "key": "print_format", "label": "Druckformat", "type": "select", "options": ["A4", "A6"], "default": "A4" },
@@ -100,11 +100,11 @@ Grössere Einstellungen baut das Plugin selbst als eigene Seite, sichtbar mit `p
 ```php
 <?php
 return [
-    'plugin' => 'kontaktanker',
+    'plugin' => 'contactcards',
     'api_version' => '1',
     'portal_url' => 'https://extranet.pfimi-sg.ch/easychurch',
     'api_url' => 'https://extranet.pfimi-sg.ch/easychurch/api/plugin/v1',
-    'app_url' => 'https://extranet.pfimi-sg.ch/easychurch/apps/kontaktanker',
+    'app_url' => 'https://extranet.pfimi-sg.ch/easychurch/apps/contactcards',
     'api_key' => 'ecp_…',
     'secret' => '…',
 ];
@@ -125,7 +125,7 @@ Das Ticket ist ein JWT (HS256, signiert mit `secret`), **60 Sekunden gültig und
 
 ```json
 {
-  "iss": "https://extranet.pfimi-sg.ch/easychurch", "aud": "kontaktanker", "sub": "42",
+  "iss": "https://extranet.pfimi-sg.ch/easychurch", "aud": "contactcards", "sub": "42",
   "iat": 1766150000, "exp": 1766150060, "jti": "…",
   "user": { "id": 42, "name": "Anna Muster", "email": "anna@example.ch", "level": "staff", "active": true, "permissions": ["view"] },
   "impersonated_by": { "id": 1, "name": "Administrator" }
@@ -208,8 +208,8 @@ easychurch ruft die Hooks per `POST` mit JSON auf:
 
 ```json
 {
-  "event": "update", "plugin": "kontaktanker", "version": "1.1.0", "api_version": "1",
-  "portal": { "name": "Pfimi St. Gallen", "url": "…/easychurch", "api_url": "…/api/plugin/v1", "app_url": "…/apps/kontaktanker" },
+  "event": "update", "plugin": "contactcards", "version": "1.1.0", "api_version": "1",
+  "portal": { "name": "Pfimi St. Gallen", "url": "…/easychurch", "api_url": "…/api/plugin/v1", "app_url": "…/apps/contactcards" },
   "previous_version": "1.0.0"
 }
 ```

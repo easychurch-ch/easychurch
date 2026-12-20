@@ -33,5 +33,5 @@ Jede neue Seite bekommt ein Hilfethema in `lang/de/help.php` (Route unter `route
 - Tests laufen gegen die lokale Datenbank: immer `DatabaseTransactions`, nie `RefreshDatabase`.
 - Committen und pushen nur auf Wunsch. Release nur nach ausdrücklichem «Ja, x.y.z»: alle Tests grün und `php installer/build.php --check`, Feature committen, `VERSION` setzen, Commit «Release x.y.z: …», `main` pushen (bzw. per PR mergen) – der Release-Workflow setzt den Tag `vx.y.z` selbst und baut das Release.
 
-## Verwandtes Projekt: Kontaktanker
-Karten-Druck-Tool der Pfimi (eigenes PHP-Projekt, nicht in diesem Repository; lokal `C:\laragon\www\kontaktanker`, Daten in `C:\laragon\kontaktanker-data`, Unterlagen in `C:\Users\rene\Projekte\kommunikation`). Stand 15.12.2026: Druck und Einlösen mit PIN sind gebaut. Offen: Lizenz für die Schrift Hertine, SSO aus dem Extranet, öffentliche Adresse (steht fest in den gedruckten QR-Codes), echte Fotos, geprüfte Bibelverse und Übersetzungen.
+## Verwandtes Projekt: Kontaktkarten
+Plugin zum Drucken und Einlösen der Kontaktkarten (eigenes Repository `easychurch-ch/easychurch-contactcards`, Plugin-ID `contactcards`, läuft auch eigenständig). Den früheren internen Projektnamen nie öffentlich verwenden. Daten lokal in `C:\laragon\contactcards-data`, Unterlagen in `C:\Users\rene\Projekte\kommunikation`. Logos und Hertine-Schriftzug der Gemeinde sind nicht im Repository (Datenordner `brand/`). Offen: Lizenz für die Schrift Hertine, öffentliche Adresse (steht fest in den gedruckten QR-Codes), echte Fotos, geprüfte Bibelverse und Übersetzungen.
