@@ -27,7 +27,7 @@
                     @csrf
                     <input type="hidden" name="source" value="git">
                     <label class="field">Repository
-                        <input type="text" name="repo" value="{{ old('source') === 'git' ? old('repo') : '' }}" placeholder="zimmerlis/kontaktanker" maxlength="200" required>
+                        <input type="text" name="repo" value="{{ old('source') === 'git' ? old('repo') : '' }}" placeholder="easychurch-ch/kontaktanker" maxlength="200" required>
                         <span class="hint">«besitzer/name» oder die Adresse auf GitHub. Bei privaten Repositories braucht es <code>EASYCHURCH_PLUGIN_TOKEN</code> in der .env (Leserecht «Contents»).</span>
                     </label>
                     <label class="field">Tag oder Branch (optional)

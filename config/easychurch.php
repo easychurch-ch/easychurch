@@ -42,7 +42,7 @@ return [
 
     // Update-Prüfung: GitHub-Repository «besitzer/name», für private Repos zusätzlich ein Token mit Leserecht auf Releases
     // Ohne Eintrag gilt das Standard-Repository (wie im Updater), damit die Prüfung auch auf Installationen ohne diese .env-Zeile funktioniert
-    'update_repo' => (env('EASYCHURCH_UPDATE_REPO') ?: ($update['repo'] ?? '')) ?: 'zimmerlis/easychurch',
+    'update_repo' => (env('EASYCHURCH_UPDATE_REPO') ?: ($update['repo'] ?? '')) ?: 'easychurch-ch/easychurch',
     'update_token' => env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
 
     // Plugins: Ordner (unter dem Webserver erreichbar, Standard <easychurch>/plugins → /easychurch/plugins/<id>/),

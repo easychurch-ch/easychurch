@@ -85,6 +85,8 @@ Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und di
 
 Die Update-Prüfung steht unter Administration → System und erscheint als orange Zahl am Zahnrad, sobald eine neuere Version freigegeben ist (nur mit dem Recht «System»). Sie braucht in der `.env` `EASYCHURCH_UPDATE_REPO` (und bei privatem Repository `EASYCHURCH_UPDATE_TOKEN`); der Installer trägt beides ein.
 
+Das Repository liegt seit 20.12.2026 unter `easychurch-ch/easychurch` (vorher `zimmerlis/easychurch`; GitHub leitet die alte Adresse weiter). Der Token braucht Leserecht auf Inhalte bzw. Releases dieses Repositorys: Ein Fine-grained Token muss als «Resource owner» `easychurch-ch` haben, ein Token eines anderen Kontos sieht das Repository nicht.
+
 **Einfach:** Administration → System → «Jetzt aktualisieren» (Recht «System»). Die Anwendung lädt den Updater des neuesten Releases von GitHub in den Projektordner, legt ein Einmal-Token ab (5 Minuten gültig, wird beim ersten Gebrauch gelöscht) und leitet direkt in den Updater; die Schlüsseleingabe entfällt. Voraussetzung: Der Webserver darf im Projektordner schreiben. Sonst, oder wenn das nicht klappt: von Hand, wie folgt.**Von Hand:**
 
 **Von Hand:**

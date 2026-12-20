@@ -16,7 +16,7 @@
 declare(strict_types=1);
 
 const EC_BOOTSTRAP = 'easychurch-bootstrap';
-const EC_REPO = 'zimmerlis/easychurch';
+const EC_REPO = 'easychurch-ch/easychurch';
 const EC_TOKEN = '';   // <- hier das GitHub-Token eintragen (nur in deiner lokalen Kopie)
 const EC_INSTALLER = 'easychurch-installer.php';
 const EC_LOGO = '__LOGO__';
