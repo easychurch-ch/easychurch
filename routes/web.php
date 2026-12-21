@@ -255,6 +255,10 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
         Route::get('/users/synology', [UserController::class, 'synology'])->name('users.synology');
         Route::get('/users/synology/export', [UserController::class, 'synologyExport'])->name('users.synology.export');
+        Route::post('/users/bulk', [UserController::class, 'bulk'])->name('users.bulk');
+        Route::post('/users/synology/invite', [UserController::class, 'synologyInvite'])->name('users.synology.invite');
+        Route::post('/users/synology/delete', [UserController::class, 'synologyDelete'])->name('users.synology.delete');
+        Route::delete('/users/synology', [UserController::class, 'synologyDestroy'])->name('users.synology.destroy');
         Route::post('/users/synology/sync', [UserController::class, 'synologySync'])->name('users.synology.sync');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
         Route::post('/users/{id}/impersonate', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])->name('users.impersonate');

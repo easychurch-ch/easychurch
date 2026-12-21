@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\AdminLists;
 use App\Support\Audit;
+use App\Support\Invitation;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
+use App\Support\MailSettings;
+use App\Support\MailTestMode;
 use App\Support\Permissions;
+use App\Support\SynologyPersonMatch;
 use App\Support\SynologyUsers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,6 +54,7 @@ class UserController extends Controller
     {
         Gate::authorize('admin.users');
         abort_unless(SynologyUsers::available(), 404);
+        SynologyPersonMatch::refresh();
         $def = AdminLists::synologyUsers();
 
         return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
@@ -76,6 +81,106 @@ class UserController extends Controller
         $s = SynologyUsers::sync();
 
         return $s['error'] ? back() : back()->with('status', 'Synology-Benutzer eingelesen.');
+    }
+
+    /** Gewählte Zeilen der Mehrfachauswahl (Synology-Benutzer). */
+    private function selectedSynology(Request $request): \Illuminate\Support\Collection
+    {
+        abort_unless(SynologyUsers::available(), 404);
+        $ids = $request->validate(['ids' => ['required', 'array', 'max:250'], 'ids.*' => ['integer']], ['ids.required' => 'Bitte zuerst Benutzer auswählen.', 'ids.max' => 'Höchstens 250 auf einmal.'])['ids'];
+        SynologyPersonMatch::refresh();
+
+        return DB::table('core_synology_users')->whereIn('id', $ids)->orderBy('username')->get();
+    }
+
+    /** Gewählte Synology-Benutzer einladen, sich in easychurch anzumelden. */
+    public function synologyInvite(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $rows = $this->selectedSynology($request);
+        if (! MailSettings::configured()) {
+            return back()->withErrors(['invite' => 'Es ist noch kein E-Mail-Versand eingerichtet (Verwaltung → Einstellungen → E-Mail-Versand). Es wurde nichts verschickt.']);
+        }
+        set_time_limit(600);
+        $sent = 0;
+        $skipped = [];
+        foreach ($rows as $row) {
+            [$ok, $reason] = Invitation::sendSynology($row);
+            $ok ? $sent++ : $skipped[$row->username] = $reason;
+        }
+        $note = $sent && MailTestMode::active() ? ' Testmodus: Die E-Mails gingen an '.MailTestMode::address().'.' : '';
+
+        return $this->bulkResult($sent, 'Einladung verschickt', 'Einladungen verschickt', $skipped, $note);
+    }
+
+    /** Rückfrage vor dem Löschen auf der Synology: zeigt, wer gelöscht wird und wer geschützt ist. */
+    public function synologyDelete(Request $request): View|RedirectResponse
+    {
+        abort_unless($request->user()->tier === 'admin', 403);
+        $rows = $this->selectedSynology($request);
+        try {
+            $blocks = SynologyUsers::deleteBlocks($rows->pluck('username')->all(), $request->user());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('admin.users.synology')->withErrors(['delete' => $e->getMessage()]);
+        }
+        $persons = DB::table('people_persons')->whereIn('id', $rows->pluck('person_id')->filter())->get(['id', 'first_name', 'last_name'])->keyBy('id');
+        $logins = DB::table('users')->whereNotNull('oidc_sub')->whereIn('username', $rows->pluck('username'))->pluck('last_login_at', DB::raw('lower(username)'));
+        $rows->each(fn ($r) => $r->last = max($r->last_login_at, $logins[mb_strtolower($r->username)] ?? null));
+
+        return view('admin.users.synology-delete', ['rows' => $rows->reject(fn ($r) => isset($blocks[$r->username])), 'blocks' => $blocks, 'persons' => $persons]);
+    }
+
+    /** Auf der Synology löschen, nach der Rückfrage. Nur Administratoren. */
+    public function synologyDestroy(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()->tier === 'admin', 403);
+        if (! $request->boolean('confirm')) {
+            return redirect()->route('admin.users.synology')->withErrors(['delete' => 'Das Löschen wurde nicht bestätigt. Es wurde nichts gelöscht.']);
+        }
+        $rows = $this->selectedSynology($request);
+        set_time_limit(600);
+        try {
+            $r = SynologyUsers::delete($rows->pluck('username')->all(), $request->user());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('admin.users.synology')->withErrors(['delete' => $e->getMessage()]);
+        }
+
+        return $this->bulkResult(count($r['deleted']), 'Benutzer auf der Synology gelöscht', 'Benutzer auf der Synology gelöscht', $r['failed'], '', redirect()->route('admin.users.synology'));
+    }
+
+    /** Meldung nach einer Aktion auf mehrere Zeilen. @param array<string, string> $skipped Name => Grund */
+    private function bulkResult(int $done, string $one, string $many, array $skipped, string $note = '', ?RedirectResponse $to = null): RedirectResponse
+    {
+        $to ??= back();
+        if ($done) {
+            $to->with('status', "{$done} ".($done === 1 ? $one : $many).'.'.$note);
+        }
+
+        return $skipped ? $to->withErrors(['bulk' => 'Übersprungen: '.collect($skipped)->map(fn ($reason, $name) => "{$name} (".rtrim($reason, '.').')')->implode(', ').'.']) : $to;
+    }
+
+    /** Mehrere easychurch-Konten sperren, entsperren oder austragen; es gelten dieselben Regeln wie beim einzelnen Konto. */
+    public function bulk(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $d = $request->validate(['action' => ['required', Rule::in(['lock', 'unlock', 'destroy'])], 'ids' => ['required', 'array', 'max:250'], 'ids.*' => ['integer']], ['ids.required' => 'Bitte zuerst Benutzer auswählen.', 'ids.max' => 'Höchstens 250 auf einmal.']);
+        $done = 0;
+        $skipped = [];
+        foreach (User::whereIn('id', $d['ids'])->orderBy('name')->get() as $user) {
+            $reason = $d['action'] === 'destroy' ? self::deleteBlock($request->user(), $user) : self::lockBlock($request->user(), $user);
+            if ($reason !== null) {
+                $skipped[$user->username] = $reason;
+                continue;
+            }
+            $d['action'] === 'destroy' ? $this->remove($user) : $this->setLock($user, $d['action'] === 'lock');
+            $done++;
+        }
+
+        return match ($d['action']) {
+            'lock' => $this->bulkResult($done, 'Konto gesperrt', 'Konten gesperrt', $skipped),
+            'unlock' => $this->bulkResult($done, 'Konto entsperrt', 'Konten entsperrt', $skipped),
+            'destroy' => $this->bulkResult($done, 'Konto ausgetragen', 'Konten ausgetragen', $skipped),
+        };
     }
 
     public function show(string $id): View
@@ -203,15 +308,21 @@ class UserController extends Controller
         abort_if($reason !== null, 403, $reason);
         $name = $user->username;
         $sso = (bool) $user->oidc_sub;
+        $this->remove($user);
+
+        return redirect()->route('admin.users')->with('status', "Konto «{$name}» ausgetragen. Die Person bleibt bestehen.".($sso ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht das Konto hier neu.' : ''));
+    }
+
+    private function remove(User $user): void
+    {
+        $id = (string) $user->id;
         DB::transaction(function () use ($user) {
             DB::table('people_persons')->where('user_id', $user->id)->update(['user_id' => null]);
             DB::table('sessions')->where('user_id', $user->id)->delete();
             DB::table('core_user_roles')->where('user_id', $user->id)->delete();
             $user->delete();
         });
-        Audit::log('user', (string) $id, 'deleted', ['username' => ['from' => $name, 'to' => null]]);
-
-        return redirect()->route('admin.users')->with('status', "Konto «{$name}» ausgetragen. Die Person bleibt bestehen.".($sso ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht das Konto hier neu.' : ''));
+        Audit::log('user', $id, 'deleted', ['username' => ['from' => $user->username, 'to' => null]]);
     }
 
     /** E-Mail-Abweichung zwischen Konto und SSO-Anbieter lösen: Adresse des Anbieters übernehmen (muss neu bestätigt werden) oder die des Kontos behalten. */
@@ -239,15 +350,33 @@ class UserController extends Controller
         Gate::authorize('admin.users');
         $user = User::findOrFail($id);
         $lock = $request->boolean('locked');
-        abort_if($user->id === $request->user()->id, 422, 'Eigenes Konto kann nicht gesperrt werden.');
-        abort_if($user->is_local, 422, 'Der eingebaute Administrator kann nicht gesperrt werden.');
+        $reason = self::lockBlock($request->user(), $user);
+        abort_if($reason !== null, 422, $reason);
+        $this->setLock($user, $lock);
+
+        return back()->with('status', $lock ? 'Gesperrt.' : 'Entsperrt.');
+    }
+
+    /** Darf das Konto gesperrt oder entsperrt werden? null = ja, sonst der Grund. */
+    private static function lockBlock(User $actor, User $target): ?string
+    {
+        return match (true) {
+            $target->id === $actor->id => 'Eigenes Konto kann nicht gesperrt werden.',
+            (bool) $target->is_local => 'Der eingebaute Administrator kann nicht gesperrt werden.',
+            default => null,
+        };
+    }
+
+    private function setLock(User $user, bool $lock): void
+    {
+        if ($lock === ($user->locked_at !== null)) {
+            return;   // schon so
+        }
         $user->forceFill(['locked_at' => $lock ? now() : null])->save();
         if ($lock) {
             DB::table('sessions')->where('user_id', $user->id)->delete(); // sofort abmelden
         }
         Audit::log('user', (string) $user->id, $lock ? 'locked' : 'unlocked');
-
-        return back()->with('status', $lock ? 'Gesperrt.' : 'Entsperrt.');
     }
 
     /** Ist das Konto schon über die Plattform-Admin-Gruppe (SSO) Administrator? Dann lässt sich die Rolle nur dort entziehen. */

@@ -20,6 +20,11 @@ class AdminLists
             idSql: 'u.id',
             defaultSort: 'name',
             rowUrl: fn ($row) => route('admin.users.show', $row->__id),
+            bulk: fn () => array_map(fn ($a) => ['url' => route('admin.users.bulk')] + $a, [
+                ['label' => 'Sperren', 'value' => 'lock', 'confirm' => ':n Konten sperren? Die Personen werden sofort abgemeldet und können sich nicht mehr anmelden.'],
+                ['label' => 'Entsperren', 'value' => 'unlock', 'confirm' => ':n Konten entsperren?'],
+                ['label' => 'Austragen', 'value' => 'destroy', 'class' => 'btn-danger', 'confirm' => ':n Konten aus easychurch austragen? Die Personen bleiben bestehen, das SSO-Konto auch.'],
+            ]),
             search: fn ($q, $t) => $q->where(fn ($w) => $w->where('u.name', 'like', "%{$t}%")->orWhere('u.username', 'like', "%{$t}%")->orWhere('u.email', 'like', "%{$t}%")),
             columns: [
                 new Column('name', 'admin.users.columns.name', 'text', 'u.name'),
@@ -48,21 +53,31 @@ class AdminLists
         return new ListDefinition(
             id: 'admin.synology-users',
             permission: 'admin.users',
-            source: fn () => DB::table('core_synology_users as s')->leftJoin('users as u', fn ($j) => $j->on('u.username', '=', 's.username')->whereNotNull('u.oidc_sub')),
+            source: fn () => DB::table('core_synology_users as s')->leftJoin('users as u', fn ($j) => $j->on('u.username', '=', 's.username')->whereNotNull('u.oidc_sub'))
+                ->leftJoin('people_persons as p', 'p.id', '=', 's.person_id'),
             idSql: 's.id',
             defaultSort: 'username',
             exportRoute: 'admin.users.synology.export',
+            bulk: fn () => array_filter([
+                ['label' => 'Zur Anmeldung einladen', 'url' => route('admin.users.synology.invite'), 'confirm' => ':n Synology-Benutzer per E-Mail einladen, sich in easychurch anzumelden?'],
+                // nur Administratoren; vor dem Löschen folgt eine eigene Seite mit Rückfrage
+                auth()->user()?->tier === 'admin' ? ['label' => 'Auf der Synology löschen …', 'url' => route('admin.users.synology.delete'), 'class' => 'btn-danger'] : null,
+            ]),
             search: fn ($q, $t) => $q->where(fn ($w) => $w->where('s.username', 'like', "%{$t}%")->orWhere('s.name', 'like', "%{$t}%")->orWhere('s.email', 'like', "%{$t}%")),
             columns: [
                 new Column('username', 'admin.synologyUsers.columns.username', 'text', 's.username'),
                 new Column('name', 'admin.synologyUsers.columns.name', 'text', 's.name'),
                 new Column('email', 'admin.synologyUsers.columns.email', 'text', 's.email'),
+                new Column('person', 'admin.synologyUsers.columns.person', 'text', "nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')", permission: 'people.read',
+                    link: ['sql' => 's.person_id', 'url' => fn (string $id) => route('people.show', $id)]),
+                new Column('personMatch', 'admin.synologyUsers.columns.personMatch', 'select', 's.person_match', ['values' => SynologyPersonMatch::KINDS, 'labelPrefix' => 'admin.synologyUsers.match'], permission: 'people.read'),
                 new Column('lastLogin', 'admin.synologyUsers.columns.lastLogin', 'timestamp', $last),
                 new Column('activity', 'admin.synologyUsers.columns.activity', 'select',
                     "(case when {$last} is null then 'never' when {$last} < now() - interval 1 year then 'overYear' when {$last} < now() - interval 3 month then 'withinYear' else 'recent' end)",
                     ['values' => ['recent', 'withinYear', 'overYear', 'never'], 'labelPrefix' => 'admin.synologyUsers.activity']),
                 new Column('active', 'admin.synologyUsers.columns.active', 'boolean', 's.is_active'),
                 new Column('account', 'admin.synologyUsers.columns.account', 'boolean', '(u.id is not null)'),
+                new Column('invited', 'admin.synologyUsers.columns.invited', 'timestamp', 's.invited_at'),
             ],
         );
     }

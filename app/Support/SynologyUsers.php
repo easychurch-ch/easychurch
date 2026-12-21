@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Http\Controllers\Admin\AuthSettingsController;
+use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
@@ -12,7 +13,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Benutzer der Synology mit letztem Login (Administration → Benutzer → «Synology-Benutzer»). Nur lesen, nie ändern oder löschen.
+ * Benutzer der Synology mit letztem Login (Administration → Benutzer → «Synology-Benutzer»): einlesen und, nur durch Administratoren, löschen.
  * Quelle ist die DSM-Web-API mit einem eigenen DSM-Konto (Anmeldung & SSO): SYNO.Core.User für die Liste. DSM führt dort kein
  * letztes Login; dieses kommt aus dem Verbindungsprotokoll (SYNO.Core.SyslogClient.Log, braucht ein Administratorkonto).
  * Das Passwort liegt verschlüsselt in core_settings und wird nie protokolliert.
@@ -74,36 +75,141 @@ class SynologyUsers
         return $state;
     }
 
+    /** Anmelden, $work mit der Sitzung ausführen, abmelden. Fehler kommen als RuntimeException mit verständlichem Text. */
+    private static function withSession(callable $work): mixed
+    {
+        if (! self::configured()) {
+            throw new RuntimeException('Es ist kein DSM-Konto zum Auslesen eingetragen (Anmeldung & SSO).');
+        }
+        if (! str_starts_with((string) Synology::baseUrl(), 'https://')) {
+            throw new RuntimeException('Die Adresse der Synology muss mit https:// beginnen, damit das Passwort nicht unverschlüsselt übertragen wird.');
+        }
+        $session = self::login();
+        try {
+            return $work($session);
+        } finally {
+            self::logout($session);
+        }
+    }
+
     /** Benutzer und letzte Logins einlesen. Bei einem Fehler bleibt die bisherige Liste stehen. @return array der neue Stand */
     public static function sync(): array
     {
         try {
-            if (! self::configured()) {
-                throw new RuntimeException('Es ist kein DSM-Konto zum Auslesen eingetragen (Anmeldung & SSO).');
-            }
-            if (! str_starts_with((string) Synology::baseUrl(), 'https://')) {
-                throw new RuntimeException('Die Adresse der Synology muss mit https:// beginnen, damit das Passwort nicht unverschlüsselt übertragen wird.');
-            }
-            $session = self::login();
-            try {
+            [$users, $logins, $log] = self::withSession(function (array $session) {
                 $users = self::users($session);
                 $state = self::state();
-                $log = ['log_error' => null];
-                $logins = [];
                 try {
                     [$logins, $since, $until] = self::logins($session, $state['log_until']);
-                    $log += ['log_since' => collect([$state['log_since'], $since])->filter()->min(), 'log_until' => max($state['log_until'], $until)];
+
+                    return [$users, $logins, ['log_error' => null, 'log_since' => collect([$state['log_since'], $since])->filter()->min(), 'log_until' => max($state['log_until'], $until)]];
                 } catch (RuntimeException $e) {
-                    $log['log_error'] = $e->getMessage();
+                    return [$users, [], ['log_error' => $e->getMessage()]];
                 }
-            } finally {
-                self::logout($session);
-            }
+            });
             self::save($users, $logins);
 
             return self::store(['synced_at' => now()->toDateTimeString(), 'error' => null] + $log);
         } catch (RuntimeException $e) {
             return self::store(['error' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Warum darf dieses Synology-Konto nicht gelöscht werden? null = darf.
+     *
+     * @param  list<string>  $admins  Mitglieder der Gruppe «administrators» (klein)
+     */
+    private static function deleteBlock(string $username, User $actor, array $admins): ?string
+    {
+        $name = mb_strtolower($username);
+
+        return match (true) {
+            in_array($name, ['admin', 'guest'], true) => 'Systemkonto der Synology',
+            $name === mb_strtolower(self::account()) => 'mit diesem Konto liest easychurch die Synology',
+            $name === mb_strtolower((string) $actor->username) => 'das eigene Konto',
+            in_array($name, $admins, true) => 'Administrator der Synology',
+            default => null,
+        };
+    }
+
+    /**
+     * Geschützte Konten unter den gewählten, für die Rückfrage vor dem Löschen.
+     *
+     * @param  list<string>  $usernames
+     * @return array<string, string> Benutzername => Grund
+     */
+    public static function deleteBlocks(array $usernames, User $actor): array
+    {
+        $admins = self::withSession(fn (array $session) => self::administrators($session));
+
+        return array_filter(array_combine($usernames, array_map(fn ($u) => self::deleteBlock($u, $actor, $admins), $usernames)));
+    }
+
+    /**
+     * Konten auf der Synology löschen (endgültig). Geschützte Konten werden übersprungen. Als gelöscht gilt nur,
+     * was danach wirklich nicht mehr in der Benutzerliste der Synology steht.
+     *
+     * @param  list<string>  $usernames
+     * @return array{deleted: list<string>, failed: array<string, string>} failed: Benutzername => Grund
+     */
+    public static function delete(array $usernames, User $actor): array
+    {
+        return self::withSession(function (array $session) use ($usernames, $actor) {
+            $admins = self::administrators($session);
+            $confirm = self::confirmPassword($session);
+            $failed = $tried = [];
+            foreach ($usernames as $name) {
+                if ($reason = self::deleteBlock($name, $actor, $admins)) {
+                    $failed[$name] = $reason;
+                    continue;
+                }
+                $tried[] = $name;
+                try {
+                    self::call('SYNO.Core.User', 'delete', 1, $session + $confirm + ['name' => $name],
+                        fn (int $code) => $code === 105 ? 'die Synology erlaubt es dem DSM-Konto nicht' : null);
+                } catch (RuntimeException $e) {
+                    $failed[$name] = $e->getMessage();
+                }
+            }
+            $left = $tried ? self::users($session) : [];
+            $deleted = [];
+            foreach ($tried as $name) {
+                if (isset($left[mb_strtolower($name)])) {
+                    $failed[$name] ??= 'steht weiterhin auf der Synology';
+                    continue;
+                }
+                unset($failed[$name]);
+                $deleted[] = $name;
+                DB::table('core_synology_users')->where('username', $name)->delete();
+                Audit::log('synology_user', $name, 'deleted');
+            }
+
+            return ['deleted' => $deleted, 'failed' => $failed];
+        });
+    }
+
+    /** Mitglieder der Gruppe «administrators» (klein geschrieben). Ohne diese Angabe wird nie gelöscht. @return list<string> */
+    private static function administrators(array $session): array
+    {
+        $d = self::call('SYNO.Core.Group.Member', 'list', 1, $session + ['group' => 'administrators', 'ingroup' => 'true', 'offset' => 0, 'limit' => -1]);
+        $names = array_values(array_filter(array_map(fn ($u) => mb_strtolower(trim((string) (is_array($u) ? ($u['name'] ?? '') : $u))), (array) ($d['users'] ?? []))));
+        if (! $names) {
+            throw new RuntimeException('Die Administratoren der Synology liessen sich nicht bestimmen. Zur Sicherheit wird nichts gelöscht.');
+        }
+
+        return $names;
+    }
+
+    /** Neuere DSM-Versionen verlangen vor Änderungen an Konten eine Bestätigung des Passworts; ältere kennen sie nicht. @return array<string, string> */
+    private static function confirmPassword(array $session): array
+    {
+        try {
+            $d = self::call('SYNO.Core.User.PasswordConfirm', 'auth', 2, $session + ['password' => self::password()]);
+
+            return empty($d['SynoConfirmPWToken']) ? [] : ['SynoConfirmPWToken' => (string) $d['SynoConfirmPWToken']];
+        } catch (RuntimeException) {
+            return [];
         }
     }
 

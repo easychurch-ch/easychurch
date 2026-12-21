@@ -74,7 +74,7 @@
             <section class="card pad">
                 <h2 class="h2">{!! Icon::svg('users', 16) !!}Synology-Benutzer anzeigen</h2>
                 <input type="hidden" name="synology_users_present" value="1">
-                <p class="muted small">Mit diesem DSM-Konto liest easychurch jede Nacht die Benutzer der Synology und ihr letztes Login. Die Liste steht unter <a href="{{ route('admin.users.synology') }}">Benutzer → Synology-Benutzer</a>. easychurch liest nur und ändert auf der Synology nichts.</p>
+                <p class="muted small">Mit diesem DSM-Konto liest easychurch jede Nacht die Benutzer der Synology und ihr letztes Login. Die Liste steht unter <a href="{{ route('admin.users.synology') }}">Benutzer → Synology-Benutzer</a>. Dort können Administratoren Synology-Benutzer auch löschen; sonst ändert easychurch auf der Synology nichts.</p>
                 <label for="a-synuser">DSM-Konto <small class="muted">(leer = Zugang entfernen)</small></label><input id="a-synuser" name="synology_api_user" maxlength="64" autocomplete="off" value="{{ old('synology_api_user', $s['synology_api_user']) }}">
                 <label for="a-synpass">Passwort <small class="muted">{{ $hasSynologyPassword ? '(gespeichert – leer lassen = unverändert)' : '' }}</small></label><input id="a-synpass" type="password" name="synology_api_password" maxlength="255" autocomplete="new-password">
                 <p class="hint">Am besten ein eigenes Konto nur für easychurch, ohne Bestätigung in zwei Schritten (2FA). Es muss zur Gruppe «administrators» gehören, weil nur Administratoren das Verbindungsprotokoll lesen dürfen. Darum ein langes, einmaliges Passwort wählen; es wird verschlüsselt gespeichert.</p>

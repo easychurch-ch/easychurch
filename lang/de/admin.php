@@ -124,6 +124,17 @@ return [
             'activity' => 'Zuletzt aktiv',
             'active' => 'Aktiv in DSM',
             'account' => 'Konto in easychurch',
+            'person' => 'Person in Datenbank',
+            'personMatch' => 'Treffer über',
+            'invited' => 'Eingeladen am',
+        ],
+        'match' => [
+            'account' => 'verknüpftes Konto',
+            'both' => 'E-Mail und Name',
+            'email' => 'E-Mail',
+            'name' => 'Name',
+            'ambiguous' => 'mehrere möglich',
+            'none' => 'kein Treffer',
         ],
         'activity' => [
             'recent' => 'in den letzten 3 Monaten',

@@ -41,6 +41,9 @@ final class ListDefinition
         public readonly ?Closure $rowMenu = null,
         // «Als E-Mail-Adressliste» im Export-Menü: Route, die {text: "a@x;b@y"} liefert
         public readonly ?string $emailExportRoute = null,
+        // Mehrfachauswahl: fn (): list<array{label: string, url: string, value?: string, class?: string, confirm?: string}>
+        // Knöpfe senden per POST ids[] (und action = value); «:n» in confirm wird zur Anzahl. Keine Knöpfe = keine Auswahl.
+        public readonly ?Closure $bulk = null,
     ) {}
 
     public function column(string $key): ?Column

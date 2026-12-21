@@ -122,6 +122,9 @@ final class ListQuery
         $q->selectRaw($this->def->idSql.' as __id');
         foreach ($columns as $c) {
             $q->selectRaw("({$c->sql}) as `{$c->key}`");
+            if ($c->link) {
+                $q->selectRaw("({$c->link['sql']}) as `{$c->key}__link`");
+            }
         }
         $sort = $this->sortColumn();
         $dir = $this->sortDir() === 'desc' ? 'desc' : 'asc';

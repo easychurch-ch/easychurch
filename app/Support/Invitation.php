@@ -79,6 +79,43 @@ class Invitation
         return [true, "Einladung an {$name} verschickt.{$note}"];
     }
 
+    /**
+     * Synology-Benutzer einladen, sich mit dem Synology-Konto anzumelden (easychurch-Konto entsteht bei der ersten Anmeldung).
+     * Adresse: die der Synology, sonst die der passenden Person.
+     *
+     * @param  object  $row  Zeile aus core_synology_users
+     * @return array{0: bool, 1: string} Erfolg und Grund, falls nicht verschickt
+     */
+    public static function sendSynology(object $row): array
+    {
+        if (! $row->is_active) {
+            return [false, 'Konto ist auf der Synology deaktiviert'];
+        }
+        if (DB::table('users')->where('username', $row->username)->whereNotNull('oidc_sub')->exists()) {
+            return [false, 'hat sich schon angemeldet'];
+        }
+        $email = $row->email && filter_var($row->email, FILTER_VALIDATE_EMAIL) ? $row->email : ($row->person_id ? self::email($row->person_id) : null);
+        if (! $email) {
+            return [false, 'keine E-Mail-Adresse'];
+        }
+        $person = $row->person_id ? DB::table('people_persons')->where('id', $row->person_id)->first(['first_name', 'last_name']) : null;
+        $name = $person ? trim("{$person->first_name} {$person->last_name}") : ($row->name ?: $row->username);
+        $site = site_name();
+        $sso = Oidc::displayName();
+        $body = "Hallo {$name}\n\nDu bist eingeladen, {$site} online zu nutzen.\n\nÖffne ".route('login')." und melde dich mit deinem Konto für {$sso} an.\n\nDein Benutzername ist: {$row->username}\n\nKennst du dein Passwort nicht mehr oder klappt die Anmeldung nicht, melde dich beim Sekretariat.";
+        try {
+            Mail::raw($body, fn ($m) => $m->to($email)->subject("Einladung zu {$site}"));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return [false, 'E-Mail konnte nicht verschickt werden'];
+        }
+        DB::table('core_synology_users')->where('id', $row->id)->update(['invited_at' => now()]);
+        Audit::log('synology_user', $row->username, 'invited');   // ohne Adresse protokolliert
+
+        return [true, ''];
+    }
+
     private static function createAccount(string $personId, object $person, string $email): User
     {
         $base = preg_replace('/[^a-z0-9._-]/', '', Str::lower(Str::ascii("{$person->first_name}.{$person->last_name}"))) ?: 'benutzer';
