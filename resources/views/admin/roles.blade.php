@@ -3,9 +3,6 @@
 @section('title', __('admin.roles.title'))
 
 @php
-    $form = function (?object $role) use ($defs, $isAdmin) {
-        return view('admin.partials.role-form', ['role' => $role, 'defs' => $defs, 'isAdmin' => $isAdmin])->render();
-    };
     $tabs = ['standard' => 'Standardrollen', 'special' => 'Spezialrechte', 'roles' => 'Spezialrollen'];
 @endphp
 
@@ -17,7 +14,7 @@
         </div>
     </div>
     <x-todo-banner route="admin.roles" />
-    @if ($errors->any())
+    @if ($errors->any() && old('_role') !== 'new')
         <div class="alert alert-danger" role="alert" style="margin-bottom:16px">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>
     @endif
 
@@ -32,24 +29,24 @@
     @elseif ($tab === 'special')
         @include('admin.partials.special-rights')
     @else
-        <p class="muted">Spezialrollen vergeben zusätzliche Rechte an einzelne Benutzer oder an Plattform-Gruppen (Synology) – über die Standardrollen hinaus. Sie sind optional.</p>
-        <div class="grid">
-            @foreach ($roles as $r)
-                <section class="card pad" id="role-{{ $r->id }}">
-                    <h2>{{ $r->name }} <span class="tag">{{ $r->members }} {{ $r->members === 1 ? 'Benutzer' : 'Benutzer' }}</span></h2>
-                    {!! $form($r) !!}
-                    @unless ($r->system)
-                        <form method="post" action="{{ route('admin.roles.destroy', $r->id) }}" onsubmit="return confirm('Rolle „{{ $r->name }}“ löschen?')" style="margin-top:8px">
-                            @csrf @method('delete')
-                            <button class="btn-link" type="submit" style="color:var(--danger)">{{ __('admin.roles.delete') }}</button>
-                        </form>
-                    @endunless
-                </section>
-            @endforeach
-            <section class="card pad">
-                <h2>{{ __('admin.roles.new') }}</h2>
-                {!! $form(null) !!}
-            </section>
-        </div>
+        @include('admin.partials.special-roles')
+    @endif
+    @if ($tab !== 'standard')
+        <script>
+            // Rechtelisten: «Alle einblenden», Zähler; ein neu angehaktes Recht bleibt auch in der kurzen Liste sichtbar
+            document.querySelectorAll('[data-rights]').forEach((box) => {
+                const list = box.querySelector('.rx-list'), all = box.querySelector('[data-rx-all]'), count = box.querySelector('[data-rx-count]');
+                const rows = [...list.querySelectorAll('.rx-row:not(.rx-inh)')];
+                const mark = () => rows.forEach((r) => r.classList.toggle('rx-on', r.querySelector('input').checked));
+                const total = () => { count.textContent = rows.filter((r) => r.querySelector('input').checked).length; };
+                all?.addEventListener('change', () => { mark(); list.classList.toggle('rx-all', all.checked); });
+                list.addEventListener('change', total);
+                // Der Browser stellt beim Neuladen Häkchen wieder her
+                mark(); total(); if (all) list.classList.toggle('rx-all', all.checked);
+            });
+            document.querySelectorAll('[data-base]').forEach((s) => s.addEventListener('change', () => { s.closest('form').querySelector('[data-base-hint]').hidden = false; }));
+            // Pflichtfeld in einem zugeklappten Abschnitt: aufklappen, damit der Hinweis sichtbar ist
+            document.addEventListener('invalid', (e) => { const d = e.target.closest('details'); if (d) d.open = true; }, true);
+        </script>
     @endif
 @endsection

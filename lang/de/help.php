@@ -601,6 +601,8 @@ return [
             'faq' => [
                 ['Wie lese ich die Matrix?', 'Pro Zeile ein Recht oder Menüpunkt, pro Spalte eine Stufe. Ein Recht gilt für die gewählte Stufe und alle höheren.'],
                 ['Was sind Spezialrechte?', 'Zusätzliche Rechte für die Mitglieder einer bestimmten Gruppe, zum Beispiel «Reservationen bestätigen» für das Sekretariats-Team.'],
+                ['Wie gebe ich einer Gruppe ein zusätzliches Recht?', 'Öffne den Tab «Spezialrechte» und klappe bei der Gruppe «Rechte, Menüpunkte und Felder» auf. Zuerst siehst du nur die zusätzlichen Rechte. Mit «Alle einblenden» erscheinen auch die übrigen und die geerbten. Setze die Häkchen und klicke auf «Speichern».'],
+                ['Wie lege ich eine Spezialrolle an?', 'Klicke im Tab «Spezialrollen» auf «Neue Rolle», gib ihr einen Namen und wähle die Rechte aus. Danach kannst du sie einzelnen Benutzern zuweisen. Bei bestehenden Rollen siehst du zuerst nur die zugewiesenen Rechte, mit «Alle einblenden» alle.'],
                 ['Was bedeutet die orange Zahl bei Spezialrechten?', 'Nach einer Migration konnten nicht alle Spezialrechte eindeutig einer Gruppe zugeordnet werden. Weise sie der richtigen Gruppe zu oder verwirf sie.'],
             ],
         ],
