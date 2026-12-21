@@ -14,13 +14,20 @@ class KoolMigrate extends Command
 {
     protected $signature = 'kool:migrate
         {--reset : Fachdaten vorher leeren (Konfiguration und Konten bleiben)}
+        {--clear=* : Mit --reset zusätzlich leeren: rights (Spezialrechte und Handänderungen an Gruppen), chat (Beiträge und Tickets), channels (Kanäle und Kategorien, samt Beiträgen)}
         {--dry-run : Nur prüfen, nichts speichern}';
 
     protected $description = 'Personen und Haushalte direkt aus der kOOL-Datenbank übernehmen';
 
     public function handle(KoolMigrationRunner $runner): int
     {
-        $r = $runner->run((bool) $this->option('dry-run'), (bool) $this->option('reset'));
+        $clear = (array) $this->option('clear');
+        if ($unknown = array_diff($clear, KoolMigrationRunner::CLEARABLE)) {
+            $this->error('Unbekannt bei --clear: '.implode(', ', $unknown));
+
+            return self::FAILURE;
+        }
+        $r = $runner->run((bool) $this->option('dry-run'), (bool) $this->option('reset'), null, $clear);
         if (! $r['ok']) {
             $this->error('Migration fehlgeschlagen: '.$r['error']);
 
@@ -33,7 +40,7 @@ class KoolMigrate extends Command
         $warnings = $stats['log_warnings']['created'] ?? 0;
         $links = $stats['user_links'] ?? null;
         $rights = $stats['role_rights'] ?? null;
-        unset($stats['log_warnings'], $stats['user_links'], $stats['role_rights']);
+        unset($stats['log_warnings'], $stats['user_links'], $stats['role_rights'], $stats['chat']);
         $this->table(['Tabelle', 'neu', 'aktualisiert'], array_map(
             fn ($t, $s) => [$t, $s['created'], $s['updated']], array_keys($stats), $stats,
         ));

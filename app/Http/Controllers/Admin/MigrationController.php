@@ -75,6 +75,8 @@ class MigrationController extends Controller
         $data = $request->validate([
             'mode' => ['required', 'in:dry,run'],
             'reset' => ['nullable', 'boolean'],
+            'clear' => ['nullable', 'array'],
+            'clear.*' => ['in:'.implode(',', KoolMigrationRunner::CLEARABLE)],
             'confirm' => ['nullable', 'string'],
         ]);
         $dry = $data['mode'] === 'dry';
@@ -84,7 +86,7 @@ class MigrationController extends Controller
         }
 
         @set_time_limit(600);
-        $result = $runner->run($dry, $reset, $request->user()->id);
+        $result = $runner->run($dry, $reset, $request->user()->id, $data['clear'] ?? []);
 
         return redirect()->route('admin.migration')->with('result', $result);
     }

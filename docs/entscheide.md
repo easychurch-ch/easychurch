@@ -121,6 +121,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Verknüpfungen Konto–Person werden vor dem Leeren gemerkt und danach wiederhergestellt: über die kOOL-ID, sonst über E-Mail und Name. Verknüpfte Personen, die nur in easychurch erfasst sind, werden mit Kontakten und Adressen wieder angelegt. Was nicht passt, steht in `core_user_links_kept` (Ampel orange bei «Benutzer»).
 - Personen, Haushalte und Gruppen aus kOOL behalten beim Leeren ihre ID.
 - Rollen-Gruppen, Teams und Moderatoren-Gruppen: Handänderungen gehen vor kOOL, mit und ohne Leeren (Kennzeichen «Team», inaktiv, Mitglieder hinzugefügt/entfernt, Leiter/Stellvertreter). Von Hand angelegte werden wieder angelegt. Mitglieder, die nur aus kOOL kamen und dort entfernt wurden, kommen nach dem Leeren nicht zurück.
+- Austausch (Beiträge, Ideen, Tickets, private Unterhaltungen, Kanäle, Kategorien) und Spezialrechte bleiben beim Leeren. Drei Kästchen unter «Vorher alle Fachdaten leeren», standardmässig nicht angekreuzt, leeren sie zusätzlich (Konsole: `--clear=rights|chat|channels`). Kanäle leeren schliesst die Beiträge ein und stellt die drei Standardkanäle her.
+- Bewusst nicht geschützt: von Hand geänderte Zuteilungen Team–Dienst, dort gilt kOOL.
 
 ## Hilfe für Anwender (20.12.2026)
 

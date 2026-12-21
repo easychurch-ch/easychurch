@@ -6,7 +6,7 @@
     $fmt = fn ($n) => number_format((int) $n, 0, '.', "'");
     $label = fn ($t) => $tables[$t] ?? $t;
     // Reihenfolge wie im Menü der Bereiche (MySQL sortiert JSON-Schlüssel um)
-    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, ['log_warnings', 'role_rights', 'user_links'])));
+    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, ['log_warnings', 'role_rights', 'user_links', 'chat'])));
 @endphp
 
 @section('content')
@@ -41,6 +41,9 @@
                     @php $ul = $r['stats']['user_links']; @endphp
                     <p>Benutzer: {{ $fmt($ul['restored']) }} wieder mit ihrer Person verknüpft.
                         @if ($ul['kept'])<b>{{ $fmt($ul['kept']) }} ohne passende Person</b> – bitte unter <a href="{{ route('admin.users') }}">Benutzer</a> prüfen.@endif</p>
+                @endif
+                @if (isset($r['stats']['chat']))
+                    <p>Austausch: {{ $fmt($r['stats']['chat']['kept']) }} Beiträge und Nachrichten behalten.</p>
                 @endif
                 @if ($w = ($r['stats']['log_warnings']['created'] ?? 0))
                     <p>{{ $fmt($w) }} Angaben konnten nicht übernommen werden (z. B. Datumsfelder mit Freitext). Sie stehen in <code>storage/logs/kool-migration.log</code> und können vom Sekretariat nachgetragen werden.</p>
@@ -93,13 +96,25 @@
             <label class="check">
                 <input type="checkbox" name="reset" value="1" id="reset" @checked(old('reset'))>
                 <span>Vorher alle Fachdaten leeren
-                    <small>Löscht Personen, Haushalte, Adressen, Kontakte, Beziehungen und frühere Importläufe. Benutzerkonten, Einstellungen und Protokoll bleiben.
-                        Verknüpfungen zwischen Benutzern und Personen sowie Spezialrechte von Gruppen und Teams werden vorher gemerkt und nach dem Einlesen wiederhergestellt.
-                        Von Hand angelegte Rollen-Gruppen und Teams bleiben samt den von Hand hinzugefügten Mitgliedern.
+                    <small>Löscht Personen, Haushalte, Gruppen, Termine, Reservationen, Dienstplan und frühere Importläufe und liest sie neu ein. Benutzerkonten, Einstellungen und Protokoll bleiben.
+                        Benutzer werden danach wieder mit ihrer Person verknüpft.
                         @if ($resetOnDeploy) In dieser Instanz ist <code>reset_on_deploy</code> eingeschaltet. @endif</small>
                 </span>
             </label>
             <div id="confirm-box" @if (! old('reset')) hidden @endif>
+                <fieldset style="margin-bottom:16px">
+                    <legend>Bleibt erhalten – nur ankreuzen, was auch geleert werden soll</legend>
+                    @foreach ([
+                        'rights' => ['Spezialrechte und Änderungen an Gruppen und Teams', 'Zusatzrechte, von Hand angelegte Rollen-Gruppen und Teams, von Hand geänderte Mitglieder und Leiter.'],
+                        'chat' => ['Beiträge im Austausch', 'Feedback, Ideen, Tickets, Kommentare und private Unterhaltungen.'],
+                        'channels' => ['Kanäle und Kategorien im Austausch', 'Zurück auf Feedback, Ideen und Support. Löscht auch alle Beiträge.'],
+                    ] as $key => [$title, $hint])
+                        <label class="check">
+                            <input type="checkbox" name="clear[]" value="{{ $key }}" @checked(in_array($key, (array) old('clear', []), true))>
+                            <span>{{ $title }} <small>{{ $hint }}</small></span>
+                        </label>
+                    @endforeach
+                </fieldset>
                 <label class="field" style="max-width:320px">Zur Bestätigung „{{ $confirmWord }}“ eintippen
                     <input type="text" name="confirm" value="" autocomplete="off" spellcheck="false">
                 </label>
@@ -165,6 +180,13 @@
             run.classList.toggle('btn-primary', !reset.checked);
             run.textContent = reset.checked ? 'Leeren und neu migrieren' : 'Migration starten';
         };
+        // Ohne Kanäle keine Beiträge: Kanäle leeren kreuzt die Beiträge mit an
+        const chat = form.querySelector('[value=chat]');
+        const channels = form.querySelector('[value=channels]');
+        const syncChat = () => { if (channels.checked) chat.checked = true; };
+        channels.addEventListener('change', syncChat);
+        chat.addEventListener('change', () => { if (!chat.checked) channels.checked = false; });
+        syncChat();
         reset.addEventListener('change', sync);
         sync();
         form.addEventListener('submit', (e) => {

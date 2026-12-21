@@ -25,7 +25,7 @@ class KoolMigrationKeepTest extends TestCase
         'ko_groups' => 'id pid name description',
         'ko_grouproles' => 'id name',
         'ko_rota_teams' => 'id group_id eg_id name sort allow_consensus consensus_description',
-        'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id', 'ko_resitem' => 'id', 'ko_reservation' => 'id', 'ko_reservation_mod' => 'id',
+        'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id', 'ko_resitem' => 'id gruppen_id name farbe beschreibung', 'ko_reservation' => 'id item_id startdatum', 'ko_reservation_mod' => 'id',
         'ko_news' => 'id', 'ko_kleingruppen' => 'id name', 'ko_rota_schedulling' => 'team_id', 'ko_rota_consensus' => 'team_id', 'ko_rota_consensus_comment' => 'team_id',
     ];
 
@@ -63,9 +63,9 @@ class KoolMigrationKeepTest extends TestCase
         $this->kool('ko_leute', ['id' => $id, 'vorname' => $first, 'nachname' => $last, 'email' => $email, 'groups' => $groups, 'deleted' => '0']);
     }
 
-    private function migrate(bool $reset, bool $dry = false): array
+    private function migrate(bool $reset, array $clear = []): array
     {
-        $r = app(KoolMigrationRunner::class)->run($dry, $reset);
+        $r = app(KoolMigrationRunner::class)->run(false, $reset, null, $clear);
         $this->assertTrue($r['ok'], (string) $r['error']);
 
         return $r['stats'];
@@ -225,5 +225,85 @@ class KoolMigrationKeepTest extends TestCase
         $this->migrate(true);
         $this->assertNull($this->member('Technik', 'Beat'));
         $this->assertSame('member', $this->member('Technik', 'Carla'));
+    }
+
+    /** Beitrag im eigenen Kanal, Ticketzähler und private Unterhaltung zu einer Reservation aus kOOL. */
+    private function chat(): array
+    {
+        $u = $this->user('anna');
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        $this->kool('ko_resitem', ['id' => '5', 'name' => 'Saal']);
+        $this->kool('ko_reservation', ['id' => '7', 'item_id' => '5', 'startdatum' => '2026-12-24']);
+        $this->migrate(false);
+        DB::table('chat_channels')->insert(['id' => $channel = (string) Str::uuid7(), 'name' => 'Eigener Kanal', 'slug' => 'eigener-kanal', 'type' => 'chat', 'sort_order' => 9] + $now);
+        DB::table('chat_messages')->insert(['id' => $message = (string) Str::uuid7(), 'channel_id' => $channel, 'user_id' => $u->id, 'body' => 'Hallo'] + $now);
+        DB::table('chat_votes')->insert(['message_id' => $message, 'user_id' => $u->id, 'value' => 1] + $now);
+        DB::table('chat_ticket_counters')->updateOrInsert(['year' => 2026], ['last_number' => 12]);
+        $reservation = DB::table('reservations_reservations')->value('id');
+        DB::table('chat_private_threads')->insert(['id' => $thread = (string) Str::uuid7(), 'subject' => 'Saal', 'reservation_id' => $reservation, 'created_by' => $u->id] + $now);
+        DB::table('chat_private_members')->insert(['thread_id' => $thread, 'user_id' => $u->id]);
+        DB::table('chat_private_messages')->insert(['id' => (string) Str::uuid7(), 'thread_id' => $thread, 'user_id' => $u->id, 'body' => 'Frei?'] + $now);
+
+        return [$message, $thread, $reservation];
+    }
+
+    public function test_austausch_bleibt_beim_leeren(): void
+    {
+        [$message, $thread, $reservation] = $this->chat();
+        $this->migrate(true);
+        $this->assertTrue(DB::table('chat_messages')->where('id', $message)->exists());
+        $this->assertSame(1, DB::table('chat_votes')->where('message_id', $message)->count());
+        $this->assertSame(12, (int) DB::table('chat_ticket_counters')->where('year', 2026)->value('last_number'));
+        $this->assertTrue(DB::table('chat_channels')->where('slug', 'eigener-kanal')->exists());
+        $this->assertSame(1, DB::table('chat_private_messages')->where('thread_id', $thread)->count());
+        $this->assertSame($reservation, DB::table('chat_private_threads')->where('id', $thread)->value('reservation_id'));
+        $this->assertTrue(DB::table('reservations_reservations')->where('id', $reservation)->exists());
+
+        // Reservation in kOOL gelöscht: die Unterhaltung bleibt, ohne Verweis
+        DB::connection('kool')->table('ko_reservation')->delete();
+        $this->migrate(true);
+        $this->assertNull(DB::table('chat_private_threads')->where('id', $thread)->first()->reservation_id);
+    }
+
+    public function test_angekreuzte_beitraege_werden_geleert_kanaele_bleiben(): void
+    {
+        $this->chat();
+        $this->migrate(true, ['chat']);
+        foreach (\App\Support\DataReset::CHAT_TABLES as $table) {
+            $this->assertSame(0, DB::table($table)->count(), $table);
+        }
+        $this->assertTrue(DB::table('chat_channels')->where('slug', 'eigener-kanal')->exists());
+    }
+
+    public function test_angekreuzte_kanaele_gehen_auf_den_standard_samt_beitraegen(): void
+    {
+        $this->chat();
+        $this->migrate(true, ['channels']);
+        $this->assertSame(['feedback', 'ideen', 'support'], DB::table('chat_channels')->orderBy('sort_order')->pluck('slug')->all());
+        $this->assertSame(['easychurch'], DB::table('chat_categories')->pluck('name')->all());
+        $this->assertSame(0, DB::table('chat_messages')->count());
+    }
+
+    public function test_angekreuzte_spezialrechte_werden_geleert_aber_nur_mit_leeren(): void
+    {
+        DB::table('people_groups')->where('name', 'Technik')->update(['is_role' => true, 'grants_level' => 'staff']);
+        $eigene = $this->newGroup('Eigene Rolle', ['is_role' => true, 'grants_level' => 'leader']);
+        DB::table('chat_categories')->update(['moderator_group_id' => $eigene]);
+        $this->migrate(false, ['rights']);   // ohne Leeren wirkungslos
+        $this->assertSame(1, (int) DB::table('people_groups')->where('name', 'Technik')->value('is_role'));
+
+        $this->migrate(true, ['rights']);
+        $this->assertSame(0, (int) DB::table('people_groups')->where('name', 'Technik')->value('is_role'));
+        $this->assertNull($this->groupId('Eigene Rolle'));
+        $this->assertSame(0, DB::table('people_role_rights_kept')->count());
+        $this->assertSame(0, DB::table('chat_categories')->whereNotNull('moderator_group_id')->count());
+    }
+
+    public function test_kaestchen_sind_standardmaessig_leer(): void
+    {
+        $html = $this->actingAs($this->user('chef', ['tier' => 'admin', 'level' => 'leadership']))->get(route('admin.migration'))->assertOk()->getContent();
+        preg_match_all('/<input type="checkbox" name="clear\[\]"[^>]*>/', $html, $m);
+        $this->assertCount(3, $m[0]);
+        $this->assertStringNotContainsString('checked', implode($m[0]));
     }
 }
