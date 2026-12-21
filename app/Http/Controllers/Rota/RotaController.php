@@ -59,7 +59,8 @@ class RotaController extends Controller
             $vars['mine'] = $me ? DB::table('rota_slots as s')->join('events_events as e', 'e.id', '=', 's.event_id')->join('rota_duties as t', 't.id', '=', 's.duty_id')
                 ->leftJoin('people_persons as p', 'p.id', '=', 's.person_id')->where('e.starts_at', '>=', today())
                 ->where(fn ($w) => $w->whereIn('s.assignee_name', $me)->orWhereIn(DB::raw("trim(concat_ws(' ', p.first_name, p.last_name))"), $me))
-                ->orderBy('e.starts_at')->limit(100)->get(['e.starts_at', 'e.title', 't.name as duty']) : collect();
+                ->orderBy('e.starts_at')->limit(100)->get(['s.id', 's.person_id', 'e.starts_at', 'e.title', 't.name as duty']) : collect();
+            $vars['swapBySlot'] = $vars['ownPerson'] ? \App\Modules\Rota\RotaSwaps::openBySlot($vars['ownPerson']) : [];
         }
 
         return view('rota.index', $vars);

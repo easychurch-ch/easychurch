@@ -35,7 +35,7 @@
                             @if ($i['active'] && $i['children'])
                                 <ul class="subnav">
                                     @foreach ($i['children'] as $c)
-                                        <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a></li>
+                                        <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}@if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a></li>
                                     @endforeach
                                 </ul>
                             @endif
@@ -173,7 +173,7 @@
         @if ($current && $current['children'])
             <nav class="pills" aria-label="Unterseiten">
                 @foreach ($current['children'] as $c)
-                    <a class="pill{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}</a>
+                    <a class="pill{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }} @if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a>
                 @endforeach
             </nav>
         @endif
@@ -225,7 +225,7 @@
 
 <nav class="bottom-nav" aria-label="Navigation">
     @foreach (collect($nav['main'])->reject(fn ($i) => $i['key'] === 'portal')->take(6) as $i)
-        <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste', 'finder' => 'Finder', 'overview' => 'Übersicht'][$i['key']] ?? $i['label'] }}</span></a>
+        <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste', 'finder' => 'Finder', 'overview' => 'Übersicht'][$i['key']] ?? $i['label'] }}</span></a>
     @endforeach
     @if ($user)
         <a class="{{ $nav['inAdmin'] ? 'active' : '' }}" href="{{ $hasAdmin ? ($nav['management'][0]['url'] ?? $nav['system'][0]['url']) : route('home') }}"><span class="bn-ic">{!! Icon::svg('user', 18) !!}@if ($nav['todoSummary'] && ! $nav['inAdmin'])<span class="badge badge-{{ $nav['todoSummary']['level'] }}">{{ $nav['todoSummary']['count'] }}</span>@endif</span><span>{{ $hasAdmin ? 'Admin' : 'Ich' }}</span></a>

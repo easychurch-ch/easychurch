@@ -23,13 +23,17 @@
     @if ($view === 'mine')
         <section class="card table-wrap">
             <table class="table rota">
-                <thead><tr><th>Datum</th><th>Anlass</th><th>Dienst</th></tr></thead>
+                <thead><tr><th>Datum</th><th>Anlass</th><th>Dienst</th><th><span class="sr-only">Ersatz suchen</span></th></tr></thead>
                 <tbody>
                 @foreach ($mine as $r)
-                    <tr><td class="nowrap"><b>{{ date_short($r->starts_at) }}</b></td><td>{{ dt($r->starts_at)->format('H:i') }} · {{ $r->title }}</td><td>{{ $r->duty }}</td></tr>
+                    <tr><td class="nowrap"><b>{{ date_short($r->starts_at) }}</b></td><td>{{ dt($r->starts_at)->format('H:i') }} · {{ $r->title }}</td><td>{{ $r->duty }}</td>
+                        <td class="nowrap" style="text-align:right">
+                            @if (isset($swapBySlot[$r->id]))<a class="tag tag-open" href="{{ route('rota.swaps') }}">Ersatz gesucht</a>
+                            @elseif ($ownPerson && $r->person_id === $ownPerson && dt($r->starts_at)->isFuture())<a class="btn btn-light btn-sm" href="{{ route('rota.swaps.create', $r->id) }}">Ersatz suchen</a>@endif
+                        </td></tr>
                 @endforeach
                 @if ($mine->isEmpty())
-                    <tr><td colspan="3" class="empty">Keine Dienste eingeteilt{{ $myNames ? ' für «'.implode('» / «', $myNames).'»' : '' }}.</td></tr>
+                    <tr><td colspan="4" class="empty">Keine Dienste eingeteilt{{ $myNames ? ' für «'.implode('» / «', $myNames).'»' : '' }}.</td></tr>
                 @endif
                 </tbody>
             </table>

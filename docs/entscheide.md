@@ -90,6 +90,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Planungsübersicht: Mehrere Dienste wählbar. Anzeige und «Automatisch einteilen» gelten nur dafür; bei geänderter Auswahl wird der Entwurf wie beim Zeitraum angepasst.
 - «Automatisch einteilen» (und «Entwurf anpassen») geht nur mit 1 bis 5 ausgewählten Diensten. Bei «Alle» oder mehr als 5 ist der Knopf grau und gesperrt, Tooltip: «Wähle mindestens einen Dienst aus, maximal aber 5, um die Dienste automatisch zu planen.» Der Server prüft das ebenfalls.
 
+## Dienstbörse (21.12.2026)
+- «Meine Dienste» → «Ersatz suchen»: angefragt werden alle Personen des Dienstes mit Konto, die an dem Tag verfügbar sind (nicht abwesend, nicht «Nein», kein anderer Dienst am selben Tag, Dienst nicht pausiert). Die Höchstzahl pro Monat zählt nicht, weil die Übernahme freiwillig ist.
+- Wer zuerst «Übernehmen» tippt, steht sofort im Plan. Bis dahin bleibt die anfragende Person eingeteilt. Keine Freigabe durch die Planung.
+- Abtauschen: beim Übernehmen ankreuzbar, nur gegen einen eigenen künftigen Dienst der gleichen Art. Die anfragende Person gibt schon bei der Anfrage frei, an welchen Terminen sie einspringen würde (alle vorgewählt); darum braucht der Tausch keine zweite Bestätigung.
+- Alles geschieht in der App. Mails sind kurz und informieren nur, mit Link: bei der Anfrage an alle Angefragten, nach der Übernahme an alle Angefragten und die anfragende Person. Sagen alle ab, bekommt die anfragende Person eine Mail. Sofort verschickt, nicht im Sammelmail.
+- Wer den Dienstplan macht (`rota.write`), sieht in der Dienstbörse alle offenen und erledigten Anfragen und kann sie zurückziehen. Ändert die Planung die Einteilung selbst, verfällt die Anfrage.
+
 ## E-Mail-Testmodus
 - Einschaltbar unter Administration → Einstellungen → E-Mail-Versand (nur Administratoren), Testadresse vorbelegt mit `postmaster@pfimi-sg.ch`.
 - Nur Registrierung und E-Mail-Bestätigung gehen an die echte Adresse. Alles andere (Einladung, Anmeldehilfe, Rollenwechsel, Testmail) geht an die Testadresse, ohne CC/BCC, mit der eigentlichen Adresse im Betreff.

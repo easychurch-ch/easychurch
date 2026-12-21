@@ -306,7 +306,7 @@ return [
             'faq' => [
                 ['Warum sehe ich nur abgekürzte Namen?', 'Zum Schutz der Personen. Volle Namen sehen Mitarbeiter.'],
                 ['Wie drucke ich den Dienstplan?', 'Mit «Drucken» oben rechts. Es wird der angezeigte Monat gedruckt.'],
-                ['Ich kann an meinem Dienst nicht. Was tun?', 'Such dir wenn möglich selbst einen Ersatz und melde den Tausch der Person, die den Dienstplan macht. Sie passt die Einteilung an.'],
+                ['Ich kann an meinem Dienst nicht. Was tun?', 'Geh zu Dienstplan → <b>Meine Dienste</b> und tipp beim Dienst auf <b>«Ersatz suchen»</b>. Dein Team wird angefragt. Wer übernimmt, steht automatisch im Plan.'],
                 ['Wie sehe ich nur meine eigenen Dienste?', 'Unter Dienstplan → «Meine Dienste».'],
             ],
         ],
@@ -314,8 +314,22 @@ return [
             'area' => 'rota', 'title' => 'Meine Dienste', 'menu' => 'rota', 'routes' => ['rota.index?view=mine'],
             'intro' => 'Alle deine kommenden Einsätze auf einen Blick.',
             'faq' => [
+                ['Ich kann an einem Dienst nicht. Was tun?', 'Tipp beim Dienst auf <b>«Ersatz suchen»</b>. Alle verfügbaren Personen aus dem Team werden angefragt. Mehr dazu bei «Dienstbörse».'],
                 ['Warum fehlt ein Dienst, den ich habe?', 'Vielleicht wurdest du unter einem anderen Namen eingeteilt, zum Beispiel als Gast. Melde dich bei der Person, die den Dienstplan macht.'],
                 ['Wie bekomme ich meine Dienste in meinen Kalender?', 'Siehe «Dienste im eigenen Kalender» weiter unten auf der Seite.'],
+            ],
+        ],
+        'rota-swaps' => [
+            'area' => 'rota', 'title' => 'Dienstbörse', 'menu' => 'rota', 'routes' => ['rota.swaps', 'rota.swaps.create'],
+            'intro' => 'Du kannst an einem Dienst nicht? Hier findest du Ersatz aus deinem Team, und hier hilfst du anderen aus.',
+            'faq' => [
+                ['Wie suche ich Ersatz?', 'Geh zu <b>Meine Dienste</b> und tipp beim Dienst auf <b>«Ersatz suchen»</b>. Schreib, wenn du willst, einen kurzen Hinweis dazu und starte die Anfrage. Bis jemand übernimmt, bleibst du eingeteilt.'],
+                ['Wer wird angefragt?', 'Alle aus dem Team dieses Dienstes, die an dem Tag verfügbar sind: nicht abwesend, nicht «Nein» bei der Verfügbarkeit und noch kein Dienst am selben Tag. Wer kein Konto hat, kann nicht angefragt werden.'],
+                ['Wie übernehme ich einen Dienst?', 'Tipp bei der Anfrage auf <b>«Übernehmen»</b>. Wer zuerst tippt, bekommt den Dienst und steht sofort im Plan.'],
+                ['Wie funktioniert das Abtauschen?', 'Kreuz vor dem Übernehmen <b>«Abtauschen»</b> an und wähle einen deiner Dienste. Die andere Person übernimmt ihn dafür. Zur Auswahl stehen nur Termine, die sie bei der Anfrage freigegeben hat. Darum braucht es keine weitere Bestätigung.'],
+                ['Welche Mails bekomme ich?', 'Eine kurze Mail, wenn jemand Ersatz sucht, und eine zweite, sobald der Dienst übernommen ist. Antworten kannst du nur hier in easychurch, der Link steht in der Mail.'],
+                ['Ich habe «Kann nicht» getippt und kann jetzt doch.', 'Solange niemand übernommen hat, steht die Anfrage noch hier und du kannst sie übernehmen.'],
+                ['Was, wenn niemand kann?', 'Haben alle abgesagt, bekommst du eine Mail. Du bleibst eingeteilt; melde dich bei der Person, die den Dienstplan macht.'],
             ],
         ],
         'rota-ical-own' => [
