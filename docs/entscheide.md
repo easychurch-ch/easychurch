@@ -145,6 +145,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
 
+## Tutorial beim ersten Login (21.12.2026)
+
+- Beim ersten Login führt ein kurzes Tutorial durch das Portal: Kacheln, Menüpunkte mit Unterpunkten, Knöpfe oben rechts, Zahnrad. Es zeigt nur, was die Person selbst sieht (`App\Support\Tour`, Texte in `lang/de/tour.php`).
+- Gemerkt pro Konto (`users.tour_seen`), auch beim Überspringen. Besucher bekommen es nach der Freischaltung einmal ganz. Mit angenommener Identität startet es nicht von selbst und wird nichts gemerkt.
+- Nach dem Update bekommt es jedes Konto einmal, auch wer schon angemeldet war; mit «Fertig» oder «Überspringen» ist es weg. Alle starten es jederzeit nochmals über Hilfe → «Tutorial nochmals ausführen» (Knopf oben rechts).
+
 ## Portal: eine Kachel pro Menü-Abschnitt (21.12.2026)
 
 - Plugins haben im Portal keine eigene Kachel mehr. Pro Abschnitt des Menüs (Darstellung → Menü, z. B. «Infrastruktur», «Evangelisation») gibt es eine Kachel; darin stehen die Plugins, eigenen Menüpunkte und Synology-Dienste des Abschnitts als Links. So bleibt das Portal auch mit vielen Plugins übersichtlich.
