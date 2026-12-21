@@ -7,7 +7,7 @@
     <div class="page-head">
         <div>
             <h1>Gruppen <small>{{ $current ? $current->name : 'Alle' }}</small></h1>
-            <p class="muted">Klick auf eine Gruppe öffnet die nächste Ebene, das Dreieck klappt die Untergruppen auf.</p>
+            <p class="muted">Klick auf eine Zeile klappt die Untergruppen auf, «Öffnen» zeigt die Gruppe mit ihren Mitgliedern.</p>
         </div>
         @can('people.groups')<a class="btn btn-primary" href="{{ route('people.groups.create') }}">{!! Icon::svg('plus', 15) !!}Neue Gruppe</a>@endcan
     </div>
@@ -25,11 +25,11 @@
         @endif
     </nav>
 
-    <section class="card pad">
+    <section class="card pad page-tree">
         @if ($tree)
             <ul class="gtree gtree-root">
                 @foreach ($tree as $node)
-                    @include('people.groups._node', ['node' => $node, 'open' => false])
+                    @include('people.groups._node', ['node' => $node])
                 @endforeach
             </ul>
         @else

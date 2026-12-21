@@ -136,3 +136,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
 - Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
+
+## Gruppen-Hierarchie (21.12.2026)
+
+- Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
+- Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.

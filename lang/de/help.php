@@ -95,7 +95,7 @@ return [
             'intro' => 'Die Personenliste zeigt alle erfassten Personen der Gemeinde. Rechts filterst du nach Gruppen, Teams oder Kleingruppen.',
             'faq' => [
                 ['Wie finde ich eine bestimmte Person?', 'Tipp den Namen oben ins Suchfeld der Liste. Schon zwei Buchstaben genügen.'],
-                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts auf die Gruppe, das Team oder die Kleingruppe. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
+                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts auf den <b>Kreis</b> vor der Gruppe, dem Team oder der Kleingruppe; ein zweiter Klick hebt den Filter wieder auf. Ein Klick auf die Zeile klappt die Untergruppen auf. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
                 ['Wie schreibe ich allen Personen in der Liste eine E-Mail?', 'Filtere die Liste wie gewünscht und wähle beim Export «Als E-Mail-Adressliste». Du erhältst alle Adressen mit Semikolon getrennt, doppelte nur einmal. Füge sie in deinem Mail-Programm am besten ins Feld «BCC» ein.'],
                 ['Wie erfasse ich eine neue Person?', 'Mit «+ Neue Person» oben rechts. Nur Vor- und Nachname sind nötig, den Rest kannst du später ergänzen. Den Knopf sieht nur, wer Personen bearbeiten darf.'],
                 ['Wie lade ich eine Person zu easychurch ein?', 'Über die drei Punkte am Zeilenende → «Einladen». Die Person erhält eine E-Mail mit einem Link, um ihr Konto einzurichten. Dafür braucht sie eine E-Mail-Adresse.'],
@@ -164,7 +164,7 @@ return [
             'area' => 'people', 'title' => 'Gruppen', 'menu' => 'groups', 'routes' => ['people.groups', 'people.groups.show', 'people.groups.teams'],
             'intro' => 'Gruppen bilden die Gemeinde ab: Dienstbereiche, Teams, Gremien. Sie sind als Baum geordnet; eine Gruppe kann Untergruppen haben.',
             'faq' => [
-                ['Wie finde ich mich im Gruppenbaum zurecht?', 'Ein Klick auf eine Gruppe öffnet die nächste Ebene, das Dreieck klappt die Untergruppen auf.'],
+                ['Wie finde ich mich im Gruppenbaum zurecht?', 'Ein Klick auf die Zeile klappt die Untergruppen auf und wieder zu; die Zahl zeigt, wie viele es sind. Je tiefer die Ebene, desto schwächer die Farbe. Mit «Öffnen» kommst du zur Gruppe und ihren Mitgliedern, mit einem Klick auf die Anzahl Mitglieder zur Personenliste.'],
                 ['Was ist ein Team?', 'Ein Team ist eine Gruppe, die im Dienstplan einem Dienst zugeteilt werden kann, zum Beispiel das Technik-Team. Seine Mitglieder stehen dann beim Einteilen zur Auswahl.'],
                 ['Wie füge ich jemanden einer Gruppe hinzu?', 'Öffne die Gruppe und tipp bei «Mitglieder» den Namen ins Feld «Person suchen und hinzufügen». Als Leiter einer Gruppe schlägst du die Person vor; das Sekretariat bestätigt die Aufnahme.'],
                 ['Wie kopiere ich die E-Mail-Adressen aller Mitglieder?', 'Klick bei «Mitglieder» auf die drei Punkte → «Alle E-Mail-Adressen kopieren». Leitung und Mitglieder sind dabei.'],

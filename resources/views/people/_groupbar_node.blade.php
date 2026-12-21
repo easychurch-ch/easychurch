@@ -1,8 +1,14 @@
-@php $has = ! empty($node['children']); $isSel = $sel === $node['id']; @endphp
-<li class="gnode">
-    @if ($has)
+{{-- Gruppe im Filter: Kreis wählt aus (nochmals: Filter weg), die Zeile klappt die Untergruppen auf; ohne Untergruppen wählt die ganze Zeile --}}
+@php $n = count($node['children']); @endphp
+<li>
+    @if ($n)
         <details @if ($contains($node, $sel)) open @endif>
-            <summary><span class="gtri" aria-hidden="true"></span><a class="gbar-item{{ $isSel ? ' on' : '' }}" href="{{ $link($node['id']) }}">{{ $node['name'] }}<small>{{ $node['members'] }}</small></a></summary>
+            <summary class="g-row{{ $sel === $node['id'] ? ' on' : '' }}">
+                @include('people._groupbar_pick', ['g' => $node, 'go' => false])
+                <span class="g-name" title="{{ $node['members'] }} {{ $node['members'] === 1 ? 'Mitglied' : 'Mitglieder' }}">{{ $node['name'] }}</span>
+                <span class="g-pill" title="{{ $n }} {{ $n === 1 ? 'Untergruppe' : 'Untergruppen' }}">{{ $n }}</span>
+                <span class="g-chev" aria-hidden="true">{!! \App\Support\Icon::svg('chev-down', 18) !!}</span>
+            </summary>
             <ul class="gtree">
                 @foreach ($node['children'] as $child)
                     @include('people._groupbar_node', ['node' => $child])
@@ -10,6 +16,6 @@
             </ul>
         </details>
     @else
-        <div class="gleaf"><span class="gtri gtri-none" aria-hidden="true"></span><a class="gbar-item{{ $isSel ? ' on' : '' }}" href="{{ $link($node['id']) }}">{{ $node['name'] }}<small>{{ $node['members'] }}</small></a></div>
+        @include('people._groupbar_leaf', ['g' => $node])
     @endif
 </li>

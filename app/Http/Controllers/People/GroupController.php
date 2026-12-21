@@ -34,7 +34,7 @@ class GroupController extends Controller
         return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
     }
 
-    /** Alle Gruppen als Baum mit Drill-down (?parent=ID: eine Ebene tiefer, Dreieck klappt Untergruppen auf). */
+    /** Alle Gruppen als Baum (Zeile klappt Untergruppen auf); ?parent=ID zeigt nur den Baum ab dieser Gruppe. */
     public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
         $user = $request->user();
