@@ -18,11 +18,11 @@
     $askBtn = fn ($r) => ($canInquire ?? false) && auth()->check() && (int) $r->created_by !== (int) auth()->id()
         ? '<button type="button" class="res-ask" data-ask="'.e(route('reservations.inquiry', $r->id)).'" data-ask-label="'.e($r->resource_name.', '.date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i')).'" data-ask-to="'.e($r->created_by ? ($r->booker ?? '') : 'Sekretariat (diese Reservation hat kein Konto)').'" title="Rückfrage an die Person, die reserviert hat" aria-label="Rückfrage senden">'.Icon::svg('mail', 14).'</button>'
         : '';
-    $entry = function ($r, bool $withTime = true) {
-        $tip = dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
-
-        return '<a class="res-ev'.($r->status === 'pending' ? ' pending' : '').'" style="--c: '.e($r->color).'" data-g="'.e($r->resource_id).'" href="'.e(route('reservations.index', ['view' => 'list', 'm' => substr($r->starts_at, 0, 7)])).'" title="'.e($tip).'">'
-            .($withTime ? '<span class="t">'.e(dt($r->starts_at)->format('H:i')).' </span>' : '').e($r->resource_name).'</a>';
+    // Monat: Kärtchen als Block (wegen Filter/«+ weitere») mit Link und Couvert daneben – ein Knopf darf nicht in einem Link stehen
+    $entry = function ($r, bool $withTime = true) use ($tipFor, $askBtn) {
+        return '<div class="res-ev'.($r->status === 'pending' ? ' pending' : '').'" style="--c: '.e($r->color).'" data-g="'.e($r->resource_id).'" title="'.e($tipFor($r)).'">'
+            .'<a class="res-link" href="'.e(route('reservations.index', ['view' => 'list', 'm' => substr($r->starts_at, 0, 7)])).'">'
+            .($withTime ? '<span class="t">'.e(dt($r->starts_at)->format('H:i')).' </span>' : '').e($r->resource_name).'</a>'.$askBtn($r).'</div>';
     };
 @endphp
 
@@ -124,7 +124,7 @@
                             <td class="plan-res"><i class="dot" style="--c: {{ $res->color }}"></i>{{ $res->name }}</td>
                             @for ($i = 0; $i < 7; $i++)
                                 @php $key = $weekStart->copy()->addDays($i)->format('Y-m-d'); @endphp
-                                <td>@foreach ($items as $r)@if ($r->resource_id === $res->id && substr($r->starts_at, 0, 10) === $key)<span class="plan-slot{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $tipFor($r) }}">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>@endif @endforeach</td>
+                                <td>@foreach ($items as $r)@if ($r->resource_id === $res->id && substr($r->starts_at, 0, 10) === $key)<span class="plan-slot{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $tipFor($r) }}">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}{!! $askBtn($r) !!}</span>@endif @endforeach</td>
                             @endfor
                         </tr>
                     @endforeach
