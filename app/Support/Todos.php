@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Modules\Rota\RotaSwaps;
 use App\Support\Plugins\Plugins;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -40,6 +41,10 @@ class Todos
                 fn () => DB::table('people_group_change_requests')->where('status', 'pending')->count()],
             ['account', null, 'orange', ':n Anfrage nach deinen Kontaktangaben|:n Anfragen nach deinen Kontaktangaben',
                 fn (User $u) => ContactRequests::pendingFor($u)->count()],
+            ['rota.swaps', null, 'orange', ':n Dienst im Team sucht Ersatz|:n Dienste im Team suchen Ersatz',
+                fn (User $u) => RotaSwaps::pendingCount($u)],
+            ['rota.swaps', null, 'orange', ':n eigener Dienst ohne Ersatz|:n eigene Dienste ohne Ersatz',
+                fn (User $u) => RotaSwaps::deadCount($u)],
             ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',
                 fn () => ContactRequests::pendingOfficeCount()],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',

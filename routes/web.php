@@ -119,6 +119,14 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/events/list/export', [$lp, 'export'])->defaults('key', 'events')->name('events.list.export');
     Route::get('/reservations/list', [$lp, 'show'])->defaults('key', 'reservations')->name('reservations.list');
     Route::get('/reservations/list/export', [$lp, 'export'])->defaults('key', 'reservations')->name('reservations.list.export');
+    // Dienstbörse: Ersatz suchen, übernehmen, abtauschen (nur Beteiligte, Prüfung im Controller)
+    $sw = \App\Http\Controllers\Rota\SwapController::class;
+    Route::get('/rota/swaps', [$sw, 'index'])->name('rota.swaps');
+    Route::get('/rota/swaps/new/{slot}', [$sw, 'create'])->whereUuid('slot')->name('rota.swaps.create');
+    Route::post('/rota/swaps/new/{slot}', [$sw, 'store'])->whereUuid('slot')->middleware('throttle:10,1')->name('rota.swaps.store');
+    Route::post('/rota/swaps/{id}/take', [$sw, 'take'])->whereUuid('id')->name('rota.swaps.take');
+    Route::post('/rota/swaps/{id}/decline', [$sw, 'decline'])->whereUuid('id')->name('rota.swaps.decline');
+    Route::delete('/rota/swaps/{id}', [$sw, 'cancel'])->whereUuid('id')->name('rota.swaps.cancel');
     $ic = \App\Http\Controllers\Rota\IcalController::class;
     Route::get('/rota/ical-links', [$ic, 'index'])->name('rota.ical');
     Route::post('/rota/ical-links/{person}', [$ic, 'link'])->name('rota.ical.link');

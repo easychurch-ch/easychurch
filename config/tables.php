@@ -75,6 +75,8 @@ return [
     'rota_preferences' => 'data',
     'rota_drafts' => 'data',
     'rota_draft_slots' => 'data',
+    'rota_swaps' => 'data',
+    'rota_swap_people' => 'data',
 
     // Infoseiten (News, aus kOOL migriert) und Registrierungen
     'portal_news' => 'data',

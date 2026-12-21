@@ -553,6 +553,7 @@ body.plain { background: var(--soft); }
 /* Rote Zähler-Symbole: überall, wo etwas zu tun ist */
 .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e03131; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; box-shadow: 0 0 0 2px var(--navy); }
 .nav-link .badge { margin-left: auto; }
+.sub-link .badge { margin-left: 8px; }
 .gear-btn .badge { position: absolute; top: -2px; right: -3px; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; }
 .pill .badge { box-shadow: none; min-width: 16px; height: 16px; font-size: 10px; }
 .profile-card { max-width: 560px; }
@@ -1600,3 +1601,27 @@ h2.plugin-heading { margin: 4px 0 12px; }
   .app-bottom small { font-size: 11px; line-height: 13px; }
   .app-grid .app-arrow { width: 24px; height: 24px; right: 14px; bottom: 12px; }
 }
+
+/* Dienstbörse (Ersatz suchen, übernehmen, abtauschen) */
+.swap-h { margin: 22px 0 10px; font-size: 16px; }
+.swap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+.swap-card { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
+.swap-date b { font-size: 17px; margin-right: 6px; }
+.swap-what, .swap-note { margin: 0; line-height: 1.5; }
+.swap-note { color: var(--muted); font-style: italic; overflow-wrap: anywhere; }
+.swap-form { display: flex; flex-direction: column; gap: 10px; }
+.swap-form:empty { display: none; }
+.swap-card label.field { margin: 0; }
+.swap-card label.field select, .swap-card label.field textarea { display: block; width: 100%; }
+.swap-card [hidden] { display: none; }
+.swap-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; }
+.swap-people summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.swap-people p { margin: 6px 0 0; }
+.swap-new { gap: 16px; }
+.swap-dates { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin: 0; min-width: 0; }
+.swap-dates legend { font-weight: 600; font-size: 13px; padding: 0 6px; }
+.swap-dates-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px 14px; max-height: 260px; overflow-y: auto; }
+.swap-done { list-style: none; margin: 0; padding: 6px 18px; }
+.swap-done li { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; font-size: 14px; }
+.swap-done li + li { border-top: 1px solid var(--line); }
+@media (max-width: 720px) { .swap-actions .btn, .swap-actions form { flex: 1 1 auto; justify-content: center; } .swap-actions form .btn { width: 100%; } }

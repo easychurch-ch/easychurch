@@ -58,6 +58,7 @@ class Navigation
                 ['edit', 'Einteilen', 'rota.index', ['view' => 'edit'], 'rota.write'],
                 ['overview', 'Planungsübersicht', 'rota.index', ['view' => 'overview'], 'rota.write'],
                 ['mine', 'Meine Dienste', 'rota.index', ['view' => 'mine'], 'user'],
+                ['swaps', 'Dienstbörse', 'rota.swaps', [], 'user'],
                 ['consensus', 'Verfügbarkeit', 'rota.consensus', [], 'user'],
                 ['list', 'Liste', 'rota.list', [], 'user'],
                 ['duties', 'Dienste', 'rota.duties', [], 'rota.write'],
@@ -218,9 +219,10 @@ class Navigation
                 $section = $item['key'];
             }
             $sub = $active ? self::currentSub($children) : null;
+            $childTodos = array_map(fn ($c) => Todos::forRoute($user, $c[2]), $children);   // Ampel der Unterseiten: am Unterpunkt und gesammelt am Menüpunkt
             $main[] = [
-                'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active,
-                'children' => array_map(fn ($c) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub], $children),
+                'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active, 'todo' => self::sumTodos($childTodos),
+                'children' => array_map(fn ($c, $todo) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub, 'todo' => $todo], $children, $childTodos),
             ];
         }
 
