@@ -98,8 +98,8 @@ class RoleRightsKeeperTest extends TestCase
     public function test_von_hand_zuweisen_und_bei_naechster_migration_erneut_versuchen(): void
     {
         $this->wipe();
-        $this->makeRole($this->group('Alt A'), 'staff', ['people.view']);
-        $this->makeRole($this->group('Alt B'), 'member', []);
+        $this->makeRole($this->group('Alt A', '901'), 'staff', ['people.view']);
+        $this->makeRole($this->group('Alt B', '902'), 'member', []);
         $snap = RoleRightsKeeper::snapshot();
         $this->wipe();
         $this->assertSame(['restored' => 0, 'kept' => 2], RoleRightsKeeper::restore($snap));

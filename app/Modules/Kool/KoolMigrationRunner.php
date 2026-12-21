@@ -5,6 +5,7 @@ namespace App\Modules\Kool;
 use App\Support\Audit;
 use App\Support\DataReset;
 use App\Support\RoleRightsKeeper;
+use App\Support\UserLinkKeeper;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -14,6 +15,9 @@ use Throwable;
  */
 class KoolMigrationRunner
 {
+    /** Tabelle → Entität: behalten beim Leeren ihre ID. */
+    private const STABLE = ['people_households' => 'people.household', 'people_persons' => 'people.person', 'people_groups' => 'people.group'];
+
     /**
      * @return array{run_id: int, ok: bool, dry_run: bool, reset: bool, deleted: int, stats: array<string, array{created: int, updated: int}>, error: ?string}
      */
@@ -26,19 +30,31 @@ class KoolMigrationRunner
 
         try {
             DB::beginTransaction();
-            $keep = null;
+            // Von Hand vergebene Rechte an Gruppen und Teams merken: Das Einlesen (und erst recht das Leeren) würde sie überschreiben.
+            $groups = RoleRightsKeeper::snapshot();
+            $links = null;
             if ($reset) {
-                // Spezialrechte (Rollen-Gruppen) merken: Gruppen sind Fachdaten und werden mitgeleert, die Rechte sollen aber bleiben.
-                $keep = RoleRightsKeeper::snapshot();
-                $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId));
+                // Verknüpfungen Konto–Person merken. Personen, Haushalte und Gruppen behalten ihre ID, damit auch andere Verweise auf sie gültig bleiben.
+                $links = UserLinkKeeper::snapshot();
+                $ids = DB::table('core_external_ids')->where('source', KoolPeopleMigration::SOURCE)->whereIn('entity', self::STABLE)->get(['source', 'entity', 'external_id', 'local_id', 'created_at', 'updated_at']);
+                $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId, UserLinkKeeper::userIds($links)));
+                foreach ($ids->chunk(500) as $chunk) {
+                    DB::table('core_external_ids')->insert($chunk->map(fn ($r) => (array) $r)->values()->all());
+                }
                 // Der Importlauf gehört zu den Fachdaten und wurde eben mitgelöscht – neu anlegen.
                 $runId = $this->startRun(false, $userId);
             }
             $stats = (new KoolPeopleMigration)->run() + (new KoolEventsMigration)->run();
-            if ($keep !== null) {
-                $r = RoleRightsKeeper::restore($keep);
-                $stats['role_rights'] = ['restored' => $r['restored'], 'kept' => $r['kept']];
+            $personMap = [];
+            if ($links !== null) {
+                $l = UserLinkKeeper::restore($links);
+                $personMap = $l['map'];
+                $stats['user_links'] = ['restored' => $l['restored'], 'kept' => $l['kept']];
+                foreach (self::STABLE as $table => $entity) {   // in kOOL nicht mehr vorhanden: Zuordnung aufräumen
+                    DB::table('core_external_ids')->where(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity])->whereNotIn('local_id', DB::table($table)->select('id'))->delete();
+                }
             }
+            $stats['role_rights'] = RoleRightsKeeper::restore($groups, $personMap);
             // Regeln der Standardrollen auf alle Personen anwenden: Stufen bestehender Konten setzen (Konten entstehen erst bei der Anmeldung)
             \App\Support\LevelRules::syncAll();
             $dryRun ? DB::rollBack() : DB::commit();

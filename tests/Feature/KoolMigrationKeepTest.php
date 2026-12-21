@@ -1,0 +1,229 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Kool\KoolMigrationRunner;
+use App\Support\Audit;
+use App\Support\UserLinkKeeper;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+/**
+ * Ganze Migration gegen eine nachgebaute kOOL-Datenbank (temporäre Tabellen, erfundene Personen):
+ * Verknüpfte Konten, Spezialrechte und Handänderungen an Rollen-Gruppen und Teams bleiben, mit und ohne Leeren.
+ */
+class KoolMigrationKeepTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    private const TABLES = [
+        'ko_familie' => 'famid famlastname famfirstname famanrede nachname adresse adresse_zusatz plz ort land',
+        'ko_leute' => 'id famid nachname vorname firm deleted anrede geburtsdatum geschlecht zivilstand ZusatzFeld01 ZusatzFeld06 ZusatzFeld09 ZusatzFeld10 ZusatzFeld13 ZusatzFeld14 famfunction versandtype memo1 memo2 department givenkeys versand versandobj lastchange email natel telp fax telg email2 web spouse father mother adresse adresse_zusatz plz ort land smallgroups groups',
+        'ko_groups' => 'id pid name description',
+        'ko_grouproles' => 'id name',
+        'ko_rota_teams' => 'id group_id eg_id name sort allow_consensus consensus_description',
+        'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id', 'ko_resitem' => 'id', 'ko_reservation' => 'id', 'ko_reservation_mod' => 'id',
+        'ko_news' => 'id', 'ko_kleingruppen' => 'id name', 'ko_rota_schedulling' => 'team_id', 'ko_rota_consensus' => 'team_id', 'ko_rota_consensus_comment' => 'team_id',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.connections.kool' => config('database.connections.'.config('database.default'))]);
+        DB::purge('kool');
+        foreach (self::TABLES as $table => $columns) {
+            $cols = implode(', ', array_map(fn ($c) => "`$c` text null", explode(' ', $columns)));
+            DB::connection('kool')->statement("create temporary table `$table` ($cols)");
+        }
+        $this->person('1', 'Anna', 'Muster', 'anna@example.org', 'g10:r1');
+        $this->person('2', 'Beat', 'Beispiel', 'beat@example.org', 'g10');
+        $this->person('3', 'Carla', 'Test', 'carla@example.org', 'g10');
+        $this->kool('ko_grouproles', ['id' => '1', 'name' => 'Leiter']);
+        $this->kool('ko_groups', ['id' => '10', 'name' => 'Technik']);
+        $this->kool('ko_groups', ['id' => '11', 'name' => 'Lobpreis']);
+        $this->migrate(true);
+    }
+
+    protected function tearDown(): void
+    {
+        DB::purge('kool');   // temporäre Tabellen verschwinden mit der Verbindung
+        parent::tearDown();
+    }
+
+    private function kool(string $table, array $values): void
+    {
+        DB::connection('kool')->table($table)->insert($values);
+    }
+
+    private function person(string $id, string $first, string $last, string $email, string $groups = ''): void
+    {
+        $this->kool('ko_leute', ['id' => $id, 'vorname' => $first, 'nachname' => $last, 'email' => $email, 'groups' => $groups, 'deleted' => '0']);
+    }
+
+    private function migrate(bool $reset, bool $dry = false): array
+    {
+        $r = app(KoolMigrationRunner::class)->run($dry, $reset);
+        $this->assertTrue($r['ok'], (string) $r['error']);
+
+        return $r['stats'];
+    }
+
+    private function user(string $name, array $values = []): User
+    {
+        $u = new User;
+        $u->forceFill($values + ['username' => $name.'-'.Str::random(6), 'name' => $name, 'email' => "$name@example.org", 'tier' => 'community', 'level' => 'visitor', 'email_verified_at' => now(), 'password' => Str::random(20)])->save();
+
+        return $u;
+    }
+
+    private function personId(string $first): ?string
+    {
+        return DB::table('people_persons')->where('first_name', $first)->value('id');
+    }
+
+    private function groupId(string $name): ?string
+    {
+        return DB::table('people_groups')->where('name', $name)->value('id');
+    }
+
+    private function link(User $u, string $personId): void
+    {
+        DB::table('people_persons')->where('id', $personId)->update(['user_id' => $u->id]);
+    }
+
+    private function linked(User $u): ?string
+    {
+        return DB::table('people_persons')->where('user_id', $u->id)->value('first_name');
+    }
+
+    private function member(string $group, string $person): ?string
+    {
+        return DB::table('people_group_members')->where(['group_id' => $this->groupId($group), 'person_id' => $this->personId($person)])->value('role');
+    }
+
+    private function newGroup(string $name, array $values = []): string
+    {
+        $id = (string) Str::uuid7();
+        DB::table('people_groups')->insert($values + ['id' => $id, 'name' => $name, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
+    private function addByHand(string $group, string $person): void
+    {
+        DB::table('people_group_members')->insert(['group_id' => $this->groupId($group), 'person_id' => $this->personId($person), 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
+        Audit::log('people_group', $this->groupId($group), 'member_added', ['person' => ['from' => null, 'to' => $this->personId($person)]]);
+    }
+
+    public function test_konten_finden_ihre_person_nach_dem_leeren_wieder(): void
+    {
+        $anna = $this->user('anna');
+        $eingeladen = $this->user('beat', ['password' => null, 'auto_created' => true]);
+        $this->link($anna, $id = $this->personId('Anna'));
+        $this->link($eingeladen, $this->personId('Beat'));
+        DB::table('people_persons')->where('first_name', 'Carla')->update(['level' => 'leader']);
+        // Name und Adresse in kOOL geändert: die kOOL-ID entscheidet
+        DB::connection('kool')->table('ko_leute')->where('id', '1')->update(['nachname' => 'Neu', 'email' => 'neu@example.org']);
+
+        $stats = $this->migrate(true);
+
+        $this->assertSame(['restored' => 2, 'kept' => 0], $stats['user_links']);
+        $this->assertSame('Anna', $this->linked($anna));
+        $this->assertSame('Beat', $this->linked($eingeladen));
+        $this->assertSame($id, $this->personId('Anna'));
+        $this->assertSame('leader', DB::table('people_persons')->where('first_name', 'Carla')->value('level'));
+        $this->assertSame(1, DB::table('people_contacts')->where('person_id', $id)->where('type', 'email')->count());
+    }
+
+    public function test_nur_in_easychurch_erfasste_person_kommt_mit_ihrem_konto_zurueck(): void
+    {
+        $dora = $this->user('dora');
+        $pid = (string) Str::uuid7();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Dora', 'last_name' => 'Lokal', 'user_id' => $dora->id, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('people_contacts')->insert(['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'email', 'value' => 'dora@example.org', 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->migrate(true);
+        $this->assertSame('Dora', $this->linked($dora));
+        $this->assertSame('dora@example.org', DB::table('people_contacts')->where('person_id', $pid)->value('value'));
+
+        // Inzwischen auch in kOOL erfasst: verknüpft wird mit dieser Person, nicht doppelt angelegt
+        $this->person('4', 'Dora', 'Lokal', 'dora@example.org');
+        $this->migrate(true);
+        $this->assertSame('Dora', $this->linked($dora));
+        $this->assertSame(1, DB::table('people_persons')->where('last_name', 'Lokal')->count());
+    }
+
+    public function test_konto_ohne_person_bleibt_offen_und_wird_erneut_versucht(): void
+    {
+        $anna = $this->user('anna');
+        $this->link($anna, $this->personId('Anna'));
+        DB::connection('kool')->table('ko_leute')->where('id', '1')->delete();
+
+        $this->assertSame(['restored' => 0, 'kept' => 1], $this->migrate(true)['user_links']);
+        $this->assertSame($anna->id, UserLinkKeeper::kept()->first()->user_id);
+        $admin = $this->user('chef', ['tier' => 'admin', 'level' => 'leadership']);
+        $this->actingAs($admin)->get(route('admin.users'))->assertOk()->assertSee('Konten ohne passende Person')->assertSee('Anna Muster');
+
+        $this->person('1', 'Anna', 'Muster', 'anna@example.org');
+        $this->assertSame(['restored' => 1, 'kept' => 0], $this->migrate(true)['user_links']);
+        $this->assertSame('Anna', $this->linked($anna));
+        $this->assertSame(0, DB::table('core_user_links_kept')->count());
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function modes(): array
+    {
+        return ['mit Leeren' => [true], 'ohne Leeren' => [false]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('modes')]
+    public function test_spezialrechte_und_handaenderungen_an_gruppen_bleiben(bool $reset): void
+    {
+        $technik = $this->groupId('Technik');
+        DB::table('people_groups')->where('id', $technik)->update(['is_role' => true, 'is_team' => true, 'grants_level' => 'staff']);
+        DB::table('people_group_grants')->insert(['group_id' => $technik, 'key' => 'people.view']);
+        DB::table('people_groups')->where('name', 'Lobpreis')->update(['is_team' => true]);
+        // von Hand: Carla entfernt, Beat Leiter, Anna im Lobpreis
+        DB::table('people_group_members')->where(['group_id' => $technik, 'person_id' => $this->personId('Carla')])->delete();
+        Audit::log('people_group', $technik, 'member_removed', ['person' => ['from' => $this->personId('Carla'), 'to' => null]]);
+        DB::table('people_group_members')->where(['group_id' => $technik, 'person_id' => $this->personId('Beat')])->update(['role' => 'leader', 'updated_at' => now()->addMinute()]);
+        $this->addByHand('Lobpreis', 'Anna');
+        // von Hand angelegte, stillgelegte Rolle unter «Technik», zugleich Moderation im Support
+        $eigene = $this->newGroup('Eigene Rolle', ['parent_id' => $technik, 'is_role' => true, 'grants_level' => 'leader', 'is_active' => false]);
+        DB::table('people_group_grants')->insert(['group_id' => $eigene, 'key' => 'admin.users']);
+        $this->addByHand('Eigene Rolle', 'Anna');
+        $channel = DB::table('chat_channels')->value('id');
+        $category = (string) Str::uuid7();
+        DB::table('chat_categories')->insert(['id' => $category, 'channel_id' => $channel, 'name' => 'Test '.Str::random(5), 'moderator_group_id' => $eigene, 'created_at' => now(), 'updated_at' => now()]);
+
+        foreach ([1, 2] as $lauf) {   // auch die übernächste Migration behält alles
+            $stats = $this->migrate($reset);
+            $this->assertSame(['restored' => 2, 'kept' => 0], $stats['role_rights']);
+            $g = DB::table('people_groups')->where('id', $technik)->first();
+            $this->assertSame(['Technik', 1, 1, 'staff'], [$g->name, (int) $g->is_role, (int) $g->is_team, $g->grants_level]);
+            $this->assertSame(['people.view'], DB::table('people_group_grants')->where('group_id', $technik)->pluck('key')->all());
+            $this->assertSame(1, (int) DB::table('people_groups')->where('name', 'Lobpreis')->value('is_team'));
+            $this->assertSame('leader', $this->member('Technik', 'Anna'));
+            $this->assertSame('leader', $this->member('Technik', 'Beat'));
+            $this->assertNull($this->member('Technik', 'Carla'));
+            $this->assertSame('member', $this->member('Lobpreis', 'Anna'));
+            $e = DB::table('people_groups')->where('id', $eigene)->first();
+            $this->assertSame([$technik, 1, 0, 'leader'], [$e->parent_id, (int) $e->is_role, (int) $e->is_active, $e->grants_level]);
+            $this->assertSame(['admin.users'], DB::table('people_group_grants')->where('group_id', $eigene)->pluck('key')->all());
+            $this->assertSame('member', $this->member('Eigene Rolle', 'Anna'));
+            $this->assertSame($eigene, DB::table('chat_categories')->where('id', $category)->value('moderator_group_id'));
+        }
+    }
+
+    public function test_in_kool_entfernte_mitglieder_kommen_nach_dem_leeren_nicht_zurueck(): void
+    {
+        DB::table('people_groups')->where('name', 'Technik')->update(['is_role' => true, 'grants_level' => 'staff']);
+        DB::connection('kool')->table('ko_leute')->where('id', '2')->update(['groups' => '']);
+        $this->migrate(true);
+        $this->assertNull($this->member('Technik', 'Beat'));
+        $this->assertSame('member', $this->member('Technik', 'Carla'));
+    }
+}

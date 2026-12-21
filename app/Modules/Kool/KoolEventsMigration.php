@@ -360,7 +360,7 @@ class KoolEventsMigration
 
             return $local;
         }
-        $local = (string) Str::uuid7();
+        $local ??= (string) Str::uuid7();   // bekannte kOOL-ID ohne Zeile (nach dem Leeren): gleiche ID wie vorher
         DB::table($table)->insert(['id' => $local] + $values + $onCreate + ['created_at' => $now, 'updated_at' => $now]);
         DB::table('core_external_ids')->updateOrInsert(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity, 'external_id' => $externalId], ['local_id' => $local, 'updated_at' => $now, 'created_at' => $now]);
         $this->ids["{$entity}:{$externalId}"] = $local;

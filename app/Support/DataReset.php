@@ -26,14 +26,17 @@ class DataReset
         return array_values(array_diff($tables, array_keys(config('tables'))));
     }
 
-    /** @return array<string, int> gelöschte Zeilen je Tabelle */
-    public static function run(string $reason, ?int $userId = null): array
+    /**
+     * @param  list<int>  $keepUserIds  still angelegte Konten, die trotzdem bleiben (Migration: mit einer Person verknüpft)
+     * @return array<string, int> gelöschte Zeilen je Tabelle
+     */
+    public static function run(string $reason, ?int $userId = null, array $keepUserIds = []): array
     {
         if ($missing = self::unclassified()) {
             throw new RuntimeException('Tabellen ohne Klasse in config/tables.php: '.implode(', ', $missing));
         }
         $deleted = [];
-        Schema::withoutForeignKeyConstraints(function () use (&$deleted) {
+        Schema::withoutForeignKeyConstraints(function () use (&$deleted, $keepUserIds) {
             foreach (self::dataTables() as $table) {
                 if (Schema::hasTable($table)) {
                     $deleted[$table] = DB::table($table)->count();
@@ -41,7 +44,7 @@ class DataReset
                 }
             }
             // Konten, die eine Regel still angelegt hat und die noch niemand benutzt: gehören zu den Personen und gehen mit ihnen
-            DB::table('users')->where('auto_created', true)->where('is_local', false)->whereNull('password')->whereNull('oidc_sub')->delete();
+            DB::table('users')->where('auto_created', true)->where('is_local', false)->whereNull('password')->whereNull('oidc_sub')->whereNotIn('id', $keepUserIds)->delete();
         });
         Audit::log('data', null, 'reset', ['reason' => $reason, 'rows' => $deleted], $userId);
 
