@@ -26,6 +26,7 @@ final class Icon
         'download' => '<path d="M12 3.5v12M7 10.5l5 5 5-5M4.5 20.5h15"/>',
         'chev-left' => '<path d="m14.5 6-6 6 6 6"/>',
         'chev-right' => '<path d="m9.5 6 6 6-6 6"/>',
+        'chev-down' => '<path d="m6 9.5 6 6 6-6"/>',
         'search' => '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
         'plus' => '<path d="M12 5v14M5 12h14"/>',
         'lock' => '<path d="M7 10V7.5a5 5 0 0 1 10 0V10" fill="none"/><rect x="4.5" y="10" width="15" height="11" rx="2" fill="currentColor" stroke="none"/>',

@@ -150,3 +150,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Plugins haben im Portal keine eigene Kachel mehr. Pro Abschnitt des Menüs (Darstellung → Menü, z. B. «Infrastruktur», «Evangelisation») gibt es eine Kachel; darin stehen die Plugins, eigenen Menüpunkte und Synology-Dienste des Abschnitts als Links. So bleibt das Portal auch mit vielen Plugins übersichtlich.
 - Ohne Abschnitt: gesammelt in der Kachel «Weitere Apps». Sichtbarkeit wie im Menü; leere Abschnitte haben keine Kachel.
 - Das Symbol bestimmt das Plugin (`menu.icon` in `plugin.json`); die Kachel zeigt das Symbol ihres ersten Eintrags.
+
+## Gruppen-Hierarchie (21.12.2026)
+
+- Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
+- Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.

@@ -1,4 +1,4 @@
-{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Bereichen (Alle hierarchisch, Teams, Kleingruppen). Klick filtert die Liste (inkl. Untergruppen). --}}
+{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Bereichen (Alle hierarchisch, Teams, Kleingruppen). Der Kreis filtert die Liste (inkl. Untergruppen), die Zeile klappt auf. --}}
 @php
     $sel = $state->filter['groups'] ?? null;
     $link = fn (?string $id) => route('people.index', $state->toQuery(['f' => array_filter(array_merge($state->filter, ['groups' => $id])), 'page' => null]));
@@ -32,7 +32,7 @@
         <div data-gpane="{{ $key }}" @if ($tab !== $key) hidden @endif>
             <ul class="gtree gtree-root gbar-tree">
                 @forelse ($items as $g)
-                    <li><div class="gleaf"><a class="gbar-item{{ $sel === $g['id'] ? ' on' : '' }}" href="{{ $link($g['id']) }}">{{ $g['name'] }}<small>{{ $g['members'] }}</small></a></div></li>
+                    <li>@include('people._groupbar_leaf', ['g' => $g])</li>
                 @empty
                     <li class="muted small">Keine {{ $key === 'teams' ? 'Teams' : 'Kleingruppen' }}.</li>
                 @endforelse

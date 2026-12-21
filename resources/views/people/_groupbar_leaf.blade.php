@@ -1,0 +1,6 @@
+{{-- Gruppe ohne Untergruppen, Team oder Kleingruppe im Filter: die ganze Zeile wählt aus --}}
+<div class="g-row g-leaf{{ $sel === $g['id'] ? ' on' : '' }}">
+    @include('people._groupbar_pick', ['g' => $g, 'go' => true])
+    <span class="g-name">{{ $g['name'] }}</span>
+    <small class="g-count" title="{{ $g['members'] === 1 ? 'Mitglied' : 'Mitglieder' }}">{{ $g['members'] }}</small>
+</div>
