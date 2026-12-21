@@ -20,22 +20,25 @@
             @php [$icon, $name, $desc, $href, $cls, $count, $lock, $chips, $ext, $newsItem] = array_pad($card, 10, false); @endphp
             <article class="app-card {{ $cls }}" data-tile="{{ $name }}">
                 @if ($newsItem)<button type="button" class="app-cover app-cover-btn" data-news-open="n-{{ $newsItem["id"] }}" aria-label="{{ $name }} öffnen"></button>@elseif ($href)<a class="app-cover" @if ($ext) target="_blank" rel="noopener noreferrer" @endif href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>@endif
-                <div class="app-top">
-                    <span class="app-icon">{!! Icon::svg($icon, 22) !!}</span>
-                    @if ($newsItem)
-                        <span class="lock-badge news-badge">{!! Icon::svg('megaphone', 12) !!}News{{ $newsItem['date'] ? ' · '.$newsItem['date'] : '' }}</span>
-                    @elseif ($lock)
-                        <span class="lock-badge">{!! Icon::svg('lock', 12) !!}Anmeldung</span>
-                    @elseif ($count)
-                        <span class="app-count"><b>{{ $count[0] }}</b><small>{{ $count[1] }}</small></span>
-                    @endif
+                <div class="app-head">
+                    <span class="app-icon">{!! Icon::svg($icon, 20) !!}</span>
+                    <div class="app-text">
+                        <h2>{{ $name }}</h2>
+                        <p @if (mb_strlen($desc) > 60) title="{{ $desc }}" @endif>{{ $desc }}</p>
+                    </div>
                 </div>
-                <h2>{{ $name }}</h2>
-                <p>{{ $desc }}</p>
                 @if ($chips)
                     <div class="app-foot"><div class="chips">
                         @foreach ($chips as $chip)<a class="chip" href="{{ $chip[0] }}" @if (! empty($chip[4])) title="{{ $chip[4] }}" @endif>{!! Icon::svg($chip[1], 12) !!}{{ $chip[2] }}@if (! empty($chip[3])) ({{ $chip[3] }})@endif</a>@endforeach
                     </div></div>
+                @endif
+                {{-- Unten links: Zahl, News-Datum oder Schloss --}}
+                @if ($newsItem)
+                    <div class="app-bottom"><span class="lock-badge news-badge">{!! Icon::svg('megaphone', 12) !!}News{{ $newsItem['date'] ? ' · '.$newsItem['date'] : '' }}</span></div>
+                @elseif ($lock)
+                    <div class="app-bottom"><span class="lock-badge">{!! Icon::svg('lock', 12) !!}Anmeldung</span></div>
+                @elseif ($count)
+                    <div class="app-bottom"><b>{{ $count[0] }}</b><small>{{ $count[1] }}</small></div>
                 @endif
                 @if ($href)<span class="app-arrow">{!! Icon::svg('chev-right', 14) !!}</span>@endif
             </article>

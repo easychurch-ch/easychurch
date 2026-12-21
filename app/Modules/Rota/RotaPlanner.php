@@ -11,7 +11,9 @@ use Illuminate\Support\Str;
  * Vergangene Termine werden nie gefüllt. Eingeteilt wird nur, wer
  *  · für den Dienst vorgesehen ist, ihn nicht pausiert (Präferenz 0) und die Höchstzahl pro Monat noch nicht erreicht hat,
  *  · nicht abwesend ist, nicht «Nein» geantwortet hat und am selben Tag noch keinen Dienst hat.
- * Unter diesen kommt zuerst, wer in den letzten zwölf Monaten (samt Geplantem) am wenigsten Dienste hat; «Vielleicht» erst, wenn sonst niemand bleibt.
+ * Verteilt wird reihum je Dienst (Round Robin): zuerst, wer im geplanten Zeitraum diesen Dienst am wenigsten oft hat, dann wer ihn in den
+ * letzten zwölf Monaten am wenigsten hatte und wer am längsten nicht mehr dran war. Wer beim vorherigen Termin dieses Dienstes schon
+ * eingeteilt war, kommt nur zum Zug, wenn sonst niemand bleibt; «Vielleicht» ebenso erst ganz am Schluss.
  */
 class RotaPlanner
 {
@@ -133,20 +135,26 @@ class RotaPlanner
             $answers[$c->event_id][$c->duty_id][$c->person_id] = $c->answer;
         }
 
-        // Bisherige und geplante Einsätze: Belastung (zwölf Monate zurück), je Monat und Dienst, je Tag
-        $load = $month = $day = $last = [];
-        $count = function (string $pid, string $dutyId, string $startsAt) use (&$load, &$month, &$day, &$last) {
+        // Bisherige und geplante Einsätze: je Monat und Dienst, je Tag, je Dienst mit Datum (zwölf Monate zurück)
+        $month = $day = $did = $win = $prevOcc = [];
+        $count = function (string $pid, string $dutyId, string $startsAt) use (&$month, &$day, &$did, &$win, $from, $to) {
             $date = substr($startsAt, 0, 10);
-            $load[$pid] = ($load[$pid] ?? 0) + 1;
             $month[$pid][$dutyId][substr($date, 0, 7)] = ($month[$pid][$dutyId][substr($date, 0, 7)] ?? 0) + 1;
             $day[$pid][$date] = true;
-            $last[$pid] = max($last[$pid] ?? '', $date);
+            $did[$pid][$dutyId][$date] = true;
+            if ($date >= $from && $date < $to) {
+                $win[$pid][$dutyId] = ($win[$pid][$dutyId] ?? 0) + 1;
+            }
         };
         $since = dt($fromTime)->subMonths(12)->format('Y-m-d H:i:s');
         foreach (['rota_slots', 'rota_draft_slots'] as $table) {
             $rows = DB::table("$table as s")->join('events_events as e', 'e.id', '=', 's.event_id')->whereNotNull('s.person_id')->where('e.starts_at', '>=', $since)->get(['s.person_id', 's.duty_id', 'e.starts_at']);
             foreach ($rows as $r) {
                 $count($r->person_id, $r->duty_id, (string) $r->starts_at);
+                $date = substr((string) $r->starts_at, 0, 10);
+                if ($date < $from) {   // letzter Termin des Dienstes vor dem Zeitraum
+                    $prevOcc[$r->duty_id] = max($prevOcc[$r->duty_id] ?? '', $date);
+                }
             }
         }
         $taken = [];
@@ -158,6 +166,10 @@ class RotaPlanner
         $now = now()->format('Y-m-d H:i:s');
         foreach ($events as $e) {
             $date = substr((string) $e->starts_at, 0, 10);
+            $before = $prevOcc;   // vorheriger Termin je Dienst, für «nie zweimal hintereinander»
+            foreach ($e->dutyIds as $dutyId) {
+                $prevOcc[$dutyId] = $date;
+            }
             if ((string) $e->starts_at < $now) {
                 continue;
             }
@@ -185,8 +197,13 @@ class RotaPlanner
                     if (collect($absent[$pid] ?? [])->contains(fn ($a) => $a[0] <= $date && $a[1] >= $date)) {
                         continue;
                     }
-                    // Reihenfolge: nicht «Vielleicht», wenig Dienste, «Ja», lange nicht dran, sonst wechselnd
-                    $pool[$pid] = [$answer === 'maybe' ? 1 : 0, $load[$pid] ?? 0, $answer === 'yes' ? 0 : 1, $last[$pid] ?? '', md5($pid.$e->id)];
+                    // Reihenfolge: nicht «Vielleicht», nicht schon beim vorherigen Termin, im Zeitraum am wenigsten oft, in zwölf Monaten am
+                    // wenigsten oft, am längsten nicht dran, «Ja», sonst wechselnd – alles je Dienst
+                    $mine = $did[$pid][$dutyId] ?? [];
+                    $prev = $before[$dutyId] ?? null;
+                    $lastTime = max(['', ...array_filter(array_keys($mine), fn ($d) => $d < $date)]);
+                    $pool[$pid] = [$answer === 'maybe' ? 1 : 0, $prev !== null && isset($mine[$prev]) ? 1 : 0, $win[$pid][$dutyId] ?? 0, count($mine), $lastTime,
+                        $answer === 'yes' ? 0 : 1, md5($pid.$e->id)];
                 }
                 uasort($pool, fn ($a, $b) => $a <=> $b);
                 foreach (array_slice(array_keys($pool), 0, $need) as $pid) {

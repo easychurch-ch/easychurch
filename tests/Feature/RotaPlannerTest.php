@@ -82,6 +82,51 @@ class RotaPlannerTest extends TestCase
         $this->assertSame(0, DB::table('rota_slots')->where('duty_id', $this->duty)->count(), 'Entwurf steht noch nicht im Plan');
     }
 
+    public function test_rotates_evenly_per_duty_and_never_twice_in_a_row(): void
+    {
+        [$a, $b, $c] = [$this->person(), $this->person(), $this->person()];
+        // $a hat in einem anderen Dienst viele Einsätze: das zählt für diesen Dienst nicht
+        $other = (string) Str::uuid7();
+        DB::table('rota_duties')->insert(['id' => $other, 'name' => 'Andere '.Str::random(5), 'people_needed' => 0, 'created_at' => now(), 'updated_at' => now()]);
+        foreach (['2091-01-07', '2091-01-14', '2091-01-21', '2091-01-28', '2091-02-04'] as $d) {
+            $ev = (string) Str::uuid7();
+            DB::table('events_events')->insert(['id' => $ev, 'title' => 'Früher', 'starts_at' => "$d 10:00:00", 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('rota_slots')->insert(['id' => (string) Str::uuid7(), 'event_id' => $ev, 'duty_id' => $other, 'person_id' => $a, 'assignee_name' => 'A', 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $events = [];
+        foreach (['2091-03-01', '2091-03-08', '2091-03-15', '2091-03-22', '2091-03-29', '2091-04-05'] as $d) {
+            $events[] = $this->event($d);
+        }
+
+        RotaPlanner::create('2091-03-01', '2091-04-06', null);
+        $plan = $this->proposals();
+        $order = array_map(fn ($e) => $plan[$e] ?? null, $events);
+
+        $this->assertSame([2, 2, 2], array_values(array_map(fn ($p) => count(array_keys($order, $p, true)), [$a, $b, $c])), 'alle gleich oft');
+        for ($i = 1; $i < count($order); $i++) {
+            $this->assertNotSame($order[$i - 1], $order[$i], 'nie zweimal hintereinander');
+        }
+    }
+
+    public function test_absent_person_catches_up_so_everyone_ends_equal(): void
+    {
+        $people = [$this->person(), $this->person(), $this->person(), $away = $this->person()];
+        DB::table('finder_absences')->insert(['id' => (string) Str::uuid7(), 'person_id' => $away, 'person_name' => 'x', 'starts_on' => '2091-03-01', 'ends_on' => '2091-03-20', 'created_at' => now(), 'updated_at' => now()]);
+        $events = [];
+        foreach (range(0, 11) as $i) {
+            $events[] = $this->event(date('Y-m-d', strtotime("2091-03-01 +{$i} weeks")));
+        }
+
+        RotaPlanner::create('2091-03-01', '2091-06-01', null);
+        $plan = $this->proposals();
+        $order = array_map(fn ($e) => $plan[$e] ?? null, $events);
+
+        $this->assertSame([3, 3, 3, 3], array_map(fn ($p) => count(array_keys($order, $p, true)), $people), 'am Schluss alle gleich oft');
+        for ($i = 1; $i < count($order); $i++) {
+            $this->assertNotSame($order[$i - 1], $order[$i], 'nie zweimal hintereinander');
+        }
+    }
+
     public function test_draft_can_be_resized_accepted_and_discarded(): void
     {
         $this->person();
