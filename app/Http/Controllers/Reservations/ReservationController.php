@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Reservations;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Reservations\ReservationsRepo;
+use App\Http\Controllers\ChatController;
 use App\Support\Audit;
+use App\Support\PrivateChat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,10 +37,18 @@ class ReservationController extends Controller
             $vars['gridEnd'] = $month->copy()->endOfMonth()->endOfWeek()->addSecond()->startOfDay();
             $vars['items'] = ReservationsRepo::between($vars['gridStart'], $vars['gridEnd']);
         }
-        // Besucher sehen nur Objekt und Zeit, nicht den Zweck
-        if (auth()->user()?->isVisitor()) {
-            $vars['items']->each(fn ($r) => $r->purpose = null);
-        }
+        // Besucher sehen nur Objekt und Zeit, nicht Zweck und wer gebucht hat (ab Mitglied sichtbar)
+        $visitor = (bool) auth()->user()?->isVisitor();
+        $vars['items']->each(function ($r) use ($visitor, $vars) {
+            $r->booker = $visitor ? null : (trim((string) $r->contact_name) ?: $r->created_by_name);
+            if ($visitor) {
+                $r->purpose = null;
+            }
+            if (! $vars['canManage']) {   // Kontaktangaben nur für das Sekretariat
+                unset($r->contact_email, $r->contact_phone, $r->notes);
+            }
+        });
+        $vars['canInquire'] = PrivateChat::ready();
 
         return view('reservations.index', $vars);
     }
@@ -112,6 +122,30 @@ class ReservationController extends Controller
         Audit::log('reservations_reservation', $id, $status === 'confirmed' ? 'approved' : 'rejected', ['status' => ['from' => $r->status, 'to' => $status]]);
 
         return back()->with('status', $status === 'confirmed' ? 'Reservation bestätigt.' : 'Reservation abgelehnt.');
+    }
+
+    /**
+     * Rückfrage zu einer Reservation (Couvert): startet eine private Unterhaltung im Austausch mit der Person, die reserviert hat;
+     * gibt es kein Konto dazu, geht sie ans Sekretariat. Auch Besucher dürfen fragen. Die Empfänger bekommen ein Sammelmail.
+     */
+    public function inquiry(Request $request, string $id): RedirectResponse
+    {
+        ChatController::refuseImpersonation();
+        $body = trim($request->validate(['body' => ['required', 'string', 'max:2000']], ['body.required' => 'Bitte deine Frage eingeben.'])['body']);
+        $r = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')
+            ->where('r.id', $id)->where('r.status', '<>', 'rejected')->first(['r.*', 's.name as resource_name']) ?? abort(404);
+        if ($body === '') {
+            return back()->withErrors(['body' => 'Bitte deine Frage eingeben.']);
+        }
+        [$recipients, $label] = PrivateChat::reservationRecipients($r, $request->user());
+        if (! $recipients) {
+            return back()->with('error', 'Es gibt niemanden, der die Rückfrage beantworten kann. Bitte melde dich beim Sekretariat.');
+        }
+        $subject = 'Rückfrage: '.$r->resource_name.', '.EC_WEEKDAYS_SHORT[dt($r->starts_at)->dayOfWeek].' '.dt($r->starts_at)->format('d.m.Y H:i').'–'.dt($r->ends_at)->format('H:i');
+        $thread = PrivateChat::start($request->user(), $subject, $recipients, $body, $r->id);
+        $to = $request->user()->isVisitor() && $label !== 'Sekretariat' ? 'die Person, die reserviert hat' : $label;
+
+        return redirect()->route('chat.private.show', $thread)->with('status', "Rückfrage an {$to} gesendet. Die Antwort erscheint hier; die Glocke oben rechts zeigt neue Nachrichten.");
     }
 
     public function destroy(string $id): RedirectResponse

@@ -31,6 +31,26 @@
                 <div class="actions"><button class="btn btn-primary">Speichern</button></div>
             </form>
 
+            @if (\App\Support\PrivateChat::ready())
+                <form method="post" action="{{ route('account.notify') }}" class="card pf-section">
+                    @csrf @method('put')
+                    <h2><span class="pf-ic">{!! Icon::svg('bell', 16) !!}</span>Benachrichtigung per E-Mail <x-help topic="chat-private" /></h2>
+                    <p class="muted small">Bekommst du eine Rückfrage oder eine neue private Nachricht, sammelt easychurch sie und schickt dir spätestens nach dieser Zeit eine E-Mail. Hast du die Nachrichten vorher gelesen, kommt keine E-Mail.</p>
+                    <div class="pf-grid">
+                        <label class="field pf-2">Spätestens nach
+                            <select name="notify_minutes" id="notify-minutes">
+                                @foreach (\App\Support\PrivateChat::NOTIFY_MINUTES as $min => $label)
+                                    <option value="{{ $min }}" @selected((int) old('notify_minutes', $user->notify_minutes ?? 60) === $min)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                            <span class="hint" id="notify-warn" @if ((int) ($user->notify_minutes ?? 60) !== 5) hidden @endif>⚠ Mit 5 Minuten kannst du viele E-Mails bekommen, wenn eine Unterhaltung lebhaft ist.</span>
+                        </label>
+                    </div>
+                    <div class="actions"><button class="btn btn-primary">Speichern</button></div>
+                </form>
+                <script>document.getElementById('notify-minutes').addEventListener('change', (e) => { document.getElementById('notify-warn').hidden = e.target.value !== '5'; });</script>
+            @endif
+
             @if ($canPassword)
                 <form method="post" action="{{ route('account.password') }}" class="card pf-section" autocomplete="off">
                     @csrf @method('put')

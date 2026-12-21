@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/**
+ * Private Unterhaltungen im Austausch (z. B. Rückfragen zu einer Reservation). Sehen und schreiben dürfen nur die Beteiligten –
+ * auch Besucher, unabhängig vom Recht chat.use. Ungelesenes zeigt die Glocke oben rechts. Per E-Mail meldet ein Sammelmail
+ * die neuen Nachrichten, spätestens nach der Zeit, die die Person im Profil wählt (NOTIFY_MINUTES).
+ */
+class PrivateChat
+{
+    /** Wählbare Abstände für das Sammelmail in Minuten. */
+    public const NOTIFY_MINUTES = [5 => '5 Minuten', 15 => '15 Minuten', 30 => '30 Minuten', 60 => '1 Stunde', 180 => '3 Stunden'];
+
+    private static ?bool $ready = null;
+
+    /** @var array<int, int> pro Request */
+    private static array $unread = [];
+
+    /** Datenbank-Anpassung vorhanden? (Vor dem Update soll die Glocke keine Seite kaputt machen.) */
+    public static function ready(): bool
+    {
+        return self::$ready ??= Schema::hasTable('chat_private_threads');
+    }
+
+    public static function isMember(string $threadId, int $userId): bool
+    {
+        return DB::table('chat_private_members')->where('thread_id', $threadId)->where('user_id', $userId)->exists();
+    }
+
+    /** Anzahl Unterhaltungen mit ungelesenen Nachrichten anderer (für die Glocke). */
+    public static function unreadCount(?User $user): int
+    {
+        if (! $user || ! self::ready()) {
+            return 0;
+        }
+
+        return self::$unread[$user->id] ??= (int) DB::table('chat_private_members as b')
+            ->where('b.user_id', $user->id)
+            ->whereExists(fn ($q) => $q->from('chat_private_messages as m')->whereColumn('m.thread_id', 'b.thread_id')->where('m.user_id', '<>', $user->id)
+                ->where(fn ($w) => $w->whereNull('b.last_read_at')->orWhereColumn('m.created_at', '>', 'b.last_read_at')))
+            ->count();
+    }
+
+    /** Glocke oben rechts: erscheint, sobald die Person eine private Unterhaltung hat. @return array{unread: int}|null */
+    public static function bell(User $user): ?array
+    {
+        if (! self::ready() || ! DB::table('chat_private_members')->where('user_id', $user->id)->exists()) {
+            return null;
+        }
+
+        return ['unread' => self::unreadCount($user)];
+    }
+
+    public static function flush(): void
+    {
+        self::$unread = [];
+    }
+
+    /** Unterhaltungen der Person, neueste zuerst, mit Gesprächspartnern und «ungelesen». */
+    public static function threadsFor(User $user): Collection
+    {
+        $rows = DB::table('chat_private_threads as t')->join('chat_private_members as b', 'b.thread_id', '=', 't.id')->where('b.user_id', $user->id)
+            ->orderByRaw("case when t.status = 'open' then 0 else 1 end")->orderByDesc('t.updated_at')->limit(200)
+            ->get(['t.id', 't.subject', 't.status', 't.updated_at', 'b.last_read_at']);
+        $others = DB::table('chat_private_members as b')->join('users as u', 'u.id', '=', 'b.user_id')->whereIn('b.thread_id', $rows->pluck('id'))->where('b.user_id', '<>', $user->id)
+            ->orderBy('u.name')->get(['b.thread_id', 'u.name'])->groupBy('thread_id');
+        $last = DB::table('chat_private_messages')->whereIn('thread_id', $rows->pluck('id'))->where('user_id', '<>', $user->id)->groupBy('thread_id')
+            ->selectRaw('thread_id, max(created_at) as last_at')->pluck('last_at', 'thread_id');
+
+        return $rows->map(function ($t) use ($others, $last) {
+            $t->with = ($others[$t->id] ?? collect())->pluck('name')->all();
+            $t->unread = isset($last[$t->id]) && ($t->last_read_at === null || $last[$t->id] > $t->last_read_at);
+
+            return $t;
+        });
+    }
+
+    /**
+     * Neue Unterhaltung mit erster Nachricht. Die Person, die fragt, ist immer dabei.
+     *
+     * @param  list<int>  $recipients
+     */
+    public static function start(User $from, string $subject, array $recipients, string $body, ?string $reservationId = null): string
+    {
+        $id = (string) Str::uuid7();
+        $now = now();
+        DB::transaction(function () use ($id, $from, $subject, $recipients, $body, $reservationId, $now) {
+            DB::table('chat_private_threads')->insert(['id' => $id, 'subject' => Str::limit($subject, 185), 'reservation_id' => $reservationId, 'created_by' => $from->id,
+                'status' => 'open', 'created_at' => $now, 'updated_at' => $now]);
+            foreach (array_unique([$from->id, ...$recipients]) as $uid) {
+                DB::table('chat_private_members')->insert(['thread_id' => $id, 'user_id' => $uid, 'last_read_at' => $uid === $from->id ? $now : null]);
+            }
+            self::insertMessage($id, $from->id, $body, $now);
+        });
+        Audit::log('chat_private', $id, 'created', ['recipients' => ['from' => null, 'to' => count(array_diff($recipients, [$from->id]))]]);   // ohne Inhalt
+
+        return $id;
+    }
+
+    /** Antwort in einer bestehenden Unterhaltung; eine erledigte wird damit wieder offen. */
+    public static function reply(string $threadId, User $from, string $body): void
+    {
+        $now = now();
+        DB::transaction(function () use ($threadId, $from, $body, $now) {
+            self::insertMessage($threadId, $from->id, $body, $now);
+            DB::table('chat_private_threads')->where('id', $threadId)->update(['status' => 'open', 'done_at' => null, 'updated_at' => $now]);
+            DB::table('chat_private_members')->where('thread_id', $threadId)->where('user_id', $from->id)->update(['last_read_at' => $now]);
+        });
+    }
+
+    public static function markRead(string $threadId, int $userId): void
+    {
+        DB::table('chat_private_members')->where('thread_id', $threadId)->where('user_id', $userId)->update(['last_read_at' => now()]);
+        unset(self::$unread[$userId]);
+    }
+
+    /** Nachrichten einer Unterhaltung, älteste zuerst (gleiche Form wie im Kanal-Chat). @return list<array<string, mixed>> */
+    public static function messages(string $threadId, int $me): array
+    {
+        return DB::table('chat_private_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->where('m.thread_id', $threadId)
+            ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.body', 'm.created_at', 'm.user_id', 'u.name'])
+            ->map(fn ($r) => [
+                'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'body' => $r->body, 'mine' => (int) $r->user_id === $me, 'mentions' => [], 'can_delete' => false,
+                'time' => dt($r->created_at)->format('d.m.Y H:i'), 'day' => dt($r->created_at)->translatedFormat('l, j. F Y'),
+            ])->all();
+    }
+
+    /**
+     * Wer bei einer Reservation eine Rückfrage bekommt: das Konto, das sie erfasst hat; gibt es keines (mehr),
+     * das Sekretariat (alle mit dem Recht reservations.manage). Die fragende Person selbst nie.
+     *
+     * @return array{0: list<int>, 1: string} [Konten, Bezeichnung für die Anzeige]
+     */
+    public static function reservationRecipients(object $reservation, User $asker): array
+    {
+        $owner = $reservation->created_by ? User::query()->whereKey($reservation->created_by)->whereNull('locked_at')->first() : null;
+        if ($owner && $owner->id !== $asker->id) {
+            return [[$owner->id], $owner->name];
+        }
+        $office = User::query()->whereNull('locked_at')->where('id', '<>', $asker->id)->orderBy('name')->get()
+            ->filter(fn (User $u) => $u->tier !== 'admin' && Permissions::can($u, 'reservations.manage'));
+        if ($office->isEmpty()) {   // niemand ausser der Administration hat das Recht
+            $office = User::query()->whereNull('locked_at')->where('id', '<>', $asker->id)->where('tier', 'admin')->get();
+        }
+
+        return [$office->pluck('id')->map(fn ($v) => (int) $v)->values()->all(), 'Sekretariat'];
+    }
+
+    /**
+     * Sammelmails verschicken (läuft jede Minute): an jede Person mit ungelesenen Nachrichten, die seit dem letzten Sammelmail
+     * dazugekommen sind, sobald die älteste davon so alt ist wie der gewählte Abstand. Inhalt der Nachrichten steht nicht im Mail.
+     *
+     * @return int Anzahl verschickte Mails
+     */
+    public static function sendDigests(): int
+    {
+        if (! self::ready()) {
+            return 0;
+        }
+        $pending = DB::table('chat_private_members as b')->join('users as u', 'u.id', '=', 'b.user_id')
+            ->join('chat_private_messages as m', 'm.thread_id', '=', 'b.thread_id')->join('chat_private_threads as t', 't.id', '=', 'b.thread_id')
+            ->leftJoin('users as s', 's.id', '=', 'm.user_id')
+            ->whereNull('u.locked_at')->whereNotNull('u.email')->whereColumn('m.user_id', '<>', 'b.user_id')
+            ->where(fn ($w) => $w->whereNull('b.last_read_at')->orWhereColumn('m.created_at', '>', 'b.last_read_at'))
+            ->where(fn ($w) => $w->whereNull('u.notified_at')->orWhereColumn('m.created_at', '>', 'u.notified_at'))
+            ->get(['u.id as user_id', 'u.name', 'u.email', 'u.notify_minutes', 'm.created_at', 't.id as thread_id', 't.subject', 's.name as sender'])
+            ->groupBy('user_id');
+
+        $sent = 0;
+        $site = site_name();
+        foreach ($pending as $userId => $rows) {
+            $first = $rows->first();
+            $minutes = array_key_exists((int) $first->notify_minutes, self::NOTIFY_MINUTES) ? (int) $first->notify_minutes : 60;
+            if (dt($rows->min('created_at'))->gt(now()->subMinutes($minutes))) {
+                continue;   // noch sammeln
+            }
+            $n = $rows->count();
+            $lines = $rows->groupBy('thread_id')->map(fn ($g) => '- '.$g->first()->subject.' (von '.$g->pluck('sender')->filter()->unique()->implode(', ').')')->implode("\n");
+            $body = "Hallo {$first->name}\n\nDu hast ".($n === 1 ? 'eine neue Nachricht' : "{$n} neue Nachrichten")." in {$site}:\n\n{$lines}\n\n"
+                ."Bitte lies und beantworte sie dort:\n".route('chat.private.index')."\n\n"
+                .'Wie oft du diese E-Mail höchstens bekommst, stellst du unter «Mein Profil» ein.';
+            try {
+                Mail::raw($body, fn ($m) => $m->to($first->email)->subject(($n === 1 ? 'Neue Nachricht' : 'Neue Nachrichten')." in {$site}"));
+            } catch (\Throwable $e) {
+                report($e);
+
+                continue;
+            }
+            DB::table('users')->where('id', $userId)->update(['notified_at' => now()]);
+            $sent++;
+        }
+
+        return $sent;
+    }
+
+    private static function insertMessage(string $threadId, int $userId, string $body, \DateTimeInterface $at): void
+    {
+        DB::table('chat_private_messages')->insert(['id' => (string) Str::uuid7(), 'thread_id' => $threadId, 'user_id' => $userId, 'body' => $body, 'created_at' => $at, 'updated_at' => $at]);
+    }
+}

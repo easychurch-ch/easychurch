@@ -47,6 +47,13 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     // Chat: Kanäle wie in Teams
+    // Private Unterhaltungen (Rückfragen): nur Beteiligte, auch Besucher
+    $pc = \App\Http\Controllers\PrivateChatController::class;
+    Route::get('/chat/privat', [$pc, 'index'])->name('chat.private.index');
+    Route::get('/chat/privat/{id}', [$pc, 'show'])->whereUuid('id')->name('chat.private.show');
+    Route::get('/chat/privat/{id}/messages', [$pc, 'messages'])->whereUuid('id')->name('chat.private.messages');
+    Route::post('/chat/privat/{id}', [$pc, 'post'])->whereUuid('id')->middleware('throttle:30,1')->name('chat.private.post');
+    Route::put('/chat/privat/{id}/status', [$pc, 'status'])->whereUuid('id')->name('chat.private.status');
     Route::get('/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
     Route::get('/chat/mentions', [\App\Http\Controllers\ChatController::class, 'mentions'])->name('chat.mentions');
     // Ideen und Support-Tickets
@@ -145,6 +152,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/reservations/new', [\App\Http\Controllers\Reservations\ReservationController::class, 'create'])->name('reservations.create');
     Route::post('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'store'])->name('reservations.store');
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
+    Route::post('/reservations/{id}/inquiry', [\App\Http\Controllers\Reservations\ReservationController::class, 'inquiry'])->middleware('throttle:10,1')->name('reservations.inquiry');   // Rückfrage (Couvert), auch Besucher
     Route::delete('/reservations/{id}', [\App\Http\Controllers\Reservations\ReservationController::class, 'destroy'])->name('reservations.destroy');
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::post('/impersonate/stop', [\App\Http\Controllers\Admin\ImpersonationController::class, 'stop'])->name('impersonate.stop');
@@ -154,6 +162,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
     Route::post('/account/membership', [$ac, 'membershipRequest'])->name('account.membership');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');
+    Route::put('/account/notify', [$ac, 'notify'])->name('account.notify');
     Route::post('/account/contact-requests/{id}/{decision}', [$ac, 'contactRequest'])->whereIn('decision', ['approve', 'reject', 'revoke'])->name('account.contact-request');
 
     $vc = \App\Http\Controllers\ViewController::class;

@@ -122,6 +122,10 @@
             <a class="topbar-brand" href="{{ route('home') }}">{{ site_name() }}</a>
             <div class="topbar-actions">
                 <button type="button" class="icon-btn" id="mode-btn" aria-label="Dunkles Design umschalten">{!! Icon::svg('moon', 20, 'ic ic-moon') !!}{!! Icon::svg('sun', 20, 'ic ic-sun') !!}</button>
+                @if ($user && ($bell = \App\Support\PrivateChat::bell($user)))
+                    {{-- Glocke: private Unterhaltungen (Rückfragen); rote Zahl = Unterhaltungen mit ungelesenen Nachrichten --}}
+                    <a class="icon-btn bell-btn{{ $bell['unread'] ? ' has-new' : '' }}" id="bell-btn" href="{{ route('chat.private.index') }}" title="{{ $bell['unread'] ? $bell['unread'].' Unterhaltung'.($bell['unread'] === 1 ? '' : 'en').' mit neuen Nachrichten' : 'Private Nachrichten' }}" aria-label="Private Nachrichten{{ $bell['unread'] ? ', '.$bell['unread'].' neu' : '' }}">{!! Icon::svg('bell', 22) !!}@if ($bell['unread'])<span class="badge">{{ $bell['unread'] }}</span>@endif</a>
+                @endif
                 @if ($user)
                     <a class="icon-btn help-btn" id="help-btn" href="{{ route('help.index', $helpTopic ? ['t' => $helpTopic] : []) }}{{ $helpTopic ? '#'.$helpTopic : '' }}" title="Hilfe" aria-label="Hilfe">{!! Icon::svg('help', 22) !!}</a>
                 @endif

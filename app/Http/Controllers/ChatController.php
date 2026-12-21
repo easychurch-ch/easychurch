@@ -26,11 +26,13 @@ class ChatController extends Controller
     private const LIMIT = 200;
 
     /** Adressen, die kein Kanal haben darf (Routen unter /chat). */
-    private const RESERVED = ['mentions', 'channels', 'messages', 'items', 'categories'];
+    private const RESERVED = ['mentions', 'channels', 'messages', 'items', 'categories', 'privat'];
 
     public function index(): RedirectResponse|View
     {
-        Gate::authorize('chat.use');
+        if (! Gate::allows('chat.use')) {
+            return redirect()->route('chat.private.index');   // Besucher: nur ihre privaten Unterhaltungen
+        }
         $first = DB::table('chat_channels')->orderBy('sort_order')->orderBy('name')->first();
 
         return $first ? redirect()->route('chat.show', $first->slug) : $this->render(null);
@@ -155,7 +157,8 @@ class ChatController extends Controller
     private function render(?object $channel, ?Request $request = null): View
     {
         $channels = DB::table('chat_channels')->orderBy('sort_order')->orderBy('name')->get();
-        $data = ['channels' => $channels, 'channel' => $channel, 'manage' => Gate::allows('chat.manage'), 'types' => self::TYPES, 'messages' => []];
+        $data = ['channels' => $channels, 'channel' => $channel, 'manage' => Gate::allows('chat.manage'), 'types' => self::TYPES, 'messages' => [], 'canChat' => true,
+            'private' => null, 'privateThreads' => \App\Support\PrivateChat::ready() ? \App\Support\PrivateChat::threadsFor(auth()->user()) : collect()];
         if ($channel && $channel->type === 'chat') {
             $data['messages'] = $this->load($channel->id);
         } elseif ($channel) {

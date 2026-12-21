@@ -13,8 +13,13 @@
         $next = array_filter(['view' => $view === 'month' ? null : $view, 'm' => $month->copy()->addMonth()->format('Y-m')]);
         $label = month_label($month);
     }
+    // Tooltip mit «Gebucht von» (ab Mitglied) und Couvert für eine Rückfrage (nicht bei eigenen Reservationen)
+    $tipFor = fn ($r) => dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
+    $askBtn = fn ($r) => ($canInquire ?? false) && auth()->check() && (int) $r->created_by !== (int) auth()->id()
+        ? '<button type="button" class="res-ask" data-ask="'.e(route('reservations.inquiry', $r->id)).'" data-ask-label="'.e($r->resource_name.', '.date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i')).'" data-ask-to="'.e($r->created_by ? ($r->booker ?? '') : 'Sekretariat (diese Reservation hat kein Konto)').'" title="Rückfrage an die Person, die reserviert hat" aria-label="Rückfrage senden">'.Icon::svg('mail', 14).'</button>'
+        : '';
     $entry = function ($r, bool $withTime = true) {
-        $tip = dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '');
+        $tip = dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
 
         return '<a class="res-ev'.($r->status === 'pending' ? ' pending' : '').'" style="--c: '.e($r->color).'" data-g="'.e($r->resource_id).'" href="'.e(route('reservations.index', ['view' => 'list', 'm' => substr($r->starts_at, 0, 7)])).'" title="'.e($tip).'">'
             .($withTime ? '<span class="t">'.e(dt($r->starts_at)->format('H:i')).' </span>' : '').e($r->resource_name).'</a>';
@@ -93,8 +98,8 @@
                     <div class="list-head">{{ date_short($d) }}</div>
                     <div class="week-items">
                         @forelse ($dayItems as $r)
-                            <div class="week-item{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-g="{{ $r->resource_id }}">
-                                <b>{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</b> {{ $r->resource_name }}@if ($r->purpose) <span class="muted">· {{ $r->purpose }}</span>@endif
+                            <div class="week-item{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-g="{{ $r->resource_id }}" title="{{ $tipFor($r) }}">
+                                {!! $askBtn($r) !!}<b>{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</b> {{ $r->resource_name }}@if ($r->purpose) <span class="muted">· {{ $r->purpose }}</span>@endif
                             </div>
                         @empty
                             <div class="muted small">Keine Reservationen</div>
@@ -119,7 +124,7 @@
                             <td class="plan-res"><i class="dot" style="--c: {{ $res->color }}"></i>{{ $res->name }}</td>
                             @for ($i = 0; $i < 7; $i++)
                                 @php $key = $weekStart->copy()->addDays($i)->format('Y-m-d'); @endphp
-                                <td>@foreach ($items as $r)@if ($r->resource_id === $res->id && substr($r->starts_at, 0, 10) === $key)<span class="plan-slot{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $r->purpose }}">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>@endif @endforeach</td>
+                                <td>@foreach ($items as $r)@if ($r->resource_id === $res->id && substr($r->starts_at, 0, 10) === $key)<span class="plan-slot{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $tipFor($r) }}">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</span>@endif @endforeach</td>
                             @endfor
                         </tr>
                     @endforeach
@@ -136,7 +141,7 @@
                 <ul class="ev-list">
                     @foreach ($dayItems as $r)
                         <li class="ev{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-g="{{ $r->resource_id }}">
-                            <div class="ev-title">{{ $r->resource_name }}@if ($r->status === 'pending') <span class="tag">Anfrage</span>@endif</div>
+                            <div class="ev-title">{{ $r->resource_name }}@if ($r->status === 'pending') <span class="tag">Anfrage</span>@endif {!! $askBtn($r) !!}</div>
                             @if ($canManage)
                                 <div class="res-actions">
                                     @if ($r->status === 'pending')
@@ -149,7 +154,7 @@
                             <div class="ev-meta">
                                 <span>{!! Icon::svg('clock', 13) !!}{{ dt($r->starts_at)->format('H:i') }} – {{ dt($r->ends_at)->format('H:i') }}</span>
                                 @if ($r->purpose)<span>{!! Icon::svg('chat', 13) !!}{{ $r->purpose }}</span>@endif
-                                @if ($canManage && $r->contact_name)<span>{!! Icon::svg('author', 13) !!}{{ $r->contact_name }}@if ($r->contact_phone) · {{ $r->contact_phone }}@endif</span>@endif
+                                @if ($canManage && $r->contact_name)<span>{!! Icon::svg('author', 13) !!}{{ $r->contact_name }}@if ($r->contact_phone) · {{ $r->contact_phone }}@endif</span>@elseif ($r->booker)<span>{!! Icon::svg('author', 13) !!}{{ $r->booker }}</span>@endif
                             </div>
                         </li>
                     @endforeach
@@ -157,5 +162,40 @@
             @endforeach
             @if ($items->isEmpty())<p class="empty pad">Keine Reservationen in diesem Monat.</p>@endif
         </section>
+    @endif
+
+    @if ($canInquire ?? false)
+        <dialog class="news-modal" id="ask-dlg" aria-labelledby="ask-title">
+            <div class="news-modal-head">
+                <h3 id="ask-title">Rückfrage<small id="ask-label"></small></h3>
+                <button type="button" class="btn" id="ask-close">Schliessen</button>
+            </div>
+            <form method="post" id="ask-form" action="">
+                @csrf
+                <p class="muted small" id="ask-to"></p>
+                <label class="field">Deine Frage
+                    <textarea name="body" rows="5" maxlength="2000" required style="width:100%;box-sizing:border-box" placeholder="z. B. Braucht ihr den Raum den ganzen Abend? Wir hätten ab 20 Uhr gerne …"></textarea>
+                </label>
+                <p class="muted small">Die Antwort erhältst du im Austausch unter «Privat». Die Person bekommt eine E-Mail, dass eine Rückfrage auf sie wartet.</p>
+                <div class="actions"><button class="btn btn-dark" type="submit">{!! Icon::svg('mail', 15) !!}Rückfrage senden</button></div>
+            </form>
+        </dialog>
+        <script>
+            (() => {
+                const dlg = document.getElementById('ask-dlg'), form = document.getElementById('ask-form');
+                document.addEventListener('click', (e) => {
+                    const b = e.target.closest('.res-ask');
+                    if (!b) { return; }
+                    e.preventDefault(); e.stopPropagation();
+                    form.action = b.dataset.ask;
+                    document.getElementById('ask-label').textContent = b.dataset.askLabel;
+                    document.getElementById('ask-to').textContent = b.dataset.askTo ? 'An: ' + b.dataset.askTo : 'An die Person, die reserviert hat (ohne Konto: an das Sekretariat).';
+                    form.reset();
+                    dlg.showModal();
+                    form.querySelector('textarea').focus();
+                });
+                document.getElementById('ask-close').addEventListener('click', () => dlg.close());
+            })();
+        </script>
     @endif
 @endsection

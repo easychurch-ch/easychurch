@@ -1,19 +1,28 @@
 <div class="chat-list" id="chat-list" aria-live="polite"></div>
 
-<form class="chat-compose" id="chat-compose" method="post" action="{{ route('chat.post', $channel->slug) }}">
+@php
+    // Gleiche Unterhaltung für Kanäle und private Unterhaltungen (dann mit eigenen Adressen, ohne @-Erwähnungen)
+    $chatPost ??= route('chat.post', $channel->slug);
+    $chatPoll ??= route('chat.messages', $channel->slug);
+    $chatPlaceholder ??= 'Nachricht an #'.$channel->name.' (@ erwähnt eine Person, Enter sendet, Umschalt+Enter macht eine neue Zeile)';
+    $chatMentions ??= true;
+@endphp
+<form class="chat-compose" id="chat-compose" method="post" action="{{ $chatPost }}">
     @csrf
     <div class="chat-input">
-        <textarea name="body" id="chat-body" rows="2" maxlength="4000" required data-mention placeholder="Nachricht an #{{ $channel->name }} (@ erwähnt eine Person, Enter sendet, Umschalt+Enter macht eine neue Zeile)"></textarea>
+        <textarea name="body" id="chat-body" rows="2" maxlength="4000" required @if ($chatMentions) data-mention @endif placeholder="{{ $chatPlaceholder }}"></textarea>
     </div>
     <button class="btn btn-dark" id="chat-send">Senden</button>
 </form>
 
-@include('chat._mentions')
+@if ($chatMentions)
+    @include('chat._mentions')
+@endif
 <script>
     (function () {
         var list = document.getElementById('chat-list'), form = document.getElementById('chat-compose'), body = document.getElementById('chat-body'), send = document.getElementById('chat-send');
         var csrf = form.querySelector('input[name=_token]').value;
-        var urlMessages = @json(route('chat.messages', $channel->slug)), urlDelete = @json(url('/chat/messages'));
+        var urlMessages = @json($chatPoll), urlDelete = @json(url('/chat/messages'));
         var last = '';
 
         function addText(el, text, names) {
@@ -76,7 +85,7 @@
         function submit() {
             if (!body.value.trim()) { return; }
             send.disabled = true;
-            request('POST', form.action, new FormData(form)).then(function (r) { body.value = ''; window.chatMentionsReset(form); render(r.messages, true); })
+            request('POST', form.action, new FormData(form)).then(function (r) { body.value = ''; if (window.chatMentionsReset) { window.chatMentionsReset(form); } render(r.messages, true); })
                 .catch(function () { alert('Der Beitrag konnte nicht gesendet werden.'); })
                 .then(function () { send.disabled = false; body.focus(); });
         }

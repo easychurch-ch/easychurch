@@ -128,3 +128,11 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gilt nicht als «Open Source» (OSI), sondern als «Quellcode offen». Versionen bis 0.8.8 hatten keine Lizenzdatei (nur «MIT» in composer.json).
 - Plugin-SDK und Template-Repository: MIT. Plugins wählen ihre Lizenz selbst.
 - Offen (Empfehlung): Beiträge von aussen nur mit Zustimmung (CLA), damit René weiter Lizenzen vergeben kann.
+
+## Rückfragen und private Nachrichten (21.12.2026)
+
+- Reservationen: «Gebucht von» (Name aus der Reservation, sonst Konto) sehen alle ab Stufe Mitglied, im Tooltip und in der Liste. Besucher sehen weder Zweck noch Namen.
+- Rückfrage per Couvert bei jeder Reservation (Woche, Liste), auch für Besucher. Sie geht an das Konto, das reserviert hat; gibt es keines (z. B. aus der Migration), an das Sekretariat (alle mit `reservations.manage`). Künftig gibt es keine anonymen Reservationen mehr.
+- Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
+- Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
+- E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
