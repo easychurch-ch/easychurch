@@ -1567,3 +1567,36 @@ h2.plugin-heading { margin: 4px 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .drawer-back, .drawer-back.open { transition: none; } }
 @media print { .drawer-tab, .drawer-back { display: none !important; } }
+
+/* Portal-Kacheln: Symbol links, Titel und Beschrieb rechts daneben, darunter die Links, Zahl unten links */
+.app-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; pointer-events: none; }
+.app-head .app-icon { flex: none; width: 44px; height: 44px; }
+.app-text { flex: 1; min-width: 0; }
+.app-text h2 { overflow-wrap: anywhere; hyphens: auto; }
+.app-grid .app-card { min-height: 0; }
+.app-bottom { display: flex; align-items: center; gap: 6px; min-height: 30px; margin-top: auto; padding-right: 36px; pointer-events: none; }
+.app-bottom b { font-size: 20px; font-weight: 700; line-height: 24px; }
+.app-bottom small { font-size: 12px; line-height: 14px; }
+.app-foot + .app-bottom { margin-top: 8px; }
+
+/* Portal am Computer: kompakte Kacheln – im üblichen Fenster (1900 × 900) sechs nebeneinander und mindestens drei ganze Reihen */
+@media (min-width: 1024px) {
+  .page-portal .hero { padding: 16px 24px; }
+  .page-portal .hero-date { font-size: 12px; line-height: 16px; margin-bottom: 2px; }
+  .page-portal .hero h1 { font-size: 23px; line-height: 28px; margin-bottom: 2px; }
+  .page-portal .hero p { font-size: 13px; line-height: 18px; }
+  .app-grid { grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 14px; margin-top: 14px; }
+  .app-grid .app-card { min-height: 140px; padding: 14px 14px 12px !important; border-radius: 18px; }
+  .app-head { gap: 10px; margin-bottom: 9px; }
+  .app-head .app-icon { width: 38px; height: 38px; border-radius: 10px; }
+  .app-text h2 { font-size: 15.5px; line-height: 20px; margin-bottom: 2px; }
+  .app-text p { font-size: 12px; line-height: 16px; }
+  .app-grid .chips { gap: 5px; }
+  .app-grid .app-foot { padding-right: 26px; }
+  .app-grid .app-foot:has(+ .app-bottom) { padding-right: 0; }   /* Pfeil steht dann neben der Zahl */
+  .app-grid .app-foot .chip { height: 23px; padding: 0 9px; gap: 5px; font-size: 11px; }
+  .app-bottom { min-height: 24px; padding-right: 30px; }
+  .app-bottom b { font-size: 17px; line-height: 20px; }
+  .app-bottom small { font-size: 11px; line-height: 13px; }
+  .app-grid .app-arrow { width: 24px; height: 24px; right: 14px; bottom: 12px; }
+}
