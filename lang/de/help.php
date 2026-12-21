@@ -32,6 +32,7 @@ return [
             'area' => 'start', 'title' => 'So findest du dich zurecht', 'routes' => [],
             'intro' => 'Links ist das Hauptmenü, oben rechts findest du Hell/Dunkel, diese Hilfe und dein Benutzermenü. Auf jeder Seite öffnet das blaue <b>(i)</b> beim Titel die passende Hilfe.',
             'faq' => [
+                ['Wie sehe ich den Rundgang vom ersten Login nochmals?', 'Klick oben rechts auf das <b>Fragezeichen</b> und dann auf «Rundgang starten». Er erklärt dir die Kacheln, das Menü und die Knöpfe oben rechts. Es kommen nur Bereiche vor, die du auch siehst.'],
                 ['Warum sehe ich nicht alle Menüpunkte, die andere sehen?', 'Was du siehst, hängt von deiner Stufe ab (Registriert, Mitglied, Mitarbeiter, Leiter, Angestellte, Gemeindeleitung) und von deinen Gruppen. Die Stufe wird automatisch aus deinen Gruppen bestimmt. Fehlt dir etwas, das du für deine Aufgabe brauchst, melde dich beim Sekretariat.'],
                 ['Was bedeuten die farbigen Zahlen im Menü?', 'Das ist die <b>Ampel für offene Aufgaben</b>. Eine Zahl zeigt, wie viele Dinge auf dich warten, zum Beispiel Anfragen zum Bestätigen. <b>Orange</b> heisst «bitte bald erledigen», <b>rot</b> heisst «dringend». Die Zahl am Zahnrad unten links fasst die offenen Aufgaben in der Administration zusammen.'],
                 ['Wie schalte ich auf das dunkle Design um?', 'Klick oben rechts auf den Mond (bzw. die Sonne). Die Wahl merkt sich dein Browser.'],

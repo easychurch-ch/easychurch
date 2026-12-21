@@ -18,7 +18,7 @@
     <div class="app-grid">
         @foreach ($cards as $card)
             @php [$icon, $name, $desc, $href, $cls, $count, $lock, $chips, $ext, $newsItem] = array_pad($card, 10, false); @endphp
-            <article class="app-card {{ $cls }}">
+            <article class="app-card {{ $cls }}" data-tile="{{ $name }}">
                 @if ($newsItem)<button type="button" class="app-cover app-cover-btn" data-news-open="n-{{ $newsItem["id"] }}" aria-label="{{ $name }} öffnen"></button>@elseif ($href)<a class="app-cover" @if ($ext) target="_blank" rel="noopener noreferrer" @endif href="{{ $lock && ! $user ? request()->url().'?login=1' : $href }}" @if ($lock && ! $user) data-open-login @endif aria-label="{{ $name }} öffnen"></a>@endif
                 <div class="app-top">
                     <span class="app-icon">{!! Icon::svg($icon, 22) !!}</span>
@@ -55,4 +55,7 @@
         document.querySelectorAll('[data-news-open]').forEach((b) => b.addEventListener('click', () => document.getElementById(b.dataset.newsOpen).showModal()));
         document.querySelectorAll('.news-modal').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
     </script>
+    @if (request()->boolean('tour') || \App\Support\Tour::due($user))
+        @include('layouts.tour')
+    @endif
 @endsection

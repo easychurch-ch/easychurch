@@ -5,6 +5,7 @@
 @section('content')
     <div class="page-head">
         <h1>Hilfe <small>Antworten auf die häufigsten Fragen. Auf jeder Seite öffnet das blaue {!! Icon::svg('info', 14, 'ic help-inline') !!} die passende Hilfe.</small></h1>
+        <a class="btn btn-light" href="{{ route('home', ['tour' => 1]) }}">{!! Icon::svg('grid', 15) !!}{{ __('tour.start') }}</a>
     </div>
 
     <div class="help-search card pad">
