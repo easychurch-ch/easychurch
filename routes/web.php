@@ -253,6 +253,9 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
+        Route::get('/users/synology', [UserController::class, 'synology'])->name('users.synology');
+        Route::get('/users/synology/export', [UserController::class, 'synologyExport'])->name('users.synology.export');
+        Route::post('/users/synology/sync', [UserController::class, 'synologySync'])->name('users.synology.sync');
         Route::get('/users/{id}', [UserController::class, 'show'])->name('users.show');
         Route::post('/users/{id}/impersonate', [\App\Http\Controllers\Admin\ImpersonationController::class, 'start'])->name('users.impersonate');
         Route::post('/users/{id}/link-person', [UserController::class, 'linkPerson'])->name('users.link-person');

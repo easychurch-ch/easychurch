@@ -4,8 +4,9 @@
 
 @section('content')
     <div class="page-head">
-        <h1>{{ __('admin.users.title') }} <small>Verwaltung</small></h1>
+        <h1>{{ __('admin.users.title') }} <small>{{ __('admin.users.subtitle') }}</small></h1>
     </div>
+    @include('admin.users._tabs')
     @if ($errors->any())<div class="flash flash-err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
     <x-todo-banner route="admin.users" hint="Filter «E-Mail-Abweichung» = ja, dann das Konto öffnen und entscheiden." />
     @if (($kept = \App\Support\UserLinkKeeper::kept())->isNotEmpty())

@@ -9,6 +9,7 @@ use App\Support\Audit;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use App\Support\Permissions;
+use App\Support\SynologyUsers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,38 @@ class UserController extends Controller
         Gate::authorize('admin.users');
 
         return $this->list($request)->export((string) $request->query('format', 'xlsx'), 'benutzer');
+    }
+
+    private function synologyList(Request $request): ListQuery
+    {
+        Gate::authorize('admin.users');
+        abort_unless(SynologyUsers::available(), 404);
+        $def = AdminLists::synologyUsers();
+
+        return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
+    }
+
+    /** Tab «Synology-Benutzer»: nur wenn das SSO über eine Synology läuft. */
+    public function synology(Request $request): View
+    {
+        $list = $this->synologyList($request);
+
+        return view('admin.users.synology', ['list' => $list, 'result' => $list->page(), 'configured' => SynologyUsers::configured(), 'state' => SynologyUsers::state()]);
+    }
+
+    public function synologyExport(Request $request): StreamedResponse
+    {
+        return $this->synologyList($request)->export((string) $request->query('format', 'xlsx'), 'synology-benutzer');
+    }
+
+    /** Benutzer und letzte Logins jetzt von der Synology einlesen (sonst täglich). */
+    public function synologySync(): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        abort_unless(SynologyUsers::configured(), 404);
+        $s = SynologyUsers::sync();
+
+        return $s['error'] ? back() : back()->with('status', 'Synology-Benutzer eingelesen.');
     }
 
     public function show(string $id): View

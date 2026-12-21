@@ -168,3 +168,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
 - Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.
+
+## Synology-Benutzer (21.12.2026)
+
+- Benutzer-Seite mit zwei Tabs: «easychurch-Benutzer» und «Synology-Benutzer». Der zweite erscheint nur, wenn das SSO über eine Synology läuft. Zweck: alte Synology-Konten finden, die gelöscht werden können.
+- easychurch zeigt nur an und löscht auf der Synology nichts.
+- DSM kennt in der Benutzerliste kein letztes Login. Es kommt aus dem Verbindungsprotokoll der Synology und aus den SSO-Anmeldungen in easychurch (das spätere zählt). Einmal gelesene Logins bleiben gespeichert, auch wenn die Synology ihr Protokoll kürzt.
+- Dafür braucht es ein DSM-Administratorkonto ohne 2FA (Anmeldung & SSO, Passwort verschlüsselt gespeichert, nur über https).

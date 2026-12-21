@@ -512,13 +512,15 @@ return [
             ],
         ],
         'admin-users' => [
-            'area' => 'admin', 'title' => 'Benutzer', 'menu' => 'admin', 'can' => ['admin.users'], 'routes' => ['admin.users', 'admin.users.show'],
+            'area' => 'admin', 'title' => 'Benutzer', 'menu' => 'admin', 'can' => ['admin.users'], 'routes' => ['admin.users', 'admin.users.show', 'admin.users.synology'],
             'intro' => 'Alle Konten, die sich schon einmal angemeldet haben, mit Stufe, verknüpfter Person und Rollen.',
             'faq' => [
                 ['Warum hat ein Benutzer nur die Stufe «Registriert»?', 'Mit dem Konto ist keine Person verknüpft. Verknüpfe es bei der Person unter «Benutzer». Danach ergibt sich die Stufe automatisch aus ihren Gruppen.'],
                 ['Kann ich die Stufe von Hand setzen?', 'Nein, nur «Administrator». Alle anderen Stufen kommen aus den Gruppen der verknüpften Person.'],
                 ['Was ist eine E-Mail-Abweichung?', 'Die E-Mail in easychurch unterscheidet sich von der im Gemeinde-Login. Entscheide auf der Benutzerseite, welche gilt.'],
                 ['Was macht «Identität annehmen»?', 'Du siehst easychurch so, wie dieser Benutzer es sieht – hilfreich beim Support. Vor jeder Änderung kommt eine Warnung, und im Protokoll steht, dass du im Namen der Person gehandelt hast. Mit «Zurück zu meinem Konto» beendest du das.'],
+                ['Was zeigt der Tab «Synology-Benutzer»?', 'Alle Konten auf der Synology mit ihrem letzten Login. Der Tab erscheint nur, wenn die Anmeldung über eine Synology läuft. Eingelesen wird jede Nacht oder mit «Jetzt einlesen».'],
+                ['Wie finde ich Synology-Konten, die niemand mehr braucht?', 'Setz im Tab «Synology-Benutzer» den Filter «Zuletzt aktiv» auf «vor über einem Jahr» oder «nie erfasst». «Nie erfasst» heisst nur: kein Login, seit das Protokoll der Synology zurückreicht. Prüf solche Konten vor dem Löschen, denn auch Dienste und Geräte können ein Konto brauchen. Gelöscht wird auf der Synology.'],
                 ['Was bewirkt «Sperren»?', 'Die Person kann sich nicht mehr anmelden. Die Daten bleiben erhalten; Entsperren ist jederzeit möglich.'],
             ],
         ],
@@ -562,6 +564,7 @@ return [
             'faq' => [
                 ['Bestimmt das Gemeinde-Login die Rechte?', 'Nein. Es entscheidet nur, wer sich anmelden darf. Die Stufe in easychurch ergibt sich aus den Gruppen der verknüpften Person.'],
                 ['Was ist «Selbst-Registrierung erlauben»?', 'Damit können sich Personen selbst ein Konto anlegen. Passen ihre Angaben zu einer erfassten Person, werden sie nach einer E-Mail-Bestätigung verknüpft; sonst landen sie unter Registrierungen zur Freigabe.'],
+                ['Wozu braucht es ein DSM-Konto bei «Synology-Benutzer anzeigen»?', 'Damit liest easychurch die Benutzer der Synology und ihr letztes Login. Nimm ein eigenes Administratorkonto ohne Bestätigung in zwei Schritten. easychurch ändert auf der Synology nichts.'],
             ],
         ],
         'admin-import' => [

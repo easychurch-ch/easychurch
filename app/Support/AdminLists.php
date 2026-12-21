@@ -40,6 +40,33 @@ class AdminLists
         );
     }
 
+    /** Benutzer der Synology (siehe SynologyUsers). Letztes Login = das spätere aus Synology-Protokoll und Anmeldung in easychurch (SSO). */
+    public static function synologyUsers(): ListDefinition
+    {
+        $last = 'greatest(coalesce(s.last_login_at, u.last_login_at), coalesce(u.last_login_at, s.last_login_at))';
+
+        return new ListDefinition(
+            id: 'admin.synology-users',
+            permission: 'admin.users',
+            source: fn () => DB::table('core_synology_users as s')->leftJoin('users as u', fn ($j) => $j->on('u.username', '=', 's.username')->whereNotNull('u.oidc_sub')),
+            idSql: 's.id',
+            defaultSort: 'username',
+            exportRoute: 'admin.users.synology.export',
+            search: fn ($q, $t) => $q->where(fn ($w) => $w->where('s.username', 'like', "%{$t}%")->orWhere('s.name', 'like', "%{$t}%")->orWhere('s.email', 'like', "%{$t}%")),
+            columns: [
+                new Column('username', 'admin.synologyUsers.columns.username', 'text', 's.username'),
+                new Column('name', 'admin.synologyUsers.columns.name', 'text', 's.name'),
+                new Column('email', 'admin.synologyUsers.columns.email', 'text', 's.email'),
+                new Column('lastLogin', 'admin.synologyUsers.columns.lastLogin', 'timestamp', $last),
+                new Column('activity', 'admin.synologyUsers.columns.activity', 'select',
+                    "(case when {$last} is null then 'never' when {$last} < now() - interval 1 year then 'overYear' when {$last} < now() - interval 3 month then 'withinYear' else 'recent' end)",
+                    ['values' => ['recent', 'withinYear', 'overYear', 'never'], 'labelPrefix' => 'admin.synologyUsers.activity']),
+                new Column('active', 'admin.synologyUsers.columns.active', 'boolean', 's.is_active'),
+                new Column('account', 'admin.synologyUsers.columns.account', 'boolean', '(u.id is not null)'),
+            ],
+        );
+    }
+
     /** Protokoll: neueste zuerst, Benutzer aufgelöst. */
     public static function audit(): ListDefinition
     {
