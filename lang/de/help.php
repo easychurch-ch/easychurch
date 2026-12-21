@@ -564,6 +564,9 @@ return [
             'faq' => [
                 ['Was ist ein Probelauf?', 'Er prüft alles und zeigt, was passieren würde, ohne etwas zu speichern. Mach immer zuerst einen Probelauf.'],
                 ['Was heisst «mit Leeren»?', 'Vorher werden die Fachdaten gelöscht und alles neu eingelesen. Spezialrechte bleiben erhalten und werden den neuen Gruppen wieder zugeordnet; was nicht eindeutig passt, erscheint unter Rollen &amp; Rechte zum Zuweisen.'],
+                ['Gehen beim Leeren Feedback, Ideen und Tickets verloren?', 'Nein. Der Austausch bleibt samt Kanälen, ebenso die Spezialrechte. Nur was du unter «Vorher alle Fachdaten leeren» zusätzlich ankreuzt, wird auch geleert.'],
+                ['Bleiben die Benutzer mit ihren Personen verknüpft?', 'Ja. Die Verknüpfungen werden vor dem Leeren gemerkt und danach wiederhergestellt. Findet sich eine Person nicht mehr, bleibt das Konto bestehen und erscheint unter «Benutzer» als offene Aufgabe.'],
+                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen.'],
             ],
         ],
         'admin-reset' => [

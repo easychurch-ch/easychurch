@@ -116,6 +116,14 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Spezialrechte (Rollen-Gruppen mit Basisrolle und Zusatzrechten) bleiben beim Leeren erhalten. Vor dem Leeren werden sie gemerkt, nach dem Einlesen der neuen Gruppe zugeordnet: zuerst über die kOOL-ID der Gruppe, sonst über den Namen (bei mehreren gleichen Namen über den Pfad «Obergruppe / Gruppe»).
 - Was nicht eindeutig passt, bleibt in `people_role_rights_kept` (Klasse config) und erscheint unter Rollen & Rechte → Spezialrechte (Ampel orange) zum Zuweisen oder Verwerfen. Die nächste Migration versucht die Zuordnung erneut.
 
+## Benutzer und Handänderungen bei der Migration (21.12.2026)
+
+- Verknüpfungen Konto–Person werden vor dem Leeren gemerkt und danach wiederhergestellt: über die kOOL-ID, sonst über E-Mail und Name. Verknüpfte Personen, die nur in easychurch erfasst sind, werden mit Kontakten und Adressen wieder angelegt. Was nicht passt, steht in `core_user_links_kept` (Ampel orange bei «Benutzer»).
+- Personen, Haushalte und Gruppen aus kOOL behalten beim Leeren ihre ID.
+- Rollen-Gruppen, Teams und Moderatoren-Gruppen: Handänderungen gehen vor kOOL, mit und ohne Leeren (Kennzeichen «Team», inaktiv, Mitglieder hinzugefügt/entfernt, Leiter/Stellvertreter). Von Hand angelegte werden wieder angelegt. Mitglieder, die nur aus kOOL kamen und dort entfernt wurden, kommen nach dem Leeren nicht zurück.
+- Austausch (Beiträge, Ideen, Tickets, private Unterhaltungen, Kanäle, Kategorien) und Spezialrechte bleiben beim Leeren. Drei Kästchen unter «Vorher alle Fachdaten leeren», standardmässig nicht angekreuzt, leeren sie zusätzlich (Konsole: `--clear=rights|chat|channels`). Kanäle leeren schliesst die Beiträge ein und stellt die drei Standardkanäle her.
+- Bewusst nicht geschützt: von Hand geänderte Zuteilungen Team–Dienst, dort gilt kOOL.
+
 ## Hilfe für Anwender (20.12.2026)
 
 - Fragezeichen oben rechts zwischen Hell/Dunkel und Benutzermenü öffnet die ganze Hilfe (`/help`) mit Suche; es springt zum Thema der aktuellen Seite.
