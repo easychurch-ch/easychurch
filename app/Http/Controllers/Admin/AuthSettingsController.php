@@ -44,6 +44,7 @@ class AuthSettingsController extends Controller
         $s['notify_role_change'] = (bool) self::get('notify_role_change', false);
         $s['synology_embed'] = (bool) self::get('synology_embed', false);
         $s['synology_url'] = self::get('synology_url');
+        $s['synology_api_user'] = self::get('synology_api_user');
         $s['synology_menu_label'] = self::get('synology_menu_label');
         $s['synology_services'] = Synology::selected();
         $s['synology_service_labels'] = (array) self::get('synology_service_labels', []);
@@ -51,7 +52,8 @@ class AuthSettingsController extends Controller
         // Synology-Dienste: nur prüfen, wenn SSO eingerichtet ist (?check=1 prüft neu statt aus dem Zwischenspeicher)
         $synology = Synology::ssoActive() ? ['base' => Synology::baseUrl(), 'running' => Synology::running(request()->boolean('check'))] : null;
 
-        return view('admin.auth', ['s' => $s, 'hasSecret' => (bool) self::get('oidc_client_secret'), 'redirect' => url('/auth/callback'), 'synology' => $synology]);
+        return view('admin.auth', ['s' => $s, 'hasSecret' => (bool) self::get('oidc_client_secret'), 'redirect' => url('/auth/callback'), 'synology' => $synology,
+            'synologyUsers' => \App\Support\SynologyUsers::available(), 'hasSynologyPassword' => (bool) self::get('synology_api_password')]);
     }
 
     public function save(Request $request): RedirectResponse
@@ -63,6 +65,7 @@ class AuthSettingsController extends Controller
             'oidc_community_group' => ['nullable', 'string', 'max:120'], 'oidc_admin_group' => ['nullable', 'string', 'max:120'],
             'sso_display_name' => ['nullable', 'string', 'max:80'], 'oidc_groups_claim' => ['nullable', 'string', 'max:60'],
             'synology_url' => ['nullable', 'url', 'max:255'], 'synology_menu_label' => ['nullable', 'string', 'max:40'], 'synology_services' => ['nullable', 'array'], 'synology_services.*' => ['string', 'in:'.implode(',', array_keys(Synology::SERVICES))],
+            'synology_api_user' => ['nullable', 'string', 'max:64'], 'synology_api_password' => ['nullable', 'string', 'max:255'],
             'synology_service_labels' => ['nullable', 'array'], 'synology_service_labels.*' => ['nullable', 'string', 'max:40'],
         ], ['password_min.min' => 'Das Passwort braucht mindestens 8 Zeichen Mindestlänge.']);
         Settings::set(self::NS, 'registration_open', $request->boolean('registration_open'));
@@ -76,6 +79,15 @@ class AuthSettingsController extends Controller
             // eigene Namen der Dienste im Menü (leer = Standardname); nur bekannte Dienste
             $labels = array_filter(array_map(fn ($v) => trim((string) $v), array_intersect_key($d['synology_service_labels'] ?? [], Synology::SERVICES)), fn ($v) => $v !== '');
             Settings::set(self::NS, 'synology_service_labels', $labels ?: null);
+        }
+        if ($request->has('synology_users_present')) {   // DSM-Konto zum Auslesen der Synology-Benutzer
+            $account = trim((string) ($d['synology_api_user'] ?? '')) ?: null;
+            Settings::set(self::NS, 'synology_api_user', $account);
+            if (! $account) {
+                Settings::set(self::NS, 'synology_api_password', null, sensitive: true);   // ohne Konto auch kein Passwort behalten
+            } elseif (! empty($d['synology_api_password'])) {
+                Settings::set(self::NS, 'synology_api_password', Crypt::encryptString($d['synology_api_password']), sensitive: true);
+            }
         }
         foreach (['password_min', 'sso_provider', 'oidc_issuer', 'oidc_client_id', 'oidc_community_group', 'oidc_admin_group', 'oidc_groups_claim', 'sso_display_name'] as $k) {
             $v = $d[$k] ?? null;

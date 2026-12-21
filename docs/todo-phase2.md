@@ -59,6 +59,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 ## Synology-Dienste im Menü
 - [x] Untere Leiste auf dem Handy: Synology-Dienste, Plugins und alle übrigen Menüpunkte unter «Mehr» – erledigt 21.12.2026
 - [ ] Prüfen an der echten Synology, ob `/file`, `/audio`, `/office`, `/photo` bei gestopptem Dienst wirklich 404 liefern (Erkennung «läuft»)
+- [ ] Tab «Synology-Benutzer» an der echten Synology prüfen (DSM-Konto eintragen, Benutzer und letztes Login einlesen, einen Testbenutzer löschen)
 
 ## Hilfe für Anwender
 - [x] Fragezeichen oben rechts (ganze Hilfe mit Suche), blaues (i) beim Seitentitel und bei Abschnitten (Kontexthilfe im Fenster) – erledigt 20.12.2026

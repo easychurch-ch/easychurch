@@ -802,6 +802,11 @@ form.inline { display: inline; }
 .lv-panel-actions { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 8px; }
 .lv-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); box-shadow: var(--shadow); }
 .lv-table { white-space: nowrap; }
+.lv-check { width: 36px; }
+.lv-check input { display: block; margin: 0; width: 17px; height: 17px; cursor: pointer; }
+.lv-table tr.lv-selected td { background: var(--soft); }
+.lv-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--soft); position: sticky; top: 8px; z-index: 20; }
+.lv-bulk[hidden] { display: none; }
 .lv-table thead th { position: sticky; top: 0; }
 .lv-table th a { color: inherit; }
 .lv-table tbody tr:hover { background: var(--soft); }

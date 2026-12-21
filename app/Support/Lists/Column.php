@@ -32,6 +32,8 @@ final class Column
         public readonly bool $raw = false,
         // Eigene Filterbedingung (z. B. Gruppe inkl. Untergruppen): fn (Builder $q, string $wert): void
         public readonly ?Closure $filter = null,
+        // Zelle als Link: ['sql' => Ausdruck für den Wert, 'url' => fn (string $wert): string]; ohne Wert kein Link
+        public readonly ?array $link = null,
     ) {}
 
     public function label(): string

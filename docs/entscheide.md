@@ -169,6 +169,15 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
 - Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.
 
+## Synology-Benutzer (21.12.2026)
+
+- Benutzer-Seite mit zwei Tabs: «easychurch-Benutzer» und «Synology-Benutzer». Der zweite erscheint nur, wenn das SSO über eine Synology läuft. Zweck: alte Synology-Konten finden, die gelöscht werden können.
+- Beide Listen haben eine Mehrfachauswahl (`bulk` in der `ListDefinition`). easychurch: sperren, entsperren, austragen. Synology: zur Anmeldung einladen, löschen (Wunsch René, 22.12.2026).
+- Löschen auf der Synology nur durch Administratoren, immer mit Rückfrage-Seite. Geschützt sind die Gruppe «administrators», `admin`/`guest`, das DSM-Konto von easychurch und das eigene Konto. Lassen sich die Administratoren nicht bestimmen, wird nichts gelöscht.
+- «Person in Datenbank»: verknüpftes Konto, sonst E-Mail und/oder Name; mehrdeutige Treffer ohne Person. Nur Anzeige, keine Verknüpfung.
+- DSM kennt in der Benutzerliste kein letztes Login. Es kommt aus dem Verbindungsprotokoll der Synology und aus den SSO-Anmeldungen in easychurch (das spätere zählt). Einmal gelesene Logins bleiben gespeichert, auch wenn die Synology ihr Protokoll kürzt.
+- Dafür braucht es ein DSM-Administratorkonto ohne 2FA (Anmeldung & SSO, Passwort verschlüsselt gespeichert, nur über https).
+
 ## Handy-Menü mit «Mehr» (21.12.2026)
 
 - Untere Leiste: die ersten sechs Punkte des Hauptmenüs direkt, ganz rechts «Mehr». Dort stehen alle übrigen Punkte der Seitenleiste mit denselben Abschnitten: Portal, eigene Menüpunkte, Synology-Dienste, Plugins, Verwaltung und Systemadministration (`Navigation::mobile()`). Kein seitliches Wischen, weil man sonst nicht sieht, dass es weitere Punkte gibt.

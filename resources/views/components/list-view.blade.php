@@ -19,6 +19,7 @@
     $url = fn (array $changes = []) => $action.(($q = http_build_query($state->toQuery($changes))) ? '?'.$q : '');
     $expPerm = (array) ($def->exportPermission ?? $def->permission);
     $canExport = $def->exportRoute && auth()->check() && ($expPerm === [] || collect($expPerm)->contains(fn ($p) => \App\Support\Permissions::can(auth()->user(), $p)));
+    $bulk = $def->bulk ? ($def->bulk)() : [];
     $range = fn ($key) => array_pad(explode('..', $state->filter[$key] ?? '', 2), 2, '');
 
     // Ansichten
@@ -155,10 +156,21 @@
         @endif
     </div>
 
+    @if ($bulk)
+        <form method="post" id="lvb-{{ $slug }}" class="lv-bulk" data-lv-bulk hidden>
+            @csrf
+            <b aria-live="polite"><span data-lv-bulk-count>0</span> {{ __('view.selected') }}</b>
+            @foreach ($bulk as $b)
+                <button class="btn {{ $b['class'] ?? '' }}" formaction="{{ $b['url'] }}" @isset($b['value']) name="action" value="{{ $b['value'] }}" @endisset @isset($b['confirm']) data-lv-bulk-confirm="{{ $b['confirm'] }}" @endisset>{{ $b['label'] }}</button>
+            @endforeach
+            <button type="button" class="btn-link" data-lv-bulk-clear>{{ __('view.selectNone') }}</button>
+        </form>
+    @endif
     <div class="lv-table-wrap">
         <table class="data lv-table">
             <thead>
             <tr>
+                @if ($bulk)<th class="lv-check"><input type="checkbox" data-lv-bulk-all aria-label="{{ __('view.selectAll') }}" title="{{ __('view.selectAll') }}"></th>@endif
                 @foreach ($list->visible as $c)
                     @php $isSorted = $sort->key === $c->key; @endphp
                     <th class="{{ $c->type === 'number' ? 'num' : '' }}" @if ($isSorted) aria-sort="{{ $dir === 'asc' ? 'ascending' : 'descending' }}" @endif>
@@ -175,6 +187,7 @@
                 @if ($def->rowMenu)<th class="lv-menu-cell"><span class="sr-only">Kopieren</span></th>@endif
             </tr>
             <tr class="lv-filterrow" hidden>
+                @if ($bulk)<th class="lv-fcell"></th>@endif
                 @foreach ($list->visible as $c)
                     <th class="lv-fcell">
                         @if ($c->filterable)
@@ -217,10 +230,13 @@
             @forelse ($result['rows'] as $row)
                 @php $href = $def->rowUrl ? ($def->rowUrl)($row) : null; @endphp
                 <tr>
+                    @if ($bulk)<td class="lv-check"><input type="checkbox" name="ids[]" value="{{ $row->__id }}" form="lvb-{{ $slug }}" autocomplete="off" aria-label="{{ __('view.selectRow', ['name' => $list->visible[0]->display($row->{$list->visible[0]->key} ?? null)]) }}"></td>@endif
                     @foreach ($list->visible as $i => $c)
                         <td class="{{ $c->type === 'number' ? 'num' : '' }}">
                             @if ($i === 0 && $href)
                                 <a href="{{ $href }}">{{ $c->display($row->{$c->key} ?? null) ?: '–' }}</a>
+                            @elseif ($c->link && ($row->{$c->key.'__link'} ?? null))
+                                <a href="{{ $c->link['url']($row->{$c->key.'__link'}) }}">{{ $c->display($row->{$c->key} ?? null) }}</a>
                             @else
                                 {{ $c->display($row->{$c->key} ?? null) }}
                             @endif
@@ -234,7 +250,7 @@
                     @if ($def->rowMenu)<td class="lv-menu-cell"><x-row-menu :items="$menus[$row->__id] ?? []" /></td>@endif
                 </tr>
             @empty
-                <tr><td colspan="{{ count($list->visible) + ($def->rowAction ? 1 : 0) + ($def->rowMenu ? 1 : 0) }}" class="muted">{{ __('view.none') }}</td></tr>
+                <tr><td colspan="{{ count($list->visible) + ($def->rowAction ? 1 : 0) + ($def->rowMenu ? 1 : 0) + ($bulk ? 1 : 0) }}" class="muted">{{ __('view.none') }}</td></tr>
             @endforelse
             </tbody>
         </table>
@@ -273,6 +289,28 @@
         // Filterzeile ein-/ausblenden (Zustand pro Liste im Browser gemerkt, bei aktiven Filtern immer offen);
         // Filter wirken sofort bei Auswahl/Datum und beim Verlassen eines Textfelds (Enter funktioniert ebenfalls).
         document.querySelectorAll('[data-lv]').forEach((box) => {
+            const bulk = box.querySelector('[data-lv-bulk]');
+            if (bulk) {   // Mehrfachauswahl: Leiste mit Aktionen, sobald etwas gewählt ist
+                const all = box.querySelector('[data-lv-bulk-all]'), boxes = [...box.querySelectorAll('.lv-check input[name="ids[]"]')];
+                const chosen = () => boxes.filter((b) => b.checked).length;
+                const update = () => {
+                    const n = chosen();
+                    bulk.hidden = n === 0;
+                    bulk.querySelector('[data-lv-bulk-count]').textContent = n;
+                    all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length;
+                    boxes.forEach((b) => b.closest('tr').classList.toggle('lv-selected', b.checked));
+                };
+                const setAll = (on) => { boxes.forEach((b) => (b.checked = on)); update(); };
+                all.addEventListener('change', () => setAll(all.checked));
+                boxes.forEach((b) => b.addEventListener('change', update));
+                bulk.querySelector('[data-lv-bulk-clear]').addEventListener('click', () => setAll(false));
+                bulk.addEventListener('submit', (e) => {
+                    const text = e.submitter?.dataset.lvBulkConfirm;
+                    if (text && ! window.confirm(text.replace(':n', chosen()))) e.preventDefault();
+                });
+                window.addEventListener('pageshow', update);
+                update();
+            }
             const key = 'ec-lv-filters-' + box.dataset.lv;
             const row = box.querySelector('.lv-filterrow'), btn = box.querySelector('[data-lv-filter-toggle]');
             if (!row || !btn) return;
