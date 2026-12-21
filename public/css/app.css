@@ -940,7 +940,7 @@ div.plan { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px
 .plan-side-duty summary { cursor: pointer; display: flex; justify-content: space-between; }
 .plan-teams, .plan-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rota-na { background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(0,0,0,.03) 6px, rgba(0,0,0,.03) 12px); }
-@media (max-width: 1023px) { div.plan { grid-template-columns: 1fr; } .plan-side { position: static; max-height: none; order: -1; } .plan-duty { grid-template-columns: 1fr; } }
+@media (max-width: 1023px) { div.plan { grid-template-columns: 1fr; } .plan-duty { grid-template-columns: 1fr; } }
 
 /* Konsensus */
 .cons-btns { display: inline-flex; gap: 6px; }
@@ -991,8 +991,7 @@ div.plan { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px
 .rightbar .check-plain { color: var(--ink); }
 .rightbar hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
 @media (max-width: 1023px) {
-  .with-rightbar { display: flex; flex-direction: column-reverse; }
-  .rightbar { position: static; padding: 16px 16px 0; }
+  .with-rightbar { display: block; }
 }
 .rightbar .side-sub { color: var(--muted); margin: 12px 0 2px; }
 
@@ -1504,3 +1503,40 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .chat-private .dot { width: 8px; height: 8px; border-radius: 50%; background: #e03131; flex: none; }
 .chat-private.done { opacity: .6; }
 .chat-h + .chat-h, .chat-channels .chat-h.sep { margin-top: 16px; }
+
+/* Schublade: Auswahl rechts (Termingruppen, Räume, Gruppen, Personen beim Einteilen). Auf dem PC steht sie fest neben dem Inhalt,
+   auf Handy/Tablet kommt sie von rechts herein; am Rand bleibt eine Lasche sichtbar. */
+.drawer-tab, .drawer-head, .drawer-back { display: none; }
+@media (max-width: 1023px) {
+  .content-body:has(.drawer-tab) .main { padding-right: 34px; }
+  .drawer-tab {
+    display: flex; align-items: center; gap: 7px; position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 35;
+    writing-mode: vertical-rl; width: 28px; min-height: 96px; max-height: 60vh; padding: 12px 0; justify-content: center;
+    border: 1px solid rgba(255, 255, 255, .25); border-right: 0; border-radius: 10px 0 0 10px; background: var(--navy); color: #fff;
+    font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: -2px 2px 10px rgba(0, 0, 0, .2);
+  }
+  .drawer-tab::before { content: ""; position: absolute; top: 0; bottom: 0; left: -10px; right: 0; } /* grössere Fläche für den Finger */
+  .drawer-tab.on::after { content: ""; position: absolute; top: -4px; left: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--lime); border: 2px solid var(--bg); }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; left: auto; z-index: 61; width: min(320px, 86vw); max-height: none; margin: 0;
+    padding: 0 16px calc(20px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
+    background: var(--bg); color: var(--ink); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgba(0, 0, 0, .25);
+    transform: translateX(105%); visibility: hidden; transition: transform .25s ease, visibility 0s linear .25s;
+  }
+  .drawer.open { transform: none; visibility: visible; transition: transform .25s ease; }
+  .drawer-head {
+    display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; position: sticky; top: 0; z-index: 1;
+    margin: 0 -16px 8px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 16px;
+  }
+  .drawer .side-title { display: none; } /* steht schon im Kopf der Schublade */
+  .drawer .rightbar-card { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
+  .drawer .chk, .drawer .check-plain { min-height: 36px; }
+  .drawer .side-links { gap: 20px; font-size: 14px; }
+  .drawer .side-links a { padding: 6px 0; }
+  .drawer .gbar-item { padding-top: 7px; padding-bottom: 7px; }
+  .drawer-back { display: block; position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .45); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+  .drawer-back.open { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+  body.drawer-open { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .drawer-back, .drawer-back.open { transition: none; } }
+@media print { .drawer-tab, .drawer-back { display: none !important; } }

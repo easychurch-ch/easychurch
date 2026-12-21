@@ -1,6 +1,8 @@
 @extends('layouts.app')
 
 
+@section('rightbar-label', 'Gruppen')
+@section('rightbar-active', empty($list->state->filter['groups']) ? '' : '1')
 @section('rightbar')
     @include('people._groupbar', ['state' => $list->state, 'tree' => $tree, 'teams' => $teams, 'small' => $small])
 @endsection
