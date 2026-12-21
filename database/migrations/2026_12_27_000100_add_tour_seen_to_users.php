@@ -5,8 +5,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Rundgang durch das Portal beim ersten Login (App\Support\Tour): null = noch nicht gesehen, «visitor» = als Besucher gesehen, «full» = ganz gesehen.
- * Bewusst ohne Vorbelegung: Nach dem Update bekommt ihn jedes Konto einmal, auch wer schon angemeldet war.
+ * Tutorial durch das Portal beim ersten Login (App\Support\Tour): null = noch nicht gesehen, «visitor» = als Besucher gesehen, «full» = ganz gesehen.
+ * Bewusst ohne Vorbelegung: Nach dem Update bekommt es jedes Konto einmal, auch wer schon angemeldet war.
  */
 return new class extends Migration
 {

@@ -1,4 +1,4 @@
-// Rundgang durch das Portal: dunkelt die Seite ab, lässt das erklärte Element frei und zeigt daneben eine Karte mit dem Text.
+// Tutorial durch das Portal: dunkelt die Seite ab, lässt das erklärte Element frei und zeigt daneben eine Karte mit dem Text.
 (function () {
   var dialog = document.getElementById('tour');
   if (!dialog || !dialog.showModal) return;

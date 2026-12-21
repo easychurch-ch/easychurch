@@ -1,4 +1,4 @@
-{{-- Rundgang durch das Portal (App\Support\Tour, public/js/tour.js): beim ersten Login von selbst, sonst mit ?tour=1 --}}
+{{-- Tutorial durch das Portal (App\Support\Tour, public/js/tour.js): beim ersten Login von selbst, sonst mit ?tour=1 --}}
 <dialog class="tour" id="tour" aria-labelledby="tour-title" aria-describedby="tour-body" data-url="{{ route('tour.seen') }}" data-csrf="{{ csrf_token() }}" data-save="{{ \App\Support\Impersonation::active() ? '0' : '1' }}"
     data-go="{{ __('tour.go') }}" data-next="{{ __('tour.next') }}" data-done="{{ __('tour.done') }}" data-progress="{{ __('tour.progress') }}">
     <svg class="tour-shade" aria-hidden="true"><path fill-rule="evenodd"/></svg>

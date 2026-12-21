@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Rundgang durch das Portal: einmal beim ersten Login, pro Konto gemerkt, nur mit sichtbaren Bereichen. */
+/** Tutorial durch das Portal: einmal beim ersten Login, pro Konto gemerkt, nur mit sichtbaren Bereichen. */
 class TourTest extends TestCase
 {
     use DatabaseTransactions;
@@ -73,7 +73,7 @@ class TourTest extends TestCase
         }
     }
 
-    public function test_jede_kachel_des_rundgangs_gibt_es_im_portal(): void
+    public function test_jede_kachel_des_tutorials_gibt_es_im_portal(): void
     {
         $u = $this->user('employee');
         $u->forceFill(['tier' => 'admin'])->save();

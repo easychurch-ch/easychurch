@@ -1,14 +1,14 @@
 <?php
 
 /*
- * Rundgang durch das Portal beim ersten Login (App\Support\Tour).
+ * Tutorial durch das Portal beim ersten Login (App\Support\Tour).
  *   steps    – Schlüssel => [Titel, Text]; bei Menüpunkten kommt der Titel aus dem Menü
- *   children – kurze Erklärung je Unterpunkt des Menüs (Schlüssel aus Navigation); ohne Text wird der Unterpunkt im Rundgang nicht erwähnt
+ *   children – kurze Erklärung je Unterpunkt des Menüs (Schlüssel aus Navigation); ohne Text wird der Unterpunkt im Tutorial nicht erwähnt
  * Schreibweise wie in der Hilfe: «du», einfaches Deutsch, reiner Text ohne HTML.
  */
 
 return [
-    'start' => 'Rundgang starten',
+    'start' => 'Tutorial nochmals ausführen',
     'go' => 'Los geht’s',
     'next' => 'Weiter',
     'back' => 'Zurück',
@@ -17,7 +17,7 @@ return [
     'progress' => 'Schritt :n von :total',
 
     'steps' => [
-        'welcome' => ['Willkommen, :name!', 'Schön, dass du da bist. Dieser kurze Rundgang zeigt dir, wo du was findest. Du kannst ihn jederzeit überspringen und später nochmals ansehen.'],
+        'welcome' => ['Willkommen, :name!', 'Schön, dass du da bist. Dieses kurze Tutorial zeigt dir, wo du was findest. Du kannst es jederzeit überspringen und später nochmals ansehen.'],
         'tiles' => ['Die Kacheln', 'Das Portal ist deine Startseite. Jede Kachel öffnet einen Bereich. Die kleinen Knöpfe darin führen direkt zu einer bestimmten Seite.'],
         'menu' => ['Das Hauptmenü', 'Links findest du dieselben Bereiche als Menü, und zwar auf jeder Seite. Öffnest du einen Bereich, erscheinen darunter seine Unterpunkte.'],
         'menuMobile' => ['Die Leiste unten', 'Hier wechselst du auf jeder Seite schnell zwischen den wichtigsten Bereichen. Zurück zum Portal kommst du mit einem Tipp auf den Namen oben links.'],
@@ -39,8 +39,8 @@ return [
         'help' => ['Hilfe', 'Das Fragezeichen öffnet die Hilfe mit Antworten auf häufige Fragen. Auf den einzelnen Seiten findest du beim Titel zudem ein blaues (i) mit der passenden Erklärung.'],
         'user' => ['Dein Konto', 'Unter deinem Namen findest du «Mein Profil» mit deinen Angaben und Einstellungen. Hier meldest du dich auch ab.'],
         'admin' => ['Administration', 'Das Zahnrad öffnet die Verwaltung. Eine farbige Zahl zeigt, wie viele Aufgaben dort offen sind.'],
-        'end' => ['Das war’s schon!', 'Du kannst loslegen. Den Rundgang kannst du jederzeit wiederholen: Fragezeichen oben rechts, dann «Rundgang starten».'],
-        'endVisitor' => ['Das war’s schon!', 'Sobald das Sekretariat dein Konto mit deiner Person verknüpft hat, siehst du mehr Bereiche. Dann zeigen wir dir den Rundgang nochmals. Wiederholen kannst du ihn jederzeit: Fragezeichen oben rechts, dann «Rundgang starten».'],
+        'end' => ['Das war’s schon!', 'Du kannst loslegen. Du kannst das Tutorial jederzeit wiederholen: Fragezeichen oben rechts, dann «Tutorial nochmals ausführen».'],
+        'endVisitor' => ['Das war’s schon!', 'Sobald das Sekretariat dein Konto mit deiner Person verknüpft hat, siehst du mehr Bereiche. Dann zeigen wir dir das Tutorial nochmals. Wiederholen kannst du es jederzeit: Fragezeichen oben rechts, dann «Tutorial nochmals ausführen».'],
     ],
 
     'children' => [

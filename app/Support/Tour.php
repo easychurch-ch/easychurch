@@ -5,8 +5,8 @@ namespace App\Support;
 use App\Models\User;
 
 /**
- * Rundgang durch das Portal: startet beim ersten Login von selbst und erklärt Kacheln, Menüpunkte und die Kopfzeile (Texte in lang/de/tour.php).
- *   - Gemerkt pro Konto in users.tour_seen. Wer ihn als Besucher gesehen hat, bekommt ihn nach der Freischaltung einmal ganz.
+ * Tutorial durch das Portal: startet beim ersten Login von selbst und erklärt Kacheln, Menüpunkte und die Kopfzeile (Texte in lang/de/tour.php).
+ *   - Gemerkt pro Konto in users.tour_seen. Wer es als Besucher gesehen hat, bekommt es nach der Freischaltung einmal ganz.
  *   - Von Hand starten: Portal mit ?tour=1 (Knopf in der Hilfe).
  * Es kommen nur Bereiche vor, die im Menü der Person stehen.
  */
@@ -19,7 +19,7 @@ class Tour
     /** Kachel im Portal je Menüpunkt (Name der Kachel in HomeController). */
     private const TILES = ['overview' => 'Übersicht', 'people' => 'Personen', 'groups' => 'Gruppen', 'events' => 'Termine', 'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch'];
 
-    /** Soll der Rundgang von selbst starten? */
+    /** Soll das Tutorial von selbst starten? */
     public static function due(User $user): bool
     {
         // Mit angenommener Identität nie; ohne Spalte (Datenbank-Anpassung beim Update steht noch aus) auch nicht
@@ -39,7 +39,7 @@ class Tour
     }
 
     /**
-     * Schritte des Rundgangs. target: CSS-Selektoren der hervorgehobenen Elemente; Schritte, von denen keines sichtbar ist
+     * Schritte des Tutorials. target: CSS-Selektoren der hervorgehobenen Elemente; Schritte, von denen keines sichtbar ist
      * (z. B. die Seitenleiste auf dem Handy), lässt public/js/tour.js aus.
      *
      * @return list<array{title: string, text: string, items: list<array{0: string, 1: string}>, target: list<string>}>

@@ -1498,7 +1498,7 @@ html[data-theme="dark"] .help-modal .news-modal-head { background: #2a6db3 !impo
 .help-more { margin-top: 24px; }
 @media (max-width: 520px) { .help-grid, .help-toc { grid-template-columns: 1fr; } .help-esc { display: none; } }
 
-/* Rundgang durch das Portal beim ersten Login (layouts/tour.blade.php, js/tour.js) */
+/* Tutorial durch das Portal beim ersten Login (layouts/tour.blade.php, js/tour.js) */
 .tour { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); overflow: hidden; }
 .tour::backdrop { background: none; }
 .tour-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
