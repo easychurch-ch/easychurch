@@ -1567,3 +1567,28 @@ h2.plugin-heading { margin: 4px 0 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .drawer, .drawer.open, .drawer-back, .drawer-back.open { transition: none; } }
 @media print { .drawer-tab, .drawer-back { display: none !important; } }
+
+/* Portal-Kacheln: langer Beschrieb wird sauber gekürzt (Abstand als margin, sonst schaut die nächste Zeile hervor) */
+.app-grid .app-card > p { padding-bottom: 0; margin-bottom: 12px; flex: none; }
+
+/* Portal am Computer: kompakte Kacheln – im üblichen Fenster (1900 × 900) sechs nebeneinander und drei ganze Reihen */
+@media (min-width: 1024px) {
+  .page-portal .hero { padding: 16px 24px; }
+  .page-portal .hero-date { font-size: 12px; line-height: 16px; margin-bottom: 2px; }
+  .page-portal .hero h1 { font-size: 23px; line-height: 28px; margin-bottom: 2px; }
+  .page-portal .hero p { font-size: 13px; line-height: 18px; }
+  .app-grid { grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 14px; margin-top: 14px; }
+  .app-grid .app-card { min-height: 170px; padding: 14px 14px 12px !important; border-radius: 18px; }
+  .app-grid .app-top { margin-bottom: 8px; }
+  .app-grid .app-icon { width: 38px; height: 38px; border-radius: 10px; }
+  .app-grid .app-icon svg { width: 18px; height: 18px; }
+  .app-grid .app-count { max-width: 160px; }
+  .app-grid .app-count b { font-size: 20px; line-height: 22px; }
+  .app-grid .app-count small { font-size: 11px; line-height: 12px; margin-top: 2px; }
+  .app-grid .app-card h2 { font-size: 16px; line-height: 20px; margin-bottom: 2px; }
+  .app-grid .app-card > p { font-size: 12px; line-height: 16px; margin-bottom: 9px; -webkit-line-clamp: 2; }
+  .app-grid .chips { gap: 5px; }
+  .app-grid .app-foot { padding-right: 26px; }
+  .app-grid .app-foot .chip { height: 23px; padding: 0 9px; gap: 5px; font-size: 11px; }
+  .app-grid .app-arrow { width: 24px; height: 24px; right: 14px; bottom: 12px; }
+}

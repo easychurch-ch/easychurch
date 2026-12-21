@@ -31,7 +31,7 @@
                     @endif
                 </div>
                 <h2>{{ $name }}</h2>
-                <p>{{ $desc }}</p>
+                <p @if (mb_strlen($desc) > 60) title="{{ $desc }}" @endif>{{ $desc }}</p>
                 @if ($chips)
                     <div class="app-foot"><div class="chips">
                         @foreach ($chips as $chip)<a class="chip" href="{{ $chip[0] }}" @if (! empty($chip[4])) title="{{ $chip[4] }}" @endif>{!! Icon::svg($chip[1], 12) !!}{{ $chip[2] }}@if (! empty($chip[3])) ({{ $chip[3] }})@endif</a>@endforeach
