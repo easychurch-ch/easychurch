@@ -149,7 +149,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Beim ersten Login führt ein kurzer Rundgang durch das Portal: Kacheln, Menüpunkte mit Unterpunkten, Knöpfe oben rechts, Zahnrad. Er zeigt nur, was die Person selbst sieht (`App\Support\Tour`, Texte in `lang/de/tour.php`).
 - Gemerkt pro Konto (`users.tour_seen`), auch beim Überspringen. Besucher bekommen ihn nach der Freischaltung einmal ganz. Mit angenommener Identität startet er nicht von selbst und wird nichts gemerkt.
-- Wer vor dem Update schon angemeldet war, bekommt ihn nicht von selbst. Alle starten ihn jederzeit über Hilfe → «Rundgang starten».
+- Nach dem Update bekommt ihn jedes Konto einmal, auch wer schon angemeldet war; mit «Fertig» oder «Überspringen» ist er weg. Alle starten ihn jederzeit nochmals über Hilfe → «Rundgang starten».
 
 ## Portal: eine Kachel pro Menü-Abschnitt (21.12.2026)
 
