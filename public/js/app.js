@@ -98,6 +98,17 @@
     apply();
   });
 
+  // «Mehr» in der unteren Leiste (Handy/Tablet): Blatt mit den übrigen Menüpunkten; Tippen daneben, Esc oder Kreuz schliesst
+  var more = $('#more-menu'), moreBtn = $('#more-btn');
+  if (more && moreBtn) {
+    moreBtn.addEventListener('click', function () { more.showModal(); moreBtn.setAttribute('aria-expanded', 'true'); });
+    more.addEventListener('close', function () { moreBtn.setAttribute('aria-expanded', 'false'); });
+    more.addEventListener('click', function (e) { if (e.target === more || e.target.closest('[data-more-close]')) more.close(); });
+    // Drehen auf PC-Breite oder Zurück im Browser: nicht offen stehen lassen
+    window.matchMedia('(min-width: 1024px)').addEventListener('change', function () { more.close(); });
+    window.addEventListener('pagehide', function () { more.close(); });
+  }
+
   // Schublade rechts auf Handy/Tablet: Lasche öffnet, Auswahl/Wischen/Tippen daneben/Esc schliesst. Auf dem PC steht die Leiste fest.
   $$('[data-drawer]').forEach(function (dr) {
     var tab = $('[data-drawer-open="' + dr.id + '"]'), close = $('[data-drawer-close]', dr);

@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Route;
  */
 class Navigation
 {
+    /** So viele Punkte stehen in der unteren Leiste auf dem Handy direkt, der Rest unter «Mehr». */
+    private const BAR_ITEMS = 6;
+
     /**
      * Hauptmenü. who: 'all' (auch Gäste), 'user' (angemeldet), 'leads' (leitet eine Gruppe), 'duty' (Dienste/Dienstgruppe), Stufe, oder ['tier', Rechte…].
      *
@@ -202,6 +205,34 @@ class Navigation
         }
 
         return null;
+    }
+
+    /**
+     * Untere Leiste auf dem Handy: die ersten Punkte des Hauptmenüs direkt, alles Übrige der Seitenleiste unter «Mehr».
+     * Neue Menüpunkte, Plugins und Synology-Dienste erscheinen damit von selbst auch auf dem Handy.
+     *
+     * @param  array  $nav  Ergebnis von for()
+     * @return array{bar: list<array>, groups: list<array{label: string, items: list<array>}>, active: bool, todo: ?array}
+     */
+    public static function mobile(array $nav): array
+    {
+        $main = collect($nav['main']);
+        $apps = $main->reject(fn ($i) => $i['key'] === 'portal')->values();
+        $rest = $apps->slice(self::BAR_ITEMS)->concat($nav['extra'])->values();
+        $groups = array_merge(
+            [['label' => '', 'items' => $main->where('key', 'portal')->concat($rest)->values()->all()]],
+            array_map(fn ($s) => ['label' => $s['label'], 'items' => $s['items']], $nav['sections']),
+            [['label' => __('nav.management'), 'items' => $nav['management']], ['label' => __('nav.systemAdmin'), 'items' => $nav['system']]],
+        );
+        $items = $rest->concat($nav['sections'] ? array_merge(...array_column($nav['sections'], 'items')) : [])->concat($nav['management'])->concat($nav['system']);
+
+        return [
+            'bar' => $apps->take(self::BAR_ITEMS)->all(),
+            // Nur das Portal allein braucht kein «Mehr» (Tipp auf den Namen oben links)
+            'groups' => $items->isEmpty() ? [] : array_values(array_filter($groups, fn ($g) => $g['items'])),
+            'active' => $items->contains(fn ($i) => $i['active']),
+            'todo' => self::sumTodos($items->pluck('todo')->all()),
+        ];
     }
 
     /** @return array{main: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
