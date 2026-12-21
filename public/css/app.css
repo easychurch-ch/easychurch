@@ -497,13 +497,14 @@ body.plain { background: var(--soft); }
     display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: 62px;
     background: var(--navy);
   }
-  .bottom-nav a {
+  .bottom-nav a, .bottom-nav button {
     flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
     color: #c4c8ce; font-size: 11px; font-weight: 600; white-space: nowrap; letter-spacing: -.01em;
   }
+  .bottom-nav button { padding: 0; border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
   .bottom-nav a span { overflow: visible; }
   .bottom-nav a:hover { text-decoration: none; color: #fff; }
-  .bottom-nav a.active { color: var(--lime); }
+  .bottom-nav .active { color: var(--lime); }
   .seg { margin-left: auto; }
 }
 
@@ -537,7 +538,7 @@ body.plain { background: var(--soft); }
   .page-daten .page-head { flex-direction: row; }
   .ev { padding: 12px 16px 13px 28px; }
   .ev::before { left: 13px; }
-  .bottom-nav a { font-size: 10.5px; }
+  .bottom-nav a, .bottom-nav button { font-size: 10.5px; }
   .news-meta { margin-top: 12px; }
 }
 
@@ -1644,3 +1645,24 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .swap-done li { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; font-size: 14px; }
 .swap-done li + li { border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .swap-actions .btn, .swap-actions form { flex: 1 1 auto; justify-content: center; } .swap-actions form .btn { width: 100%; } }
+
+/* «Mehr» in der unteren Leiste: Blatt von unten mit allen übrigen Menüpunkten (nur Handy/Tablet, auf dem PC gibt es die Seitenleiste) */
+.more-menu {
+  width: 100%; max-width: 640px; max-height: 85vh; max-height: 85dvh; margin: auto auto 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 18px 18px 0 0; background: var(--bg); color: var(--ink); box-shadow: 0 -12px 40px rgba(0, 0, 0, .35);
+}
+.more-menu::backdrop { background: rgba(0, 0, 0, .45); }
+.more-menu[open] { animation: more-in .22s ease; }
+@keyframes more-in { from { transform: translateY(40%); opacity: 0; } }
+.more-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 1; margin: 0 -16px 8px; padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.more-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.more-menu h3 { margin: 14px 4px 4px; font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.more-menu ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 8px; margin: 0; padding: 0; list-style: none; }
+.more-menu li a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border-radius: 10px; color: var(--ink); font-size: 14.5px; font-weight: 500; line-height: 1.25; }
+.more-menu li a:hover { background: var(--soft); text-decoration: none; }
+.more-menu li a.active { background: var(--navy); color: #fff; }
+.more-menu li svg { flex: none; }
+.more-menu li a > span:not(.badge) { min-width: 0; overflow-wrap: anywhere; }
+.more-menu .badge { flex: none; margin-left: auto; box-shadow: none; }
+@media (min-width: 1024px) { .more-menu { display: none; } }
+@media (prefers-reduced-motion: reduce) { .more-menu[open] { animation: none; } }

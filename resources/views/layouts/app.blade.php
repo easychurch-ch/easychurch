@@ -223,16 +223,35 @@
     </div>
 </div>
 
+@php $mobile = Navigation::mobile($nav); @endphp
 <nav class="bottom-nav" aria-label="Navigation">
-    @foreach (collect($nav['main'])->reject(fn ($i) => $i['key'] === 'portal')->take(6) as $i)
-        <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste', 'finder' => 'Finder', 'overview' => 'Übersicht'][$i['key']] ?? $i['label'] }}</span></a>
+    @foreach ($mobile['bar'] as $i)
+        <a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}"><span class="bn-ic">{!! Icon::svg($i['icon'], 18) !!}@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</span><span>{{ ['reservations' => 'Räume', 'rota' => 'Dienste'][$i['key']] ?? $i['label'] }}</span></a>
     @endforeach
-    @if ($user)
-        <a class="{{ $nav['inAdmin'] ? 'active' : '' }}" href="{{ $hasAdmin ? ($nav['management'][0]['url'] ?? $nav['system'][0]['url']) : route('home') }}"><span class="bn-ic">{!! Icon::svg('user', 18) !!}@if ($nav['todoSummary'] && ! $nav['inAdmin'])<span class="badge badge-{{ $nav['todoSummary']['level'] }}">{{ $nav['todoSummary']['count'] }}</span>@endif</span><span>{{ $hasAdmin ? 'Admin' : 'Ich' }}</span></a>
+    @if ($mobile['groups'])
+        <button type="button" class="{{ $mobile['active'] ? 'active' : '' }}" id="more-btn" aria-haspopup="dialog" aria-controls="more-menu" aria-expanded="false"><span class="bn-ic">{!! Icon::svg('more', 18) !!}@if ($mobile['todo'])<span class="badge badge-{{ $mobile['todo']['level'] }}" title="{{ $mobile['todo']['label'] }}">{{ $mobile['todo']['count'] }}</span>@endif</span><span>{{ __('nav.more') }}</span></button>
+    @elseif ($user)
+        <a href="{{ route('home') }}">{!! Icon::svg('user', 18) !!}<span>Ich</span></a>
     @else
         <a href="{{ request()->url() }}?login=1" data-open-login>{!! Icon::svg('user', 18) !!}<span>Anmelden</span></a>
     @endif
 </nav>
+@if ($mobile['groups'])
+    {{-- «Mehr»: alle Menüpunkte, die in der unteren Leiste keinen Platz haben (Handy/Tablet) --}}
+    <dialog class="more-menu" id="more-menu" aria-labelledby="more-title">
+        <div class="more-head"><h2 id="more-title">{{ __('nav.moreTitle') }}</h2><button type="button" class="btn btn-light btn-icon" data-more-close aria-label="Schliessen">{!! Icon::svg('x', 16) !!}</button></div>
+        <nav aria-label="{{ __('nav.moreTitle') }}">
+            @foreach ($mobile['groups'] as $g)
+                @if ($g['label'] !== '')<h3>{{ $g['label'] }}</h3>@endif
+                <ul>
+                    @foreach ($g['items'] as $i)
+                        <li><a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 20) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
+                    @endforeach
+                </ul>
+            @endforeach
+        </nav>
+    </dialog>
+@endif
 @if ($user)
     {{-- Kontexthilfe: Fenster für das blaue (i); Inhalt kommt von /help/{thema} --}}
     <dialog class="news-modal help-modal" id="help-dialog" aria-labelledby="help-dialog-title" data-url="{{ url('/help') }}">

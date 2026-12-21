@@ -57,7 +57,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Einfache Liste im Stil von `<x-list-view>` für Plugins (im SDK)
 
 ## Synology-Dienste im Menü
-- [ ] Untere Leiste auf dem Handy: Synology-Dienste dort noch nicht (nur im Seitenmenü)
+- [x] Untere Leiste auf dem Handy: Synology-Dienste, Plugins und alle übrigen Menüpunkte unter «Mehr» – erledigt 21.12.2026
 - [ ] Prüfen an der echten Synology, ob `/file`, `/audio`, `/office`, `/photo` bei gestopptem Dienst wirklich 404 liefern (Erkennung «läuft»)
 
 ## Hilfe für Anwender
