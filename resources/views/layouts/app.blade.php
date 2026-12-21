@@ -207,8 +207,11 @@
             @endif
         </main>
         @hasSection('rightbar')
-            {{-- Rechte Navigationsleiste (z. B. Termingruppen, Nur publizierte); auf dem Handy als Block über dem Inhalt --}}
-            <aside class="rightbar" aria-label="Filter">
+            {{-- Rechte Navigationsleiste (z. B. Termingruppen, Nur publizierte); auf dem Handy als Schublade, die von rechts hereinkommt.
+                 Beschriftung der Lasche: @section('rightbar-label', …); 'rightbar-active' = Auswahl ist gesetzt (Punkt an der Lasche) --}}
+            <x-drawer-tab for="rightbar" :label="new \Illuminate\Support\HtmlString($__env->yieldContent('rightbar-label', 'Auswahl'))" :active="trim($__env->yieldContent('rightbar-active')) !== ''" />
+            <aside class="rightbar drawer" id="rightbar" data-drawer aria-label="@yield('rightbar-label', 'Auswahl')">
+                <x-drawer-head>@yield('rightbar-label', 'Auswahl')</x-drawer-head>
                 <div class="rightbar-card filter-body">@yield('rightbar')</div>
             </aside>
         @endif

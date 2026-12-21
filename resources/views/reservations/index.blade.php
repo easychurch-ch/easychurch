@@ -28,6 +28,7 @@
 
 @section('title', 'Reservationen')
 
+@section('rightbar-label', 'Räume & Infrastruktur')
 @section('rightbar')
     <div class="side-filter" data-filter-scope="res">
         <div class="side-title">Räume & Infrastruktur</div>

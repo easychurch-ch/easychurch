@@ -95,7 +95,9 @@
         @endforelse
     </div>
 
-    <aside class="plan-side" data-plan-side>
+    <x-drawer-tab for="plan-side" label="Personen" />
+    <aside class="plan-side drawer" id="plan-side" data-drawer data-plan-side aria-label="Personen">
+        <x-drawer-head>Personen einteilen</x-drawer-head>
         <div class="plan-ctx" data-plan-ctx>Fahre über einen Termin, um Abwesenheiten zu sehen.</div>
         <div class="plan-legend"><span class="pchip absent">rot</span> abwesend &nbsp; <span class="pchip warn">!</span> schon eingeplant<br><span class="pchip c-yes">grün</span> kann <span class="pchip c-maybe">gelb</span> vielleicht <span class="pchip c-no">grau</span> kann nicht (Konsensus)</div>
         @foreach ($dutiesInPlan as $d)
