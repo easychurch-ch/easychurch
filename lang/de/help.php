@@ -274,7 +274,9 @@ return [
                 ['Warum ist meine Reservation blass oder gestrichelt?', 'Sie ist noch eine <b>Anfrage</b>. Das Sekretariat bestätigt sie; danach erscheint sie normal im Kalender.'],
                 ['Was ist der Belegungsplan?', 'Eine Wochenansicht mit allen Räumen untereinander. So siehst du schnell, welcher Raum wann frei ist.'],
                 ['Wie zeige ich nur bestimmte Räume an?', 'Nimm rechts den Haken bei den anderen Räumen weg.'],
-                ['Der Raum ist schon belegt. Was nun?', 'Eine Doppelbelegung ist nicht möglich. Wähle eine andere Zeit oder einen anderen Raum, oder sprich dich mit der Person ab, die reserviert hat.'],
+                ['Der Raum ist schon belegt. Was nun?', 'Eine Doppelbelegung ist nicht möglich. Wähle eine andere Zeit oder einen anderen Raum, oder sprich dich mit der Person ab, die reserviert hat: Fahr dazu mit der Maus über die Reservation und klick auf das <b>Couvert</b>.'],
+                ['Wie sehe ich, wer reserviert hat?', 'Fahr mit der Maus über die Reservation. Ab der Stufe Mitglied steht dort «Gebucht von». In der Liste steht der Name direkt bei der Reservation.'],
+                ['Wie stelle ich eine Rückfrage zu einer Reservation?', 'Fahr mit der Maus über die Reservation (in jeder Ansicht) und klick auf das <b>Couvert</b>, das dann erscheint. Schreib deine Frage und «Rückfrage senden». Sie geht an die Person, die reserviert hat; hat diese kein Konto, ans Sekretariat. Die Antwort findest du im Austausch unter «Privat», die Glocke oben rechts zeigt neue Nachrichten.'],
             ],
         ],
         'reservation-form' => [
@@ -409,10 +411,22 @@ return [
             'faq' => [
                 ['Wie schreibe ich eine Nachricht?', 'Wähle links einen Kanal, schreib unten ins Feld und drück <kbd>Enter</kbd>. Für eine neue Zeile drückst du <kbd>Umschalt</kbd>+<kbd>Enter</kbd>.'],
                 ['Wie spreche ich jemanden direkt an?', 'Tipp <b>@</b> und die ersten Buchstaben des Namens und wähle die Person aus der Liste.'],
-                ['Bekommt die Person eine Benachrichtigung?', 'Noch nicht. Die Erwähnung wird gespeichert und der Name hervorgehoben; eine Benachrichtigung per E-Mail ist geplant.'],
+                ['Bekommt die Person eine Benachrichtigung?', 'Bei einer Erwähnung im Kanal noch nicht; der Name wird hervorgehoben. Private Nachrichten und Rückfragen (unten links unter «Privat») melden sich mit der Glocke oben rechts und per E-Mail.'],
                 ['Welche Arten von Kanälen gibt es?', '<b>Unterhaltung</b> (zum Beispiel Feedback): Nachrichten wie in einem Chat. <b>Ideen</b>: Vorschläge, über die alle abstimmen. <b>Support</b>: Tickets für Fragen und Probleme.'],
                 ['Kann ich meine Nachricht löschen?', 'Ja, deine eigenen Nachrichten. Fremde Beiträge löscht nur die Administration.'],
                 ['Wer richtet neue Kanäle ein?', 'Die Administration unter Administration → Austausch-Kanäle.'],
+            ],
+        ],
+        'chat-private' => [
+            'area' => 'chat', 'title' => 'Private Nachrichten und Rückfragen', 'routes' => ['chat.private.index', 'chat.private.show'],
+            'intro' => 'Hier stehen deine privaten Unterhaltungen, zum Beispiel Rückfragen zu einer Reservation. Nur die Beteiligten sehen sie.',
+            'faq' => [
+                ['Woher weiss ich, dass eine Nachricht auf mich wartet?', 'Oben rechts erscheint eine <b>Glocke</b> mit einer roten Zahl. Zusätzlich bekommst du eine E-Mail, wenn du die Nachricht nicht vorher gelesen hast.'],
+                ['Wie oft bekomme ich E-Mails?', 'easychurch sammelt neue Nachrichten und schickt dir spätestens nach der Zeit, die du unter <b>Mein Profil → Benachrichtigung per E-Mail</b> wählst, eine E-Mail: 5, 15 oder 30 Minuten, 1 oder 3 Stunden (Standard: 1 Stunde). Die Nachricht selbst steht nicht im Mail; du liest und beantwortest sie hier.'],
+                ['Wie antworte ich?', 'Schreib unten ins Feld und drück <kbd>Enter</kbd>. Für eine neue Zeile drückst du <kbd>Umschalt</kbd>+<kbd>Enter</kbd>.'],
+                ['Was bedeutet «Erledigt»?', 'Ist die Frage geklärt, klick oben auf «Erledigt». Die Unterhaltung rückt in der Liste nach unten. Schreibt jemand wieder, ist sie automatisch wieder offen.'],
+                ['Wie beginne ich eine neue Unterhaltung?', 'Im Moment über eine Rückfrage: bei den Reservationen mit dem Couvert.'],
+                ['Kann die Administration meine privaten Nachrichten lesen?', 'Nein, in easychurch sehen nur die Beteiligten eine Unterhaltung.'],
             ],
         ],
         'chat-ideas' => [

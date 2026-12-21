@@ -94,6 +94,9 @@ return [
     'chat_votes' => 'data',
     'chat_mentions' => 'data',
     'chat_ticket_counters' => 'data',
+    'chat_private_threads' => 'data',
+    'chat_private_members' => 'data',
+    'chat_private_messages' => 'data',
 
     // Plugins: Installation und Freigaben sind Einstellungen, gemeldete Aufgaben Systemzustand
     'core_plugins' => 'config',

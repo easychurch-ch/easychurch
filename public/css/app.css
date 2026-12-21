@@ -1482,3 +1482,25 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .plugin-rows li:first-child { border-top: 0; padding-top: 0; }
 .plugin-rows li > span { min-width: 0; }
 .plugin-rows form { flex: none; margin: 0; }
+
+/* Rückfrage (Couvert) bei Reservationen: erscheint beim Darüberfahren (auf Touch-Geräten immer) */
+.res-ask { float: right; margin: -1px -2px 0 4px; padding: 1px 2px; background: none; border: 0; border-radius: 4px; color: var(--muted); cursor: pointer; line-height: 0; opacity: 0; transition: opacity .12s; }
+.res-ask:hover, .res-ask:focus-visible { color: var(--link); background: var(--soft); }
+.week-item:hover .res-ask, .res-ev:hover .res-ask, .plan-slot:hover .res-ask, .ev:hover .res-ask, .res-ask:focus-visible { opacity: 1; }
+@media (hover: none) { .res-ask { opacity: 1; } }
+.ev-title .res-ask { float: none; vertical-align: middle; margin-left: 6px; }
+.res-ev, .plan-slot { position: relative; }
+.res-ev .res-link { display: block; overflow: hidden; text-overflow: ellipsis; color: inherit; text-decoration: none; }
+.res-ev .res-ask, .plan-slot .res-ask { float: none; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); margin: 0; padding: 2px; background: var(--chip-bg); }
+.res-ev .res-ask .ic, .plan-slot .res-ask .ic { width: 13px; height: 13px; }
+.bell-btn { position: relative; color: var(--ink); }
+.bell-btn .badge { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; font-size: 10px; padding: 0 4px; box-shadow: none; }
+.bell-btn.has-new .ic { animation: bell-ring 1.2s ease-in-out 1; transform-origin: 50% 10%; }
+@keyframes bell-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-4deg); } }
+@media (prefers-reduced-motion: reduce) { .bell-btn.has-new .ic { animation: none; } }
+.chat-private { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+.chat-private small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.chat-private.unread { font-weight: 700; }
+.chat-private .dot { width: 8px; height: 8px; border-radius: 50%; background: #e03131; flex: none; }
+.chat-private.done { opacity: .6; }
+.chat-h + .chat-h, .chat-channels .chat-h.sep { margin-top: 16px; }

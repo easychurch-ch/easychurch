@@ -75,6 +75,15 @@ class AccountController extends Controller
         return back()->with('status', 'Profil gespeichert.');
     }
 
+    /** Wie oft höchstens ein Sammelmail für neue private Nachrichten kommt (5 Minuten bis 3 Stunden). */
+    public function notify(Request $request): RedirectResponse
+    {
+        $min = (int) $request->validate(['notify_minutes' => ['required', 'integer', \Illuminate\Validation\Rule::in(array_keys(\App\Support\PrivateChat::NOTIFY_MINUTES))]])['notify_minutes'];
+        $request->user()->forceFill(['notify_minutes' => $min])->save();
+
+        return back()->with('status', 'Benachrichtigung gespeichert: spätestens nach '.\App\Support\PrivateChat::NOTIFY_MINUTES[$min].'.');
+    }
+
     /** «Mitglied werden»: schlägt die eigene Aufnahme in die Gruppe «Mitglieder» vor; das Sekretariat bestätigt unter Gruppen → Aufnahmen bestätigen. */
     public function membershipRequest(Request $request): RedirectResponse
     {
