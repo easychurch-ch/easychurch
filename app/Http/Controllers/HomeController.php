@@ -51,9 +51,10 @@ class HomeController extends Controller
         $mainNav = $nav['main'];
         $menu = collect($mainNav)->pluck('key')->all();
         $cards = array_values(array_filter($cards, fn ($c) => ! isset($apps[$c[1]]) || in_array($apps[$c[1]], $menu, true)));
-        // Plugins: eine Kachel je Plugin im Menü (gleiche Prüfung wie der Menüpunkt), mit der Zahl offener Aufgaben
-        foreach ($nav['plugins'] as $i) {
-            $cards[] = [$i['icon'], $i['label'], $i['tile'] ?? '', $i['url'], 'c-link', $i['todo'] ? [$i['todo']['count'], 'offen'] : null, false, []];
+        // Eine Kachel je Abschnitt des Menüs (Darstellung → Menü) mit seinen Plugins, eigenen Menüpunkten und Synology-Diensten als Links;
+        // was keinem Abschnitt zugewiesen ist, kommt gesammelt in die Kachel «Weitere Apps»
+        foreach (array_merge($nav['sections'], $nav['extra'] ? [['label' => 'Weitere Apps', 'items' => $nav['extra']]] : []) as $s) {
+            $cards[] = self::sectionCard($s['label'], $s['items']);
         }
 
         if ($guest) {
@@ -81,6 +82,16 @@ class HomeController extends Controller
         }
 
         return view('home', ['today' => $today, 'cards' => $cards, 'next' => EventsRepo::next($guest), 'user' => $user]);
+    }
+
+    /** Kachel eines Menü-Abschnitts. Mit nur einem Eintrag führt die ganze Kachel dorthin, sonst zählen die einzelnen Links. */
+    private static function sectionCard(string $label, array $items): array
+    {
+        $single = count($items) === 1 ? $items[0] : null;
+        $open = array_sum(array_map(fn ($i) => $i['todo']['count'] ?? 0, $items));
+
+        return [$items[0]['icon'], $label, $single['tile'] ?? '', $single['url'] ?? null, 'c-link', $open ? [$open, 'offen'] : null, false,
+            array_map(fn ($i) => [$i['url'], $i['icon'], $i['label'], $i['todo']['count'] ?? 0, $i['tile'] ?? ''], $items)];
     }
 
     /** Übersicht (Legacy: Pages::home): heutige und kommende Termine. */

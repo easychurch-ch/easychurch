@@ -100,7 +100,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Ein Plugin ist eine eigene PHP-App mit eigenem Repository und eigener Datenbank. Es läuft in `plugins/<id>/` neben easychurch und erscheint unter `/apps/<id>` mit Kopf und Menü von easychurch (iframe, gleiche Domain). Beschreibung für Entwickler: `docs/plugins.md`.
 - Installation unter Systemadministration → Plugins (Recht `admin.plugins`, sensibel) aus einem GitHub-Repository (neuestes Release, Tag oder Branch) oder aus einer ZIP-Datei. Kein `git clone` auf dem Server, kein Build-Schritt.
 - Datenzugriff nur über die Plugin-API v1 mit Scopes `user:self`, `users:read`, `mail:send`. Jeder Scope wird bei der Installation einzeln bestätigt; neue Scopes einer neuen Version ebenfalls. Personendaten, Gruppen und sensible Felder sind nicht erreichbar.
-- Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Kachel. Besucher (Registriert) sehen keine Plugins.
+- Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Link im Portal. Besucher (Registriert) sehen keine Plugins.
 - Anmeldung im Plugin per Start-Ticket (JWT, 60 Sekunden, einmalig). Schlüssel und Geheimnis legt easychurch in `plugins/<id>/easychurch.key.php` ab; in der Datenbank nur Hash bzw. verschlüsselt. Nie angezeigt.
 - Entfernen in zwei Stufen: Ausschalten (alles gesperrt, Daten bleiben) und Entfernen (Hook `uninstall`, Rechte, Einstellungen, Schlüssel weg; Ordner wahlweise nach `storage/app/plugin-backup/`).
 - Der Updater von easychurch lässt `plugins/` und `plugin-data/` (Datenordner der Plugins ausserhalb des Webzugriffs) unangetastet.
@@ -136,3 +136,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
 - Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
+
+## Portal: eine Kachel pro Menü-Abschnitt (21.12.2026)
+
+- Plugins haben im Portal keine eigene Kachel mehr. Pro Abschnitt des Menüs (Darstellung → Menü, z. B. «Infrastruktur», «Evangelisation») gibt es eine Kachel; darin stehen die Plugins, eigenen Menüpunkte und Synology-Dienste des Abschnitts als Links. So bleibt das Portal auch mit vielen Plugins übersichtlich.
+- Ohne Abschnitt: gesammelt in der Kachel «Weitere Apps». Sichtbarkeit wie im Menü; leere Abschnitte haben keine Kachel.
+- Das Symbol bestimmt das Plugin (`menu.icon` in `plugin.json`); die Kachel zeigt das Symbol ihres ersten Eintrags.

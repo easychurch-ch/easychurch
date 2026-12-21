@@ -46,6 +46,7 @@ return [
             'faq' => [
                 ['Was bedeuten die Zahlen auf den Kacheln?', 'Sie zeigen, wie viel es dort gibt, zum Beispiel die Anzahl Termine dieses Monats oder offene Aufgaben.'],
                 ['Was sind die Kacheln mit «News»?', 'Das sind aktuelle Mitteilungen der Gemeinde. Ein Klick öffnet die ganze Meldung in einem Fenster.'],
+                ['Wo finde ich Plugins und weitere Seiten?', 'In der Kachel ihres Abschnitts, zum Beispiel «Infrastruktur». Die Links darin öffnen die einzelnen Plugins und Seiten. Was keinem Abschnitt zugewiesen ist, steht in der Kachel «Weitere Apps».'],
                 ['Warum sehe ich weniger Kacheln als andere?', 'Es erscheinen nur die Bereiche, die du nutzen darfst. Als frisch Registrierter siehst du zum Beispiel nur Termine und Reservationen, bis das Sekretariat dein Konto mit deiner Person verknüpft hat.'],
                 ['Was ist der Unterschied zwischen Portal und Übersicht?', 'Das <b>Portal</b> zeigt alle Bereiche als Kacheln. Die <b>Übersicht</b> zeigt dir, was in den nächsten zwei Wochen los ist.'],
             ],
@@ -634,7 +635,7 @@ return [
                 ['Warum sehe ich meinen Abschnitt nicht im Menü?', 'Ein Abschnitt erscheint erst, wenn ihm Menüpunkte oder Plugins zugewiesen sind, die die Person sehen darf.'],
                 ['Wo erscheint ein Menüpunkt ohne Abschnitt?', 'Zuunterst bei den easychurch-Punkten, vor der ersten Trennlinie.'],
                 ['Kann ich bei der Dateiablage eigene Punkte ergänzen?', 'Ja. Der Abschnitt «Dateiablage» zeigt zuerst die eingeblendeten Synology-Dienste, danach alles, was du ihm zuweist. Die Überschrift kannst du hier ändern.'],
-                ['Wo erscheinen Plugins?', 'Im Abschnitt, den du unter «Plugins» auswählst. Ohne Auswahl stehen sie bei den easychurch-Punkten.'],
+                ['Wo erscheinen Plugins?', 'Im Abschnitt, den du unter «Plugins» auswählst. Ohne Auswahl stehen sie bei den easychurch-Punkten. Im Portal gibt es pro Abschnitt eine Kachel mit allen Plugins darin; ohne Abschnitt stehen sie in der Kachel «Weitere Apps».'],
                 ['Die eingebettete Seite bleibt leer.', 'Die Seite muss das Einbetten erlauben. Seiten auf demselben Server gehen meist ohne Weiteres; bei fremden Seiten hilft nur, sie in einem neuen Fenster zu öffnen.'],
                 ['Wie mache ich mehrere Tabs?', 'Je Zeile «Name | Adresse». Jeder Tab öffnet eine eigene Seite.'],
             ],

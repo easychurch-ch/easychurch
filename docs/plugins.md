@@ -50,7 +50,7 @@ mit dem Knopf «Update». Täglich um 04:10 prüft `php artisan easychurch:plugi
 Ein aus einer ZIP-Datei installiertes Plugin, dessen ID es offiziell gibt, erhält Updates aus der offiziellen Quelle; nach dem Update
 gilt diese als Quelle. Plugins aus einem anderen Repository (eigene Abwandlung) bleiben bei ihrer Quelle.
 
-**Ausschalten**: Menüpunkt, Kachel und API sind sofort gesperrt, alles andere bleibt.
+**Ausschalten**: Menüpunkt, Link im Portal und API sind sofort gesperrt, alles andere bleibt.
 
 **Entfernen**: Hook `uninstall` (mit `keep_data`), danach löscht easychurch Rechte in Rollen und Matrix, Einstellungen, Aufgaben und Schlüssel.
 Mit «Daten behalten» wird der Ordner nach `storage/app/plugin-backup/` verschoben statt gelöscht. Die eigene Datenbank des Plugins räumt
@@ -95,10 +95,14 @@ der Hook `uninstall` auf (bei `keep_data: false`).
 | `entry` | nein | Einstiegspunkt, relativ zum Plugin-Ordner, Standard `index.php` |
 | `scopes` | nein | Verlangter Datenzugriff (siehe unten) |
 | `permissions` | ja | Rechte im Plugin, Kurzname → Beschreibung. `view` ist Pflicht (wer das Plugin sieht). `admin` gilt als sensibel. Daraus wird `plugin.<id>.<kurzname>`. |
-| `menu` | nein | `label` (Menü), `icon` (Name aus `App\Support\Icon`, z. B. `card`, `printer`, `users`), `permission` (Standard `view`), `tile` (Text der Kachel) |
+| `menu` | nein | `label` (Menü), `icon` (Name aus `App\Support\Icon`, z. B. `card`, `printer`, `users`), `permission` (Standard `view`), `tile` (kurzer Beschrieb im Portal) |
 | `config` | nein | Einstellungen, die easychurch als Formular zeigt. Typen: `text`, `textarea`, `url`, `email`, `number`, `bool`, `select` (mit `options`), `secret` (verschlüsselt, nie angezeigt). Dazu `label`, `help`, `required`, `default`. |
 | `hooks` | nein | Pfade (relativ zum Plugin) für `install`, `update`, `uninstall` |
 | `preserve` | nein | Pfade im Plugin-Ordner, die ein Update übernimmt (z. B. Datenordner, lokale Konfiguration) |
+
+Das Symbol bestimmt das Plugin: Jedes Plugin liefert in `menu.icon` sein Standardsymbol mit (ohne Angabe `grid`). Es gilt im Menü und im Portal. Beim Erstellen eines Plugins zuerst klären, welches Symbol es bekommt.
+
+Im Portal hat ein Plugin keine eigene Kachel: Es gibt eine Kachel pro Menü-Abschnitt (Darstellung → Menü), die Plugins stehen darin als Links.
 
 Grössere Einstellungen baut das Plugin selbst als eigene Seite, sichtbar mit `plugin.<id>.admin`.
 
