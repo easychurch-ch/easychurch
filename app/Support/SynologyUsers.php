@@ -32,6 +32,18 @@ class SynologyUsers
             && (str_contains((string) AuthSettingsController::get('oidc_issuer'), '/webman/sso') || trim((string) AuthSettingsController::get('synology_url')) !== '');
     }
 
+    /**
+     * Adresse von DSM: alles vor «/webman/sso» im OIDC Issuer. DSM kann unter einem Unterpfad laufen (z. B. https://…/login),
+     * während auf der Hauptadresse eine Website antwortet. Ohne diesen Teil gilt die Adresse der Synology-Dienste.
+     */
+    private static function dsmUrl(): string
+    {
+        $issuer = trim((string) AuthSettingsController::get('oidc_issuer'));
+        $pos = strpos($issuer, '/webman/sso');
+
+        return rtrim($pos ? substr($issuer, 0, $pos) : (string) Synology::baseUrl(), '/');
+    }
+
     /** Ist ein DSM-Konto zum Auslesen eingetragen? */
     public static function configured(): bool
     {
@@ -81,7 +93,7 @@ class SynologyUsers
         if (! self::configured()) {
             throw new RuntimeException('Es ist kein DSM-Konto zum Auslesen eingetragen (Anmeldung & SSO).');
         }
-        if (! str_starts_with((string) Synology::baseUrl(), 'https://')) {
+        if (! str_starts_with(self::dsmUrl(), 'https://')) {
             throw new RuntimeException('Die Adresse der Synology muss mit https:// beginnen, damit das Passwort nicht unverschlüsselt übertragen wird.');
         }
         $session = self::login();
@@ -192,7 +204,7 @@ class SynologyUsers
     /** Mitglieder der Gruppe «administrators» (klein geschrieben). Ohne diese Angabe wird nie gelöscht. @return list<string> */
     private static function administrators(array $session): array
     {
-        $d = self::call('SYNO.Core.Group.Member', 'list', 1, $session + ['group' => 'administrators', 'ingroup' => 'true', 'offset' => 0, 'limit' => -1]);
+        $d = self::call('SYNO.Core.Group.Member', 'list', 1, $session + ['group' => 'administrators', 'ingroup' => true, 'offset' => 0, 'limit' => -1]);
         $names = array_values(array_filter(array_map(fn ($u) => mb_strtolower(trim((string) (is_array($u) ? ($u['name'] ?? '') : $u))), (array) ($d['users'] ?? []))));
         if (! $names) {
             throw new RuntimeException('Die Administratoren der Synology liessen sich nicht bestimmen. Zur Sicherheit wird nichts gelöscht.');
@@ -265,7 +277,7 @@ class SynologyUsers
         $offset = 0;
         do {
             $d = self::call('SYNO.Core.User', 'list', 1, $session + [
-                'type' => 'local', 'offset' => $offset, 'limit' => self::PAGE, 'additional' => json_encode(['description', 'email', 'expired']),
+                'type' => 'local', 'offset' => $offset, 'limit' => self::PAGE, 'additional' => ['description', 'email', 'expired'],
             ], fn (int $code) => $code === 105 ? 'Das DSM-Konto darf die Benutzer nicht lesen. Es muss auf der Synology zur Gruppe «administrators» gehören.' : null);
             $page = (array) ($d['users'] ?? []);
             foreach ($page as $u) {
@@ -363,10 +375,19 @@ class SynologyUsers
      */
     private static function call(string $api, string $method, int $version, array $params, ?callable $explain = null): array
     {
+        if ($api !== 'SYNO.API.Auth') {
+            // DSM erwartet hier alle Angaben als JSON (requestFormat «JSON»), Texte also in Anführungszeichen; nur Sitzung und Token nicht
+            foreach ($params as $k => $v) {
+                $params[$k] = in_array($k, ['_sid', 'SynoToken'], true) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
+        }
         try {
-            $r = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->asForm()->post(Synology::baseUrl().'/webapi/entry.cgi', ['api' => $api, 'method' => $method, 'version' => $version] + $params);
+            $r = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->asForm()->post(self::dsmUrl().'/webapi/entry.cgi', ['api' => $api, 'method' => $method, 'version' => $version] + $params);
         } catch (Throwable) {
             throw new RuntimeException('Die Synology ist nicht erreichbar.');
+        }
+        if ($r->status() === 404) {
+            throw new RuntimeException('Unter '.self::dsmUrl().' antwortet kein DSM (HTTP 404). Bitte den OIDC Issuer unter Anmeldung & SSO prüfen.');
         }
         if (! $r->ok() || ! is_array($r->json())) {
             throw new RuntimeException('Die Synology hat nicht wie erwartet geantwortet (HTTP '.$r->status().').');
