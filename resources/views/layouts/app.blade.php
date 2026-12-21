@@ -31,7 +31,7 @@
                 <ul class="nav">
                     @foreach ($nav['main'] as $i)
                         <li>
-                            <a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>
+                            <a class="nav-link{{ $i['active'] ? ' active' : '' }}" data-nav="{{ $i['key'] }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>
                             @if ($i['active'] && $i['children'])
                                 <ul class="subnav">
                                     @foreach ($i['children'] as $c)
