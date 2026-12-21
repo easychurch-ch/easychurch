@@ -19,6 +19,7 @@ class RoleController extends Controller
     public function index(): View
     {
         \App\Support\AdminAccess::view('admin.roles');
+        $themes = \App\Support\LevelMatrix::catalog();
         $perms = DB::table('core_role_permissions')->get()->groupBy('role_id');
         $groups = DB::table('core_group_roles')->get()->groupBy('role_id');
         $members = DB::table('core_user_roles')->selectRaw('role_id, count(*) n')->groupBy('role_id')->pluck('n', 'role_id');
@@ -30,10 +31,10 @@ class RoleController extends Controller
                 'groups' => ($groups[$r->id] ?? collect())->pluck('platform_group')->all(),
                 'members' => (int) ($members[$r->id] ?? 0),
             ]),
-            'defs' => collect(config('permissions'))->map(fn ($d, $k) => ['key' => $k] + $d)->groupBy('module'),
             'isAdmin' => request()->user()->tier === 'admin',
             'tab' => in_array(request()->query('tab'), ['special', 'roles'], true) ? request()->query('tab') : 'standard',
-            'themes' => \App\Support\LevelMatrix::catalog(),
+            'themes' => $themes,
+            'rights' => array_map(fn ($t) => ['rows' => array_values(array_filter($t['rows'], fn ($r) => $r['kind'] === 'right'))] + $t, $themes),
             'lowest' => \App\Support\LevelMatrix::lowest(),
             'levels' => \App\Support\LevelMatrix::levels(),
             'rules' => \App\Support\LevelRules::all(),
@@ -163,6 +164,10 @@ class RoleController extends Controller
             'permissions' => ['array'],
             'permissions.*' => ['string', Rule::in(array_keys(config('permissions')))],
             'platform_groups' => ['nullable', 'string', 'max:500'],
+        ], [
+            'name.required' => 'Bitte einen Namen eingeben.',
+            'name.min' => 'Der Name braucht mindestens 2 Zeichen.',
+            'name.unique' => 'Eine Spezialrolle mit diesem Namen gibt es schon.',
         ]);
         $keys = array_values(array_unique($data['permissions'] ?? []));
         // Sensible Rechte darf nur ein Administrator neu vergeben (bestehende bleiben beim Bearbeiten erhalten)
@@ -197,7 +202,7 @@ class RoleController extends Controller
         });
         Permissions::flush();
 
-        return redirect()->to(route('admin.roles').'#role-'.$roleId)->with('status', 'Rolle gespeichert.');
+        return redirect()->to(route('admin.roles', ['tab' => 'roles']).'#role-'.$roleId)->with('status', 'Rolle gespeichert.');
     }
 
     public function destroy(string $id): RedirectResponse
@@ -210,6 +215,6 @@ class RoleController extends Controller
         Audit::log('core_role', $id, 'deleted', ['name' => ['from' => $role->name, 'to' => null]]);
         Permissions::flush();
 
-        return redirect()->route('admin.roles')->with('status', 'Rolle gelöscht.');
+        return redirect()->route('admin.roles', ['tab' => 'roles'])->with('status', 'Rolle gelöscht.');
     }
 }

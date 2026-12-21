@@ -105,6 +105,20 @@ class AdminTest extends TestCase
         $this->assertFalse(Permissions::can($viaGroup, 'admin.users'));
     }
 
+    public function test_spezialrollen_als_karten_mit_neue_rolle_im_fenster(): void
+    {
+        $this->actingAs($this->user('admin'));
+        $this->post('/admin/roles', ['_role' => 'new', 'name' => 'Kartenrolle', 'permissions' => ['people.read']])
+            ->assertRedirect(route('admin.roles', ['tab' => 'roles']).'#role-'.DB::table('core_roles')->where('name', 'Kartenrolle')->value('id'));
+        $html = $this->get('/admin/roles?tab=roles')->assertOk()->assertSee('id="role-dlg"', false)->assertDontSee('data-open>', false)->getContent();
+        $this->assertStringNotContainsString('<details class="rx" data-rights open', $html, 'Rechte sind am Anfang eingeklappt');
+        $this->assertMatchesRegularExpression('/class="rx-row rx-on"[^>]*>\s*<input type="checkbox" name="permissions\[\]" value="people\.read"\s+checked/', $html);
+
+        // Eingabefehler: Das Fenster kommt mit den Angaben wieder
+        $this->from('/admin/roles?tab=roles')->post('/admin/roles', ['_role' => 'new', 'name' => 'Kartenrolle', 'description' => 'Doppelter Name'])->assertRedirect('/admin/roles?tab=roles');
+        $this->get('/admin/roles?tab=roles')->assertSee('data-open>', false)->assertSee('Doppelter Name')->assertSee('Eine Spezialrolle mit diesem Namen gibt es schon.');
+    }
+
     public function test_sensible_rechte_nur_von_admins(): void
     {
         $this->actingAs($this->user('staff', ['admin.roles']));
