@@ -37,6 +37,7 @@ return [
                 ['Wie schalte ich auf das dunkle Design um?', 'Klick oben rechts auf den Mond (bzw. die Sonne). Die Wahl merkt sich dein Browser.'],
                 ['Wo ändere ich meine Angaben oder melde mich ab?', 'Klick oben rechts auf deinen Namen. Dort findest du «Mein Profil» und «Abmelden».'],
                 ['Wie benutze ich easychurch auf dem Handy?', 'Öffne die gleiche Adresse im Browser des Handys. Unten erscheint eine Leiste mit den wichtigsten Punkten. Tipp: Über «Zum Home-Bildschirm hinzufügen» legst du dir ein Symbol wie bei einer App an.'],
+                ['Wo ist auf dem Handy die Auswahl, die am PC rechts steht?', 'Am rechten Bildschirmrand siehst du eine kleine <b>Lasche</b>, zum Beispiel «Termingruppen», «Räume & Infrastruktur» oder «Gruppen». Tipp darauf, dann kommt die Auswahl von rechts herein. Nach dem Auswählen geht sie von selbst wieder weg. Du kannst sie auch mit dem Pfeil, durch Wischen nach rechts oder durch Tippen daneben schliessen. Ein <b>Punkt</b> an der Lasche zeigt, dass eine Auswahl aktiv ist.'],
                 ['Ich habe eine Frage, die hier nicht beantwortet wird. Wen frage ich?', 'Schreib im <b>Austausch</b> in den Kanal «Support» ein Ticket. Hast du keinen Zugang zum Austausch, hilft dir das Sekretariat weiter.'],
             ],
         ],
@@ -46,6 +47,7 @@ return [
             'faq' => [
                 ['Was bedeuten die Zahlen auf den Kacheln?', 'Sie zeigen, wie viel es dort gibt, zum Beispiel die Anzahl Termine dieses Monats oder offene Aufgaben.'],
                 ['Was sind die Kacheln mit «News»?', 'Das sind aktuelle Mitteilungen der Gemeinde. Ein Klick öffnet die ganze Meldung in einem Fenster.'],
+                ['Wo finde ich Plugins und weitere Seiten?', 'In der Kachel ihres Abschnitts, zum Beispiel «Infrastruktur». Die Links darin öffnen die einzelnen Plugins und Seiten. Was keinem Abschnitt zugewiesen ist, steht in der Kachel «Weitere Apps».'],
                 ['Warum sehe ich weniger Kacheln als andere?', 'Es erscheinen nur die Bereiche, die du nutzen darfst. Als frisch Registrierter siehst du zum Beispiel nur Termine und Reservationen, bis das Sekretariat dein Konto mit deiner Person verknüpft hat.'],
                 ['Was ist der Unterschied zwischen Portal und Übersicht?', 'Das <b>Portal</b> zeigt alle Bereiche als Kacheln. Die <b>Übersicht</b> zeigt dir, was in den nächsten zwei Wochen los ist.'],
             ],
@@ -95,7 +97,7 @@ return [
             'intro' => 'Die Personenliste zeigt alle erfassten Personen der Gemeinde. Rechts filterst du nach Gruppen, Teams oder Kleingruppen.',
             'faq' => [
                 ['Wie finde ich eine bestimmte Person?', 'Tipp den Namen oben ins Suchfeld der Liste. Schon zwei Buchstaben genügen.'],
-                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts auf die Gruppe, das Team oder die Kleingruppe. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
+                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts (auf dem Handy über die Lasche «Gruppen» am rechten Rand) auf den <b>Kreis</b> vor der Gruppe, dem Team oder der Kleingruppe; ein zweiter Klick hebt den Filter wieder auf. Ein Klick auf die Zeile klappt die Untergruppen auf. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
                 ['Wie schreibe ich allen Personen in der Liste eine E-Mail?', 'Filtere die Liste wie gewünscht und wähle beim Export «Als E-Mail-Adressliste». Du erhältst alle Adressen mit Semikolon getrennt, doppelte nur einmal. Füge sie in deinem Mail-Programm am besten ins Feld «BCC» ein.'],
                 ['Wie erfasse ich eine neue Person?', 'Mit «+ Neue Person» oben rechts. Nur Vor- und Nachname sind nötig, den Rest kannst du später ergänzen. Den Knopf sieht nur, wer Personen bearbeiten darf.'],
                 ['Wie lade ich eine Person zu easychurch ein?', 'Über die drei Punkte am Zeilenende → «Einladen». Die Person erhält eine E-Mail mit einem Link, um ihr Konto einzurichten. Dafür braucht sie eine E-Mail-Adresse.'],
@@ -164,7 +166,7 @@ return [
             'area' => 'people', 'title' => 'Gruppen', 'menu' => 'groups', 'routes' => ['people.groups', 'people.groups.show', 'people.groups.teams'],
             'intro' => 'Gruppen bilden die Gemeinde ab: Dienstbereiche, Teams, Gremien. Sie sind als Baum geordnet; eine Gruppe kann Untergruppen haben.',
             'faq' => [
-                ['Wie finde ich mich im Gruppenbaum zurecht?', 'Ein Klick auf eine Gruppe öffnet die nächste Ebene, das Dreieck klappt die Untergruppen auf.'],
+                ['Wie finde ich mich im Gruppenbaum zurecht?', 'Ein Klick auf die Zeile klappt die Untergruppen auf und wieder zu; die Zahl zeigt, wie viele es sind. Je tiefer die Ebene, desto schwächer die Farbe. Mit «Öffnen» kommst du zur Gruppe und ihren Mitgliedern, mit einem Klick auf die Anzahl Mitglieder zur Personenliste.'],
                 ['Was ist ein Team?', 'Ein Team ist eine Gruppe, die im Dienstplan einem Dienst zugeteilt werden kann, zum Beispiel das Technik-Team. Seine Mitglieder stehen dann beim Einteilen zur Auswahl.'],
                 ['Wie füge ich jemanden einer Gruppe hinzu?', 'Öffne die Gruppe und tipp bei «Mitglieder» den Namen ins Feld «Person suchen und hinzufügen». Als Leiter einer Gruppe schlägst du die Person vor; das Sekretariat bestätigt die Aufnahme.'],
                 ['Wie kopiere ich die E-Mail-Adressen aller Mitglieder?', 'Klick bei «Mitglieder» auf die drei Punkte → «Alle E-Mail-Adressen kopieren». Leitung und Mitglieder sind dabei.'],
@@ -221,7 +223,7 @@ return [
             'intro' => 'Der Kalender zeigt die Termine der Gemeinde. Rechts schaltest du Termingruppen ein und aus.',
             'faq' => [
                 ['Wie blättere ich zum nächsten Monat?', 'Mit den Pfeilen neben dem Monatsnamen. «Heute» bringt dich zurück.'],
-                ['Wie blende ich bestimmte Termine aus?', 'Nimm rechts den Haken bei der Termingruppe weg. Deine Auswahl merkt sich der Browser.'],
+                ['Wie blende ich bestimmte Termine aus?', 'Nimm rechts den Haken bei der Termingruppe weg (auf dem Handy über die Lasche «Termingruppen» am rechten Rand). Deine Auswahl merkt sich der Browser.'],
                 ['Wie übernehme ich die Termine in meinen Kalender (Handy, Outlook)?', 'Klick oben auf «iCal». Du erhältst eine Kalender-Datei mit den Terminen vom letzten Monat bis ein Jahr voraus. Öffne sie, dann übernimmt dein Kalender die Termine. Für spätere Änderungen lädst du die Datei neu herunter. Deine eigenen Dienste kannst du dagegen fest abonnieren (Dienstplan → Meine Dienste).'],
                 ['Wie erfasse ich einen Termin?', 'Wenn du Termine bearbeiten darfst, klickst du auf den Tag oder auf «Termin erfassen».'],
                 ['Was bedeutet «publiziert»?', 'Publizierte Termine erscheinen zusätzlich auf der öffentlichen Webseite der Gemeinde.'],
@@ -273,7 +275,7 @@ return [
                 ['Wie reserviere ich einen Raum?', 'Klick auf «Reservation erfassen» oder direkt auf einen Tag im Kalender. Wähle Raum oder Material, Datum, Zeit und Zweck.'],
                 ['Warum ist meine Reservation blass oder gestrichelt?', 'Sie ist noch eine <b>Anfrage</b>. Das Sekretariat bestätigt sie; danach erscheint sie normal im Kalender.'],
                 ['Was ist der Belegungsplan?', 'Eine Wochenansicht mit allen Räumen untereinander. So siehst du schnell, welcher Raum wann frei ist.'],
-                ['Wie zeige ich nur bestimmte Räume an?', 'Nimm rechts den Haken bei den anderen Räumen weg.'],
+                ['Wie zeige ich nur bestimmte Räume an?', 'Nimm rechts den Haken bei den anderen Räumen weg (auf dem Handy über die Lasche «Räume & Infrastruktur» am rechten Rand).'],
                 ['Der Raum ist schon belegt. Was nun?', 'Eine Doppelbelegung ist nicht möglich. Wähle eine andere Zeit oder einen anderen Raum, oder sprich dich mit der Person ab, die reserviert hat: Fahr dazu mit der Maus über die Reservation und klick auf das <b>Couvert</b>.'],
                 ['Wie sehe ich, wer reserviert hat?', 'Fahr mit der Maus über die Reservation. Ab der Stufe Mitglied steht dort «Gebucht von». In der Liste steht der Name direkt bei der Reservation.'],
                 ['Wie stelle ich eine Rückfrage zu einer Reservation?', 'Fahr mit der Maus über die Reservation (in jeder Ansicht) und klick auf das <b>Couvert</b>, das dann erscheint. Schreib deine Frage und «Rückfrage senden». Sie geht an die Person, die reserviert hat; hat diese kein Konto, ans Sekretariat. Die Antwort findest du im Austausch unter «Privat», die Glocke oben rechts zeigt neue Nachrichten.'],
@@ -338,7 +340,7 @@ return [
             'area' => 'rota', 'title' => 'Einteilen', 'menu' => 'rota', 'can' => ['rota.write'], 'routes' => ['rota.index?view=edit'],
             'intro' => 'Hier teilst du Personen den Diensten zu: pro Termin eine Karte mit allen Diensten.',
             'faq' => [
-                ['Wie teile ich jemanden ein?', 'Tipp in das Feld «+» beim Dienst einen Namen und wähle die Person aus. Oder zieh die Person rechts aus der Liste des Dienstes auf den Termin (Drag &amp; Drop).'],
+                ['Wie teile ich jemanden ein?', 'Tipp in das Feld «+» beim Dienst einen Namen und wähle die Person aus. Oder zieh die Person rechts aus der Liste des Dienstes auf den Termin (Drag &amp; Drop). Auf dem Handy tippst du zuerst auf den Termin, dann am rechten Rand auf die Lasche «Personen» und dort auf den Namen.'],
                 ['Was bedeuten die Farben bei den Namen?', 'Fahr mit der Maus über einen Termin, dann färben sich die Namen rechts: <b>grün</b> = kann, <b>gelb</b> = vielleicht, <b>grau</b> = kann nicht (aus «Verfügbarkeit»), <b>rot</b> = abwesend. Ein <b>!</b> heisst: an diesem Tag schon eingeplant. Ein ★ markiert Leiter des Teams.'],
                 ['Wie teile ich ein ganzes Team ein?', 'Zieh das Team (oben in der Liste des Dienstes, mit ⠿ markiert) auf den Dienst beim Termin. Alle Mitglieder werden eingeteilt.'],
                 ['Kann ich jemanden einteilen, der nicht in easychurch erfasst ist?', 'Ja, tipp den Namen ins Feld und bestätige mit <kbd>Enter</kbd>, ohne eine Person auszuwählen. Der Name steht dann als Gast im Dienstplan, ohne Verfügbarkeit und ohne Kalender-Abo.'],
@@ -562,6 +564,9 @@ return [
             'faq' => [
                 ['Was ist ein Probelauf?', 'Er prüft alles und zeigt, was passieren würde, ohne etwas zu speichern. Mach immer zuerst einen Probelauf.'],
                 ['Was heisst «mit Leeren»?', 'Vorher werden die Fachdaten gelöscht und alles neu eingelesen. Spezialrechte bleiben erhalten und werden den neuen Gruppen wieder zugeordnet; was nicht eindeutig passt, erscheint unter Rollen &amp; Rechte zum Zuweisen.'],
+                ['Gehen beim Leeren Feedback, Ideen und Tickets verloren?', 'Nein. Der Austausch bleibt samt Kanälen, ebenso die Spezialrechte. Nur was du unter «Vorher alle Fachdaten leeren» zusätzlich ankreuzt, wird auch geleert.'],
+                ['Bleiben die Benutzer mit ihren Personen verknüpft?', 'Ja. Die Verknüpfungen werden vor dem Leeren gemerkt und danach wiederhergestellt. Findet sich eine Person nicht mehr, bleibt das Konto bestehen und erscheint unter «Benutzer» als offene Aufgabe.'],
+                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen.'],
             ],
         ],
         'admin-reset' => [
@@ -634,7 +639,7 @@ return [
                 ['Warum sehe ich meinen Abschnitt nicht im Menü?', 'Ein Abschnitt erscheint erst, wenn ihm Menüpunkte oder Plugins zugewiesen sind, die die Person sehen darf.'],
                 ['Wo erscheint ein Menüpunkt ohne Abschnitt?', 'Zuunterst bei den easychurch-Punkten, vor der ersten Trennlinie.'],
                 ['Kann ich bei der Dateiablage eigene Punkte ergänzen?', 'Ja. Der Abschnitt «Dateiablage» zeigt zuerst die eingeblendeten Synology-Dienste, danach alles, was du ihm zuweist. Die Überschrift kannst du hier ändern.'],
-                ['Wo erscheinen Plugins?', 'Im Abschnitt, den du unter «Plugins» auswählst. Ohne Auswahl stehen sie bei den easychurch-Punkten.'],
+                ['Wo erscheinen Plugins?', 'Im Abschnitt, den du unter «Plugins» auswählst. Ohne Auswahl stehen sie bei den easychurch-Punkten. Im Portal gibt es pro Abschnitt eine Kachel mit allen Plugins darin; ohne Abschnitt stehen sie in der Kachel «Weitere Apps».'],
                 ['Die eingebettete Seite bleibt leer.', 'Die Seite muss das Einbetten erlauben. Seiten auf demselben Server gehen meist ohne Weiteres; bei fremden Seiten hilft nur, sie in einem neuen Fenster zu öffnen.'],
                 ['Wie mache ich mehrere Tabs?', 'Je Zeile «Name | Adresse». Jeder Tab öffnet eine eigene Seite.'],
             ],

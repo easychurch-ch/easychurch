@@ -72,6 +72,11 @@
         var any = $$('[data-g]', d).some(function (x) { return !x.hasAttribute('data-hidden'); });
         if (any) d.removeAttribute('data-hidden'); else d.setAttribute('data-hidden', '1');
       });
+      // Punkt an der Lasche (Handy), wenn etwas ausgeblendet ist
+      boxes.forEach(function (b) {
+        var dr = b.closest('[data-drawer]'), tab = dr && $('[data-drawer-open="' + dr.id + '"]');
+        if (tab) tab.classList.toggle('on', !!state.pub || $$('[data-filter-key]', b).some(function (cb) { return !cb.checked; }));
+      });
       try { localStorage.setItem(store, JSON.stringify(state)); } catch (e) {}
     }
     boxes.forEach(function (b) {
@@ -91,6 +96,61 @@
       });
     });
     apply();
+  });
+
+  // Schublade rechts auf Handy/Tablet: Lasche öffnet, Auswahl/Wischen/Tippen daneben/Esc schliesst. Auf dem PC steht die Leiste fest.
+  $$('[data-drawer]').forEach(function (dr) {
+    var tab = $('[data-drawer-open="' + dr.id + '"]'), close = $('[data-drawer-close]', dr);
+    if (!tab) return;
+    var small = window.matchMedia('(max-width: 1023px)'), timer = null, touched = false, start = null;
+    var shade = document.createElement('div');
+    shade.className = 'drawer-back';
+    dr.parentNode.insertBefore(shade, dr);
+
+    function isOpen() { return dr.classList.contains('open'); }
+    function set(open, focus) {
+      clearTimeout(timer);
+      if (open === isOpen()) return;
+      dr.classList.toggle('open', open);
+      shade.classList.toggle('open', open);
+      document.body.classList.toggle('drawer-open', open);
+      tab.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (focus !== false) (open ? close : tab).focus({ preventScroll: true });
+    }
+    tab.addEventListener('click', function () { set(true); });
+    close.addEventListener('click', function () { set(false); });
+    shade.addEventListener('click', function () { set(false); });
+    document.addEventListener('keydown', function (e) {
+      if (!isOpen()) return;
+      touched = false;
+      if (e.key === 'Escape') set(false);
+      if (e.key !== 'Tab') return;
+      // Tabulator bleibt in der offenen Schublade
+      var f = $$('a[href], button, input, select, summary', dr).filter(function (x) { return x.offsetParent !== null; });
+      var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+
+    // Nach dem Antippen kurz offen lassen, damit man mehrere wählen kann; jede weitere Berührung verlängert.
+    // Mit der Tastatur und nach «Keine» (danach wählt man erst aus) bleibt sie offen.
+    function later() { clearTimeout(timer); if (isOpen() && touched) timer = setTimeout(function () { set(false); }, 1200); }
+    dr.addEventListener('pointerdown', function () { touched = true; clearTimeout(timer); });
+    dr.addEventListener('scroll', function () { clearTimeout(timer); });
+    dr.addEventListener('change', later);
+    dr.addEventListener('click', function (e) { if (e.target.closest('[data-filter-all]')) later(); });
+
+    // Nach rechts wischen schliesst
+    dr.addEventListener('touchstart', function (e) { start = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+    dr.addEventListener('touchend', function (e) {
+      if (!start) return;
+      var t = e.changedTouches[0];
+      if (t.clientX - start.x > 60 && Math.abs(t.clientY - start.y) < 50) set(false);
+      start = null;
+    });
+
+    small.addEventListener('change', function () { set(false, false); });
+    window.addEventListener('pagehide', function () { set(false, false); });
   });
 
   // Live-Suche in der Terminliste

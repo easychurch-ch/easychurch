@@ -100,7 +100,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Ein Plugin ist eine eigene PHP-App mit eigenem Repository und eigener Datenbank. Es läuft in `plugins/<id>/` neben easychurch und erscheint unter `/apps/<id>` mit Kopf und Menü von easychurch (iframe, gleiche Domain). Beschreibung für Entwickler: `docs/plugins.md`.
 - Installation unter Systemadministration → Plugins (Recht `admin.plugins`, sensibel) aus einem GitHub-Repository (neuestes Release, Tag oder Branch) oder aus einer ZIP-Datei. Kein `git clone` auf dem Server, kein Build-Schritt.
 - Datenzugriff nur über die Plugin-API v1 mit Scopes `user:self`, `users:read`, `mail:send`. Jeder Scope wird bei der Installation einzeln bestätigt; neue Scopes einer neuen Version ebenfalls. Personendaten, Gruppen und sensible Felder sind nicht erreichbar.
-- Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Kachel. Besucher (Registriert) sehen keine Plugins.
+- Rechte `plugin.<id>.<recht>` (mindestens `view`) erscheinen in der Matrix im Block «Plugins» und haben keinen Ausgangsstand: Erst wer ein Recht bekommt, sieht Menüpunkt und Link im Portal. Besucher (Registriert) sehen keine Plugins.
 - Anmeldung im Plugin per Start-Ticket (JWT, 60 Sekunden, einmalig). Schlüssel und Geheimnis legt easychurch in `plugins/<id>/easychurch.key.php` ab; in der Datenbank nur Hash bzw. verschlüsselt. Nie angezeigt.
 - Entfernen in zwei Stufen: Ausschalten (alles gesperrt, Daten bleiben) und Entfernen (Hook `uninstall`, Rechte, Einstellungen, Schlüssel weg; Ordner wahlweise nach `storage/app/plugin-backup/`).
 - Der Updater von easychurch lässt `plugins/` und `plugin-data/` (Datenordner der Plugins ausserhalb des Webzugriffs) unangetastet.
@@ -115,6 +115,14 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Spezialrechte (Rollen-Gruppen mit Basisrolle und Zusatzrechten) bleiben beim Leeren erhalten. Vor dem Leeren werden sie gemerkt, nach dem Einlesen der neuen Gruppe zugeordnet: zuerst über die kOOL-ID der Gruppe, sonst über den Namen (bei mehreren gleichen Namen über den Pfad «Obergruppe / Gruppe»).
 - Was nicht eindeutig passt, bleibt in `people_role_rights_kept` (Klasse config) und erscheint unter Rollen & Rechte → Spezialrechte (Ampel orange) zum Zuweisen oder Verwerfen. Die nächste Migration versucht die Zuordnung erneut.
+
+## Benutzer und Handänderungen bei der Migration (21.12.2026)
+
+- Verknüpfungen Konto–Person werden vor dem Leeren gemerkt und danach wiederhergestellt: über die kOOL-ID, sonst über E-Mail und Name. Verknüpfte Personen, die nur in easychurch erfasst sind, werden mit Kontakten und Adressen wieder angelegt. Was nicht passt, steht in `core_user_links_kept` (Ampel orange bei «Benutzer»).
+- Personen, Haushalte und Gruppen aus kOOL behalten beim Leeren ihre ID.
+- Rollen-Gruppen, Teams und Moderatoren-Gruppen: Handänderungen gehen vor kOOL, mit und ohne Leeren (Kennzeichen «Team», inaktiv, Mitglieder hinzugefügt/entfernt, Leiter/Stellvertreter). Von Hand angelegte werden wieder angelegt. Mitglieder, die nur aus kOOL kamen und dort entfernt wurden, kommen nach dem Leeren nicht zurück.
+- Austausch (Beiträge, Ideen, Tickets, private Unterhaltungen, Kanäle, Kategorien) und Spezialrechte bleiben beim Leeren. Drei Kästchen unter «Vorher alle Fachdaten leeren», standardmässig nicht angekreuzt, leeren sie zusätzlich (Konsole: `--clear=rights|chat|channels`). Kanäle leeren schliesst die Beiträge ein und stellt die drei Standardkanäle her.
+- Bewusst nicht geschützt: von Hand geänderte Zuteilungen Team–Dienst, dort gilt kOOL.
 
 ## Hilfe für Anwender (20.12.2026)
 
@@ -136,3 +144,14 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
 - Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
+
+## Portal: eine Kachel pro Menü-Abschnitt (21.12.2026)
+
+- Plugins haben im Portal keine eigene Kachel mehr. Pro Abschnitt des Menüs (Darstellung → Menü, z. B. «Infrastruktur», «Evangelisation») gibt es eine Kachel; darin stehen die Plugins, eigenen Menüpunkte und Synology-Dienste des Abschnitts als Links. So bleibt das Portal auch mit vielen Plugins übersichtlich.
+- Ohne Abschnitt: gesammelt in der Kachel «Weitere Apps». Sichtbarkeit wie im Menü; leere Abschnitte haben keine Kachel.
+- Das Symbol bestimmt das Plugin (`menu.icon` in `plugin.json`); die Kachel zeigt das Symbol ihres ersten Eintrags.
+
+## Gruppen-Hierarchie (21.12.2026)
+
+- Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
+- Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.

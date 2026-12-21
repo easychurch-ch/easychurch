@@ -28,6 +28,8 @@ class Todos
         return [
             ['admin.users', 'admin.users', 'orange', ':n Konto mit E-Mail-Abweichung zum SSO-Anbieter|:n Konten mit E-Mail-Abweichung zum SSO-Anbieter',
                 fn () => DB::table('users')->whereNotNull('sso_email')->whereRaw("lower(sso_email) <> lower(coalesce(email, ''))")->count()],
+            ['admin.users', 'admin.users', 'orange', ':n Konto ohne passende Person nach der Migration|:n Konten ohne passende Person nach der Migration',
+                fn () => UserLinkKeeper::kept()->count()],
             ['admin.system', 'admin.system', 'red', ':n Datenbank-Anpassung ausstehend|:n Datenbank-Anpassungen ausstehend',
                 fn () => self::pendingMigrations()],
             ['admin.system', 'admin.system', 'orange', ':n neue Version verfügbar|:n neue Versionen verfügbar',

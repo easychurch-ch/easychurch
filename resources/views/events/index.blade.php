@@ -9,6 +9,7 @@
 
 @section('title', 'Termine')
 
+@section('rightbar-label', 'Termingruppen')
 @section('rightbar')
     <div class="side-filter" data-filter-scope="ev">
         <div class="side-title">Termingruppen</div>
