@@ -29,6 +29,8 @@ return [
     'migration' => 'Migration',
     'reset' => 'Werkreset',
     'mainMenu' => 'Hauptmenü',
+    'more' => 'Mehr',
+    'moreTitle' => 'Weitere Menüpunkte',
     'synology' => 'Synology',
     'plugins' => 'Plugins',
 ];

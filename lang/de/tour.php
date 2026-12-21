@@ -20,7 +20,7 @@ return [
         'welcome' => ['Willkommen, :name!', 'Schön, dass du da bist. Dieses kurze Tutorial zeigt dir, wo du was findest. Du kannst es jederzeit überspringen und später nochmals ansehen.'],
         'tiles' => ['Die Kacheln', 'Das Portal ist deine Startseite. Jede Kachel öffnet einen Bereich. Die kleinen Knöpfe darin führen direkt zu einer bestimmten Seite.'],
         'menu' => ['Das Hauptmenü', 'Links findest du dieselben Bereiche als Menü, und zwar auf jeder Seite. Öffnest du einen Bereich, erscheinen darunter seine Unterpunkte.'],
-        'menuMobile' => ['Die Leiste unten', 'Hier wechselst du auf jeder Seite schnell zwischen den wichtigsten Bereichen. Zurück zum Portal kommst du mit einem Tipp auf den Namen oben links.'],
+        'menuMobile' => ['Die Leiste unten', 'Hier wechselst du auf jeder Seite schnell zwischen den wichtigsten Bereichen. Steht ganz rechts «Mehr», findest du dort alle übrigen Menüpunkte. Zurück zum Portal kommst du mit einem Tipp auf den Namen oben links.'],
 
         'overview' => ['', 'Was läuft in den nächsten zwei Wochen? Hier siehst du Termine, reservierte Räume und News auf einen Blick.'],
         'people' => ['', 'Hier findest du die Personen der Gemeinde mit Adressen und Haushalten. Du kannst suchen, filtern und eigene Ansichten speichern.'],

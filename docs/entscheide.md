@@ -168,3 +168,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
 - Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.
+
+## Handy-Menü mit «Mehr» (21.12.2026)
+
+- Untere Leiste: die ersten sechs Punkte des Hauptmenüs direkt, ganz rechts «Mehr». Dort stehen alle übrigen Punkte der Seitenleiste mit denselben Abschnitten: Portal, eigene Menüpunkte, Synology-Dienste, Plugins, Verwaltung und Systemadministration (`Navigation::mobile()`). Kein seitliches Wischen, weil man sonst nicht sieht, dass es weitere Punkte gibt.
+- «Admin» steht darum nicht mehr einzeln in der Leiste. Offene Aufgaben (Ampel) zeigt «Mehr» als Summe.
+- Ohne weitere Punkte (z. B. Besucher) gibt es kein «Mehr».
