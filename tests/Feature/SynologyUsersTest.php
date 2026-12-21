@@ -26,6 +26,10 @@ class SynologyUsersTest extends TestCase
 
     private array $errors = [];
 
+    private array $urls = [];
+
+    private string $dsm = 'https://nas.example.test:5001';
+
     private array $admins = ['easychurch-reader', 'chef'];
 
     private array $deleteCalls = [];
@@ -57,7 +61,15 @@ class SynologyUsersTest extends TestCase
         ];
         Http::fake(function ($request) {
             $d = $request->data();
-            if (! str_ends_with($request->url(), '/webapi/entry.cgi')) {
+            $this->urls[] = $request->url();
+            if (($d['api'] ?? '') !== 'SYNO.API.Auth') {   // wie DSM: Angaben als JSON, ausser Sitzung und Token
+                foreach ($d as $k => $v) {
+                    if (! in_array($k, ['api', 'method', 'version', '_sid', 'SynoToken'], true)) {
+                        $d[$k] = json_decode((string) $v, true, 512, JSON_THROW_ON_ERROR);
+                    }
+                }
+            }
+            if ($request->url() !== $this->dsm.'/webapi/entry.cgi') {
                 return Http::response('', 404);
             }
             if ($code = $this->errors[$d['api'].'.'.$d['method']] ?? $this->errors[$d['api']] ?? null) {
@@ -192,9 +204,23 @@ class SynologyUsersTest extends TestCase
 
     public function test_password_is_not_sent_without_https(): void
     {
-        Settings::set('auth', 'synology_url', 'http://nas.example.test:5000');
+        Settings::set('auth', 'oidc_issuer', 'http://nas.example.test:5000/webman/sso');
         $this->assertStringContainsString('https://', SynologyUsers::sync()['error']);
         Http::assertNothingSent();
+    }
+
+    /** DSM unter einem Unterpfad (…/login), auf der Hauptadresse läuft eine Website. */
+    public function test_dsm_below_a_path(): void
+    {
+        $this->dsm = 'https://nas.example.test/login';
+        Settings::set('auth', 'oidc_issuer', 'https://nas.example.test/login/webman/sso');
+        Settings::set('auth', 'synology_url', 'https://nas.example.test');   // Adresse der Dienste, nicht von DSM
+        $this->assertNull(SynologyUsers::sync()['error']);
+        $this->assertSame(3, DB::table('core_synology_users')->count());
+        $this->assertSame(['https://nas.example.test/login/webapi/entry.cgi'], array_values(array_unique($this->urls)));
+
+        $this->dsm = 'https://anders.example.test';
+        $this->assertStringContainsString('https://nas.example.test/login antwortet kein DSM', SynologyUsers::sync()['error']);
     }
 
     public function test_settings_store_password_encrypted_and_never_show_it(): void
