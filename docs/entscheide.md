@@ -236,7 +236,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - «Archivieren» ersetzt «Erledigt» und gilt nur für die Person selbst (`chat_private_members.archived_at`). Eine neue Nachricht holt den Chat bei allen zurück. Bisher erledigte Unterhaltungen sind nach dem Update bei allen Beteiligten im Archiv.
 - Mit @ holt man weitere Personen in einen Chat. Sie sehen ihn ab dieser Nachricht, nicht den früheren Verlauf (`visible_from`), weil die anderen unter sich geschrieben haben. Gäste können niemanden hinzufügen.
 - Private Chats bleiben bei einer erneuten kOOL-Migration vollständig erhalten, auch mit Leeren: Beteiligte, Namen, Archiv, Verlauf und Verweise mit #. Ausnahme: Kästchen «Beiträge» oder «Kanäle» angekreuzt. Verweise auf Gruppen, die es danach nicht mehr gibt, zeigen nur noch den Namen.
-- Mit # verlinkt man Teams, Gruppen, Kleingruppen, Räume und Material, in privaten Chats, Kanälen, Ideen und Tickets (`App\Support\ChatRefs`). Es ist nur ein Link, niemand wird benachrichtigt. Vorgeschlagen wird nur, was die schreibende Person selbst ansehen darf oder worin sie Mitglied ist. Wer beim Lesen keinen Zugang hat, sieht den Namen ohne Link.
+- Mit # verlinkt man Teams, Gruppen, Kleingruppen, Räume und Material, in privaten Chats, Kanälen, Ideen und Tickets (`App\Support\ChatRefs`). Bei Räumen ist es der einzelne Raum, auch ein nicht buchbarer, nie die Buchungseinheit. Es ist nur ein Link, niemand wird benachrichtigt. Vorgeschlagen wird nur, was die schreibende Person selbst ansehen darf oder worin sie Mitglied ist. Wer beim Lesen keinen Zugang hat, sieht den Namen ohne Link.
 
 ## Räume und Buchungseinheiten (22.12.2026)
 

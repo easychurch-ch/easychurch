@@ -320,7 +320,7 @@ class KoolMigrationKeepTest extends TestCase
         $this->link($anna, $this->personId('Anna'));
         $this->link($beat, $this->personId('Beat'));
 
-        $refs = ['group:'.$this->groupId('Technik'), 'small:'.DB::table('people_small_groups')->where('name', 'Hauskreis Ost')->value('id'), 'resource:'.DB::table('reservations_resources')->where('name', 'Theatersaal')->value('id')];
+        $refs = ['group:'.$this->groupId('Technik'), 'small:'.DB::table('people_small_groups')->where('name', 'Hauskreis Ost')->value('id'), 'room:'.DB::table('reservations_rooms')->where('name', 'Theatersaal')->value('id')];
         $id = PrivateChat::start($anna, '', [$beat->id, $neu->id], '#Technik und #Hauskreis Ost im #Theatersaal', null, [], $refs);
         PrivateChat::rename($id, $anna, 'Planung');
         PrivateChat::reply($id, $anna, '@carla hilf bitte', [$carla->id]);

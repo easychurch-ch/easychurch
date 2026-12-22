@@ -14,10 +14,11 @@ class ChatRefs
 {
     private const MAX = 20;
 
-    /** Art => [Tabelle, Route] */
+    /** Art => [Tabelle, Route]. room = einzelner Raum, auch nicht buchbar; resource = Material (Buchungseinheiten werden nicht verlinkt). */
     private const KINDS = [
         'group' => ['people_groups', 'people.groups.show'],
         'small' => ['people_small_groups', 'people.small.show'],
+        'room' => ['reservations_rooms', 'rooms.show'],
         'resource' => ['reservations_resources', 'rooms.show'],
     ];
 
@@ -27,7 +28,7 @@ class ChatRefs
         $like = addcslashes($q, '%_\\');
         $rows = collect();
         foreach (array_keys(self::KINDS) as $kind) {
-            $rows = $rows->concat(self::visible($user, $kind)->where('t.is_active', true)->where('t.name', 'like', "%{$like}%")
+            $rows = $rows->concat(self::visible($user, $kind)->when($kind !== 'room', fn ($w) => $w->where('t.is_active', true))->where('t.name', 'like', "%{$like}%")
                 ->orderByRaw('t.name like ? desc', ["{$like}%"])->orderBy('t.name')->limit(10)->get()
                 ->map(fn ($r) => ['id' => $kind.':'.$r->id, 'name' => $r->name, 'hint' => self::label($kind, $r).(($r->parent ?? null) ? ' · '.$r->parent : '')]));
         }
@@ -105,7 +106,7 @@ class ChatRefs
     private static function opens(User $user, string $kind, string $id): bool
     {
         return match ($kind) {
-            'resource' => ! $user->isVisitor(),
+            'room', 'resource' => ! $user->isVisitor(),
             'group' => $user->hasTier('staff') && (Gate::forUser($user)->allows('people.read') || GroupAccess::leadsGroup($user, $id)),
             'small' => $user->hasTier('staff') && (Gate::forUser($user)->allows('people.read') || GroupAccess::leadsSmall($user, $id)),
         };
@@ -114,8 +115,8 @@ class ChatRefs
     /** Was die Person verlinken kann: alles mit Leserecht, sonst geleitete Gruppen und jene, in denen sie Mitglied ist. */
     private static function visible(User $user, string $kind): \Illuminate\Database\Query\Builder
     {
-        if ($kind === 'resource') {
-            return DB::table('reservations_resources as t')->select('t.id', 't.name', 't.kind')->when($user->isVisitor(), fn ($w) => $w->whereRaw('1 = 0'));
+        if ($kind === 'room' || $kind === 'resource') {
+            return DB::table(self::KINDS[$kind][0].' as t')->select('t.id', 't.name')->when($kind === 'resource', fn ($w) => $w->where('t.kind', 'material'))->when($user->isVisitor(), fn ($w) => $w->whereRaw('1 = 0'));
         }
         $q = $kind === 'group'
             ? DB::table('people_groups as t')->leftJoin('people_groups as p', 'p.id', '=', 't.parent_id')->select('t.id', 't.name', 't.is_team', 'p.name as parent')
@@ -134,7 +135,8 @@ class ChatRefs
         return match ($kind) {
             'group' => $row->is_team ? 'Team' : 'Gruppe',
             'small' => 'Kleingruppe',
-            'resource' => $row->kind === 'room' ? 'Raum' : 'Material',
+            'room' => 'Raum',
+            'resource' => 'Material',
         };
     }
 }

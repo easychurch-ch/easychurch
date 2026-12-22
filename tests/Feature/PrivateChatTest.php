@@ -287,8 +287,17 @@ class PrivateChatTest extends TestCase
 
     public function test_verweise_mit_raute_nur_mit_zugang_als_link(): void
     {
-        [$id, $room] = $this->reservation(null);
-        $rid = DB::table('reservations_reservations')->where('id', $id)->value('resource_id');
+        // Verlinkt wird der einzelne Raum, auch der zweite einer Buchungseinheit und ein nicht buchbarer, nie die Einheit selber
+        $nr = 'O'.random_int(7000, 7999);
+        [$uid, $rid] = [(string) Str::uuid7(), (string) Str::uuid7()];
+        [$unit, $room] = ["{$nr}a Testsaal und {$nr}b Testfoyer", "{$nr}b Testfoyer"];
+        DB::table('reservations_resources')->insert(['id' => $uid, 'name' => $unit, 'kind' => 'room', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([$uid => "{$nr}a Testsaal", $rid => $room, (string) Str::uuid7() => "{$nr}c Testheizung"] as $roomId => $name) {
+            DB::table('reservations_rooms')->insert(['id' => $roomId, 'name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        \App\Modules\Reservations\Units::setRooms($uid, [$uid, $rid]);
+        $mid = (string) Str::uuid7();
+        DB::table('reservations_resources')->insert(['id' => $mid, 'name' => "{$nr} Testbeamer", 'kind' => 'material', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
         $gid = (string) Str::uuid7();
         $group = 'Technik '.Str::random(5);
         DB::table('people_groups')->insert(['id' => $gid, 'name' => $group, 'is_team' => true, 'created_at' => now(), 'updated_at' => now()]);
@@ -297,10 +306,16 @@ class PrivateChatTest extends TestCase
         $visitor = $this->user('visitor');
 
         $this->actingAs($me)->getJson('/chat/refs?q='.urlencode($group))->assertOk()->assertJsonPath('0.id', "group:{$gid}")->assertJsonPath('0.hint', 'Team');
-        $this->getJson('/chat/refs?q='.urlencode($room))->assertOk()->assertJsonPath('0.id', "resource:{$rid}");
+        $this->getJson('/chat/refs?q='.urlencode($room))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', "room:{$rid}")->assertJsonPath('0.hint', 'Raum');
+        $this->assertEqualsCanonicalizing(["{$nr}a Testsaal", $room, "{$nr}c Testheizung", "{$nr} Testbeamer"], array_column($this->getJson("/chat/refs?q={$nr}")->json(), 'name'));
+        $this->assertSame([], \App\Support\ChatRefs::clean($me, "#{$unit}", ["resource:{$uid}"]));
+        $material = \App\Support\ChatRefs::clean($me, "#{$nr} Testbeamer", ["resource:{$mid}"]);
+        $this->assertSame(['Material öffnen'], array_column(\App\Support\ChatRefs::links($me, ['x' => json_encode($material)])['x'], 'title'));
+        $this->get("/rooms/{$rid}")->assertOk()->assertSee($room);
+        $this->get("/rooms/{$mid}")->assertOk()->assertSee("{$nr} Testbeamer");
         $this->actingAs($member)->getJson('/chat/refs?q='.urlencode($group))->assertOk()->assertJsonCount(0);
 
-        $thread = PrivateChat::start($me, '', [$member->id, $visitor->id], "#{$group} trifft sich in #{$room}", null, [], ["group:{$gid}", "resource:{$rid}", 'group:gibt-es-nicht', 'user:1']);
+        $thread = PrivateChat::start($me, '', [$member->id, $visitor->id], "#{$group} trifft sich in #{$room}", null, [], ["group:{$gid}", "room:{$rid}", 'group:gibt-es-nicht', 'user:1']);
         $urls = fn (User $u) => array_column(PrivateChat::messages($thread, $u)[0]['links'], 'url', 'name');
         $this->assertSame([$group => route('people.groups.show', $gid), $room => route('rooms.show', $rid)], $urls($me));
         $this->assertSame([$group => null, $room => route('rooms.show', $rid)], $urls($member));
@@ -308,7 +323,7 @@ class PrivateChatTest extends TestCase
         $this->assertSame(3, DB::table('chat_private_members')->where('thread_id', $thread)->count());
 
         // Wer eine Gruppe nicht sieht, kann sie auch nicht mitschicken; im Kanal gilt dasselbe
-        $this->actingAs($member)->postJson('/chat/feedback', ['body' => "#{$group} und #{$room}", 'refs' => ["group:{$gid}", "resource:{$rid}"]])->assertOk();
+        $this->actingAs($member)->postJson('/chat/feedback', ['body' => "#{$group} und #{$room}", 'refs' => ["group:{$gid}", "room:{$rid}"]])->assertOk();
         $refs = json_decode(DB::table('chat_messages')->where('user_id', $member->id)->value('refs'), true);
         $this->assertSame([$room], array_column($refs, 'n'));
 
