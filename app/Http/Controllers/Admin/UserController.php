@@ -78,6 +78,7 @@ class UserController extends Controller
     {
         Gate::authorize('admin.users');
         abort_unless(SynologyUsers::configured(), 404);
+        set_time_limit(180);
         $s = SynologyUsers::sync();
 
         return $s['error'] ? back() : back()->with('status', 'Synology-Benutzer eingelesen.');
@@ -125,7 +126,7 @@ class UserController extends Controller
         }
         $persons = DB::table('people_persons')->whereIn('id', $rows->pluck('person_id')->filter())->get(['id', 'first_name', 'last_name'])->keyBy('id');
         $logins = DB::table('users')->whereNotNull('oidc_sub')->whereIn('username', $rows->pluck('username'))->pluck('last_login_at', DB::raw('lower(username)'));
-        $rows->each(fn ($r) => $r->last = max($r->last_login_at, $logins[mb_strtolower($r->username)] ?? null));
+        $rows->each(fn ($r) => $r->last = max($r->last_login_at, $logins[mb_strtolower($r->username)] ?? null) ?? $r->home_active_at);
 
         return view('admin.users.synology-delete', ['rows' => $rows->reject(fn ($r) => isset($blocks[$r->username])), 'blocks' => $blocks, 'persons' => $persons]);
     }

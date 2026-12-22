@@ -177,6 +177,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Löschen auf der Synology nur durch Administratoren, immer mit Rückfrage-Seite. Geschützt sind die Gruppe «administrators», `admin`/`guest`, das DSM-Konto von easychurch und das eigene Konto. Lassen sich die Administratoren nicht bestimmen, wird nichts gelöscht.
 - «Person in Datenbank»: verknüpftes Konto, sonst E-Mail und/oder Name; mehrdeutige Treffer ohne Person. Nur Anzeige, keine Verknüpfung.
 - DSM kennt in der Benutzerliste kein letztes Login. Es kommt aus dem Verbindungsprotokoll der Synology und aus den SSO-Anmeldungen in easychurch (das spätere zählt). Einmal gelesene Logins bleiben gespeichert, auch wenn die Synology ihr Protokoll kürzt.
+- Fehlt ein Login, zählt das jüngste Änderungsdatum im Home-Ordner (`SynologyHomes`), «Konto seit» ist das Erstellungsdatum des Ordners. Konten ohne Home-Ordner werden zum Löschen empfohlen, ausser es ist ein Login erfasst (Wunsch René, 22.12.2026). Gespeichert werden nur Zeitpunkte, keine Dateinamen.
 - Dafür braucht es ein DSM-Administratorkonto ohne 2FA (Anmeldung & SSO, Passwort verschlüsselt gespeichert, nur über https).
 
 ## Handy-Menü mit «Mehr» (21.12.2026)

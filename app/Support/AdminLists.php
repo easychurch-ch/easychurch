@@ -45,10 +45,11 @@ class AdminLists
         );
     }
 
-    /** Benutzer der Synology (siehe SynologyUsers). Letztes Login = das spätere aus Synology-Protokoll und Anmeldung in easychurch (SSO). */
+    /** Benutzer der Synology (siehe SynologyUsers). Letztes Login = das spätere aus Synology-Protokoll und Anmeldung in easychurch (SSO), sonst das jüngste Dateidatum im persönlichen Ordner. */
     public static function synologyUsers(): ListDefinition
     {
-        $last = 'greatest(coalesce(s.last_login_at, u.last_login_at), coalesce(u.last_login_at, s.last_login_at))';
+        $login = 'greatest(coalesce(s.last_login_at, u.last_login_at), coalesce(u.last_login_at, s.last_login_at))';
+        $last = "coalesce({$login}, s.home_active_at)";
 
         return new ListDefinition(
             id: 'admin.synology-users',
@@ -71,7 +72,15 @@ class AdminLists
                 new Column('person', 'admin.synologyUsers.columns.person', 'text', "nullif(trim(concat_ws(' ', p.first_name, p.last_name)), '')", permission: 'people.read',
                     link: ['sql' => 's.person_id', 'url' => fn (string $id) => route('people.show', $id)]),
                 new Column('personMatch', 'admin.synologyUsers.columns.personMatch', 'select', 's.person_match', ['values' => SynologyPersonMatch::KINDS, 'labelPrefix' => 'admin.synologyUsers.match'], permission: 'people.read'),
+                // ohne persönlichen Ordner: löschen empfohlen, ausser es ist ein Login erfasst; geschützte Konten nie
+                new Column('advice', 'admin.synologyUsers.columns.advice', 'select',
+                    "(case when s.home_exists = 0 and s.is_protected = 0 then (case when {$login} is null then 'delete' else 'noHome' end) else 'none' end)",
+                    ['values' => ['delete', 'noHome', 'none'], 'labelPrefix' => 'admin.synologyUsers.advice']),
+                new Column('since', 'admin.synologyUsers.columns.since', 'date', 's.home_created_at'),
                 new Column('lastLogin', 'admin.synologyUsers.columns.lastLogin', 'timestamp', $last),
+                new Column('lastSource', 'admin.synologyUsers.columns.lastSource', 'select',
+                    "(case when {$login} is not null then 'login' when s.home_active_at is not null then 'files' else 'none' end)",
+                    ['values' => ['login', 'files', 'none'], 'labelPrefix' => 'admin.synologyUsers.source']),
                 new Column('activity', 'admin.synologyUsers.columns.activity', 'select',
                     "(case when {$last} is null then 'never' when {$last} < now() - interval 1 year then 'overYear' when {$last} < now() - interval 3 month then 'withinYear' else 'recent' end)",
                     ['values' => ['recent', 'withinYear', 'overYear', 'never'], 'labelPrefix' => 'admin.synologyUsers.activity']),

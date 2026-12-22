@@ -52,6 +52,14 @@ class SynologyUsersTest extends TestCase
 
     private array $hashes = [];
 
+    /** Ordner unter «homes»: Name => [erstellt, geändert, Dateien [Pfad => geändert]] */
+    private array $homes = [];
+
+    /** Ordner, die es gibt, aber die das DSM-Konto nicht sehen darf */
+    private array $hiddenHomes = [];
+
+    private bool $searchFinishes = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -116,6 +124,10 @@ class SynologyUsersTest extends TestCase
                 return Http::response(['success' => true, 'data' => ['name' => $d['name']]]);
             }
 
+            if (str_starts_with($d['api'], 'SYNO.FileStation.')) {
+                return Http::response(['success' => true, 'data' => $this->fileStation($d)]);
+            }
+
             return Http::response(['success' => true, 'data' => match ($d['api']) {
                 'SYNO.API.Auth' => ['sid' => 'sid-1', 'synotoken' => 'tok-1']
                     + (($d['ik_message'] ?? '') === self::MESSAGE && (int) $d['version'] === 7 && $d['client'] === 'browser' ? ['ik_message' => self::REPLY] : []),
@@ -125,6 +137,22 @@ class SynologyUsersTest extends TestCase
                 'SYNO.Core.SyslogClient.Log' => ['total' => count($this->log), 'items' => array_slice($this->log, (int) $d['start'], (int) $d['limit'])],
             }]);
         });
+    }
+
+    /** File Station wie bei DSM 7: Ordner auflisten, einzeln nachfragen (408 = gibt es nicht, 407 = keine Berechtigung), Suche mit Sortierung */
+    private function fileStation(array $d): array
+    {
+        $time = fn (string $c, string $m) => ['time' => ['crtime' => strtotime($c), 'mtime' => strtotime($m), 'atime' => time(), 'ctime' => time()]];
+        $dir = fn (string $n) => ['name' => $n, 'path' => "/homes/{$n}", 'isdir' => true, 'additional' => $time(...array_slice($this->homes[$n], 0, 2))];
+
+        return match ($d['api'].'.'.$d['method']) {
+            'SYNO.FileStation.List.list' => ['total' => count($this->homes), 'files' => array_slice(array_map($dir, array_keys($this->homes)), $d['offset'], $d['limit'])],
+            'SYNO.FileStation.List.getinfo' => ['files' => array_map(fn ($p) => ['path' => $p, 'code' => in_array(basename($p), $this->hiddenHomes, true) ? 407 : 408], $d['path'])],
+            'SYNO.FileStation.Search.start' => ['taskid' => $d['folder_path']],
+            'SYNO.FileStation.Search.list' => ['finished' => $this->searchFinishes, 'files' => collect($this->homes[basename($d['taskid'])][2])
+                ->map(fn ($m, $p) => ['path' => $d['taskid'].'/'.$p, 'additional' => $time('2026-12-01', $m)])->values()->sortByDesc('additional.time.'.$d['sort_by'])->take($d['limit'])->values()->all()],
+            default => [],
+        };
     }
 
     private function entry(string $time, string $level, string $who, string $descr): array
@@ -241,6 +269,63 @@ class SynologyUsersTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_home_folders_fill_missing_logins(): void
+    {
+        $mk = fn (string $u) => ['name' => $u, 'description' => '', 'email' => '', 'expired' => 'normal'];
+        array_push($this->dsmUsers, $mk('dora'), $mk('emil'), $mk('fay'), $mk('chef'), $mk('gina'));
+        $this->log[] = $this->entry('2025/01/01 03:04:05', 'info', 'gina', 'signed in');
+        $this->homes = [
+            'Anna' => ['2019-01-01', '2019-01-01', ['alt.txt' => '2026-12-20']],                    // Login im Protokoll geht vor
+            'Carla' => ['2020-02-03 10:00', '2020-02-03 10:00', ['a/b/bild.jpg' => '2021-03-04 05:06:07', 'alt.txt' => '2001-01-01', 'kamera.jpg' => '2099-01-01', '#recycle/x' => '2022-01-01', '@eaDir/y' => '2023-01-01']],
+            'dora' => ['2022-05-06 10:00', '2022-05-06 10:00', []],                                   // leer
+        ];
+        $this->hiddenHomes = ['fay'];
+        $s = SynologyUsers::sync();
+        $this->assertNull($s['home_error']);
+        $this->assertSame(0, $s['home_open']);
+        $rows = DB::table('core_synology_users')->get()->keyBy('username');
+        $this->assertSame(['2020-02-03 10:00:00', '2021-03-04 05:06:07'], [$rows['carla']->home_created_at, $rows['carla']->home_active_at]);
+        $this->assertNull($rows['Anna']->home_active_at);
+        $this->assertNull($rows['dora']->home_active_at);
+        $this->assertEquals(['Anna' => 1, 'bruno' => 0, 'carla' => 1, 'dora' => 1, 'emil' => 0, 'fay' => null, 'chef' => 0, 'gina' => 0], $rows->map->home_exists->all());
+        $this->assertFalse(Http::recorded(fn ($r) => str_contains((string) ($r->data()['folder_path'] ?? ''), 'Anna'))->isNotEmpty());
+
+        $this->actingAs($this->user());
+        $this->get('/admin/users/synology')->assertOk()->assertSee('04.03.2021 05:06')->assertSee('Dateien im Home-Ordner')->assertSee('03.02.2020');
+        // empfohlen: nur ohne Ordner, ohne Login, nicht geschützt und nicht unklar
+        $csv = fn (string $f) => $this->get("/admin/users/synology/export?format=csv&f[advice]={$f}")->assertOk()->streamedContent();
+        $delete = $csv('delete');
+        $this->assertStringContainsString('emil', $delete);
+        foreach (['Anna', 'bruno', 'carla', 'dora', 'fay', 'chef', 'gina'] as $n) {
+            $this->assertStringNotContainsString($n, $delete);
+        }
+        $this->assertStringContainsString('gina', $csv('noHome'));
+        $this->post('/admin/users/synology/delete', ['ids' => $this->ids('emil', 'carla')])->assertOk()->assertSee('kein Home-Ordner')->assertSee('(Dateien)');
+
+        // eine Woche lang nicht nochmals durchsuchen
+        $before = Http::recorded(fn ($r) => ($r->data()['method'] ?? '') === 'start')->count();
+        SynologyUsers::sync();
+        $this->assertCount($before, Http::recorded(fn ($r) => ($r->data()['method'] ?? '') === 'start'));
+    }
+
+    public function test_unfinished_or_unreadable_homes_never_recommend_deletion(): void
+    {
+        $this->assertStringContainsString('kein Ordner eines Benutzers', SynologyUsers::sync()['home_error']);   // «homes» leer
+        $this->assertSame(0, DB::table('core_synology_users')->whereNotNull('home_exists')->count());
+
+        $this->homes = ['carla' => ['2020-01-01', '2020-01-01', ['x' => '2021-01-01']]];
+        $this->searchFinishes = false;
+        $s = SynologyUsers::sync(1);
+        $this->assertSame(1, $s['home_open']);
+        $this->assertNull(DB::table('core_synology_users')->where('username', 'carla')->value('home_active_at'));
+        $this->actingAs($this->user())->get('/admin/users/synology')->assertOk()->assertSee('Noch 1 Home-Ordner zu durchsuchen');
+
+        $this->errors = ['SYNO.FileStation.List' => 407];
+        $s = SynologyUsers::sync();
+        $this->assertNull($s['error']);
+        $this->assertStringContainsString('homes', $s['home_error']);
+    }
+
     public function test_delete_uses_full_session(): void
     {
         SynologyUsers::sync();
@@ -271,7 +356,7 @@ class SynologyUsersTest extends TestCase
 
         $this->loseSession = 2;
         $this->assertStringContainsString('119', SynologyUsers::sync()['error']);
-        Http::assertSentCount(7 + 6);   // zweiter Lauf: zweimal anmelden, dann aufgeben
+        $this->assertCount(2 + 1 + 2, Http::recorded(fn ($r) => ($r->data()['method'] ?? '') === 'login'));   // zweiter Lauf: zweimal anmelden, dann aufgeben
     }
 
     /** DSM unter einem Unterpfad (…/login), auf der Hauptadresse läuft eine Website. */

@@ -121,7 +121,10 @@ return [
             'name' => 'Name',
             'email' => 'E-Mail',
             'lastLogin' => 'Letzter Login',
+            'lastSource' => 'Herkunft',
             'activity' => 'Zuletzt aktiv',
+            'since' => 'Konto seit',
+            'advice' => 'Empfehlung',
             'active' => 'Aktiv in DSM',
             'account' => 'Konto in easychurch',
             'person' => 'Person in Datenbank',
@@ -141,6 +144,16 @@ return [
             'withinYear' => 'vor 3 bis 12 Monaten',
             'overYear' => 'vor über einem Jahr',
             'never' => 'nie erfasst',
+        ],
+        'source' => [
+            'login' => 'Login',
+            'files' => 'Dateien im Home-Ordner',
+            'none' => 'keine Spur',
+        ],
+        'advice' => [
+            'delete' => 'Löschen: kein Home-Ordner',
+            'noHome' => 'Prüfen: Login ohne Home-Ordner',
+            'none' => '–',
         ],
     ],
     'plugins' => [

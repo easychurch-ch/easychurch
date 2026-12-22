@@ -17,8 +17,8 @@ class SynologyUsersCommand extends Command
         if (! SynologyUsers::configured()) {
             return self::SUCCESS;
         }
-        $s = SynologyUsers::sync();
-        if ($error = $s['error'] ?? $s['log_error']) {
+        $s = SynologyUsers::sync(3600);   // nachts darf die Suche in den persönlichen Ordnern länger dauern
+        if ($error = $s['error'] ?? $s['log_error'] ?? $s['home_error']) {
             $this->warn($error);
 
             return self::FAILURE;
