@@ -22,6 +22,9 @@ class SynologyUsers
 {
     private const PAGE = 1000;
 
+    /** Fehlercode von DSM: Sitzung unbekannt oder Token (X-SYNO-TOKEN) fehlt */
+    private const SESSION_LOST = 119;
+
     /** Höchstens so viele Seiten des Protokolls pro Abgleich lesen */
     private const MAX_PAGES = 100;
 
@@ -96,11 +99,18 @@ class SynologyUsers
         if (! str_starts_with(self::dsmUrl(), 'https://')) {
             throw new RuntimeException('Die Adresse der Synology muss mit https:// beginnen, damit das Passwort nicht unverschlüsselt übertragen wird.');
         }
-        $session = self::login();
-        try {
-            return $work($session);
-        } finally {
-            self::logout($session);
+        for ($attempt = 1; ; $attempt++) {
+            $session = self::login();
+            try {
+                return $work($session);
+            } catch (RuntimeException $e) {
+                // DSM verliert eine neue Sitzung gelegentlich: einmal neu anmelden und wiederholen
+                if ($e->getCode() !== self::SESSION_LOST || $attempt > 1) {
+                    throw $e;
+                }
+            } finally {
+                self::logout($session);
+            }
         }
     }
 
@@ -375,14 +385,17 @@ class SynologyUsers
      */
     private static function call(string $api, string $method, int $version, array $params, ?callable $explain = null): array
     {
+        // Das Token gehört in den Kopf der Anfrage: Im Inhalt eines POST liest DSM es nicht und meldet Fehler 119
+        $headers = isset($params['SynoToken']) ? ['X-SYNO-TOKEN' => $params['SynoToken']] : [];
+        unset($params['SynoToken']);
         if ($api !== 'SYNO.API.Auth') {
-            // DSM erwartet hier alle Angaben als JSON (requestFormat «JSON»), Texte also in Anführungszeichen; nur Sitzung und Token nicht
+            // DSM erwartet hier alle Angaben als JSON (requestFormat «JSON»), Texte also in Anführungszeichen; nur die Sitzung nicht
             foreach ($params as $k => $v) {
-                $params[$k] = in_array($k, ['_sid', 'SynoToken'], true) ? $v : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $params[$k] = $k === '_sid' ? $v : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             }
         }
         try {
-            $r = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->asForm()->post(self::dsmUrl().'/webapi/entry.cgi', ['api' => $api, 'method' => $method, 'version' => $version] + $params);
+            $r = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->withHeaders($headers)->asForm()->post(self::dsmUrl().'/webapi/entry.cgi', ['api' => $api, 'method' => $method, 'version' => $version] + $params);
         } catch (Throwable) {
             throw new RuntimeException('Die Synology ist nicht erreichbar.');
         }
@@ -394,7 +407,8 @@ class SynologyUsers
         }
         if (! $r->json('success')) {
             $code = (int) $r->json('error.code');
-            throw new RuntimeException(($explain ? $explain($code) : null) ?? "Die Synology meldet Fehler {$code} ({$api}).");
+            $text = $code === self::SESSION_LOST ? 'Die Synology nimmt die Sitzung nach der Anmeldung nicht an (Fehler 119).' : ($explain ? $explain($code) : null);
+            throw new RuntimeException($text ?? "Die Synology meldet Fehler {$code} ({$api}).", $code);
         }
 
         return (array) $r->json('data');
