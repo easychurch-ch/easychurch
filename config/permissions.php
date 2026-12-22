@@ -45,7 +45,11 @@ return [
     // Reservationen
     'reservations.manage' => ['module' => 'reservations', 'label' => 'Reservationen bestätigen, ablehnen und direkt eintragen, Kontaktangaben sehen'],
     'reservations.behalf' => ['module' => 'reservations', 'label' => 'Reservationen für andere Personen buchen («Gebucht von» ändern)'],
-    'reservations.resources' => ['module' => 'reservations', 'label' => 'Infrastruktur verwalten: Räume, Material und Schliessgruppen (wer welche Türen öffnet) erfassen, ändern und entfernen'],
+    'reservations.resources' => ['module' => 'reservations', 'label' => 'Infrastruktur verwalten: Räume, Material, Schlüssel und Schliessgruppen (wer welche Türen öffnet) erfassen, ändern und entfernen (schliesst Ausgeben und Zurücknehmen von Schlüsseln ein)'],
+
+    // Schlüsselverwaltung
+    'keys.view' => ['module' => 'keys', 'label' => 'Schlüssel ansehen: wer welchen Schlüssel hat', 'sensitive' => true],
+    'keys.assign' => ['module' => 'keys', 'label' => 'Schlüssel ausgeben und zurücknehmen', 'sensitive' => true],
 
     // Dienstplan
     'rota.write' => ['module' => 'rota', 'label' => 'Dienstplan einteilen und Dienste verwalten'],

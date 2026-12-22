@@ -112,7 +112,7 @@ class LevelMatrixTest extends TestCase
         $this->assertContains('menu.people', array_column($t['people']['rows'], 'key'));
         $this->assertContains('menu.admin.users', array_column($t['management']['rows'], 'key'));
         $this->assertContains('menu.admin.settings', array_column($t['system']['rows'], 'key'));
-        $this->assertSame(['menu.admin.resources', 'menu.admin.units', 'menu.admin.material', 'menu.admin.access-groups', 'reservations.resources'], array_column($t['infrastructure']['rows'], 'key'));
+        $this->assertSame(['menu.keys', 'menu.admin.resources', 'menu.admin.units', 'menu.admin.material', 'menu.admin.access-groups', 'menu.admin.keys', 'reservations.resources', 'keys.view', 'keys.assign'], array_column($t['infrastructure']['rows'], 'key'));
         $this->assertSame('leadership', LevelMatrix::menuDefaultLevel('menu.admin.resources'), 'ansehen wie die Systemadministration');
     }
 

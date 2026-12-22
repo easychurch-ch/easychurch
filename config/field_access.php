@@ -30,7 +30,6 @@ return [
             'left_on' => ['label' => 'Austritt'],
             'baptized_on' => ['label' => 'Taufe'],
             'died_on' => ['label' => 'Todestag'],
-            'key_codes' => ['label' => 'Schlüssel', 'sensitive' => true],
             'notes' => ['label' => 'Bemerkungen', 'sensitive' => true],
         ],
     ],

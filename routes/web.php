@@ -272,6 +272,17 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
+    // Schlüssel: wer welchen hat, ausgeben und zurücknehmen (Rechte keys.view und keys.assign, Prüfung im Controller)
+    Route::prefix('keys')->name('keys.')->controller(\App\Http\Controllers\KeyController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/export', 'export')->name('export');
+        Route::get('/people', 'people')->name('people');
+        Route::get('/issue', 'create')->name('create');
+        Route::post('/issue', 'issue')->name('issue');
+        Route::post('/return', 'takeBack')->name('return');
+        Route::get('/{id}', 'show')->name('show');
+    });
+
     // Infrastruktur: ohne Mindeststufe, damit auch ein Team aus Mitgliedern sie mit dem Recht reservations.resources betreuen kann (Prüfung im Controller)
     Route::prefix('admin')->name('admin.')->group(function () {
         // Räume und Material: gleiche Seiten, die Art steht als Vorgabe an der Route
@@ -309,6 +320,16 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/access-groups/{id}', [$access, 'show'])->name('access-groups.show');
         Route::put('/access-groups/{id}', [$access, 'update'])->name('access-groups.update');
         Route::delete('/access-groups/{id}', [$access, 'destroy'])->name('access-groups.destroy');
+        // Schlüsselverwaltung: welche Schlüssel es gibt; ausgegeben wird unter /keys
+        $key = \App\Http\Controllers\Admin\KeyController::class;
+        Route::get('/keys', [$key, 'index'])->name('keys');
+        Route::get('/keys/export', [$key, 'export'])->name('keys.export');
+        Route::get('/keys/new', [$key, 'create'])->name('keys.create');
+        Route::post('/keys', [$key, 'store'])->name('keys.save');
+        Route::get('/keys/{id}', [$key, 'edit'])->name('keys.edit');
+        Route::put('/keys/{id}', [$key, 'update'])->name('keys.update');
+        Route::post('/keys/{id}/merge', [$key, 'merge'])->name('keys.merge');
+        Route::delete('/keys/{id}', [$key, 'destroy'])->name('keys.destroy');
         Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
     });

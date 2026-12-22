@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Menü im Aufbau des Prototyps (legacy/templates/layout.php):
  *   Hauptmenü mit Untermenü der aktiven App, Zahnrad-Panel „Administration“ mit
- *   Verwaltung (Sekretariat), Infrastruktur (Räume und Material) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
+ *   Verwaltung (Sekretariat), Infrastruktur (Räume, Material, Schliessgruppen, Schlüssel) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
  * Ein Eintrag erscheint nur, wenn seine Bedingung erfüllt ist (Gast, Stufe, Recht).
  */
 class Navigation
@@ -70,6 +70,8 @@ class Navigation
                 ['settings', 'Einstellungen', 'rota.settings', [], 'user'],
             ]],
             ['key' => 'chat', 'label' => 'Austausch', 'icon' => 'chat', 'route' => 'chat.index', 'active' => 'chat.*', 'who' => 'chat.use', 'children' => []],
+            // Steht im Abschnitt «Infrastruktur» des Hauptmenüs (siehe for()), in der Matrix beim gleichen Thema
+            ['key' => 'keys', 'label' => 'Schlüssel', 'icon' => 'key', 'route' => 'keys.index', 'active' => 'keys.*', 'who' => 'keys.view', 'theme' => 'infrastructure', 'tile' => 'Wer welchen Schlüssel hat', 'children' => []],
         ];
     }
 
@@ -98,6 +100,7 @@ class Navigation
                 ['admin.units', 'admin.units*', 'Buchungseinheiten', 'calendar', 'staff', null, 'reservations.resources'],
                 ['admin.material', 'admin.material*', 'Material', 'grid', 'staff', null, 'reservations.resources'],
                 ['admin.access-groups', 'admin.access-groups*', 'Schliessgruppen', 'lock', 'staff', null, 'reservations.resources'],
+                ['admin.keys', 'admin.keys*', 'Schlüsselverwaltung', 'key', 'staff', null, 'reservations.resources'],
             ],
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
@@ -184,7 +187,7 @@ class Navigation
     {
         $out = [];
         foreach (self::main() as $item) {
-            $out[] = ['key' => 'menu.'.$item['key'], 'label' => 'Menü «'.$item['label'].'»', 'theme' => $item['key']];
+            $out[] = ['key' => 'menu.'.$item['key'], 'label' => 'Menü «'.$item['label'].'»', 'theme' => $item['theme'] ?? $item['key']];
             foreach ($item['children'] as $c) {
                 $out[] = ['key' => 'menu.'.$item['key'].'.'.$c[0], 'label' => 'Menü «'.$item['label'].'» → '.$c[1], 'theme' => $item['key']];
             }
@@ -274,6 +277,7 @@ class Navigation
     public static function for(?User $user): array
     {
         $main = [];
+        $infra = [];   // Punkte des Hauptmenüs im Abschnitt «Infrastruktur»
         $section = null;
         foreach (self::main() as $item) {
             if (! empty($item['hidden']) || ! Route::has($item['route']) || ! (self::allowed($user, $item['who']) || (isset($item['alt_who']) && self::allowed($user, $item['alt_who']))) || ! (self::visible($user, 'menu.'.$item['key']) || (isset($item['alt']) && ! ($user && Gate::forUser($user)->allows('people.read') && $user->hasTier('staff')) && self::visible($user, $item['alt']))) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations', 'people'], true))) {
@@ -286,10 +290,15 @@ class Navigation
             }
             $sub = $active ? self::currentSub($children) : null;
             $childTodos = array_map(fn ($c) => Todos::forRoute($user, $c[2]), $children);   // Ampel der Unterseiten: am Unterpunkt und gesammelt am Menüpunkt
-            $main[] = [
+            $entry = [
                 'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active, 'todo' => self::sumTodos($childTodos),
                 'children' => array_map(fn ($c, $todo) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub, 'todo' => $todo], $children, $childTodos),
             ];
+            if (($item['theme'] ?? null) === 'infrastructure') {
+                $infra[] = ['todo' => Todos::forRoute($user, $item['route']), 'tile' => $item['tile'] ?? ''] + $entry;
+            } else {
+                $main[] = $entry;
+            }
         }
 
         // Plugins: je eingeschaltetes Plugin ein Menüpunkt im zugewiesenen Abschnitt (Darstellung → Menü), sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
@@ -352,9 +361,17 @@ class Navigation
         foreach (\App\Support\CustomMenu::sections() as $s) {
             $items = array_merge($s['id'] === \App\Support\CustomMenu::SYNOLOGY ? $external : [],
                 array_filter($custom, fn ($i) => $i['section'] === $s['id']), array_filter($plugins, fn ($i) => $i['section'] === $s['id']));
+            if ($infra && mb_strtolower($s['label']) === mb_strtolower(__('nav.infrastructure'))) {   // selber angelegter Abschnitt «Infrastruktur»: dort zuerst
+                $items = array_merge($infra, $items);
+                $infra = [];
+            }
             if ($items) {
                 $sections[] = ['key' => $s['id'], 'label' => $s['label'], 'items' => array_values($items)];
             }
+        }
+
+        if ($infra) {
+            array_unshift($sections, ['key' => 'infrastructure', 'label' => __('nav.infrastructure'), 'items' => $infra]);
         }
 
         return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['infrastructure'] || $groups['system'])];

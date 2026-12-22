@@ -2,6 +2,7 @@
 
 namespace App\Modules\Kool;
 
+use App\Modules\Keys\Keys;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -78,6 +79,7 @@ class KoolPeopleMigration
         $this->people($leute, $famIds);
         $this->contacts($leute);
         $this->relationships($leute);
+        $this->keys($leute);
         if ($this->warnings > 0) {
             $this->stats['log_warnings'] = ['created' => $this->warnings, 'updated' => 0];
         }
@@ -135,7 +137,6 @@ class KoolPeopleMigration
                 'notes' => self::nullable(implode("\n\n", array_filter([self::clean($p['memo1']), self::clean($p['memo2'])]))),
                 'company' => self::nullable($p['firm']),
                 'department' => self::nullable($p['department']),
-                'key_codes' => self::nullable($p['givenkeys']),
                 'monthly_mailing' => self::clean($p['versand']) === '1',
                 'mailing_items' => self::nullable($p['versandobj']),
                 'export_address' => self::EXPORT[mb_strtolower(self::clean($p['ZusatzFeld01']))] ?? null,
@@ -154,6 +155,16 @@ class KoolPeopleMigration
                 $this->contact($kid, $id, $col, $type, $p[$col] ?? null, null);
             }
         }
+    }
+
+    /** Schlüsselfeld: jeder Schlüssel kommt in die Schlüsselverwaltung und wird der Person zugewiesen, auch bei gelöschten Personen. @param list<array<string, mixed>> $leute */
+    private function keys(array $leute): void
+    {
+        $texts = [];
+        foreach ($leute as $p) {
+            $texts[$this->localId('people_persons', self::clean($p['id']))] = self::nullable($p['givenkeys']);
+        }
+        $this->stats += Keys::syncKool($texts);
     }
 
     /** Weitere Kontakte, die nicht in die Personenzeile passen. @param list<array<string, mixed>> $leute */

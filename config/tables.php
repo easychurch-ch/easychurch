@@ -62,6 +62,10 @@ return [
     'reservations_resource_files' => 'config',
     'access_groups' => 'config',   // Schliessgruppen und Berechtigungen überleben die kOOL-Migration (App\Modules\Access\AccessGroups)
     'access_group_grants' => 'config',
+    // Schlüsselverwaltung: überlebt die kOOL-Migration, die nur ergänzt (App\Modules\Keys\Keys)
+    'keys_keys' => 'config',
+    'keys_aliases' => 'config',
+    'keys_assignments' => 'config',
     'rota_duties' => 'data',
     'people_groups' => 'data',
     'people_group_grants' => 'data',

@@ -718,6 +718,29 @@ return [
                 ['Warum kann ich hier nichts ändern?', 'Dann darfst du die Seite nur ansehen. Zum Ändern brauchst du das Recht «Infrastruktur verwalten».'],
             ],
         ],
+        'keys' => [
+            'area' => 'more', 'title' => 'Schlüssel', 'can' => ['keys.view'], 'routes' => ['keys.index', 'keys.show', 'keys.create'],
+            'intro' => 'Hier siehst du, wer welchen Schlüssel hat. Mit dem nötigen Recht gibst du Schlüssel aus und nimmst sie zurück.',
+            'faq' => [
+                ['Wie gebe ich einen Schlüssel aus?', 'Klick auf <b>«Schlüssel ausgeben»</b>, wähl den Schlüssel und such die Person. Das geht auch auf der Seite der Person oder des Schlüssels.'],
+                ['Wie nehme ich einen Schlüssel zurück?', 'Kreuz ihn in der Liste an und klick auf <b>«Zurücknehmen»</b>, auch mehrere miteinander. Der Knopf steht auch auf der Seite des Schlüssels und der Person. Es gilt das heutige Datum.'],
+                ['Wo sehe ich, wer einen Schlüssel früher hatte?', 'Auf der Seite des Schlüssels unter «Zurückgegeben». In der Liste blendest du die Spalte «Stand» ein und filterst nach «zurück».'],
+                ['Was bedeutet die orange Zahl?', 'So viele Schlüssel sind noch bei Personen, die ehemalig oder gelöscht sind. Verlang sie zurück und klick dann auf «Zurücknehmen».'],
+                ['Warum fehlt bei manchen das Datum?', 'Diese Schlüssel standen früher als Text bei der Person oder kommen aus kOOL. Dort war nicht festgehalten, seit wann die Person den Schlüssel hat.'],
+                ['Der gesuchte Schlüssel steht nicht zur Auswahl. Was nun?', 'Er muss zuerst in der Schlüsselverwaltung erfasst sein (Zahnrad → Infrastruktur). Das macht, wer die Infrastruktur verwaltet.'],
+            ],
+        ],
+        'admin-keys' => [
+            'area' => 'admin', 'title' => 'Schlüsselverwaltung', 'menu' => 'infrastructure', 'routes' => ['admin.keys', 'admin.keys.create', 'admin.keys.edit'],
+            'intro' => 'Hier erfasst du, welche Schlüssel es gibt. Wer sie hat, steht im Hauptmenü unter «Schlüssel».',
+            'faq' => [
+                ['Wie erfasse ich einen Schlüssel?', 'Mit <b>«Neuer Schlüssel»</b> oben rechts. Trag die Bezeichnung ein, wofür er ist und, wenn du es weisst, wie viele Exemplare es gibt. easychurch zeigt dann, wie viele noch da sind, und gibt nicht mehr aus als vorhanden.'],
+                ['Derselbe Schlüssel steht zweimal in der Liste. Was nun?', 'Das kommt vor, wenn er früher verschieden geschrieben wurde. Öffne den einen, klick auf «Bearbeiten» und wähl unten bei <b>«Ist derselbe Schlüssel wie»</b> den anderen. Die Personen werden übernommen.'],
+                ['Bringt eine neue Migration aus kOOL meine Änderungen durcheinander?', 'Nein. Umbenannte, zusammengelegte und gelöschte Schlüssel bleiben so, und was du ausgegeben oder zurückgenommen hast, auch. Die Migration ergänzt nur, was in kOOL neu dazugekommen ist.'],
+                ['Ein Schlüssel soll nicht mehr ausgegeben werden. Muss ich ihn löschen?', 'Nein, nimm beim Bearbeiten das Häkchen bei «wird ausgegeben» weg. Beim Löschen geht auch verloren, wer ihn hat und hatte.'],
+                ['Wer darf Schlüssel ausgeben?', 'Wer das Recht «Schlüssel ausgeben und zurücknehmen» oder «Infrastruktur verwalten» hat. Beides steht unter Rollen & Rechte beim Thema «Infrastruktur» und lässt sich auch einem Team geben.'],
+            ],
+        ],
         'admin-support' => [
             'area' => 'admin', 'title' => 'Austausch-Kanäle', 'menu' => 'admin', 'can' => ['chat.manage'], 'routes' => ['admin.support'],
             'intro' => 'Kanäle einrichten, umbenennen und löschen. Bei Ticket-Kanälen legst du Kategorien und deren Moderatoren fest.',
