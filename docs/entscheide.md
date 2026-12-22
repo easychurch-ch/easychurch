@@ -198,3 +198,11 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gespeichert bleibt die Grundfarbe, wie sie migriert oder gewählt wurde. Angezeigt werden zwei daraus berechnete Töne (`App\Support\ColorTone`), einer für das helle, einer für das dunkle Design. Es wird nichts zusätzlich gespeichert.
 - Der Farbton bleibt, die Helligkeit wird angepasst: hell mit weisser Schrift (Kontrast mindestens 4.6), dunkel mit fast schwarzer Schrift (mindestens 6.5). Blasse Farben werden kräftiger.
 - In Ansichten nie die Grundfarbe direkt verwenden, sondern `style="{{ ColorTone::css($farbe) }}"`; `--c` und `--c-ink` setzt `app.css`.
+
+## Infrastruktur in der Administration (22.12.2026)
+
+- Die Administration hat drei Abschnitte: Verwaltung, Infrastruktur, Systemadministration. «Räume» und «Material» sind zwei Menüpunkte unter Infrastruktur, nicht mehr ein Tab unter Inhalte. Die Unterscheidung steht in `reservations_resources.kind` (`room`/`material`), vorbelegt durch `ReservationsRepo::guessKind()`; das Recht ist dasselbe. Weitere Seiten zur Infrastruktur kommen in `Navigation::admin()` unter `infrastructure`.
+- Rollen & Rechte haben dafür ein eigenes Thema «Infrastruktur». Das Recht heisst weiterhin `reservations.resources`; wer es hatte, behält es.
+- Das Recht genügt allein: keine Stufe Mitarbeiter und kein zusätzlicher Menüpunkt nötig. So kann ein Team über Spezialrechte die Infrastruktur betreuen, ohne sonst etwas in der Administration zu sehen.
+- Ansehen ohne Ändern bleibt wie bei der Systemadministration ab «Gemeindeleitung» (Menüpunkt in der Matrix).
+- Reservationen bestätigen (`reservations.manage`) ist ein getrenntes Recht und nicht eingeschlossen.

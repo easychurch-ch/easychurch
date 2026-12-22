@@ -27,6 +27,26 @@ class ReservationsRepo
         return $withInactive ? $out : $out->filter(fn ($g) => $g->items->isNotEmpty())->values();
     }
 
+    /**
+     * Raum oder Material? Vorbelegung, wenn die Angabe fehlt (Datenbank-Anpassung, Migration aus kOOL); änderbar unter Administration → Infrastruktur.
+     * Raum: Geschoss oder Plätze erfasst, Raumnummer (U…, E…, O…) oder ein Name bzw. eine Gruppe, die nach Raum klingt.
+     */
+    public static function guessKind(string $name, ?string $group = null, ?string $floor = null, ?int $capacity = null): string
+    {
+        $material = '/material|technik|gerät|fahrzeug|beamer|projektor/iu';
+        if ($floor || $capacity || preg_match('/^[OEU]\d/i', trim($name))) {
+            return 'room';
+        }
+        if (preg_match($material, $name)) {
+            return 'material';
+        }
+        if (preg_match('/raum|räum|saal|säle|zimmer|halle|küche|foyer|büro|kapelle|kirche/iu', $name)) {
+            return 'room';
+        }
+
+        return preg_match('/raum|räum|saal|säle|zimmer|gebäude|geschoss/iu', (string) $group) ? 'room' : 'material';
+    }
+
     public static function resourceCount(): int
     {
         return DB::table('reservations_resources')->where('is_active', true)->count();

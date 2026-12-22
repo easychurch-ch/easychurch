@@ -70,23 +70,38 @@ class CatalogController extends Controller
 
     public function resources(): View
     {
+        return $this->resourcePage('room');
+    }
+
+    public function material(): View
+    {
+        return $this->resourcePage('material');
+    }
+
+    /** Räume und Material haben je eine eigene Seite mit demselben Aufbau. */
+    private function resourcePage(string $kind): View
+    {
         \App\Support\AdminAccess::view('reservations.resources');
 
         return view('admin.resources', [
+            'kind' => $kind,
             'groups' => DB::table('reservations_groups')->orderBy('sort_order')->orderBy('name')->get(),
             'resources' => DB::table('reservations_resources as r')->leftJoin('reservations_groups as g', 'g.id', '=', 'r.group_id')
                 ->selectRaw('r.*, g.name as group_name, (select count(*) from reservations_reservations x where x.resource_id = r.id) as n')
-                ->orderBy('g.sort_order')->orderBy('r.sort_order')->orderBy('r.name')->get(),
+                ->where('r.kind', $kind)->orderBy('g.sort_order')->orderBy('r.sort_order')->orderBy('r.name')->get(),
         ]);
     }
 
     public function saveResource(Request $request): RedirectResponse
     {
         Gate::authorize('reservations.resources');
-        $d = $request->validate(['id' => ['nullable', 'uuid'], 'name' => ['required', 'string', 'max:190'], 'color' => self::COLOR, 'group_id' => ['nullable', 'exists:reservations_groups,id'],
+        $d = $request->validate(['id' => ['nullable', 'uuid'], 'kind' => ['nullable', 'in:room,material'], 'name' => ['required', 'string', 'max:190'], 'color' => self::COLOR, 'group_id' => ['nullable', 'exists:reservations_groups,id'],
             'capacity' => ['nullable', 'integer', 'min:0'], 'floor' => ['nullable', 'string', 'max:40'], 'description' => ['nullable', 'string', 'max:1000'], 'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
         $v = ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'group_id' => $d['group_id'] ?? null, 'capacity' => $d['capacity'] ?? null, 'floor' => trim((string) ($d['floor'] ?? '')) ?: null, 'description' => $d['description'] ?? null,
             'sort_order' => (int) ($d['sort_order'] ?? 0), 'is_active' => $request->boolean('is_active'), 'updated_at' => now()];
+        if (! empty($d['kind'])) {
+            $v['kind'] = $d['kind'];
+        }
         if (! empty($d['id'])) {
             DB::table('reservations_resources')->where('id', $d['id'])->update($v);
             Audit::log('reservations_resource', $d['id'], 'updated', ['name' => ['from' => null, 'to' => $v['name']]]);
@@ -96,7 +111,7 @@ class CatalogController extends Controller
             Audit::log('reservations_resource', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
         }
 
-        return redirect()->route('admin.resources')->with('status', 'Gespeichert.');
+        return redirect()->route(self::resourceRoute($v['kind'] ?? DB::table('reservations_resources')->where('id', $id ?? $d['id'])->value('kind')))->with('status', 'Gespeichert.');
     }
 
     /** Mit Reservationen nur deaktivieren, sonst löschen. */
@@ -108,12 +123,17 @@ class CatalogController extends Controller
             DB::table('reservations_resources')->where('id', $id)->update(['is_active' => false]);
             Audit::log('reservations_resource', $id, 'archived');
 
-            return redirect()->route('admin.resources')->with('status', "«{$r->name}» hat Reservationen und wurde deaktiviert.");
+            return redirect()->route(self::resourceRoute($r->kind))->with('status', "«{$r->name}» hat Reservationen und wurde deaktiviert.");
         }
         DB::table('reservations_resources')->where('id', $id)->delete();
         Audit::log('reservations_resource', $id, 'deleted', ['name' => ['from' => $r->name, 'to' => null]]);
 
-        return redirect()->route('admin.resources')->with('status', 'Gelöscht.');
+        return redirect()->route(self::resourceRoute($r->kind))->with('status', 'Gelöscht.');
+    }
+
+    private static function resourceRoute(?string $kind): string
+    {
+        return $kind === 'material' ? 'admin.material' : 'admin.resources';
     }
 
     public function saveResourceGroup(Request $request): RedirectResponse
@@ -124,7 +144,7 @@ class CatalogController extends Controller
         DB::table('reservations_groups')->insert(['id' => $id, 'name' => trim($d['name']), 'sort_order' => (int) DB::table('reservations_groups')->max('sort_order') + 1, 'created_at' => now(), 'updated_at' => now()]);
         Audit::log('reservations_group', $id, 'created', ['name' => ['from' => null, 'to' => trim($d['name'])]]);
 
-        return redirect()->route('admin.resources')->with('status', 'Gruppe angelegt.');
+        return back(fallback: route('admin.resources'))->with('status', 'Gruppe angelegt.');
     }
 
     public function deleteResourceGroup(string $id): RedirectResponse
@@ -133,6 +153,6 @@ class CatalogController extends Controller
         DB::table('reservations_groups')->where('id', $id)->delete(); // Objekte bleiben ohne Gruppe
         Audit::log('reservations_group', $id, 'deleted');
 
-        return redirect()->route('admin.resources')->with('status', 'Gruppe gelöscht.');
+        return back(fallback: route('admin.resources'))->with('status', 'Gruppe gelöscht.');
     }
 }

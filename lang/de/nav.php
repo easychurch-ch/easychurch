@@ -22,6 +22,7 @@ return [
     'back' => 'Zurück zum Hauptmenü',
     'toAdmin' => 'Administration',
     'management' => 'Verwaltung',
+    'infrastructure' => 'Infrastruktur',
     'systemAdmin' => 'Systemadministration',
     'people' => 'Personen',
     'fields' => 'Felder',

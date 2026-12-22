@@ -111,14 +111,16 @@ class KoolEventsMigration
 
     private function resources(): void
     {
+        $groups = [];
         foreach ($this->kool->table('ko_resgruppen')->orderBy('id')->get() as $g) {
+            $groups[$g->id] = self::c($g->name ?? '');
             $this->upsert('reservations_groups', (string) $g->id, ['name' => self::c($g->name) ?: "Gruppe {$g->id}", 'sort_order' => (int) $g->id]);
         }
         foreach ($this->kool->table('ko_resitem')->orderBy('id')->get() as $r) {
             $this->upsert('reservations_resources', (string) $r->id, [
                 'group_id' => $this->local('reservations_groups', (string) $r->gruppen_id), 'name' => self::c($r->name) ?: "Objekt {$r->id}",
                 'color' => self::color($r->farbe, '#3281be'), 'description' => self::c($r->beschreibung) ?: null, 'sort_order' => (int) $r->id, 'is_active' => true,
-            ]);
+            ], ['kind' => \App\Modules\Reservations\ReservationsRepo::guessKind(self::c($r->name), $groups[$r->gruppen_id] ?? null)]);
         }
     }
 

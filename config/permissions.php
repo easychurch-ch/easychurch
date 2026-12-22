@@ -44,7 +44,7 @@ return [
 
     // Reservationen
     'reservations.manage' => ['module' => 'reservations', 'label' => 'Reservationen bestätigen, ablehnen und direkt eintragen, Kontaktangaben sehen'],
-    'reservations.resources' => ['module' => 'reservations', 'label' => 'Räume und Material verwalten'],
+    'reservations.resources' => ['module' => 'reservations', 'label' => 'Infrastruktur verwalten: Räume und Material erfassen, ändern und entfernen'],
 
     // Dienstplan
     'rota.write' => ['module' => 'rota', 'label' => 'Dienstplan einteilen und Dienste verwalten'],

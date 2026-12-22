@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Menü im Aufbau des Prototyps (legacy/templates/layout.php):
  *   Hauptmenü mit Untermenü der aktiven App, Zahnrad-Panel „Administration“ mit
- *   Verwaltung (Sekretariat) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
+ *   Verwaltung (Sekretariat), Infrastruktur (Räume und Material) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
  * Ein Eintrag erscheint nur, wenn seine Bedingung erfüllt ist (Gast, Stufe, Recht).
  */
 class Navigation
@@ -72,13 +72,15 @@ class Navigation
         ];
     }
 
-    /** Schlüssel (menu.<route>) der Menüpunkte der Systemadministration. @return list<string> */
+    /** Schlüssel (menu.<route>) der Menüpunkte, die ab «Gemeindeleitung» zum Ansehen offen sind: Infrastruktur und Systemadministration. @return list<string> */
     public static function systemMenuKeys(): array
     {
-        return array_map(fn ($i) => 'menu.'.$i[0], self::admin()['system']);
+        $admin = self::admin();
+
+        return array_map(fn ($i) => 'menu.'.$i[0], array_merge($admin['infrastructure'], $admin['system']));
     }
 
-    /** Zahnrad-Panel: [Route, aktiv bei, Text, Icon, Mindeststufe, Rechte (eines genügt) oder null] */
+    /** Zahnrad-Panel: [Route, aktiv bei, Text, Icon, Mindeststufe, Rechte (eines genügt) oder null, Recht, das allein schon genügt (ohne Stufe und Menüpunkt)] */
     private static function admin(): array
     {
         return [
@@ -89,12 +91,16 @@ class Navigation
                 ['admin.registrations', 'admin.registrations*', 'Registrierungen', 'user-plus', 'staff', ['admin.users']],
                 ['admin.audit', 'admin.audit*', __('nav.audit'), 'scroll', 'staff', ['admin.audit', 'admin.system']],
             ],
+            // Infrastruktur: eigenes Recht, damit ein Team sie ohne weitere Rechte der Administration betreuen kann
+            'infrastructure' => [
+                ['admin.resources', 'admin.resources*', 'Räume', 'building', 'staff', null, 'reservations.resources'],
+                ['admin.material', 'admin.material*', 'Material', 'grid', 'staff', null, 'reservations.resources'],
+            ],
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', null],
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', null],
                 ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', null],
-                ['admin.resources', 'admin.resources*', 'Räume & Material', 'building', 'staff', null],
                 ['admin.support', 'admin.support*', 'Austausch-Kanäle', 'chat', 'staff', ['chat.manage']],
                 ['admin.import', 'admin.import*', __('nav.import'), 'upload', 'staff', null],
                 ['admin.migration', 'admin.migration*', __('nav.migration'), 'database', 'admin', null],
@@ -121,7 +127,7 @@ class Navigation
         return [
             ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]],
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
-            ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.resources' => null, 'admin.support' => null]],
+            ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.support' => null]],
             ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null, 'admin.menu' => null]],
             ['plugins', 'Plugins', 'puzzle', ['admin.plugins' => null]],
         ];
@@ -140,7 +146,7 @@ class Navigation
     }
 
     /**
-     * Alle Menüpunkte für die Matrix, je Thema (Hauptmenü-Eintrag bzw. Verwaltung/Systemadministration).
+     * Alle Menüpunkte für die Matrix, je Thema (Hauptmenü-Eintrag bzw. Verwaltung/Infrastruktur/Systemadministration).
      * Schlüssel: menu.<haupt>, menu.<haupt>.<unter>, menu.<route> (Administration).
      *
      * @return list<array{key: string, label: string, theme: string}>
@@ -222,9 +228,9 @@ class Navigation
         $groups = array_merge(
             [['label' => '', 'items' => $main->where('key', 'portal')->concat($rest)->values()->all()]],
             array_map(fn ($s) => ['label' => $s['label'], 'items' => $s['items']], $nav['sections']),
-            [['label' => __('nav.management'), 'items' => $nav['management']], ['label' => __('nav.systemAdmin'), 'items' => $nav['system']]],
+            [['label' => __('nav.management'), 'items' => $nav['management']], ['label' => __('nav.infrastructure'), 'items' => $nav['infrastructure']], ['label' => __('nav.systemAdmin'), 'items' => $nav['system']]],
         );
-        $items = $rest->concat($nav['sections'] ? array_merge(...array_column($nav['sections'], 'items')) : [])->concat($nav['management'])->concat($nav['system']);
+        $items = $rest->concat($nav['sections'] ? array_merge(...array_column($nav['sections'], 'items')) : [])->concat($nav['management'])->concat($nav['infrastructure'])->concat($nav['system']);
 
         return [
             'bar' => $apps->take(self::BAR_ITEMS)->all(),
@@ -235,7 +241,7 @@ class Navigation
         ];
     }
 
-    /** @return array{main: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /** @return array{main: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, infrastructure: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -271,16 +277,19 @@ class Navigation
             }
         }
 
-        $groups = ['management' => [], 'system' => []];
+        $groups = ['management' => [], 'infrastructure' => [], 'system' => []];
         foreach (self::admin() as $group => $items) {
-            foreach ($items as [$route, $active, $label, $icon, $tier, $perms]) {
-                if (! $user || ! Route::has($route) || ! self::visible($user, 'menu.'.$route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))) {
+            foreach ($items as $item) {
+                [$route, $active, $label, $icon, $tier, $perms] = $item;
+                $opens = $user && isset($item[6]) && Gate::forUser($user)->allows($item[6]);
+                if (! $user || ! Route::has($route) || (! $opens && (! self::visible($user, 'menu.'.$route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))))) {
                     continue;
                 }
                 $groups[$group][$route] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];
             }
         }
         $groups['management'] = array_values($groups['management']);
+        $groups['infrastructure'] = array_values($groups['infrastructure']);
 
         // Systemadministration: Hauptpunkte mit Tabs; der Hauptpunkt führt auf den ersten sichtbaren Tab
         $pages = $groups['system'];
@@ -304,7 +313,7 @@ class Navigation
         }
 
         // Ampel am Zahnrad: Summe der offenen Aufgaben in den sichtbaren Administrationsseiten, höchste Stufe
-        $todos = array_filter(array_column(array_merge($groups['management'], $groups['system']), 'todo'));
+        $todos = array_filter(array_column(array_merge($groups['management'], $groups['infrastructure'], $groups['system']), 'todo'));
         $todoSummary = $todos ? ['count' => array_sum(array_column($todos, 'count')), 'level' => in_array('red', array_column($todos, 'level'), true) ? 'red' : 'orange'] : null;
 
         // Eigene Menüpunkte (Darstellung → Menü) und Synology-Dienste (Anmeldung & SSO), nicht über die Menü-Matrix
@@ -324,6 +333,6 @@ class Navigation
             }
         }
 
-        return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['system'])];
+        return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['infrastructure'] || $groups['system'])];
     }
 }

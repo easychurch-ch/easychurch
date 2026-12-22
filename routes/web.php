@@ -253,6 +253,17 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
+    // Infrastruktur: ohne Mindeststufe, damit auch ein Team aus Mitgliedern sie mit dem Recht reservations.resources betreuen kann (Prüfung im Controller)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        $c = \App\Http\Controllers\Admin\CatalogController::class;
+        Route::get('/resources', [$c, 'resources'])->name('resources');
+        Route::get('/material', [$c, 'material'])->name('material');
+        Route::post('/resources', [$c, 'saveResource'])->name('resources.save');
+        Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
+        Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
+        Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
+    });
+
     // Administration: Stufe Mitarbeiter plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
@@ -291,11 +302,6 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/event-groups/tones', [$c, 'eventGroupTones'])->name('event-groups.tones');
         Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
         Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');
-        Route::get('/resources', [$c, 'resources'])->name('resources');
-        Route::post('/resources', [$c, 'saveResource'])->name('resources.save');
-        Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
-        Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
-        Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
 
         $pg = \App\Http\Controllers\Admin\PageController::class;
         Route::get('/pages', [$pg, 'index'])->name('pages');

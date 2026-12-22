@@ -50,11 +50,12 @@ class AdminTest extends TestCase
         // Hauptpunkt «Inhalte»: Unterseiten als Tabs, jede mit eigener URL
         $this->actingAs($admin)->get('/admin/event-groups')->assertOk()
             ->assertSee('class="tabs section-tabs"', false)
-            ->assertSeeInOrder(['Felder', 'Termingruppen', 'Räume &amp; Material', 'Austausch-Kanäle'], false);
+            ->assertSeeInOrder(['Felder', 'Termingruppen', 'Austausch-Kanäle'], false);
         $nav = \App\Support\Navigation::for($admin);
         $this->assertSame(['System', 'Rollen & Rechte', 'Inhalte', 'Darstellung', 'Plugins'], array_column($nav['system'], 'label'));
         $this->assertSame('content', collect($nav['system'])->firstWhere('active', true)['key']);
         $this->assertSame(route('admin.event-groups'), collect($nav['tabs'])->firstWhere('active', true)['url']);
+        $this->assertNotContains(route('admin.resources'), array_column($nav['tabs'], 'url'), '«Räume» steht unter Infrastruktur');
         // System: Migration und Werkreset als Tabs; Rollen & Rechte hat nur eine Seite, also keine Tabs
         $this->actingAs($admin)->get('/admin/reset')->assertOk()->assertSeeInOrder(['Übersicht', 'Anmeldung &amp; SSO', 'Migration'], false);
         $this->actingAs($admin)->get('/admin/roles')->assertOk()->assertDontSee('section-tabs');

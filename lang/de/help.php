@@ -7,7 +7,8 @@
  *   area   – Bereich auf der Hilfeseite (siehe 'areas')
  *   title  – Titel
  *   menu   – sichtbar, wenn der Menüpunkt im Hauptmenü der Person steht (Schlüssel aus Navigation),
- *            'member' = ab Mitglied, 'admin' = hat Zugang zur Administration, null/fehlt = alle Angemeldeten
+ *            'member' = ab Mitglied, 'admin' = hat Zugang zu Verwaltung oder Systemadministration,
+ *            'infrastructure' = sieht den Abschnitt Infrastruktur der Administration, null/fehlt = alle Angemeldeten
  *   can    – zusätzlich nötiges Recht (eines genügt)
  *   routes – Seiten, auf denen das (i) beim Titel dieses Thema öffnet ('route?view=x' für Unteransichten)
  *   intro  – kurze Erklärung, faq – [Frage, Antwort] aus Sicht der Anwender (einfaches HTML erlaubt)
@@ -634,9 +635,12 @@ return [
             ],
         ],
         'admin-resources' => [
-            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'admin', 'routes' => ['admin.resources'],
-            'intro' => 'Alles, was reserviert werden kann: Räume, Beamer, Fahrzeuge …',
+            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'infrastructure', 'routes' => ['admin.resources', 'admin.material'],
+            'intro' => 'Alles, was reserviert werden kann: Räume, Beamer, Fahrzeuge … Räume und Material haben je eine eigene Seite unter Administration → Infrastruktur.',
             'faq' => [
+                ['Wie gebe ich einem Team die Verantwortung für die Infrastruktur?', 'Ein Administrator öffnet Rollen & Rechte → «Spezialrechte» und fügt die Gruppe oder das Team hinzu, falls es dort noch fehlt. Dann «Rechte, Menüpunkte und Felder» aufklappen, «Alle einblenden» wählen, unter «Infrastruktur» das Häkchen bei «Infrastruktur verwalten» setzen und speichern. Die Mitglieder sehen danach das Zahnrad mit dem Abschnitt «Infrastruktur», sonst nichts Neues.'],
+                ['Warum kann ich hier nichts ändern?', 'Dann darfst du die Seite nur ansehen. Zum Ändern brauchst du das Recht «Infrastruktur verwalten».'],
+                ['Etwas steht auf der falschen Seite. Wie verschiebe ich es?', 'Wähle beim Eintrag «Raum» oder «Material» und klicke auf «Speichern». Er wechselt dann auf die andere Seite, seine Reservationen bleiben.'],
                 ['Kann ich einen Raum löschen?', 'Hat er schon Reservationen, wird er nur deaktiviert. So bleiben die alten Reservationen nachvollziehbar.'],
                 ['Wozu dienen die Gruppen?', 'Sie ordnen Räume und Material im Kalender und im Filter, zum Beispiel «Erdgeschoss» oder «Technik».'],
             ],

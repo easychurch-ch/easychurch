@@ -5,7 +5,7 @@
     use App\Support\Navigation;
     $user = auth()->user();
     $nav = Navigation::for($user);
-    $hasAdmin = $nav['management'] || $nav['system'];
+    $hasAdmin = $nav['management'] || $nav['infrastructure'] || $nav['system'];
     $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
     $theme = \App\Support\Design::current()['theme'] ?? 'light';
@@ -58,7 +58,7 @@
                         <button type="button" class="panel-back" id="settings-back" title="{{ __('nav.back') }}" aria-label="{{ __('nav.back') }}">{!! Icon::svg('arrow-left', 18) !!}</button>
                         <span>{{ __('nav.admin') }}</span>
                     </div>
-                    @foreach (['management' => __('nav.management'), 'system' => __('nav.systemAdmin')] as $group => $title)
+                    @foreach (['management' => __('nav.management'), 'infrastructure' => __('nav.infrastructure'), 'system' => __('nav.systemAdmin')] as $group => $title)
                         @if ($nav[$group])
                             <div class="panel-group">{{ $title }}</div>
                             <ul class="nav">
