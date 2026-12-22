@@ -44,6 +44,7 @@ return [
 
     // Reservationen
     'reservations.manage' => ['module' => 'reservations', 'label' => 'Reservationen bestätigen, ablehnen und direkt eintragen, Kontaktangaben sehen'],
+    'reservations.behalf' => ['module' => 'reservations', 'label' => 'Reservationen für andere Personen buchen («Gebucht von» ändern)'],
     'reservations.resources' => ['module' => 'reservations', 'label' => 'Infrastruktur verwalten: Räume und Material erfassen, ändern und entfernen'],
 
     // Dienstplan

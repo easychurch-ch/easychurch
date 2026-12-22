@@ -235,8 +235,9 @@
   $$('[data-person-picker]').forEach(function (box) {
     var input = $('input[type="search"]', box), hidden = $('input[type="hidden"]', box), list = $('.picker-list', box), timer = null;
     function close() { list.hidden = true; list.innerHTML = ''; }
+    function changed() { hidden.dispatchEvent(new Event('change', { bubbles: true })); }
     input.addEventListener('input', function () {
-      hidden.value = '';
+      hidden.value = ''; changed();
       clearTimeout(timer);
       var q = input.value.trim();
       if (q.length < 2) { close(); return; }
@@ -249,7 +250,7 @@
               var li = document.createElement('li'), b = document.createElement('button');
               b.type = 'button'; b.innerHTML = p.avatar || ''; b.appendChild(document.createTextNode(p.name + (p.hint ? ' · ' + p.hint : '')));
               b.addEventListener('click', function () {
-                hidden.value = p.id; input.value = p.name; close();
+                hidden.value = p.id; input.value = p.name; close(); changed();
                 if (box.hasAttribute('data-submit') && input.form) input.form.requestSubmit();
               });
               li.appendChild(b); list.appendChild(li);

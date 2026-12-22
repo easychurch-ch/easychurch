@@ -215,3 +215,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Verwaltung: Kacheln (Räume nach Stockwerk, Material nach Gruppe) und Liste. Erfasst wird auf einer eigenen Seite, geändert auf der Seite des Raums.
 - E-Mail an die Verantwortlichen erst, wenn eine Buchung gültig ist, und wenn eine gültige wegfällt. Jede verantwortliche Person schaltet das selber ein oder aus (vorgewählt: ein).
 - Dateien liegen als Base64 in der Datenbank, damit sie in der Sicherung sind. Verantwortliche, Dateien, Geschoss, Plätze und Beschreibung überleben eine erneute kOOL-Migration.
+
+## Reservation für Gemeinde, Gruppe oder privat (22.12.2026)
+
+- Beim Erfassen wird gewählt: «Gemeinde» (vorgewählt) oder «Privat», danach freiwillig Gruppe, Team oder Kleingruppe, dann der Zweck. Bei «Privat» gibt es keine Gruppe.
+- Zur Auswahl stehen die eigenen Gruppen (Mitglied oder Leitung); wer Reservationen oder Gruppen verwaltet oder Personen ansehen darf, wählt aus allen.
+- «Gebucht von» (Name, E-Mail, Telefon) kommt immer aus dem angemeldeten Konto und ist nicht änderbar; nur eine fehlende Telefonnummer kann man eintragen. Neue Reservationen sind damit immer mit einem Konto verknüpft.
+- Für andere buchen (Recht `reservations.behalf`, Wunsch René 22.12.2026): standardmässig ab Gemeindeleitung, also auch Angestellte und Administration; für weitere Teams (z. B. Infrastruktur) als Spezialrecht vergebbar. Gebucht hat dann die gewählte Person (`booked_by_person_id`): «Meine» und Rückfragen gelten für sie. Wer es eingetippt hat, bleibt in `created_by` und ist für das Sekretariat als «Eingetragen von» sichtbar.
+- Monat, Woche, Plan und Liste: «Alle», «Meine» (selber gebucht) und «Meine Gruppen» (für eigene Gruppen, Teams, Kleingruppen gebucht). Aus kOOL eingelesene Reservationen ohne Konto zählen zu «Meine», wenn die bestätigte E-Mail-Adresse übereinstimmt.
+- Gruppe und «Privat» sehen alle ab Stufe Mitglied, Besucher nicht. Ältere und aus kOOL eingelesene Reservationen bleiben ohne Angabe.

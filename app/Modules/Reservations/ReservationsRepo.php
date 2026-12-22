@@ -52,14 +52,26 @@ class ReservationsRepo
         return DB::table('reservations_resources')->where('is_active', true)->count();
     }
 
-    public static function between(\DateTimeInterface $from, \DateTimeInterface $to): Collection
+    public static function between(\DateTimeInterface $from, \DateTimeInterface $to, ?string $who = null): Collection
     {
         return DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')
             ->leftJoin('users as cu', 'cu.id', '=', 'r.created_by')
+            ->leftJoin('people_persons as bp', 'bp.id', '=', 'r.booked_by_person_id')
+            ->leftJoin('people_groups as fg', 'fg.id', '=', 'r.for_group_id')->leftJoin('people_small_groups as fs', 'fs.id', '=', 'r.for_small_group_id')
             ->where('r.status', '<>', 'rejected')
+            ->when($who, fn ($q) => $q->whereRaw(ReservationGroups::whoSql(auth()->user(), $who)))
             ->where('r.starts_at', '<', $to->format('Y-m-d H:i:s'))->where('r.ends_at', '>=', $from->format('Y-m-d H:i:s'))
             ->orderBy('r.starts_at')->orderBy('s.name')->orderBy('r.id')
-            ->get(['r.*', 's.name as resource_name', 's.color', 's.floor', 'g.name as group_name', 'cu.name as created_by_name']);
+            ->get(['r.*', 's.name as resource_name', 's.color', 's.floor', 'g.name as group_name', 'cu.name as created_by_name', DB::raw('case when r.booked_by_person_id is null then r.created_by else bp.user_id end as owner_id'),
+                DB::raw('coalesce(fg.name, fs.name) as for_name')]);
+    }
+
+    /** Konto von «Gebucht von»: das der gebuchten Person (null, wenn sie keines hat), sonst das Konto, das die Reservation erfasst hat. */
+    public static function ownerId(object $r): ?int
+    {
+        $id = $r->booked_by_person_id ? DB::table('people_persons')->where('id', $r->booked_by_person_id)->value('user_id') : $r->created_by;
+
+        return $id ? (int) $id : null;
     }
 
     /** Offene Anfragen (für das Sekretariat). */

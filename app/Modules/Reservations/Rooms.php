@@ -186,14 +186,14 @@ class Rooms
         }
         $rows = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('users as cu', 'cu.id', '=', 'r.created_by')
             ->whereIn('r.id', $reservationIds)->where('r.ends_at', '>=', now())->orderBy('s.name')
-            ->get(['r.resource_id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.contact_name', 'r.created_by', 'cu.name as account', 's.name as room']);
+            ->get(['r.resource_id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.contact_name', 'r.created_by', 'r.booked_by_person_id', 'cu.name as account', 's.name as room']);
         $people = self::managerQuery()->whereIn('o.resource_id', $rows->pluck('resource_id'))->whereNull('x.person_id')->whereNotNull('u.email')
             ->get(['o.resource_id', 'u.id', 'u.name', 'u.email'])->groupBy('id');
         $site = site_name();
         foreach ($people as $userId => $rooms) {
             $mine = $rows->whereIn('resource_id', $rooms->pluck('resource_id'));
             $r = $mine->first();
-            if ((int) $userId === (int) auth()->id() || (int) $userId === (int) $r->created_by) {
+            if ((int) $userId === (int) auth()->id() || (int) $userId === (int) ReservationsRepo::ownerId($r)) {
                 continue;
             }
             $names = $mine->pluck('room')->unique()->implode(', ');

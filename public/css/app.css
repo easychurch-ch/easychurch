@@ -357,6 +357,11 @@ input[type="checkbox"] { width: auto; min-height: 0; }
 .search .ic { position: absolute; left: 11px; color: var(--muted); }
 .search input { height: 32px; min-height: 32px; padding-left: 34px; }
 .seg { margin-left: auto; display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--soft); }
+.seg-who { margin-left: 12px; }
+.seg-who a { white-space: nowrap; }
+.toolbar > .seg-who:first-child { margin-left: 0; }
+.toolbar:has(.seg-who) { flex-wrap: wrap; }
+@media (max-width: 1023px) { .toolbar .seg.seg-who { margin-left: 0; margin-right: auto; } }
 .seg a { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: var(--r); color: var(--muted); font-size: 13px; font-weight: 500; }
 .seg a:hover { text-decoration: none; color: var(--ink); }
 .seg a.active { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
@@ -415,6 +420,7 @@ input[type="checkbox"] { width: auto; min-height: 0; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
 .form-row label, .admin-grid label, .setup label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }
 .form-row.wide, .form-grid .wide { grid-column: 1 / -1; }
+.form-row input[readonly] { background: var(--soft); color: var(--muted); }
 .form-row.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 label.check-inline { display: inline-flex !important; align-items: center; gap: 6px; margin: 6px 14px 0 0; font-weight: 400; font-size: 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }

@@ -36,6 +36,7 @@ class LevelMatrix
         'people.search' => 'visitor',
         'people.directory.address' => 'staff', 'people.directory.phone' => 'staff', 'people.contact.request' => 'staff',
         'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'staff', 'chat.use' => 'member',
+        'reservations.behalf' => 'leadership',
     ];
 
     /** Rechte der Infrastruktur und der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
@@ -56,7 +57,7 @@ class LevelMatrix
     private const RIGHT_THEME = [
         'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.groups.roles' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
-        'events.write' => 'events', 'reservations.manage' => 'reservations',
+        'events.write' => 'events', 'reservations.manage' => 'reservations', 'reservations.behalf' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota', 'chat.use' => 'chat', 'chat.manage' => 'chat',
         'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'infrastructure', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system', 'admin.plugins' => 'system',
     ];

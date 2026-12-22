@@ -6,9 +6,11 @@ return [
         'location' => 'Ort', 'published' => 'Publiziert', 'description' => 'Beschreibung',
     ],
     'reservations' => [
-        'resource' => 'Raum / Material', 'group' => 'Gruppe', 'startsAt' => 'Beginn', 'endsAt' => 'Ende', 'purpose' => 'Zweck',
-        'status' => 'Status', 'contactName' => 'Kontakt', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
+        'resource' => 'Raum / Material', 'group' => 'Raumgruppe', 'usage' => 'Für', 'forGroup' => 'Gruppe / Team', 'mine' => 'Meine', 'startsAt' => 'Beginn', 'endsAt' => 'Ende', 'purpose' => 'Zweck',
+        'status' => 'Status', 'contactName' => 'Gebucht von', 'enteredBy' => 'Eingetragen von', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
         'statuses' => ['pending' => 'Anfrage', 'confirmed' => 'Bestätigt', 'rejected' => 'Abgelehnt'],
+        'who' => ['me' => 'Meine', 'groups' => 'Meine Gruppen'],
+        'usages' => ['church' => 'Gemeinde', 'private' => 'Privat'],
     ],
     'resources' => ['name' => 'Name', 'floor' => 'Geschoss', 'capacity' => 'Plätze', 'group' => 'Gruppe', 'owner' => 'Verantwortlich', 'deputy' => 'Stellvertretung', 'hasOwner' => 'Hat Verantwortliche',
         'rules' => 'Raumordnung', 'manual' => 'Anleitung', 'plan' => 'Plan', 'description' => 'Beschreibung', 'active' => 'Reservierbar'],

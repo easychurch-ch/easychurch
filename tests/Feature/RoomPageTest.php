@@ -212,6 +212,33 @@ class RoomPageTest extends TestCase
         $this->assertCount(2, $this->mails());
     }
 
+    public function test_fuer_andere_gebucht_zaehlt_die_buchende_person(): void
+    {
+        [$office] = $this->person('Sekretariat', ['reservations.manage', 'reservations.behalf']);
+        [$boss, $pid] = $this->person('Vera');
+        [$typist] = $this->person('Tippt');
+        $this->own($this->room, ['person_id' => $pid]);
+
+        // Vera hat gebucht (eingetragen von jemand anderem): keine E-Mail zur eigenen Buchung
+        $own = $this->booking($this->room, by: $typist->id);
+        DB::table('reservations_reservations')->where('id', $own)->update(['booked_by_person_id' => $pid]);
+        $this->actingAs($office)->put("/reservations/{$own}/status", ['status' => 'confirmed']);
+        $this->assertCount(0, $this->mails());
+        DB::table('reservations_reservations')->where('id', $own)->delete();   // Zeit wieder frei
+
+        // Vera hat für jemand anderen eingetragen: Bestätigt das Sekretariat, bekommt sie die E-Mail
+        [, $guest] = $this->person('Gast');
+        $other = $this->booking($this->room, by: $boss->id);
+        DB::table('reservations_reservations')->where('id', $other)->update(['booked_by_person_id' => $guest]);
+        $this->put("/reservations/{$other}/status", ['status' => 'confirmed']);
+        $this->assertCount(1, $this->mails());
+
+        // Der ganze Weg über das Formular
+        $this->post('/reservations', ['date' => '2031-06-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$this->room], 'usage_type' => 'church', 'booker_name' => 'Gast', 'booker_person_id' => $guest])->assertSessionHasNoErrors();
+        $this->assertCount(2, $this->mails());
+        $this->assertStringContainsString('Gebucht von: Gast Raumtest', $this->mails()[1]->getTextBody());
+    }
+
     public function test_mehrere_raeume_eine_email(): void
     {
         [, $pid] = $this->person('Vera');
