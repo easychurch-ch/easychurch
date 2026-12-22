@@ -17,6 +17,9 @@ final class ListState
     /** Schlüssel, die einen ausdrücklichen Zustand in der Adresse kennzeichnen. */
     private const KEYS = ['q', 'sort', 'dir', 'f', 'cols', 'page', 'per', 'exp'];
 
+    /** Schlüssel im Filter für «bewusst kein Filter»: ohne ihn wäre f leer, fiele aus der Adresse, und der gemerkte Filter (Sitzung, Ansicht) käme zurück. */
+    public const NO_FILTER = '-';
+
     /**
      * @param  array<string, string>  $filter
      * @param  list<string>|null  $columns  null = Standardspalten
@@ -58,9 +61,21 @@ final class ListState
 
         $state = self::fromInput($input);
         $state->viewId = $viewId;
-        $request->session()->put($sessionKey, $state->toQuery() + ['view' => $viewId]);
+        $state->remember($request, $def->id);
 
         return $state;
+    }
+
+    /** Zuletzt benutzter Zustand der Liste in dieser Sitzung. */
+    public function remember(Request $request, string $listId): void
+    {
+        $request->session()->put('list.'.$listId, $this->toQuery() + ['view' => $this->viewId]);
+    }
+
+    /** Erster Aufruf der Liste in dieser Sitzung, ohne Angaben in der Adresse? Vor fromRequest() fragen. */
+    public static function isFresh(Request $request, string $listId): bool
+    {
+        return ! $request->hasAny([...self::KEYS, 'view', 'reset']) && ! $request->session()->has('list.'.$listId);
     }
 
     /** Aus Formular-/Adress-/gespeicherten Werten (alle Werte werden geprüft). */
@@ -116,6 +131,12 @@ final class ListState
         ], fn ($v) => $v !== null && $v !== '');
 
         return array_filter(array_replace($q, $changes), fn ($v) => $v !== null && $v !== '');
+    }
+
+    /** Für Links: aktueller Zustand ohne alle Filter (Suche, Sortierung und Spalten bleiben). @return array<string, mixed> */
+    public function withoutFilters(): array
+    {
+        return $this->toQuery(['f' => [self::NO_FILTER => ''], 'page' => null]);
     }
 
     /** Was in einer Ansicht gespeichert wird (ohne Seite und Ansichts-ID). */

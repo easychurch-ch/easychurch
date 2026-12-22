@@ -1,4 +1,4 @@
-{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Bereichen (Alle hierarchisch, Teams, Kleingruppen). Der Kreis nimmt eine Gruppe (inkl. Untergruppen) zum Filter dazu, die Zeile klappt auf. Kombinieren geht nur innerhalb eines Bereichs (GroupPicks). --}}
+{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Reitern (Alle hierarchisch, Teams, Kleingruppen). Der Kreis nimmt eine Gruppe (inkl. Untergruppen) zum Filter dazu, die Zeile klappt auf. Jeder Reiter hat seine eigene, dauerhaft gemerkte Auswahl (GroupPicks). --}}
 @php
     $contains = function (array $node) use (&$contains, $picks) {
         if ($picks->has('all', $node['id'])) return true;
@@ -10,12 +10,11 @@
     <div class="side-title">Gruppen</div>
     <div class="md-tabs gbar-tabs" role="tablist">
         @foreach (\App\Modules\People\GroupPicks::TABS as $key => $label)
-            <button type="button" class="md-tab{{ $picks->tab === $key ? ' on' : '' }}" data-gtab="{{ $key }}" @if ($url = $picks->restore($key)) data-href="{{ $url }}" @endif>{{ $label }}</button>
+            <a class="md-tab{{ $picks->tab === $key ? ' on' : '' }}" role="tab" aria-selected="{{ $picks->tab === $key ? 'true' : 'false' }}" data-gtab="{{ $key }}" href="{{ $picks->open($key) }}">{{ $label }}</a>
         @endforeach
     </div>
     @if (! empty($state->filter['groups']))
-        <a class="gbar-clear" href="{{ $picks->clear() }}">× Gruppenfilter entfernen</a>
-        <p class="gbar-hint muted small" data-ghint="{{ $picks->tab }}" hidden>Die Liste zeigt noch die Auswahl aus «{{ \App\Modules\People\GroupPicks::TABS[$picks->tab] }}», bis du hier etwas wählst.</p>
+        <a class="gbar-clear" href="{{ $picks->clear() }}">{!! \App\Support\Icon::svg('x', 14) !!}Filter entfernen</a>
     @endif
 
     <div data-gpane="all" @if ($picks->tab !== 'all') hidden @endif>
@@ -39,30 +38,28 @@
 </div>
 <script>
     document.querySelectorAll('[data-gbar]').forEach((b) => {
-        const hint = b.querySelector('[data-ghint]');
-        b.querySelectorAll('[data-gtab]').forEach((t) => t.addEventListener('click', () => {
-            if (t.dataset.href) { keep(); location.href = t.dataset.href; return; }   // gemerkte Auswahl dieses Bereichs gilt wieder
-            b.querySelectorAll('[data-gtab]').forEach((x) => x.classList.toggle('on', x === t));
-            b.querySelectorAll('[data-gpane]').forEach((p) => (p.hidden = p.dataset.gpane !== t.dataset.gtab));
-            if (hint) hint.hidden = hint.dataset.ghint === t.dataset.gtab;
-        }));
-
-        // Nach dem Auswählen lädt die Seite neu: aufgeklappte Gruppen, Position und (Handy) die offene Schublade behalten, damit man weitere wählen kann
+        // Nach dem Auswählen oder Reiterwechsel lädt die Seite neu: aufgeklappte Gruppen, Position und (Handy) die offene Schublade behalten, damit man weitere wählen kann
         const store = 'ec-gbar', trees = [...b.querySelectorAll('.gbar-tree')], drawer = b.closest('[data-drawer]');
-        const keep = () => {
+        const keep = (stay) => {
             try {
                 sessionStorage.setItem(store, JSON.stringify({
                     open: [...b.querySelectorAll('details[open]')].map((d) => d.dataset.gid),
-                    top: trees.map((x) => x.scrollTop), drawerTop: drawer ? drawer.scrollTop : 0, drawer: !!drawer && drawer.classList.contains('open'),
+                    top: trees.map((x) => x.scrollTop), drawerTop: drawer ? drawer.scrollTop : 0, drawer: !!drawer && drawer.classList.contains('open'), stay,
                 }));
             } catch (e) {}
         };
-        b.addEventListener('click', (e) => { if (e.target.closest('.g-pick')) keep(); });
+        b.addEventListener('click', (e) => { 
+            if (e.target.closest('.g-pick, .gbar-clear')) keep(false);
+            else if (e.target.closest('[data-gtab]')) keep(true);   // nach dem Reiterwechsel wählt man erst: Schublade bleibt offen
+        });
         let was = null;
         try { was = JSON.parse(sessionStorage.getItem(store)); sessionStorage.removeItem(store); } catch (e) {}
         if (!was) return;
         b.querySelectorAll('details').forEach((d) => { if (was.open.includes(d.dataset.gid)) d.open = true; });
         trees.forEach((x, i) => (x.scrollTop = was.top[i] || 0));
-        if (was.drawer) drawer.setAttribute('data-drawer-resume', was.drawerTop);
+        if (was.drawer) {
+            drawer.setAttribute('data-drawer-resume', was.drawerTop);
+            if (was.stay) drawer.setAttribute('data-drawer-stay', '');
+        }
     });
 </script>

@@ -26,7 +26,7 @@ return [
     'autoWidths' => 'Spaltenbreiten automatisch',
     'filter' => 'Filter …',
     'filterFor' => 'Filter :column',
-    'filterReset' => 'Filter zurücksetzen',
+    'filterReset' => 'Alle Filter entfernen',
     'filterShow' => 'Filter anzeigen',
     'filterHide' => 'Filter ausblenden',
     'filterInactive' => 'Filter (keiner aktiv)',

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Gruppenfilter bei Personen: mehrere Gruppen je Bereich (Alle, Teams, Kleingruppen), Bereiche nie gemischt. */
+/** Gruppenfilter bei Personen: mehrere Gruppen je Reiter (Alle, Teams, Kleingruppen), dauerhaft gemerkt. */
 class GroupPicksTest extends TestCase
 {
     use DatabaseTransactions;
@@ -29,7 +29,7 @@ class GroupPicksTest extends TestCase
         $this->g['KleinZ'] = (string) Str::uuid7();
         DB::table('people_small_groups')->insert(['id' => $this->g['KleinZ'], 'name' => 'KleinZ', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
         $this->member('people_small_group_members', 'small_group_id', 'KleinZ');
-        $this->actingAs(User::create(['username' => 'gp-'.Str::random(8), 'name' => 'Pick Admin', 'tier' => 'admin']));
+        $this->actingAs(User::create(['username' => 'gp-'.Str::random(8), 'name' => 'Pick Admin', 'tier' => 'admin'])->fresh());
     }
 
     /** Person «Mitglied<Gruppe>» in der Gruppe. */
@@ -40,7 +40,7 @@ class GroupPicksTest extends TestCase
         DB::table($table)->insert([$column => $this->g[$group], 'person_id' => $id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    /** Kreis einer Gruppe in einem Bereich anklicken. */
+    /** Kreis einer Gruppe in einem Reiter anklicken. */
     private function pick(string $html, string $tab, string $group, bool $on = true): string
     {
         $pane = explode('data-gpane="', explode('data-gpane="'.$tab.'"', $html)[1])[0];
@@ -50,12 +50,21 @@ class GroupPicksTest extends TestCase
         return $this->get(html_entity_decode($m[1]))->assertOk()->getContent();
     }
 
-    /** Adresse, die ein Reiter beim Anklicken lädt (null = nur umschalten). */
-    private function tabUrl(string $html, string $tab): ?string
+    private function openTab(string $html, string $tab): string
     {
-        preg_match('/data-gtab="'.$tab.'"\s+(?:data-href="([^"]+)")?/', $html, $m);
+        return $this->follow($html, 'data-gtab="'.$tab.'" href="([^"]+)"');
+    }
 
-        return isset($m[1]) ? html_entity_decode($m[1]) : null;
+    private function follow(string $html, string $pattern): string
+    {
+        $this->assertSame(1, preg_match('/'.$pattern.'/', $html, $m), $pattern);
+
+        return $this->get(html_entity_decode($m[1]))->assertOk()->getContent();
+    }
+
+    private function assertTab(string $tab, string $html): void
+    {
+        $this->assertStringContainsString('class="md-tab on" role="tab" aria-selected="true" data-gtab="'.$tab.'"', $html);
     }
 
     /** @param list<string> $groups */
@@ -76,46 +85,95 @@ class GroupPicksTest extends TestCase
         // Team im Reiter «Alle» dazunehmen: bleibt eine Auswahl in «Alle»
         $html = $this->pick($html, 'all', 'TeamX');
         $this->assertListed(['PickA', 'PickB', 'TeamX'], $html);
-        $this->assertStringContainsString('class="md-tab on" data-gtab="all"', $html);
+        $this->assertTab('all', $html);
         $html = $this->pick($html, 'all', 'PickA', false);
         $this->assertListed(['PickB', 'TeamX'], $html);
     }
 
     public function test_letzte_gruppe_wegnehmen_hebt_den_filter_auf(): void
     {
-        $html = $this->pick($this->get('/people')->getContent(), 'teams', 'TeamX');
+        $html = $this->pick($this->openTab($this->get('/people')->getContent(), 'teams'), 'teams', 'TeamX');
         $html = $this->pick($html, 'teams', 'TeamX', false);
         $this->assertListed(array_keys($this->g), $html);
-        $this->assertStringContainsString('class="md-tab on" data-gtab="teams"', $html);
+        $this->assertTab('teams', $html);
     }
 
-    public function test_bereiche_mischen_sich_nicht_und_merken_sich_ihre_auswahl(): void
+    public function test_jeder_reiter_hat_seine_eigene_auswahl(): void
     {
+        $everyone = array_keys($this->g);
         $html = $this->pick($this->pick($this->get('/people')->getContent(), 'all', 'PickA'), 'all', 'PickB');
-        $this->assertNull($this->tabUrl($html, 'teams'));   // noch nichts gewählt: Liste bleibt beim Wechsel
 
+        $html = $this->openTab($html, 'teams');   // noch nichts gewählt: alle Personen
+        $this->assertTab('teams', $html);
+        $this->assertListed($everyone, $html);
         $html = $this->pick($html, 'teams', 'TeamX');
         $this->assertListed(['TeamX'], $html);
-        $html = $this->pick($html, 'small', 'KleinZ');
-        $this->assertListed(['KleinZ'], $html);
 
-        $html = $this->get($this->tabUrl($html, 'all'))->assertOk()->getContent();   // zurück: alte Auswahl gilt wieder
+        $html = $this->openTab($html, 'all');
         $this->assertListed(['PickA', 'PickB'], $html);
-        $html = $this->get($this->tabUrl($html, 'teams'))->assertOk()->getContent();
+        $html = $this->openTab($html, 'teams');
         $this->assertListed(['TeamX'], $html);
-        // ohne Angaben in der Adresse bleiben Reiter und Auswahl
-        $html = $this->get('/people')->assertOk()->getContent();
+        $html = $this->get('/people')->assertOk()->getContent();   // ohne Angaben in der Adresse
         $this->assertListed(['TeamX'], $html);
-        $this->assertStringContainsString('class="md-tab on" data-gtab="teams"', $html);
+        $this->assertTab('teams', $html);
     }
 
-    public function test_gruppenfilter_entfernen_vergisst_alle_bereiche(): void
+    public function test_filter_entfernen_gilt_nur_fuer_den_offenen_reiter(): void
     {
-        $html = $this->pick($this->pick($this->get('/people')->getContent(), 'all', 'PickA'), 'teams', 'TeamX');
-        preg_match('/class="gbar-clear" href="([^"]+)"/', $html, $m);
-        $html = $this->get(html_entity_decode($m[1]))->assertOk()->assertDontSee('gbar-clear', false)->getContent();
-        $this->assertListed(array_keys($this->g), $html);
-        $this->assertNull($this->tabUrl($html, 'all'));
+        foreach (['class="gbar-clear" href="([^"]+)"', 'class="lv-filter-clear" href="([^"]+)" title="Alle Filter entfernen"'] as $button) {
+            $html = $this->pick($this->get('/people?reset=1')->getContent(), 'all', 'PickA');
+            $html = $this->pick($this->openTab($html, 'teams'), 'teams', 'TeamX');
+            $html = $this->follow($html, $button);
+            $this->assertTab('teams', $html);
+            $this->assertListed(array_keys($this->g), $html);
+            $this->assertStringNotContainsString('class="gbar-clear"', $html);
+            $this->assertStringNotContainsString('class="lv-filter-clear"', $html);
+            $this->assertListed(array_keys($this->g), $this->get('/people')->getContent());   // kommt nicht aus der Sitzung zurück
+            $html = $this->openTab($html, 'all');
+            $this->assertListed(['PickA'], $html);
+            $this->follow($html, 'class="gbar-clear" href="([^"]+)"');
+        }
+    }
+
+    public function test_auswahl_bleibt_nach_dem_abmelden(): void
+    {
+        $html = $this->pick($this->get('/people')->getContent(), 'all', 'PickA');
+        $this->pick($this->openTab($html, 'teams'), 'teams', 'TeamX');
+
+        $user = auth()->user()->fresh();
+        $this->flushSession();
+        $html = $this->actingAs($user)->get('/people')->assertOk()->getContent();
+        $this->assertTab('teams', $html);
+        $this->assertListed(['TeamX'], $html);
+        $this->assertListed(['PickA'], $this->openTab($html, 'all'));
+
+        // ein Link mit Suche zeigt alle Treffer und lässt die gemerkte Auswahl stehen
+        $this->flushSession();
+        $this->assertListed(array_keys($this->g), $this->get('/people?q=Mitglied')->getContent());
+        $this->flushSession();
+        $this->assertNotSame([], json_decode(DB::table('users')->where('id', $user->id)->value('group_picks'), true)['all']);
+    }
+
+    public function test_suche_behaelt_den_gruppenfilter(): void
+    {
+        $html = $this->pick($this->get('/people')->getContent(), 'all', 'PickA');
+        $this->assertStringContainsString('<input type="hidden" name="f[groups]" value="'.$this->g['PickA'].'">', $html);
+    }
+
+    public function test_x_in_anderen_listen_entfernt_alle_filter_auch_aus_einer_ansicht(): void
+    {
+        $html = $this->get('/events/list')->assertOk()->assertDontSee('lv-filter-clear', false)->getContent();
+        $html = $this->get('/events/list?q=abc&sort=title&f[title]=xyz&f[group]=foo')->assertOk()->getContent();
+        $html = $this->follow($html, 'class="lv-filter-clear" href="([^"]+)" title="Alle Filter entfernen"');
+        $this->assertStringNotContainsString('class="lv-filter-clear"', $html);
+        $this->assertStringContainsString('name="q" value="abc"', $html);
+        $this->assertStringNotContainsString('class="lv-filter-clear"', $this->get('/events/list')->getContent());
+
+        $view = (string) Str::uuid7();
+        DB::table('core_views')->insert(['id' => $view, 'list' => 'events.events', 'owner_id' => auth()->id(), 'name' => 'Test – Filter', 'state' => json_encode(['f' => ['title' => 'xyz']]), 'created_at' => now(), 'updated_at' => now()]);
+        $html = $this->get('/events/list?view='.$view)->assertOk()->assertSee('lv-filter-clear', false)->getContent();
+        $html = $this->follow($html, 'class="lv-filter-clear" href="([^"]+)"');
+        $this->assertStringNotContainsString('class="lv-filter-clear"', $html);
     }
 
     public function test_viele_gruppen_werden_nicht_abgeschnitten(): void
