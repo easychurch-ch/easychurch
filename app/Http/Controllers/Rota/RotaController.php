@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
- * Dienstplan: öffentlich (Namen gekürzt), Einteilen (rota.write: Planungsansicht mit Drag & Drop), Meine Dienste.
+ * Dienstplan: öffentlich (kommende Anlässe als Karten, volle Namen), Einteilen (rota.write: Planungsansicht mit Drag & Drop), Meine Dienste.
  * Dienste verwalten: DutyController. Dienste pro Termin: Termingruppe (Standard), Terminformular und «Dienste» in der Planungsansicht.
  */
 class RotaController extends Controller
@@ -33,9 +33,14 @@ class RotaController extends Controller
         if (! in_array($view, ['public', 'edit', 'mine', 'overview'], true)) {
             $view = 'public';
         }
+        if ($view === 'public') {
+            $events = RotaRepo::upcoming();
+
+            return view('rota.index', ['view' => $view, 'duties' => RotaRepo::duties(), 'events' => $events, 'nextId' => RotaRepo::nextId($events)]);
+        }
         $month = month_from_query($request->query('m'));
         [$duties, $events] = RotaRepo::month($month, in_array($view, ['edit', 'overview'], true));
-        $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $events, 'fullNames' => auth()->check() && Gate::allows('rota.names') || Gate::allows('rota.write')];
+        $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $events];
 
         if ($view === 'edit') {
             $vars += $this->planVars($duties, $events, $month->copy()->startOfMonth(), $month->copy()->addMonth());
@@ -45,7 +50,7 @@ class RotaController extends Controller
             $from = $month->copy()->startOfMonth();
             $to = $from->copy()->addMonths($span);
             $ovEvents = RotaRepo::events($from->format('Y-m-d 00:00:00'), $to->format('Y-m-d 00:00:00'), true)->all();
-            $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $ovEvents, 'span' => $span, 'from' => $from, 'to' => $to, 'fullNames' => true]
+            $vars = ['view' => $view, 'month' => $month, 'duties' => $duties, 'events' => $ovEvents, 'span' => $span, 'from' => $from, 'to' => $to]
                 + $this->planVars($duties, $ovEvents, $from, $to);
             $vars['draft'] = RotaPlanner::draft();
             $vars['draftSlots'] = RotaPlanner::draftSlots();

@@ -329,10 +329,12 @@ return [
         // ------------------------------------------------------------------ Dienstplan
         'rota' => [
             'area' => 'rota', 'title' => 'Öffentlicher Dienstplan', 'menu' => 'rota', 'routes' => ['rota.index?view=public', 'rota.index'],
-            'intro' => 'Wer hat wann welchen Dienst? Pro Anlass siehst du alle Dienste und die eingeteilten Personen.',
+            'intro' => 'Wer hat wann welchen Dienst? Jeder kommende Anlass ist eine Karte. Tipp darauf, und du siehst alle Dienste und die eingeteilten Personen.',
             'faq' => [
-                ['Warum sehe ich nur abgekürzte Namen?', 'Zum Schutz der Personen. Volle Namen sehen Mitarbeiter.'],
-                ['Wie drucke ich den Dienstplan?', 'Mit «Drucken» oben rechts. Es wird der angezeigte Monat gedruckt.'],
+                ['Was bedeutet «Als Nächstes»?', 'So ist der nächste Anlass mit Diensten markiert. Seine Karte ist schon aufgeklappt.'],
+                ['Wo sind die vergangenen Anlässe?', 'Was gestern oder früher war, wird hier ausgeblendet. Angezeigt werden die Anlässe von heute bis in einem Jahr. Ältere Einteilungen findest du unter Dienstplan → «Liste».'],
+                ['Was bedeutet der Strich bei einem Dienst?', 'Für diesen Dienst ist noch niemand eingeteilt.'],
+                ['Wie drucke ich den Dienstplan?', 'Klapp die Anlässe auf, die du brauchst, oder klick auf «Alle aufklappen». Dann oben rechts auf «Drucken». Gedruckt werden nur die aufgeklappten Karten.'],
                 ['Ich kann an meinem Dienst nicht. Was tun?', 'Geh zu Dienstplan → <b>Meine Dienste</b> und tipp beim Dienst auf <b>«Ersatz suchen»</b>. Dein Team wird angefragt. Wer übernimmt, steht automatisch im Plan.'],
                 ['Wie sehe ich nur meine eigenen Dienste?', 'Unter Dienstplan → «Meine Dienste».'],
             ],

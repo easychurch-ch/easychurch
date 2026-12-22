@@ -232,11 +232,11 @@ class ModulesTest extends TestCase
         $this->assertSame(1, DB::table('rota_slots')->where('event_id', $eid)->count());
         $m = now()->addDays(3)->format('Y-m');
         $this->get("/rota?view=mine")->assertSee('Technik');
-        // Mitglieder: Namen gekürzt; ab «Mitarbeiter» (rota.names) und mit rota.write voll
+        // Öffentlicher Dienstplan: volle Namen für alle Angemeldeten, ohne Anmeldung kein Zugriff
         auth()->logout();
         $this->flushSession();
-        $this->actingAs($this->user('community'))->get("/rota?m={$m}")->assertSee(\App\Modules\Rota\RotaRepo::short($me->name))->assertDontSee(">{$me->name}<", false);
-        $this->actingAs($this->user())->get("/rota?m={$m}")->assertSee($me->name);
+        $this->get('/rota')->assertRedirect();
+        $this->actingAs($this->user('community'))->get('/rota')->assertOk()->assertSee($me->name);
         $this->actingAs($me)->get("/rota?view=edit&m={$m}")->assertSee($me->name);
     }
 
