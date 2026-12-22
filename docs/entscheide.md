@@ -149,7 +149,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Reservationen: «Gebucht von» (Name aus der Reservation, sonst Konto) sehen alle ab Stufe Mitglied, im Tooltip und in der Liste. Besucher sehen weder Zweck noch Namen.
 - Rückfrage per Couvert bei jeder fremden Reservation in allen Ansichten (Monat, Woche, Plan, Liste), sichtbar beim Darüberfahren (Touch: immer), auch für Besucher. Sie geht an das Konto, das reserviert hat; gibt es keines (z. B. aus der Migration), an das Sekretariat (alle mit `reservations.manage`). Künftig gibt es keine anonymen Reservationen mehr.
 - Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
-- Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
+- Glocke oben rechts immer sichtbar (seit 22.12.2026); rote Zahl = Unterhaltungen mit ungelesenen Nachrichten. Ein Klick öffnet ein Fenster mit den ungelesenen Unterhaltungen oder «Keine neuen Meldungen».
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
 
 ## Tutorial beim ersten Login (21.12.2026)
@@ -226,3 +226,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Für andere buchen (Recht `reservations.behalf`, Wunsch René 22.12.2026): standardmässig ab Gemeindeleitung, also auch Angestellte und Administration; für weitere Teams (z. B. Infrastruktur) als Spezialrecht vergebbar. Gebucht hat dann die gewählte Person (`booked_by_person_id`): «Meine» und Rückfragen gelten für sie. Wer es eingetippt hat, bleibt in `created_by` und ist für das Sekretariat als «Eingetragen von» sichtbar.
 - Monat, Woche, Plan und Liste: «Alle», «Meine» (selber gebucht) und «Meine Gruppen» (für eigene Gruppen, Teams, Kleingruppen gebucht). Aus kOOL eingelesene Reservationen ohne Konto zählen zu «Meine», wenn die bestätigte E-Mail-Adresse übereinstimmt.
 - Gruppe und «Privat» sehen alle ab Stufe Mitglied, Besucher nicht. Ältere und aus kOOL eingelesene Reservationen bleiben ohne Angabe.
+
+## Private Chats frei beginnen (22.12.2026)
+
+- Unter Austausch → «Privat» → «Neuer Chat» beginnt man einen Chat mit einer oder mehreren Personen (höchstens 20), ähnlich wie in Microsoft Teams. Das Thema ist freiwillig; ohne Thema heisst der Chat wie die Beteiligten.
+- Ein zweiter Chat mit derselben einzelnen Person ohne Thema führt den bestehenden weiter.
+- Zurückhaltend gewählt, von René noch zu bestätigen: Beginnen darf, wer das Recht `chat.use` hat (Standard ab Mitglied). Zur Auswahl stehen Konten ab Mitglied, ohne gesperrte und nie benutzte. Gäste beginnen keine freien Chats und erscheinen nicht in der Auswahl; Rückfragen zu Reservationen können sie weiterhin stellen und beantworten.
+- «Erledigt» gibt es nur bei Rückfragen und Chats mit Thema.

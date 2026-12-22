@@ -158,7 +158,7 @@ class ChatController extends Controller
     private function render(?object $channel, ?Request $request = null): View
     {
         $channels = DB::table('chat_channels')->orderBy('sort_order')->orderBy('name')->get();
-        $data = ['channels' => $channels, 'channel' => $channel, 'manage' => Gate::allows('chat.manage'), 'types' => self::TYPES, 'messages' => [], 'canChat' => true,
+        $data = ['channels' => $channels, 'channel' => $channel, 'manage' => Gate::allows('chat.manage'), 'types' => self::TYPES, 'messages' => [], 'canChat' => true, 'canStart' => \App\Support\PrivateChat::canStart(auth()->user()),
             'private' => null, 'privateThreads' => \App\Support\PrivateChat::ready() ? \App\Support\PrivateChat::threadsFor(auth()->user()) : collect()];
         if ($channel && $channel->type === 'chat') {
             $data['messages'] = $this->load($channel->id);

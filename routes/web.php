@@ -47,9 +47,12 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     // Chat: Kanäle wie in Teams
-    // Private Unterhaltungen (Rückfragen): nur Beteiligte, auch Besucher
+    // Private Unterhaltungen (Rückfragen, freie Chats): nur Beteiligte, auch Besucher; neu beginnen mit chat.use (im Controller geprüft)
     $pc = \App\Http\Controllers\PrivateChatController::class;
     Route::get('/chat/privat', [$pc, 'index'])->name('chat.private.index');
+    Route::get('/chat/privat/neu', [$pc, 'create'])->name('chat.private.create');
+    Route::get('/chat/privat/personen', [$pc, 'contacts'])->middleware('throttle:120,1')->name('chat.private.contacts');
+    Route::post('/chat/privat', [$pc, 'store'])->middleware('throttle:20,1')->name('chat.private.store');
     Route::get('/chat/privat/{id}', [$pc, 'show'])->whereUuid('id')->name('chat.private.show');
     Route::get('/chat/privat/{id}/messages', [$pc, 'messages'])->whereUuid('id')->name('chat.private.messages');
     Route::post('/chat/privat/{id}', [$pc, 'post'])->whereUuid('id')->middleware('throttle:30,1')->name('chat.private.post');

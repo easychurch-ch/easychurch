@@ -1864,3 +1864,27 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .form-row input[type="color"] { width: 64px; min-width: 64px; padding: 3px; }
 .room-name { overflow-wrap: break-word; hyphens: auto; }
 @media (max-width: 640px) { .room { padding: 9px 26px 8px 8px; font-size: 13px; } .room input { right: 6px; } }
+
+/* Glocke mit Fenster, neuer privater Chat */
+.bell-item { display: block; padding: 8px 10px; margin: 6px -10px 0; border-radius: var(--r); color: var(--ink); text-decoration: none; }
+.bell-item:hover, .bell-item:focus-visible { background: var(--soft); text-decoration: none; }
+.bell-item b { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.bell-item small { color: var(--muted); font-size: 12px; }
+.bell-item + .btn-block { margin-top: 12px; }
+@media (max-width: 640px) { .bell-menu { position: static; } .bell-menu .popover { right: 12px; left: auto; max-width: calc(100vw - 24px); } }
+.chat-new-btn { margin-bottom: 8px; }
+.chat-new-btn.active { background: var(--chip-bg); }
+.chat-partner { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-private:has(.chat-partner) { align-items: center; }
+.chat-new { display: grid; gap: 16px; padding: 16px; }
+.chat-new label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+.chat-new input[type=text], .chat-new textarea { width: 100%; box-sizing: border-box; }
+.chat-new p { margin: 6px 0 0; }
+.chat-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); }
+.chat-to:focus-within { border-color: var(--link); }
+.chat-to .chips { display: contents; }
+.chat-to .chip { color: var(--ink); }
+.chat-new .chat-to input[type=text] { flex: 1 1 140px; width: auto; min-width: 120px; height: 28px; margin: 0; padding: 0 4px; border: 0; outline: 0; box-shadow: none; background: transparent; }
+.picker-list button.active { background: var(--chip-bg); }
+.picker-none { padding: 7px 10px; }
+.chat-new-foot { display: flex; gap: 8px; }
