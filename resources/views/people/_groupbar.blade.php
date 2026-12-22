@@ -48,7 +48,7 @@
                 }));
             } catch (e) {}
         };
-        b.addEventListener('click', (e) => { 
+        (b.closest('.rightbar') || b).addEventListener('click', (e) => {   // auch die Box «Mitarbeiter» darüber
             if (e.target.closest('.g-pick, .gbar-clear')) keep(false);
             else if (e.target.closest('[data-gtab]')) keep(true);   // nach dem Reiterwechsel wählt man erst: Schublade bleibt offen
         });

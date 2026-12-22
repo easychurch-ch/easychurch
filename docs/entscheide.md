@@ -42,7 +42,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Footer «easychurch – © René Zimmerli» immer unten rechts, dezent.
 - Ampel (orange, rot, ohne Rand) für offene Aufgaben: am Menüpunkt, am Zahnrad und auf der Detailseite. Siehe `CLAUDE.md`.
 - Wartungsseite statt 503: «Wir sind gleich wieder da», lädt automatisch neu.
-- Der Dienstplan zeigt volle Namen ab Mitarbeiter. Schreibweise «Mitarbeiter» (nicht «Mitarbeitende»).
+- Der öffentliche Dienstplan zeigt allen angemeldeten Personen volle Namen (Entscheid 22.12.2026: anonym kommt niemand auf die Seite) und nur Anlässe ab heute, als aufklappbare Karten. In der Dienstplan-Liste und im Export braucht es für Namen weiterhin `rota.names` (ab Mitarbeiter). Schreibweise «Mitarbeiter» (nicht «Mitarbeitende»).
 - «Meine Dienste», Verfügbarkeit und Abwesenheiten nur ab Mitarbeiter. Verfügbarkeit: pro Sonntag eine Karte, vergangene Termine ausgeblendet, Abwesenheiten am Stück im Terminfinder eintragen.
 
 ## Betrieb
@@ -169,6 +169,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern das Kästchen vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
 - Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün. Im Gruppenfilter sind die Farben ruhiger und die Kästchen haben eine feine Linie von 1 px (Wunsch René, 22.12.2026).
 - Gruppenfilter bei Personen: mehrere Gruppen wählbar, Personen aus mindestens einer davon. Jeder Reiter (Alle, Teams, Kleingruppen) hat seine eigene Auswahl; beim Wechsel gilt die des geöffneten Reiters, ohne Auswahl erscheinen alle Personen. Gemerkt pro Konto über die Sitzung hinaus (`users.group_picks`). «Filter entfernen» und das X am Filter-Knopf löschen nur den offenen Reiter (Wunsch René, 22.12.2026).
+- Box «Mitarbeiter» über dem Gruppenfilter (`StaffRoles`): Mitarbeiter, Leiter, Leiter Stellvertreter (aus aktiven Teams) und Kleingruppenleiter (Leiter und Stellvertreter aktiver Kleingruppen). Mehrere Kästchen = mindestens eines trifft zu; zusammen mit einer Gruppe muss beides zutreffen. Gemerkt pro Konto wie die Gruppen. Gewöhnliche Gruppen haben keine offizielle Leitung, darum zählen sie hier nie; zu Leitertreffen werden nur Leiter und Stellvertreter von Teams eingeladen (René, 22.12.2026).
+- Gruppenfilter: Nach jedem Namen öffnet ein kleines Symbol die Gruppe in einem neuen Tab. Auf der Gruppenseite heisst die Leitung «Gruppenleitung», bei Teams «Teamleitung», bei Kleingruppen weiterhin «Leitung» (Wunsch René, 22.12.2026).
 - Alle Listen: Mit aktivem Filter steht rechts am Filter-Knopf ein rotes X «Alle Filter entfernen» (Wunsch René, 22.12.2026).
 
 ## Synology-Benutzer (21.12.2026)
@@ -247,3 +249,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Kommt ein Raum in zwei Buchungseinheiten vor, schliessen sie sich zur gleichen Zeit aus (beim Reservieren, bei der Belegungsanzeige und beim Bestätigen).
 - E-Mail bei einer Buchung: an die Verantwortlichen aller Räume der Einheit, pro Person eine.
 - Ein Raum lässt sich erst löschen, wenn er in keiner aktiven Buchungseinheit steckt.
+
+## Begrenzung der Anfragen (22.12.2026)
+
+- `throttle:Anzahl,Minuten` zählt pro Person und Route (`App\Http\Middleware\ThrottlePerRoute`), nicht wie bei Laravel üblich über alle Routen zusammen. Sonst verbraucht die Suche beim Tippen das Limit zum Senden.
+- Ist das Limit beim Absenden eines Formulars erreicht, geht es zurück zum Formular mit dem eingegebenen Text und einer Meldung mit der Wartezeit.

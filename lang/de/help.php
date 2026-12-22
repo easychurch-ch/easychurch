@@ -101,16 +101,27 @@ return [
         // ------------------------------------------------------------------ Personen und Gruppen
         'people' => [
             'area' => 'people', 'title' => 'Personen', 'menu' => 'people', 'can' => ['people.read'], 'routes' => ['people.index'],
-            'intro' => 'Die Personenliste zeigt alle erfassten Personen der Gemeinde. Rechts filterst du nach Gruppen, Teams oder Kleingruppen.',
+            'intro' => 'Die Personenliste zeigt alle erfassten Personen der Gemeinde. Rechts filterst du nach Mitarbeitern und Leitern sowie nach Gruppen, Teams oder Kleingruppen.',
             'faq' => [
                 ['Wie finde ich eine bestimmte Person?', 'Tipp den Namen oben ins Suchfeld der Liste. Schon zwei Buchstaben genügen.'],
                 ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts (auf dem Handy über die Lasche «Gruppen» am rechten Rand) auf das <b>Kästchen</b> vor der Gruppe, dem Team oder der Kleingruppe; ein zweiter Klick nimmt sie wieder weg. Ein Klick auf die Zeile klappt die Untergruppen auf. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
                 ['Kann ich mehrere Gruppen gleichzeitig anzeigen?', 'Ja, klick einfach mehrere Kästchen an. Die Liste zeigt dann alle Personen, die in <b>mindestens einer</b> dieser Gruppen sind, jede nur einmal. «Alle», «Teams» und «Kleingruppen» haben je ihre eigene Auswahl: Wechselst du den Reiter, gilt die Auswahl dieses Reiters; hat er keine, siehst du alle Personen. easychurch merkt sich deine Auswahl, auch nach dem Abmelden. <b>«Filter entfernen»</b> löscht nur die Auswahl im offenen Reiter.'],
+                ['Wie öffne ich eine Gruppe aus dem Filter heraus?', 'Klick auf das kleine Pfeil-Symbol nach dem Namen. Die Gruppe, das Team oder die Kleingruppe öffnet sich in einem neuen Tab, deine Liste bleibt offen.'],
                 ['Wie schreibe ich allen Personen in der Liste eine E-Mail?', 'Filtere die Liste wie gewünscht und wähle beim Export «Als E-Mail-Adressliste». Du erhältst alle Adressen mit Semikolon getrennt, doppelte nur einmal. Füge sie in deinem Mail-Programm am besten ins Feld «BCC» ein.'],
                 ['Wie erfasse ich eine neue Person?', 'Mit «+ Neue Person» oben rechts. Nur Vor- und Nachname sind nötig, den Rest kannst du später ergänzen. Den Knopf sieht nur, wer Personen bearbeiten darf.'],
                 ['Wie lade ich eine Person zu easychurch ein?', 'Über die drei Punkte am Zeilenende → «Einladen». Die Person erhält eine E-Mail mit einem Link, um ihr Konto einzurichten. Dafür braucht sie eine E-Mail-Adresse.'],
                 ['Warum sehe ich bei manchen Personen keine E-Mail oder kein Geburtsdatum?', 'Manche Angaben sind <b>sensibel</b> und nur mit einem Zusatzrecht sichtbar. Sie sind mit einem Schloss markiert.'],
                 ['Was bedeutet der Status (Interessent, Freund, Mitglied …)?', 'Der Status beschreibt die Beziehung zur Gemeinde: Interessent, Freund, Mitglied, Ehemalig oder Kontakt. Mitglied ist, wer in der Gruppe «Mitglieder» der Gemeinde ist.'],
+            ],
+        ],
+        'people-staff' => [
+            'area' => 'people', 'title' => 'Mitarbeiter und Leiter filtern', 'menu' => 'people', 'can' => ['people.read'],
+            'intro' => 'Teams sind offizielle Arbeitsgruppen in der Kirchgemeinde. Gruppen sind Leute, die aus verschiedenen anderen Gründen in der Datenbank gruppiert werden. Offizielle Leiter gibt es nur bei Teams, nicht bei Gruppen. Darum zählen hier nur Teams und Kleingruppen.',
+            'faq' => [
+                ['Wen zeigt welche Auswahl?', '<b>Mitarbeiter</b>: alle, die in mindestens einem Team sind, auch die Leiter. <b>Leiter</b> und <b>Leiter Stellvertreter</b>: wer ein Team leitet oder die Leitung vertritt. <b>Kleingruppenleiter</b>: wer eine Kleingruppe leitet oder die Leitung vertritt. Es zählen nur aktive Teams und Kleingruppen.'],
+                ['Wen lade ich zu einem Leitertreffen ein?', 'Zu Leitertreffen werden nur Leiter und Stellvertreter eingeladen, die ein Team verantworten. Wähle «Leiter» und «Leiter Stellvertreter» und dann beim Export «Als E-Mail-Adressliste».'],
+                ['Kann ich mehrere Kästchen anklicken?', 'Ja. Du siehst dann alle Personen, auf die <b>mindestens eine</b> Angabe zutrifft, jede nur einmal. easychurch merkt sich deine Auswahl, auch nach dem Abmelden.'],
+                ['Was passiert, wenn ich dazu eine Gruppe wähle?', 'Dann muss <b>beides</b> zutreffen: «Leiter» und das Team «Worship» zeigt die Personen aus dem Team Worship, die ein Team leiten (dieses oder ein anderes).'],
             ],
         ],
         'people-search' => [
@@ -175,7 +186,7 @@ return [
             'intro' => 'Gruppen bilden die Gemeinde ab: Dienstbereiche, Teams, Gremien. Sie sind als Baum geordnet; eine Gruppe kann Untergruppen haben.',
             'faq' => [
                 ['Wie finde ich mich im Gruppenbaum zurecht?', 'Ein Klick auf die Zeile klappt die Untergruppen auf und wieder zu; die Zahl zeigt, wie viele es sind. Je tiefer die Ebene, desto schwächer die Farbe. Mit «Öffnen» kommst du zur Gruppe und ihren Mitgliedern, mit einem Klick auf die Anzahl Mitglieder zur Personenliste.'],
-                ['Was ist ein Team?', 'Ein Team ist eine Gruppe, die im Dienstplan einem Dienst zugeteilt werden kann, zum Beispiel das Technik-Team. Seine Mitglieder stehen dann beim Einteilen zur Auswahl.'],
+                ['Was ist ein Team?', 'Ein Team ist eine Gruppe, die im Dienstplan einem Dienst zugeteilt werden kann, zum Beispiel das Technik-Team. Seine Mitglieder stehen dann beim Einteilen zur Auswahl. Teams sind offizielle Arbeitsgruppen der Kirchgemeinde und haben eine Teamleitung; bei den übrigen Gruppen ist die Gruppenleitung keine offizielle Leitung.'],
                 ['Wie füge ich jemanden einer Gruppe hinzu?', 'Öffne die Gruppe und tipp bei «Mitglieder» den Namen ins Feld «Person suchen und hinzufügen». Als Leiter einer Gruppe schlägst du die Person vor; das Sekretariat bestätigt die Aufnahme.'],
                 ['Wie kopiere ich die E-Mail-Adressen aller Mitglieder?', 'Klick bei «Mitglieder» auf die drei Punkte → «Alle E-Mail-Adressen kopieren». Leitung und Mitglieder sind dabei.'],
                 ['Was bedeuten gestrichelte Einträge mit + oder −?', 'Das sind Empfehlungen: <b>+</b> heisst «sollte aufgenommen werden», <b>−</b> heisst «sollte entfernt werden» (zum Beispiel bei den Kleingruppen-Leitern). Sie sind nur Hinweise und zählen nirgends mit.'],
@@ -329,10 +340,12 @@ return [
         // ------------------------------------------------------------------ Dienstplan
         'rota' => [
             'area' => 'rota', 'title' => 'Öffentlicher Dienstplan', 'menu' => 'rota', 'routes' => ['rota.index?view=public', 'rota.index'],
-            'intro' => 'Wer hat wann welchen Dienst? Pro Anlass siehst du alle Dienste und die eingeteilten Personen.',
+            'intro' => 'Wer hat wann welchen Dienst? Jeder kommende Anlass ist eine Karte. Tipp darauf, und du siehst alle Dienste und die eingeteilten Personen.',
             'faq' => [
-                ['Warum sehe ich nur abgekürzte Namen?', 'Zum Schutz der Personen. Volle Namen sehen Mitarbeiter.'],
-                ['Wie drucke ich den Dienstplan?', 'Mit «Drucken» oben rechts. Es wird der angezeigte Monat gedruckt.'],
+                ['Was bedeutet «Als Nächstes»?', 'So ist der nächste Anlass mit Diensten markiert. Seine Karte ist schon aufgeklappt.'],
+                ['Wo sind die vergangenen Anlässe?', 'Was gestern oder früher war, wird hier ausgeblendet. Angezeigt werden die Anlässe von heute bis in einem Jahr. Ältere Einteilungen findest du unter Dienstplan → «Liste».'],
+                ['Was bedeutet der Strich bei einem Dienst?', 'Für diesen Dienst ist noch niemand eingeteilt.'],
+                ['Wie drucke ich den Dienstplan?', 'Klapp die Anlässe auf, die du brauchst, oder klick auf «Alle aufklappen». Dann oben rechts auf «Drucken». Gedruckt werden nur die aufgeklappten Karten.'],
                 ['Ich kann an meinem Dienst nicht. Was tun?', 'Geh zu Dienstplan → <b>Meine Dienste</b> und tipp beim Dienst auf <b>«Ersatz suchen»</b>. Dein Team wird angefragt. Wer übernimmt, steht automatisch im Plan.'],
                 ['Wie sehe ich nur meine eigenen Dienste?', 'Unter Dienstplan → «Meine Dienste».'],
             ],

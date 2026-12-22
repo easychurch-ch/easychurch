@@ -12,7 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['tier' => \App\Http\Middleware\RequireTier::class, 'access' => \App\Http\Middleware\EnsureAccess::class, 'people.access' => \App\Http\Middleware\PeopleAccess::class, 'plugin.api' => \App\Http\Middleware\PluginApiAuth::class]);
+        $middleware->alias(['throttle' => \App\Http\Middleware\ThrottlePerRoute::class, 'tier' => \App\Http\Middleware\RequireTier::class, 'access' => \App\Http\Middleware\EnsureAccess::class, 'people.access' => \App\Http\Middleware\PeopleAccess::class, 'plugin.api' => \App\Http\Middleware\PluginApiAuth::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
         // Wartungsmodus und gesperrte Konten auf allen Seiten
         $middleware->web(append: [\App\Http\Middleware\Maintenance::class, \App\Http\Middleware\LockedAccount::class]);
@@ -28,5 +28,15 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return redirect()->route('login')->with('notice', 'Die Sitzung ist abgelaufen. Bitte melde dich neu an.');
+        });
+        // Zu viele Anfragen in kurzer Zeit: beim Absenden eines Formulars zurück mit dem eingegebenen Text statt «429 Too Many Requests»
+        $exceptions->render(function (\Illuminate\Http\Exceptions\ThrottleRequestsException $e, \Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->isMethodSafe()) {
+                return null;
+            }
+            $wait = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 60));
+
+            return redirect()->back(fallback: route('home'))->withInput($request->except(['password', 'password_confirmation', 'current_password']))
+                ->with('error', "Zu viele Anfragen in kurzer Zeit. Bitte in {$wait} ".($wait === 1 ? 'Sekunde' : 'Sekunden').' nochmals versuchen.');
         });
     })->create();

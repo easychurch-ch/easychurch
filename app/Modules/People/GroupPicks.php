@@ -10,6 +10,7 @@ use Illuminate\Support\Str;
 
 /**
  * Auswahl im Gruppenfilter der Personenliste: mehrere Gruppen, je Reiter (Alle, Teams, Kleingruppen) eine eigene Auswahl.
+ * Dazu die Auswahl «Mitarbeiter» (StaffRoles) in der Box darüber: Sie gilt zusätzlich und unabhängig vom Reiter.
  * Der Filter der Liste enthält immer nur die Auswahl des offenen Reiters. Gemerkt wird pro Konto (users.group_picks), auch über die
  * Anmeldung hinaus; während der Sitzung zählt der Stand der Sitzung.
  */
@@ -19,8 +20,11 @@ final class GroupPicks
 
     private const SESSION = 'people.group-picks';
 
-    /** @param  array<string, list<string>>  $picks  gewählte Gruppen je Reiter */
-    private function __construct(public readonly string $tab, public readonly array $picks, private readonly ListState $state) {}
+    /**
+     * @param  array<string, list<string>>  $picks  gewählte Gruppen je Reiter
+     * @param  list<string>  $staff  gewählte Angaben unter «Mitarbeiter»
+     */
+    private function __construct(public readonly string $tab, public readonly array $picks, public readonly array $staff, private readonly ListState $state) {}
 
     /**
      * @param  array<string, list<string>>  $known  vorhandene Gruppen je Reiter
@@ -34,9 +38,18 @@ final class GroupPicks
         foreach (self::TABS as $key => $label) {
             $picks[$key] = array_values(array_intersect((array) ($saved[$key] ?? []), $known[$key]));   // gelöschte Gruppen fallen weg
         }
-        if ($fresh && $picks[$tab]) {
-            $state->filter['groups'] = implode(',', $picks[$tab]);
+        $staff = StaffRoles::keys($saved['staff'] ?? '');
+        if ($fresh && ($picks[$tab] || $staff)) {
+            $state->filter = array_filter(['groups' => implode(',', $picks[$tab]), 'staff' => implode(',', $staff)]) + $state->filter;
             $state->remember($request, 'people.people');
+        }
+
+        $f = (array) $request->query('f');
+        $cleared = fn (string $key) => $request->boolean('reset') || array_key_exists($key, $f) || array_key_exists(ListState::NO_FILTER, $f);
+        $active = StaffRoles::keys($state->filter['staff'] ?? '');
+        if ($active || $cleared('staff')) {
+            $staff = $active;
+            self::save($request, $saved['tab'] ?? $tab, array_intersect_key($saved, self::TABS), $staff);
         }
 
         $asked = $request->query('gtab');
@@ -46,18 +59,17 @@ final class GroupPicks
         if ($ids) {
             $tab = self::tabOf($ids, $asked, $picks, $known);
             $picks[$tab] = array_values(array_intersect($ids, $known[$tab]));
-            self::save($request, $tab, $picks);
+            self::save($request, $tab, $picks, $staff);
         } else {
             $tab = $asked ?? $tab;
             $picks[$tab] = [];
             // Nur vergessen, wenn jemand den Filter entfernt hat; eine Ansicht oder ein Link ohne Gruppenfilter lässt die gemerkte Auswahl stehen
-            $f = (array) $request->query('f');
-            if ($asked || $request->boolean('reset') || array_key_exists('groups', $f) || array_key_exists(ListState::NO_FILTER, $f)) {
-                self::save($request, $tab, $picks);
+            if ($asked || $cleared('groups')) {
+                self::save($request, $tab, $picks, $staff);
             }
         }
 
-        return new self($tab, $picks, $state);
+        return new self($tab, $picks, $active, $state);
     }
 
     /** @return array<string, mixed> */
@@ -66,9 +78,9 @@ final class GroupPicks
         return (array) ($request->session()->get(self::SESSION) ?? json_decode((string) $request->user()->group_picks, true));
     }
 
-    private static function save(Request $request, string $tab, array $picks): void
+    private static function save(Request $request, string $tab, array $picks, array $staff): void
     {
-        $new = ['tab' => $tab] + $picks;
+        $new = ['tab' => $tab] + $picks + ['staff' => $staff];
         $user = $request->user();
         $request->session()->put(self::SESSION, $new);
         // mit angenommener Identität nichts am fremden Konto ändern; vor der Datenbank-Anpassung gibt es die Spalte noch nicht
@@ -111,6 +123,16 @@ final class GroupPicks
         $picked = $this->picks[$tab];
 
         return $this->url($this->has($tab, $id) ? array_values(array_diff($picked, [$id])) : [...$picked, $id], ['gtab' => $tab]);
+    }
+
+    /** Link, der eine Angabe unter «Mitarbeiter» dazunimmt oder wegnimmt; die Gruppenauswahl bleibt, wie sie ist. */
+    public function toggleStaff(string $key): string
+    {
+        $staff = in_array($key, $this->staff, true) ? array_diff($this->staff, [$key]) : [...$this->staff, $key];
+        $filter = ['staff' => implode(',', StaffRoles::keys(array_values($staff)))] + $this->state->filter;
+        $tab = empty($filter['groups']) ? [] : ['gtab' => $this->tab];   // ohne Gruppenfilter bleibt die gemerkte Gruppenauswahl unberührt
+
+        return route('people.index', $this->state->toQuery(['f' => $filter, 'page' => null]) + $tab);
     }
 
     /** Reiter öffnen: Seine Auswahl gilt; hat er keine, zeigt die Liste alle Personen. */

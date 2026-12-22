@@ -12,7 +12,7 @@ class RotaRepo
     {
         $events = DB::table('events_events as e')->leftJoin('events_groups as g', 'g.id', '=', 'e.group_id')
             ->where('e.starts_at', '>=', $from)->where('e.starts_at', '<', $to)->orderBy('e.starts_at')
-            ->get(['e.id', 'e.title', 'e.starts_at', 'e.group_id', 'e.rota_enabled', 'g.has_rota', 'g.name as group_name', 'g.color'])->keyBy('id');
+            ->get(['e.id', 'e.title', 'e.starts_at', 'e.ends_at', 'e.all_day', 'e.group_id', 'e.rota_enabled', 'g.has_rota', 'g.name as group_name', 'g.color'])->keyBy('id');
         if ($events->isEmpty()) {
             return $events;
         }
@@ -55,13 +55,37 @@ class RotaRepo
         return $n;
     }
 
+    /** Alle Dienste in der eingestellten Reihenfolge. */
+    public static function duties(): \Illuminate\Support\Collection
+    {
+        return DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get();
+    }
+
+    /** Öffentlicher Dienstplan: Anlässe mit Diensten ab heute, ein Jahr voraus. Was gestern oder früher war, fehlt. @return array<string, object> */
+    public static function upcoming(): array
+    {
+        return self::events(today()->format('Y-m-d H:i:s'), today()->addYear()->format('Y-m-d H:i:s'))->filter(fn ($e) => $e->dutyIds)->all();
+    }
+
+    /** Der nächste Anlass: der erste, der noch nicht vorbei ist. Ohne Ende gilt ein Anlass bis zum Ende des Tages. @param array<string, object> $events */
+    public static function nextId(array $events): ?string
+    {
+        foreach ($events as $e) {
+            $end = $e->ends_at && ! $e->all_day ? dt($e->ends_at) : dt($e->ends_at ?? $e->starts_at)->endOfDay();
+            if ($end->isFuture()) {
+                return $e->id;
+            }
+        }
+
+        return null;
+    }
+
     /** @return array{0: \Illuminate\Support\Collection, 1: array<string, object>} [Dienste, Anlässe mit Diensten (dutyIds) und Einteilungen je Dienst (slots)] */
     public static function month(\DateTimeInterface $month, bool $format = false): array
     {
-        $duties = DB::table('rota_duties')->orderBy('sort_order')->orderBy('name')->get();
         $start = $month->format('Y-m-01 00:00:00');
 
-        return [$duties, self::events($start, dt($start)->addMonth()->format('Y-m-d H:i:s'), $format)->all()];
+        return [self::duties(), self::events($start, dt($start)->addMonth()->format('Y-m-d H:i:s'), $format)->all()];
     }
 
     /** Einstellungen der angemeldeten Person für den Dienstplan (mit Vorgaben). @return array{default_view: string, name_format: string, person_sort: string} */
@@ -187,13 +211,5 @@ class RotaRepo
         }
 
         return array_values(array_unique(array_filter($names)));
-    }
-
-    /** Name gekürzt: «Anna Muster» → «Anna M.» */
-    public static function short(string $n): string
-    {
-        $parts = preg_split('/\s+/', trim($n));
-
-        return $parts[0].(isset($parts[1]) ? ' '.mb_substr(end($parts), 0, 1).'.' : '');
     }
 }

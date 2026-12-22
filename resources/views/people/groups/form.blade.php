@@ -50,7 +50,7 @@
             @endif
 
             @if ($g)
-                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $edit, 'pending' => $pending, 'hints' => $hints, 'r' => ['add' => 'people.groups.members.add', 'role' => 'people.groups.members.role', 'remove' => 'people.groups.members.remove', 'emails' => 'people.groups.emails']])
+                @include('people.groups._members', ['g' => $g, 'members' => $members, 'edit' => $manage, 'full' => $edit, 'pending' => $pending, 'hints' => $hints, 'leadTitle' => $g->is_team ? 'Teamleitung' : 'Gruppenleitung', 'r' => ['add' => 'people.groups.members.add', 'role' => 'people.groups.members.role', 'remove' => 'people.groups.members.remove', 'emails' => 'people.groups.emails']])
             @endif
         </div>
 

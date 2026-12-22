@@ -181,6 +181,7 @@ class PeopleLists
                 new Column('email', 'people.columns.email', 'text', self::contactSql(['email'], $sensitive)),
                 new Column('phone', 'people.columns.phone', 'text', self::contactSql(['mobile', 'phone'], $sensitive)),
                 new Column('groups', 'people.columns.groups', 'text', "(select group_concat(gr.name order by gr.name separator ', ') from people_group_members gmm join people_groups gr on gr.id = gmm.group_id where gmm.person_id = p.id)", defaultVisible: false, sortable: false, filter: self::groupFilter()),
+                new Column('staff', 'people.columns.staff', 'text', StaffRoles::columnSql(), defaultVisible: false, filter: StaffRoles::filter(...), filterOutside: true),
                 new Column('recorded', 'people.columns.recorded', 'timestamp', 'p.created_at', defaultVisible: false),
             ],
         );

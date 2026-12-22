@@ -2,7 +2,10 @@
 
 
 @section('rightbar-label', 'Gruppen')
-@section('rightbar-active', empty($list->state->filter['groups']) ? '' : '1')
+@section('rightbar-active', empty($list->state->filter['groups']) && ! $picks->staff ? '' : '1')
+@section('rightbar-top')
+    @include('people._staffbar', ['picks' => $picks, 'staffCounts' => $staffCounts])
+@endsection
 @section('rightbar')
     @include('people._groupbar', ['state' => $list->state, 'tree' => $tree, 'teams' => $teams, 'small' => $small, 'picks' => $picks])
 @endsection

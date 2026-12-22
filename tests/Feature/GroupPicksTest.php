@@ -182,4 +182,92 @@ class GroupPicksTest extends TestCase
         $html = $this->get('/people?f[groups]='.implode(',', [...$ids, $this->g['PickC']]))->assertOk()->getContent();
         $this->assertListed(['PickC'], $html);
     }
+
+    /** Kästchen in der Box «Mitarbeiter» anklicken. */
+    private function pickStaff(string $html, string $label, bool $on = true): string
+    {
+        return $this->follow($html, '<a class="g-pick g-go" href="([^"]+)"[^>]*aria-label="'.($on ? 'Filtern: ' : 'Aus dem Filter nehmen: ').$label.'"');
+    }
+
+    private function role(string $group, string $role): void
+    {
+        $small = $group === 'KleinZ';
+        DB::table($small ? 'people_small_group_members' : 'people_group_members')->where($small ? 'small_group_id' : 'group_id', $this->g[$group])->update(['role' => $role]);
+    }
+
+    public function test_mitarbeiter_zaehlen_nur_teams_und_kleingruppenleiter(): void
+    {
+        $this->role('PickA', 'leader');   // Leiter einer gewöhnlichen Gruppe: keine offizielle Leitung
+        $this->role('TeamX', 'leader');
+        $this->role('TeamY', 'deputy');
+        $this->role('KleinZ', 'leader');
+        $start = $this->get('/people?reset=1')->assertOk()->assertSee('data-help="people-staff"', false)->getContent();
+        $this->assertListed(['TeamX', 'TeamY'], $this->pickStaff($start, 'Mitarbeiter'));
+        $this->assertListed(['KleinZ'], $this->pickStaff($start, 'Kleingruppenleiter'));
+        $html = $this->pickStaff($start, 'Leiter');
+        $this->assertListed(['TeamX'], $html);
+        $html = $this->pickStaff($html, 'Leiter Stellvertreter');
+        $this->assertListed(['TeamX', 'TeamY'], $html);
+        $this->assertListed(['TeamY'], $this->pickStaff($html, 'Leiter', false));
+
+        DB::table('people_groups')->where('id', $this->g['TeamX'])->update(['is_active' => false]);
+        $this->assertListed(['TeamY'], $this->get('/people?f[staff]=staff')->getContent());
+        $this->assertListed(array_keys($this->g), $this->get('/people?f[staff]=quatsch')->getContent());
+    }
+
+    public function test_mitarbeiter_und_gruppe_muessen_beide_zutreffen(): void
+    {
+        $this->role('TeamX', 'leader');
+        $html = $this->pick($this->get('/people?reset=1')->getContent(), 'all', 'TeamX');
+        $html = $this->pick($html, 'all', 'TeamY');
+        $html = $this->pickStaff($html, 'Leiter');
+        $this->assertListed(['TeamX'], $html);
+        $this->assertTab('all', $html);
+        $html = $this->follow($html, 'class="gbar-clear" href="([^"]+)"');   // nur die Gruppen
+        $this->assertListed(['TeamX'], $html);
+        $html = $this->follow($html, 'class="lv-filter-clear" href="([^"]+)"');
+        $this->assertListed(array_keys($this->g), $html);
+        $this->assertListed(array_keys($this->g), $this->get('/people')->getContent());
+    }
+
+    public function test_mitarbeiter_auswahl_bleibt_nach_dem_abmelden_und_loescht_keine_gruppen(): void
+    {
+        $this->role('TeamX', 'leader');
+        $html = $this->pick($this->get('/people?reset=1')->getContent(), 'all', 'PickA');
+        $html = $this->get('/people?q=Mitglied')->getContent();   // Link ohne Gruppenfilter: gemerkte Gruppe bleibt
+        $this->pickStaff($html, 'Leiter');
+        $user = auth()->user()->fresh();
+        $saved = json_decode($user->group_picks, true);
+        $this->assertSame([$this->g['PickA']], $saved['all']);
+        $this->assertSame(['leader'], $saved['staff']);
+
+        $this->flushSession();
+        $html = $this->actingAs($user)->get('/people')->assertOk()->getContent();
+        $this->assertStringContainsString('aria-label="Aus dem Filter nehmen: Leiter"', $html);
+        $this->assertStringContainsString('aria-label="Aus dem Filter nehmen: PickA"', $html);
+        $this->pickStaff($html, 'Leiter', false);
+        $this->assertSame([], json_decode($user->fresh()->group_picks, true)['staff']);
+    }
+
+    public function test_mitarbeiter_filter_bleibt_bei_eingeblendeter_spalte_und_im_export(): void
+    {
+        $this->role('TeamX', 'leader');
+        $html = $this->get('/people?cols=name,staff&f[staff]=leader,deputy')->assertOk()->assertSee('Mitarbeiter, Leiter')->getContent();
+        $this->assertStringContainsString('<input type="hidden" name="f[staff]" value="leader,deputy">', $html);
+        $this->assertStringNotContainsString('<input type="text" name="f[staff]"', $html);
+        $csv = $this->get('/people/export?format=csv&cols=name,staff&f[staff]=leader')->assertOk()->streamedContent();
+        $this->assertStringContainsString('MitgliedTeamX', $csv);
+        $this->assertStringNotContainsString('MitgliedTeamY', $csv);
+    }
+
+    public function test_link_oeffnet_gruppe_im_neuen_tab_und_leitung_heisst_je_nach_art(): void
+    {
+        $html = $this->get('/people')->getContent();
+        foreach (['PickA' => 'people.groups.show', 'TeamX' => 'people.groups.show', 'KleinZ' => 'people.small.show'] as $name => $route) {
+            $this->assertStringContainsString('<a class="g-tab" href="'.route($route, $this->g[$name]).'" target="_blank"', $html);
+        }
+        $this->get(route('people.groups.show', $this->g['PickA']))->assertOk()->assertSee('>Gruppenleitung<', false);
+        $this->get(route('people.groups.show', $this->g['TeamX']))->assertOk()->assertSee('>Teamleitung<', false);
+        $this->get(route('people.small.show', $this->g['KleinZ']))->assertOk()->assertSee('>Leitung<', false);
+    }
 }

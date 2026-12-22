@@ -48,8 +48,8 @@
             <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
             <x-help topic="lists" />
 
-            {{-- Filter auf ausgeblendeten Spalten (z. B. Gruppen bei Personen) bleiben beim Suchen und Filtern erhalten --}}
-            @foreach (array_diff_key($state->filter, array_flip($visibleKeys)) as $k => $v)<input type="hidden" name="f[{{ $k }}]" value="{{ $v }}">@endforeach
+            {{-- Filter ohne Feld in der Filterzeile (Spalte ausgeblendet oder Auswahl in der Leiste rechts) bleiben beim Suchen und Filtern erhalten --}}
+            @foreach (array_diff_key($state->filter, array_flip(array_map(fn ($c) => $c->key, array_filter($list->visible, fn ($c) => ! $c->filterOutside)))) as $k => $v)<input type="hidden" name="f[{{ $k }}]" value="{{ $v }}">@endforeach
             <span class="lv-filter-group">
             <button type="button" class="btn lv-filter-toggle" data-lv-filter-toggle aria-pressed="false" title="{{ __('view.filterShow') }}">
                 {!! Icon::svg('filter', 14) !!}<span class="lv-filter-text">{{ $activeFilters ? __('view.filterActiveCount', ['amount' => $activeFilters]) : __('view.filter') }}</span>
@@ -195,7 +195,7 @@
                 @if ($bulk)<th class="lv-fcell"></th>@endif
                 @foreach ($list->visible as $c)
                     <th class="lv-fcell">
-                        @if ($c->filterable)
+                        @if ($c->filterable && ! $c->filterOutside)
                             @php $f = 'lvf-'.$slug; $cur = $state->filter[$c->key] ?? ''; @endphp
                             @switch($c->type)
                                 @case('select')

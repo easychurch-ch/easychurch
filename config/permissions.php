@@ -49,7 +49,7 @@ return [
 
     // Dienstplan
     'rota.write' => ['module' => 'rota', 'label' => 'Dienstplan einteilen und Dienste verwalten'],
-    'rota.names' => ['module' => 'rota', 'label' => 'Dienstplan mit vollen Namen sehen'],
+    'rota.names' => ['module' => 'rota', 'label' => 'Namen in der Dienstplan-Liste und im Export sehen'],
 
     // Portal
     'portal.pages.manage' => ['module' => 'portal', 'label' => 'Infoseiten (News auf der Übersicht) bearbeiten'],

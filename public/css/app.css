@@ -1090,18 +1090,26 @@ html[data-theme="dark"] .gbar { --gfp: 42%; --gf: 20%; --gf1: 12%; --gf2: 5%; --
 .gbar .gtree { --g: color-mix(in srgb, var(--teal) var(--gf1), var(--bg)); --gp: color-mix(in srgb, var(--teal) var(--gfp), var(--bg)); --gp-ink: var(--ink); }
 .gbar .gtree-root { --g: color-mix(in srgb, var(--teal) var(--gf), var(--bg)); }
 .gbar .gtree .gtree .gtree { --g: color-mix(in srgb, var(--teal) var(--gf2), var(--bg)); }
-.gbar-tree { max-height: 62vh; overflow: auto; padding: 3px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, var(--bg)) transparent; }
+.gbar-tree { max-height: clamp(220px, calc(100vh - 480px), 62vh); overflow: auto; padding: 3px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, var(--bg)) transparent; }
 .gbar .gtree .gtree { padding-left: 10px; }
 .gbar .gtree-root { --gw: 500; }
 .gbar .g-row { gap: 3px; padding: 2px 5px 2px 0; font-size: 13px; }
-.gbar .g-name { flex: 1; hyphens: auto; }
+.gbar .g-name { hyphens: auto; }
 .gbar .g-pick { flex: none; align-self: stretch; width: 30px; display: flex; align-items: center; justify-content: center; }
 .gbar .g-box { width: 16px; height: 16px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--ink) 62%, var(--bg)); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+.gbar .g-tab { flex: none; position: relative; z-index: 1; display: inline-flex; padding: 6px 4px; border-radius: 6px; color: var(--g-sub); opacity: .45; transition: opacity .15s; }
+.gbar .g-row:hover .g-tab { opacity: .8; }
+.gbar .g-tab:hover, .gbar .g-tab:focus-visible { opacity: 1; color: var(--link); }
+.gbar .g-count, .gbar .g-pill { margin-left: auto; }
+.gbar-sub { display: flex; align-items: center; margin: 4px 3px; font-size: 13px; font-weight: 600; }
+.gbar-staff .gtree-root { padding: 0 3px; }
+.gbar-staff li:last-child .g-row { margin-bottom: 0; }
+.rightbar-top { margin-bottom: 16px; }
 .gbar .g-pick:hover .g-box { border-color: var(--ink); }
 .gbar .g-row.on { background: color-mix(in srgb, var(--lime) var(--gsel), var(--bg)); border-color: color-mix(in srgb, var(--lime) 55%, var(--bg)); }
 .gbar .g-row.on .g-box { background: var(--lime); border-color: color-mix(in srgb, var(--lime) 75%, #000); color: var(--g-on-ink); }
 .gbar .g-pill { padding: 1px 7px; }
-@media (max-width: 1023px) { .gbar .g-pick { width: 44px; } .gbar .g-row { font-size: 15px; padding-right: 10px; } .gbar-tree { max-height: none; } }
+@media (max-width: 1023px) { .gbar .g-tab { padding: 14px 10px; } .gbar .g-pick { width: 44px; } .gbar .g-row { font-size: 15px; padding-right: 10px; } .gbar-tree { max-height: none; } }
 .rightbar { width: 100%; }
 .c-groups { background: linear-gradient(150deg, #1d4e89 0%, #3a7bd5 55%, #5fb0e8 100%); }
 .c-groups { --sh: rgba(40, 100, 170, .7); }
@@ -1611,6 +1619,7 @@ h2.plugin-heading { margin: 4px 0 12px; }
     margin: 0 -16px 8px; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 16px;
   }
   .drawer .side-title { display: none; } /* steht schon im Kopf der Schublade */
+  .drawer .rightbar-top .side-title, .drawer .rightbar-top + .rightbar-card .side-title { display: block; } /* zwei Boxen: jede braucht ihren Titel */
   .drawer .rightbar-card { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
   .drawer .chk, .drawer .check-plain { min-height: 36px; }
   .drawer .side-links { gap: 20px; font-size: 14px; }
@@ -1928,3 +1937,30 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .mention-item small { float: right; margin-left: 12px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .mention-box { min-width: min(340px, 100%); }
 a.chat-mention:hover { text-decoration: underline; }
+
+/* Öffentlicher Dienstplan: aufklappbare Karten, der nächste Anlass ist hervorgehoben und offen */
+.duty-cards { display: grid; gap: 12px; }
+.duty-card { padding: 0; overflow: hidden; }
+.duty-card.is-next { border-color: var(--teal); }
+.duty-card > summary { display: flex; align-items: stretch; gap: 16px; min-height: 72px; padding: 7px 16px 7px 8px; cursor: pointer; list-style: none; }
+.duty-card > summary::-webkit-details-marker { display: none; }
+.duty-card > summary:hover { background: var(--chip-bg); }
+.duty-card > summary:focus-visible { outline: 3px solid var(--link); outline-offset: -3px; border-radius: inherit; }
+.duty-date { flex: none; width: 76px; padding: 10px 0; display: flex; flex-direction: column; justify-content: center; text-align: center; border-radius: 10px; background: var(--chip-bg); line-height: 1.1; }
+.duty-card > summary:hover .duty-date { background: var(--bg); }
+.duty-card.is-next .duty-date, .duty-card.is-next > summary:hover .duty-date { background: var(--teal); color: #fff; }
+.duty-date b { font-size: 30px; font-weight: 700; }
+.duty-date small { margin-top: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.duty-card.is-next .duty-date small { color: inherit; }
+.duty-what { flex: 1; min-width: 0; align-self: center; }
+.duty-what > * { display: block; overflow-wrap: anywhere; }
+.duty-what strong { font-size: 16px; font-weight: 700; }
+.duty-what .duty-next { width: fit-content; margin-bottom: 6px; padding: 3px 12px; border-radius: 999px; background: var(--lime); color: #283241; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.duty-chev { flex: none; align-self: center; display: inline-flex; color: var(--muted); transition: transform .2s; }
+.duty-card[open] .duty-chev, [data-duty-all][aria-expanded="true"] svg { transform: rotate(180deg); }
+.duty-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); column-gap: 40px; margin: 0; padding: 0 16px 16px; border-top: 1px solid var(--line); }
+.duty-crew > div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.duty-crew dt { color: var(--muted); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.duty-crew dd { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .duty-chev { transition: none; } }
+@media print { .duty-card:not([open]) { display: none; } .duty-card { break-inside: avoid; } .duty-chev { display: none; } }
