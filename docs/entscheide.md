@@ -166,8 +166,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 ## Gruppen-Hierarchie (21.12.2026)
 
-- Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
-- Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.
+- Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern das Kästchen vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
+- Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün. Im Gruppenfilter sind die Farben ruhiger und die Kästchen haben eine feine Linie von 1 px (Wunsch René, 22.12.2026).
 - Gruppenfilter bei Personen: mehrere Gruppen wählbar, Personen aus mindestens einer davon. Jeder Reiter (Alle, Teams, Kleingruppen) hat seine eigene Auswahl; beim Wechsel gilt die des geöffneten Reiters, ohne Auswahl erscheinen alle Personen. Gemerkt pro Konto über die Sitzung hinaus (`users.group_picks`). «Filter entfernen» und das X am Filter-Knopf löschen nur den offenen Reiter (Wunsch René, 22.12.2026).
 - Alle Listen: Mit aktivem Filter steht rechts am Filter-Knopf ein rotes X «Alle Filter entfernen» (Wunsch René, 22.12.2026).
 
