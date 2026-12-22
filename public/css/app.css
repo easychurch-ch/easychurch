@@ -41,6 +41,9 @@
   --pad: 24px;
   --icon-cut: #fff;
 }
+/* Browser-eigene Teile (Kalender- und Uhrsymbol, Datumsauswahl, Auswahllisten, Bildlaufleisten) im dunklen Design ebenfalls dunkel; eingebettete Seiten bleiben, wie sie sind */
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="dark"] iframe { color-scheme: normal; }
 html[data-theme="dark"] {
   --ink: #e6e9ee;
   --muted: #a3aab5;
