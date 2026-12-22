@@ -28,6 +28,8 @@ class SynologyUsersTest extends TestCase
 
     private array $urls = [];
 
+    private int $loseSession = 0;
+
     private string $dsm = 'https://nas.example.test:5001';
 
     private array $admins = ['easychurch-reader', 'chef'];
@@ -62,15 +64,19 @@ class SynologyUsersTest extends TestCase
         Http::fake(function ($request) {
             $d = $request->data();
             $this->urls[] = $request->url();
-            if (($d['api'] ?? '') !== 'SYNO.API.Auth') {   // wie DSM: Angaben als JSON, ausser Sitzung und Token
+            if (($d['api'] ?? '') !== 'SYNO.API.Auth') {   // wie DSM: Angaben als JSON, ausser der Sitzung
                 foreach ($d as $k => $v) {
-                    if (! in_array($k, ['api', 'method', 'version', '_sid', 'SynoToken'], true)) {
+                    if (! in_array($k, ['api', 'method', 'version', '_sid'], true)) {
                         $d[$k] = json_decode((string) $v, true, 512, JSON_THROW_ON_ERROR);
                     }
                 }
             }
             if ($request->url() !== $this->dsm.'/webapi/entry.cgi') {
                 return Http::response('', 404);
+            }
+            // wie DSM: Sitzung und Token (nur im Kopf der Anfrage) gehören zusammen, sonst Fehler 119
+            if ($d['api'] !== 'SYNO.API.Auth' && (($d['_sid'] ?? '') !== 'sid-1' || ! $request->hasHeader('X-SYNO-TOKEN', 'tok-1') || $this->loseSession-- > 0)) {
+                return Http::response(['success' => false, 'error' => ['code' => 119]]);
             }
             if ($code = $this->errors[$d['api'].'.'.$d['method']] ?? $this->errors[$d['api']] ?? null) {
                 return Http::response(['success' => false, 'error' => ['code' => $code]]);
@@ -207,6 +213,17 @@ class SynologyUsersTest extends TestCase
         Settings::set('auth', 'oidc_issuer', 'http://nas.example.test:5000/webman/sso');
         $this->assertStringContainsString('https://', SynologyUsers::sync()['error']);
         Http::assertNothingSent();
+    }
+
+    public function test_lost_session_is_retried_once(): void
+    {
+        $this->loseSession = 1;
+        $this->assertNull(SynologyUsers::sync()['error']);
+        $this->assertSame(3, DB::table('core_synology_users')->count());
+
+        $this->loseSession = 2;
+        $this->assertStringContainsString('119', SynologyUsers::sync()['error']);
+        Http::assertSentCount(7 + 6);   // zweiter Lauf: zweimal anmelden, dann aufgeben
     }
 
     /** DSM unter einem Unterpfad (…/login), auf der Hauptadresse läuft eine Website. */
