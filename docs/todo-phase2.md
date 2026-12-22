@@ -43,7 +43,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Registrierungstest mit echter Mail (SMTP in der Verwaltung eintragen, Registrierung und E-Mail-Bestätigung einschalten); SSO-Nutzer, die sich selbst registrieren, müssen sich über «System-Anmeldung» anmelden, ob das so passt.
 - [ ] Gruppen: «Meine Gruppen» unter «Alle Gruppen» zusammenführen (in Arbeit, siehe Git-Verlauf).
 - Entscheide und Regeln: `docs/entscheide.md`.
-- [ ] Chat ausbauen: Benachrichtigung bei Erwähnung, neuen Antworten und Statuswechseln (E-Mail-Sammelmail und Glocke gibt es seit 21.12. für private Nachrichten – Erwähnungen dort anhängen), Personen nachträglich zu einem privaten Chat hinzufügen oder einen Chat verlassen, Dateianhänge, Gruppen erwähnen, Kanäle nur für bestimmte Stufen oder Gruppen, Ticket-Zuweisung an eine Person.
+- [ ] Chat ausbauen: Benachrichtigung bei Erwähnung, neuen Antworten und Statuswechseln (E-Mail-Sammelmail und Glocke gibt es seit 21.12. für private Nachrichten – Erwähnungen dort anhängen), einen privaten Chat verlassen, Dateianhänge, ganze Gruppen anschreiben (# ist nur ein Link), Kanäle nur für bestimmte Stufen oder Gruppen, Ticket-Zuweisung an eine Person.
 
 ## Kontakte aufs Handy und in den Client (CardDAV)
 - Überlegen: Abgleich per CardDAV (RFC 6352), serverseitig schreibgeschützt. Zu klären: wer welche Personen abgleichen darf, eigene App-Passwörter je Gerät, Outlook unter Windows kann CardDAV nicht ohne Zusatz.

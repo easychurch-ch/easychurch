@@ -21,13 +21,14 @@
     </div>
     <div>
         <label for="chat-first">Nachricht</label>
-        <textarea name="body" id="chat-first" rows="5" maxlength="4000" required>{{ old('body') }}</textarea>
+        <span class="chat-input"><textarea name="body" id="chat-first" rows="5" maxlength="4000" required data-mention="{{ route('chat.private.contacts') }}" placeholder="Mit @ holst du weitere Personen dazu, mit # verlinkst du Gruppen und Räume.">{{ old('body') }}</textarea></span>
     </div>
     <div class="chat-new-foot">
         <button class="btn btn-dark" id="chat-start">Senden</button>
         <a class="btn btn-light" href="{{ route('chat.index') }}">Abbrechen</a>
     </div>
 </form>
+@include('chat._mentions')
 <script>
     (function () {
         var box = document.getElementById('chat-to-box'), input = document.getElementById('chat-to'), list = document.getElementById('chat-to-list'), chips = document.getElementById('chat-picked'), form = document.getElementById('chat-new');
@@ -84,6 +85,7 @@
             else if (e.key === 'Backspace' && !input.value && picked.length) { picked.pop(); drawChips(); }
         });
         input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) { close(); } }, 150); });
+        document.getElementById('chat-first').addEventListener('mention', function (e) { if (!chosen(e.detail.id) && picked.length < max) { picked.push(e.detail); drawChips(); } });   // @ im Text: Person kommt dazu
         form.addEventListener('submit', function () { document.getElementById('chat-start').disabled = true; });
         picked = @json($picked);
         drawChips();

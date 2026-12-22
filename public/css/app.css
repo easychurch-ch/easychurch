@@ -1571,7 +1571,6 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .chat-private small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
 .chat-private.unread { font-weight: 700; }
 .chat-private .dot { width: 8px; height: 8px; border-radius: 50%; background: #e03131; flex: none; }
-.chat-private.done { opacity: .6; }
 .chat-h + .chat-h, .chat-channels .chat-h.sep { margin-top: 16px; }
 
 /* Schublade: Auswahl rechts (Termingruppen, Räume, Gruppen, Personen beim Einteilen). Auf dem PC steht sie fest neben dem Inhalt,
@@ -1888,3 +1887,15 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .picker-list button.active { background: var(--chip-bg); }
 .picker-none { padding: 7px 10px; }
 .chat-new-foot { display: flex; gap: 8px; }
+.chat-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.chat-tools form { margin: 0; }
+.chat-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--soft); }
+.chat-rename[hidden] { display: none; }
+.chat-rename label { font-size: 14px; font-weight: 500; }
+.chat-rename input[type=text] { flex: 1 1 220px; margin: 0; }
+.chat-event { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 0; overflow-wrap: anywhere; }
+.chat-archive { margin-top: 8px; }
+.chat-archive summary { cursor: pointer; padding: 6px 10px; color: var(--muted); font-size: 13px; }
+.mention-item small { float: right; margin-left: 12px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.mention-box { min-width: min(340px, 100%); }
+a.chat-mention:hover { text-decoration: underline; }

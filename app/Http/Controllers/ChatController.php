@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\Audit;
 use App\Support\ChatAccess;
+use App\Support\ChatRefs;
 use App\Support\ChatText;
 use App\Support\Impersonation;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +27,7 @@ class ChatController extends Controller
     private const LIMIT = 200;
 
     /** Adressen, die kein Kanal haben darf (Routen unter /chat). */
-    private const RESERVED = ['mentions', 'channels', 'messages', 'items', 'categories', 'privat'];
+    private const RESERVED = ['mentions', 'refs', 'channels', 'messages', 'items', 'categories', 'privat'];
 
     public function index(): RedirectResponse|View
     {
@@ -67,18 +68,26 @@ class ChatController extends Controller
         return response()->json($rows);
     }
 
+    /** Teams, Gruppen, Räume und Material für Verweise mit # (nur was die Person selbst sieht). */
+    public function refs(Request $request): JsonResponse
+    {
+        Gate::authorize('chat.use');
+
+        return response()->json(ChatRefs::search($request->user(), trim((string) $request->query('q', ''))));
+    }
+
     public function post(Request $request, string $slug): RedirectResponse|JsonResponse
     {
         Gate::authorize('chat.use');
         self::refuseImpersonation();
         $channel = DB::table('chat_channels')->where('slug', $slug)->where('type', 'chat')->first() ?? abort(404);
-        $data = $request->validate(['body' => ['required', 'string', 'max:4000'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer']]);
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer'], 'refs' => ['nullable', 'array', 'max:20'], 'refs.*' => ['string', 'max:60']]);
         $body = trim($data['body']);
         if ($body === '') {
             abort(422, 'Der Beitrag ist leer.');
         }
         $id = (string) Str::uuid7();
-        DB::table('chat_messages')->insert(['id' => $id, 'channel_id' => $channel->id, 'user_id' => $request->user()->id, 'body' => $body, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('chat_messages')->insert(['id' => $id, 'channel_id' => $channel->id, 'user_id' => $request->user()->id, 'body' => $body, 'refs' => ChatRefs::encode(ChatRefs::clean($request->user(), $body, $data['refs'] ?? [])), 'created_at' => now(), 'updated_at' => now()]);
         ChatText::saveMentions($id, $body, $data['mentions'] ?? []);
 
         return $request->wantsJson() ? response()->json(['messages' => $this->load($channel->id)]) : redirect()->route('chat.show', $slug);
@@ -175,12 +184,13 @@ class ChatController extends Controller
         $me = (int) auth()->id();
         $manage = Gate::allows('chat.manage');
         $rows = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->where('m.channel_id', $channelId)->whereNull('m.parent_id')
-            ->orderByDesc('m.created_at')->orderByDesc('m.id')->limit(self::LIMIT)->get(['m.id', 'm.body', 'm.created_at', 'm.user_id', 'u.name']);
+            ->orderByDesc('m.created_at')->orderByDesc('m.id')->limit(self::LIMIT)->get(['m.id', 'm.body', 'm.refs', 'm.created_at', 'm.user_id', 'u.name']);
+        $links = ChatRefs::links(auth()->user(), $rows->pluck('refs', 'id'));
         $mentions = DB::table('chat_mentions as c')->join('users as u', 'u.id', '=', 'c.user_id')->whereIn('c.message_id', $rows->pluck('id'))->get(['c.message_id', 'u.name'])->groupBy('message_id');
 
         return $rows->reverse()->values()->map(fn ($r) => [
             'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'avatar' => (string) \App\Support\Avatar::html($r->user_id, $r->name ?: '?', 32), 'body' => $r->body, 'mine' => (int) $r->user_id === $me,
-            'mentions' => ($mentions[$r->id] ?? collect())->pluck('name')->all(),
+            'mentions' => ($mentions[$r->id] ?? collect())->pluck('name')->all(), 'links' => $links[$r->id] ?? [],
             'can_delete' => (int) $r->user_id === $me || $manage, 'time' => dt($r->created_at)->format('d.m.Y H:i'), 'day' => dt($r->created_at)->translatedFormat('l, j. F Y'),
         ])->all();
     }

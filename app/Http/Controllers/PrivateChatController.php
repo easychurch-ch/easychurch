@@ -20,10 +20,13 @@ use Illuminate\View\View;
  */
 class PrivateChatController extends Controller
 {
+    /** Erwähnte Personen (@) und Verweise (#) aus der Auswahl im Textfeld. */
+    private const REFS = ['mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer'], 'refs' => ['nullable', 'array', 'max:20'], 'refs.*' => ['string', 'max:60']];
+
     public function index(Request $request): RedirectResponse|View
     {
         $threads = PrivateChat::threadsFor($request->user());
-        $first = $threads->firstWhere('unread', true) ?? $threads->first();
+        $first = $threads->firstWhere('unread', true) ?? $threads->firstWhere('archived_at', null);
 
         return $first ? redirect()->route('chat.private.show', $first->id) : $this->render($request, null, $threads);
     }
@@ -58,7 +61,7 @@ class PrivateChatController extends Controller
         $data = $request->validate([
             'recipients' => ['required', 'array', 'max:'.PrivateChat::MAX_RECIPIENTS], 'recipients.*' => ['integer'],
             'subject' => ['nullable', 'string', 'max:150'], 'body' => ['required', 'string', 'max:4000'],
-        ], ['recipients.required' => 'Wähle mindestens eine Person aus.', 'recipients.max' => 'Du kannst höchstens '.PrivateChat::MAX_RECIPIENTS.' Personen auswählen.', 'body.required' => 'Schreib eine erste Nachricht.']);
+        ] + self::REFS, ['recipients.required' => 'Wähle mindestens eine Person aus.', 'recipients.max' => 'Du kannst höchstens '.PrivateChat::MAX_RECIPIENTS.' Personen auswählen.', 'body.required' => 'Schreib eine erste Nachricht.']);
         $ids = array_values(array_unique(array_map('intval', $data['recipients'])));
         $found = PrivateChat::contacts($user)->whereKey($ids)->pluck('id')->map(fn ($v) => (int) $v)->all();
         if (count($found) !== count($ids)) {
@@ -68,9 +71,9 @@ class PrivateChatController extends Controller
         $body = trim($data['body']);
         $id = $subject === '' && count($found) === 1 ? PrivateChat::direct($user->id, $found[0]) : null;
         if ($id) {
-            PrivateChat::reply($id, $user, $body);   // mit dieser Person gibt es schon einen Chat
+            PrivateChat::reply($id, $user, $body, $data['mentions'] ?? [], $data['refs'] ?? []);   // mit dieser Person gibt es schon einen Chat
         } else {
-            $id = PrivateChat::start($user, $subject, $found, $body);
+            $id = PrivateChat::start($user, $subject, $found, $body, null, $data['mentions'] ?? [], $data['refs'] ?? []);
         }
 
         return redirect()->route('chat.private.show', $id);
@@ -90,30 +93,54 @@ class PrivateChatController extends Controller
         $this->thread($request, $id);
         PrivateChat::markRead($id, $request->user()->id);
 
-        return response()->json(['messages' => PrivateChat::messages($id, $request->user()->id)]);
+        return response()->json(['messages' => PrivateChat::messages($id, $request->user())]);
     }
 
     public function post(Request $request, string $id): RedirectResponse|JsonResponse
     {
         $this->thread($request, $id);
         ChatController::refuseImpersonation();
-        $body = trim($request->validate(['body' => ['required', 'string', 'max:4000']])['body']);
+        $data = $request->validate(['body' => ['required', 'string', 'max:4000']] + self::REFS);
+        $body = trim($data['body']);
         if ($body === '') {
             abort(422, 'Die Nachricht ist leer.');
         }
-        PrivateChat::reply($id, $request->user(), $body);
+        $added = PrivateChat::reply($id, $request->user(), $body, $data['mentions'] ?? [], $data['refs'] ?? []);
 
-        return $request->wantsJson() ? response()->json(['messages' => PrivateChat::messages($id, $request->user()->id)]) : redirect()->route('chat.private.show', $id);
+        return $request->wantsJson() ? response()->json(['messages' => PrivateChat::messages($id, $request->user()), 'reload' => $added !== []]) : redirect()->route('chat.private.show', $id);
     }
 
-    /** Als erledigt markieren oder wieder öffnen (alle Beteiligten). */
-    public function status(Request $request, string $id): RedirectResponse
+    /** Personen für @ in diesem Chat. */
+    public function mentions(Request $request, string $id): JsonResponse
     {
         $this->thread($request, $id);
-        $status = $request->validate(['status' => ['required', 'in:open,done']])['status'];
-        DB::table('chat_private_threads')->where('id', $id)->update(['status' => $status, 'done_at' => $status === 'done' ? now() : null]);
 
-        return redirect()->route('chat.private.show', $id)->with('status', $status === 'done' ? 'Als erledigt markiert.' : 'Wieder geöffnet.');
+        return response()->json(PrivateChat::mentionable($id, $request->user(), trim((string) $request->query('q', ''))));
+    }
+
+    /** Chat umbenennen (alle Beteiligten, gilt für alle). */
+    public function rename(Request $request, string $id): RedirectResponse
+    {
+        $thread = $this->thread($request, $id);
+        ChatController::refuseImpersonation();
+        $subject = trim((string) ($request->validate(['subject' => ['nullable', 'string', 'max:150']])['subject'] ?? ''));
+        if ($subject !== $thread->subject) {
+            PrivateChat::rename($id, $request->user(), $subject);
+        }
+
+        return redirect()->route('chat.private.show', $id);
+    }
+
+    /** Ins Archiv legen oder zurückholen (nur für sich selbst). */
+    public function archive(Request $request, string $id): RedirectResponse
+    {
+        $thread = $this->thread($request, $id);
+        ChatController::refuseImpersonation();
+        $on = $request->validate(['archived' => ['required', 'boolean']])['archived'];
+        PrivateChat::archive($id, $request->user()->id, (bool) $on);
+
+        return $on ? redirect()->route('chat.private.index')->with('status', 'Chat archiviert. Du findest ihn unten im Archiv.')
+            : redirect()->route('chat.private.show', $thread->id)->with('status', 'Chat aus dem Archiv geholt.');
     }
 
     private function thread(Request $request, string $id): object
@@ -139,9 +166,10 @@ class PrivateChatController extends Controller
             'canStart' => PrivateChat::canStart($request->user()), 'privateHome' => true, 'composing' => false,
         ];
         if ($thread) {
-            $data['messages'] = PrivateChat::messages($thread->id, $request->user()->id);
+            $data['messages'] = PrivateChat::messages($thread->id, $request->user());
             $data['others'] = DB::table('chat_private_members as b')->join('users as u', 'u.id', '=', 'b.user_id')->where('b.thread_id', $thread->id)
                 ->where('b.user_id', '<>', $request->user()->id)->orderBy('u.name')->pluck('u.name')->all();
+            $data['archived'] = $threads->firstWhere('id', $thread->id)?->archived_at !== null;
             $data['title'] = PrivateChat::title($thread->subject, $data['others']);
             $data['reservation'] = $thread->reservation_id ? DB::table('reservations_reservations')->where('id', $thread->reservation_id)->first(['id', 'starts_at']) : null;
         }

@@ -56,9 +56,12 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/chat/privat/{id}', [$pc, 'show'])->whereUuid('id')->name('chat.private.show');
     Route::get('/chat/privat/{id}/messages', [$pc, 'messages'])->whereUuid('id')->name('chat.private.messages');
     Route::post('/chat/privat/{id}', [$pc, 'post'])->whereUuid('id')->middleware('throttle:30,1')->name('chat.private.post');
-    Route::put('/chat/privat/{id}/status', [$pc, 'status'])->whereUuid('id')->name('chat.private.status');
+    Route::get('/chat/privat/{id}/personen', [$pc, 'mentions'])->whereUuid('id')->middleware('throttle:120,1')->name('chat.private.mentions');
+    Route::put('/chat/privat/{id}/name', [$pc, 'rename'])->whereUuid('id')->middleware('throttle:20,1')->name('chat.private.rename');
+    Route::put('/chat/privat/{id}/archive', [$pc, 'archive'])->whereUuid('id')->name('chat.private.archive');
     Route::get('/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
     Route::get('/chat/mentions', [\App\Http\Controllers\ChatController::class, 'mentions'])->name('chat.mentions');
+    Route::get('/chat/refs', [\App\Http\Controllers\ChatController::class, 'refs'])->middleware('throttle:120,1')->name('chat.refs');
     // Ideen und Support-Tickets
     Route::get('/chat/items/{id}', [\App\Http\Controllers\ChatItemController::class, 'show'])->name('chat.items.show');
     Route::post('/chat/items/{id}/comments', [\App\Http\Controllers\ChatItemController::class, 'comment'])->middleware('throttle:30,1')->name('chat.items.comment');
