@@ -16,9 +16,9 @@
         <div class="side-links"><a href="#" data-filter-all>Alle</a><a href="#" data-filter-none>Keine</a></div>
         <ul class="checks">
             @foreach ($groups as $g)
-                <li><label class="chk"><input type="checkbox" checked data-filter-key="{{ $g->id }}"><i class="dot" style="--c: {{ $g->color }}"></i>{{ $g->name }}</label></li>
+                <li><label class="chk"><input type="checkbox" checked data-filter-key="{{ $g->id }}"><i class="dot" style="{{ \App\Support\ColorTone::css($g->color) }}"></i>{{ $g->name }}</label></li>
             @endforeach
-            <li><label class="chk"><input type="checkbox" checked data-filter-key=""><i class="dot" style="--c: #777777"></i>Ohne Gruppe</label></li>
+            <li><label class="chk"><input type="checkbox" checked data-filter-key=""><i class="dot" style="{{ \App\Support\ColorTone::css('#777777') }}"></i>Ohne Gruppe</label></li>
         </ul>
         @auth
             <hr>
@@ -61,7 +61,7 @@
                     <div class="list-head">{{ date_short($day) }}{{ $day === $todayStr ? ' · heute' : '' }}</div>
                     <ul class="ev-list">
                         @foreach ($items as $ev)
-                            <li class="ev" style="--c: {{ $ev->color }}" data-g="{{ $ev->group_id }}" data-pub="{{ (int) $ev->is_published }}"
+                            <li class="ev" style="{{ \App\Support\ColorTone::css($ev->color) }}" data-g="{{ $ev->group_id }}" data-pub="{{ (int) $ev->is_published }}"
                                 data-text="{{ mb_strtolower($ev->title.' '.$ev->location.' '.$ev->group_name) }}">
                                 <div class="ev-title">@if ($canEdit)<a href="{{ route('events.edit', $ev->id) }}">{{ $ev->title }}</a>@else{{ $ev->title }}@endif</div>
                                 <div class="ev-meta">
@@ -92,7 +92,7 @@
                             <span class="cal-num{{ $key === $todayStr ? ' today' : '' }}">{{ $d->day }}</span>
                         @endif
                         @foreach ($dayItems->take(40) as $ev)
-                            <a class="cal-ev" style="--c: {{ $ev->color }}" data-g="{{ $ev->group_id }}" data-pub="{{ (int) $ev->is_published }}"
+                            <a class="cal-ev" style="{{ \App\Support\ColorTone::css($ev->color) }}" data-g="{{ $ev->group_id }}" data-pub="{{ (int) $ev->is_published }}"
                                href="{{ $canEdit ? route('events.edit', $ev->id) : route('events.index', ['m' => $d->format('Y-m')]) }}" title="{{ $ev->title }}"><span class="t">{{ dt($ev->starts_at)->format('H:i') }} </span>{{ $ev->title }}</a>
                         @endforeach
                     </div>

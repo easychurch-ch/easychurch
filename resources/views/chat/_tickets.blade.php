@@ -29,7 +29,7 @@
                 @foreach ($tickets[$key] ?? [] as $t)
                     <a class="board-card" href="{{ route('chat.items.show', $t->id) }}" data-id="{{ $t->id }}" @if (in_array($t->category_id, $moderated, true)) draggable="true" @endif>
                         <span class="ticket-no">#{{ $t->number }}</span><b>{{ $t->title }}</b>
-                        <span class="small muted">{{ $t->category }} · {{ $t->author ?: 'Gelöschtes Konto' }} · {{ dt($t->created_at)->format('d.m.Y') }}@if ($t->comments) · {{ $t->comments }} 💬@endif</span>
+                        <span class="small muted">{{ \App\Support\Avatar::html($t->user_id, $t->author ?: '?', 20, 'av-cell') }}{{ $t->category }} · {{ $t->author ?: 'Gelöschtes Konto' }} · {{ dt($t->created_at)->format('d.m.Y') }}@if ($t->comments) · {{ $t->comments }} 💬@endif</span>
                     </a>
                 @endforeach
             </section>

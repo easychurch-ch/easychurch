@@ -304,6 +304,6 @@ class GroupController extends Controller
             ->where(fn ($w) => $w->whereRaw("concat(p.first_name, ' ', p.last_name) like ?", [$like])->orWhereRaw("concat(p.last_name, ' ', p.first_name) like ?", [$like]))
             ->orderBy('p.last_name')->orderBy('p.first_name')->limit(12)->get(['p.id', 'p.first_name', 'p.last_name', 'h.name as hh']);
 
-        return response()->json($rows->map(fn ($r) => ['id' => $r->id, 'name' => trim("{$r->first_name} {$r->last_name}"), 'hint' => $r->hh])->all());
+        return response()->json($rows->map(fn ($r) => ['id' => $r->id, 'name' => $n = trim("{$r->first_name} {$r->last_name}"), 'hint' => $r->hh, 'avatar' => (string) \App\Support\Avatar::forPerson($r->id, $n, 24)])->all());
     }
 }

@@ -130,7 +130,7 @@
                     <a class="icon-btn help-btn" id="help-btn" href="{{ route('help.index', $helpTopic ? ['t' => $helpTopic] : []) }}{{ $helpTopic ? '#'.$helpTopic : '' }}" title="Hilfe" aria-label="Hilfe">{!! Icon::svg('help', 22) !!}</a>
                 @endif
                 <div class="user-menu">
-                    <button type="button" class="btn btn-dark btn-sm" id="user-btn" aria-haspopup="true" aria-expanded="{{ $openLogin ? 'true' : 'false' }}">{!! Icon::svg('user', 15) !!}<span>{{ $user ? $user->name : 'Anmelden' }}</span></button>
+                    <button type="button" class="btn btn-dark btn-sm" id="user-btn" aria-haspopup="true" aria-expanded="{{ $openLogin ? 'true' : 'false' }}">@if ($user){{ \App\Support\Avatar::html($user->id, $user->name, 22) }}@else{!! Icon::svg('user', 15) !!}@endif<span>{{ $user ? $user->name : 'Anmelden' }}</span></button>
                     <div class="popover{{ $openLogin ? ' open' : '' }}" id="user-pop" role="dialog" aria-label="{{ $user ? 'Benutzermenü' : 'Anmelden' }}">
                         @if ($user)
                             <h3>Angemeldet</h3>

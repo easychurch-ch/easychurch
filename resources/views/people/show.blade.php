@@ -24,10 +24,10 @@
     <a class="back" href="{{ route('people.index') }}">← {{ __('people.back') }}</a>
 
     <div class="page-head">
-        <div>
+        <div class="av-line">{{ \App\Support\Avatar::forPerson($p->id, $p->first_name.' '.$p->last_name, 64) }}<div>
             <h1>@if ($p->salutation)<span class="muted">{{ $p->salutation }}</span> @endif{{ $p->first_name }} {{ $p->last_name }}</h1>
             <span class="sbadge {{ $p->status }}">{{ __("people.status.{$p->status}") }}</span>
-        </div>
+        </div></div>
         @if ($editable)
             <div class="inline">
                 <a class="btn" href="{{ route('people.edit', $p->id) }}">✎ {{ __('people.edit') }}</a>
@@ -167,7 +167,7 @@
                 <div class="small muted" style="margin-top:10px">{{ __('people.members') }}</div>
                 <ul class="list-plain">
                     @foreach ($members as $m)
-                        <li>@if ($m->id === $p->id)<strong>{{ $m->first_name }} {{ $m->last_name }}</strong>@else<a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>@endif</li>
+                        <li class="av-line av-s">{{ \App\Support\Avatar::forPerson($m->id, $m->first_name.' '.$m->last_name, 24) }}@if ($m->id === $p->id)<strong>{{ $m->first_name }} {{ $m->last_name }}</strong>@else<a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>@endif</li>
                     @endforeach
                 </ul>
             @endif

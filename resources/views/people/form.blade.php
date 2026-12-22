@@ -10,6 +10,7 @@
     $birth = old('birth_date', $p?->birth_date?->format('Y-m-d'));
     $lock = '<span class="lock" title="'.e(__('people.sensitiveHint')).'" aria-label="'.e(__('people.sensitiveHint')).'">🔒</span>';
     $name = $p ? trim("{$p->first_name} {$p->last_name}") : '';
+    $avatar = $p ? \App\Support\Avatar::url(\App\Support\Avatar::personUser($p->id)) : null;
     $hh = old('household', $p?->household_id ?? '');
     $statusJson = json_encode(collect(['prospect', 'friend', 'member', 'former', 'contact'])->mapWithKeys(fn ($s) => [$s => __("people.status.$s")])->all(), JSON_UNESCAPED_UNICODE);
     $newJson = json_encode(__('people.new'), JSON_UNESCAPED_UNICODE);
@@ -32,7 +33,7 @@
 
         <div class="pf-main stack">
             <header class="pf-hero">
-                <span class="pf-avatar" id="pf-avatar" aria-hidden="true">{{ $p ? mb_strtoupper(mb_substr($p->first_name, 0, 1).mb_substr($p->last_name, 0, 1)) : '＋' }}</span>
+                <span class="pf-avatar" aria-hidden="true"><span id="pf-avatar">{{ $p ? mb_strtoupper(mb_substr($p->first_name, 0, 1).mb_substr($p->last_name, 0, 1)) : '＋' }}</span>@if ($avatar)<img src="{{ $avatar }}" alt="" onerror="this.remove()">@endif</span>
                 <div>
                     <h1 id="pf-title">{{ $p ? $name : __('people.new') }}</h1>
                     <p class="muted">{{ $p ? 'Angaben ändern – gespeichert wird erst mit «'.__('people.save').'».' : 'Nur Vor- und Nachname sind nötig. Den Rest kannst du jederzeit ergänzen.' }}</p>
@@ -225,7 +226,7 @@
 
         <aside class="pf-side">
             <div class="card pad pf-summary">
-                <span class="pf-avatar pf-avatar-lg" id="pf-avatar2" aria-hidden="true">{{ $p ? mb_strtoupper(mb_substr($p->first_name, 0, 1).mb_substr($p->last_name, 0, 1)) : '＋' }}</span>
+                <span class="pf-avatar pf-avatar-lg" aria-hidden="true"><span id="pf-avatar2">{{ $p ? mb_strtoupper(mb_substr($p->first_name, 0, 1).mb_substr($p->last_name, 0, 1)) : '＋' }}</span>@if ($avatar)<img src="{{ $avatar }}" alt="" onerror="this.remove()">@endif</span>
                 <strong id="pf-name">{{ $p ? $name : 'Neue Person' }}</strong>
                 <span class="muted" id="pf-status">{{ __('people.status.'.$v('status', 'prospect')) }}</span>
                 <div class="pf-actions">

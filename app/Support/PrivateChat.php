@@ -128,7 +128,7 @@ class PrivateChat
         return DB::table('chat_private_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->where('m.thread_id', $threadId)
             ->orderBy('m.created_at')->orderBy('m.id')->get(['m.id', 'm.body', 'm.created_at', 'm.user_id', 'u.name'])
             ->map(fn ($r) => [
-                'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'body' => $r->body, 'mine' => (int) $r->user_id === $me, 'mentions' => [], 'can_delete' => false,
+                'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'avatar' => (string) Avatar::html($r->user_id, $r->name ?: '?', 32), 'body' => $r->body, 'mine' => (int) $r->user_id === $me, 'mentions' => [], 'can_delete' => false,
                 'time' => dt($r->created_at)->format('d.m.Y H:i'), 'day' => dt($r->created_at)->translatedFormat('l, j. F Y'),
             ])->all();
     }

@@ -254,7 +254,7 @@
             list.innerHTML = '';
             rows.forEach(function (p) {
               var li = document.createElement('li'), b = document.createElement('button');
-              b.type = 'button'; b.textContent = p.name + (p.hint ? ' · ' + p.hint : '');
+              b.type = 'button'; b.innerHTML = p.avatar || ''; b.appendChild(document.createTextNode(p.name + (p.hint ? ' · ' + p.hint : '')));
               b.addEventListener('click', function () {
                 hidden.value = p.id; input.value = p.name; close();
                 if (box.hasAttribute('data-submit') && input.form) input.form.requestSubmit();

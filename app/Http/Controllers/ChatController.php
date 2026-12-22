@@ -61,7 +61,8 @@ class ChatController extends Controller
         $q = trim((string) $request->query('q', ''));
         $rows = DB::table('users')->whereNull('locked_at')->where(fn ($w) => $w->where('level', '<>', 'visitor')->orWhere('tier', 'admin'))
             ->when($q !== '', fn ($w) => $w->where('name', 'like', '%'.str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'))
-            ->orderByRaw('name like ? desc', [str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'])->orderBy('name')->limit(8)->get(['id', 'name']);
+            ->orderByRaw('name like ? desc', [str_replace(['%', '_'], ['\\%', '\\_'], $q).'%'])->orderBy('name')->limit(8)->get(['id', 'name'])
+            ->map(fn ($u) => ['id' => $u->id, 'name' => $u->name, 'avatar' => (string) \App\Support\Avatar::html($u->id, $u->name, 22)]);
 
         return response()->json($rows);
     }
@@ -178,7 +179,7 @@ class ChatController extends Controller
         $mentions = DB::table('chat_mentions as c')->join('users as u', 'u.id', '=', 'c.user_id')->whereIn('c.message_id', $rows->pluck('id'))->get(['c.message_id', 'u.name'])->groupBy('message_id');
 
         return $rows->reverse()->values()->map(fn ($r) => [
-            'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'body' => $r->body, 'mine' => (int) $r->user_id === $me,
+            'id' => $r->id, 'name' => $r->name ?: 'Gelöschtes Konto', 'avatar' => (string) \App\Support\Avatar::html($r->user_id, $r->name ?: '?', 32), 'body' => $r->body, 'mine' => (int) $r->user_id === $me,
             'mentions' => ($mentions[$r->id] ?? collect())->pluck('name')->all(),
             'can_delete' => (int) $r->user_id === $me || $manage, 'time' => dt($r->created_at)->format('d.m.Y H:i'), 'day' => dt($r->created_at)->translatedFormat('l, j. F Y'),
         ])->all();

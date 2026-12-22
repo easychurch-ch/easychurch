@@ -61,11 +61,11 @@
         <div class="ps-grid" aria-label="Suchergebnis">
             @foreach ($results as $r)
                 @if (! $detailed)
-                    <article class="ps-card ps-mini"><span class="ps-name">{{ $r->name }}</span></article>
+                    <article class="ps-card ps-mini"><span class="ps-name av-line av-s">{{ \App\Support\Avatar::forPerson($r->id, $r->name, 32) }}<span>{{ $r->name }}</span></span></article>
                 @else
                     <article class="ps-card">
                         <div class="ps-top">
-                            <span class="ps-name">{{ $r->name }}</span>
+                            <span class="ps-name av-line av-s">{{ \App\Support\Avatar::forPerson($r->id, $r->name, 40) }}<span>{{ $r->name }}</span></span>
                             @if ($manageUsers && $r->account)
                                 <a class="ps-acc {{ $r->locked ? 'locked' : '' }}" href="{{ route('admin.users.show', $r->account) }}" title="Zum Benutzer{{ $r->locked ? ' (gesperrt)' : '' }}" aria-label="Zum Benutzer {{ $r->name }}">{!! Icon::svg('user-login', 24) !!}</a>
                             @elseif ($r->login)

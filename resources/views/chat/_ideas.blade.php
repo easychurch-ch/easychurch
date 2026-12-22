@@ -33,14 +33,14 @@
                         <span class="idea-status {{ $statusClass[$i['status']] ?? '' }}" @if ($i['status_note']) title="{{ $i['status_note'] }}" @endif>{{ $ideaStatus[$i['status']] }}@if ($i['status_note']) <span aria-hidden="true">ⓘ</span>@endif</span>
                     @endif
                 </div>
-                <div class="muted small">{{ $i['author'] ?: 'Gelöschtes Konto' }} · {{ dt($i['created_at'])->format('d.m.Y') }}</div>
+                <div class="muted small">{{ \App\Support\Avatar::html($i['user_id'], $i['author'] ?: '?', 20, 'av-cell') }}{{ $i['author'] ?: 'Gelöschtes Konto' }} · {{ dt($i['created_at'])->format('d.m.Y') }}</div>
                 @if ($i['body'])<div class="chat-text">{!! ChatText::html($i['body'], $i['mentions']) !!}</div>@endif
 
                 <details class="idea-comments">
                     <summary class="small">Kommentare ({{ count($i['comments']) }})</summary>
                     @foreach ($i['comments'] as $c)
                         <div class="idea-comment" id="c-{{ $c['id'] }}">
-                            <span class="muted">{{ $c['author'] ?: 'Gelöschtes Konto' }} · {{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
+                            {{ \App\Support\Avatar::html($c['user_id'], $c['author'] ?: '?', 20, 'av-cell') }}<span class="muted">{{ $c['author'] ?: 'Gelöschtes Konto' }} · {{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
                             @if ($c['can_delete'])
                                 <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                             @endif

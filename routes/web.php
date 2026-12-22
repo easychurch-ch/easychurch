@@ -169,6 +169,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     $ac = \App\Http\Controllers\AccountController::class;
     Route::get('/account', [$ac, 'show'])->name('account');
     Route::put('/account', [$ac, 'update'])->name('account.update');
+    $av = \App\Http\Controllers\AvatarController::class;
+    Route::post('/account/avatar', [$av, 'store'])->middleware('throttle:20,1')->name('account.avatar');
+    Route::delete('/account/avatar', [$av, 'destroy'])->name('account.avatar.destroy');
+    Route::get('/avatar/{user}/{key}', [$av, 'show'])->whereNumber('user')->where('key', '[a-f0-9]{24}')->name('avatar');
     Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
     Route::post('/account/membership', [$ac, 'membershipRequest'])->name('account.membership');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');
@@ -284,6 +288,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         $c = \App\Http\Controllers\Admin\CatalogController::class;
         Route::get('/support', [\App\Http\Controllers\ChatItemController::class, 'categories'])->name('support');
         Route::get('/event-groups', [$c, 'eventGroups'])->name('event-groups');
+        Route::get('/event-groups/tones', [$c, 'eventGroupTones'])->name('event-groups.tones');
         Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
         Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');
         Route::get('/resources', [$c, 'resources'])->name('resources');

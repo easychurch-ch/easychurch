@@ -8,7 +8,7 @@
     <div class="page-head">
         <div>
             <h1><span class="ticket-no">#{{ $t->number }}</span> {{ $t->title }}</h1>
-            <p class="muted">{{ $t->category }} · eröffnet von {{ $t->author ?: 'Gelöschtes Konto' }} am {{ dt($t->created_at)->format('d.m.Y H:i') }}</p>
+            <p class="muted">{{ \App\Support\Avatar::html($t->user_id, $t->author ?: '?', 22, 'av-cell') }}{{ $t->category }} · eröffnet von {{ $t->author ?: 'Gelöschtes Konto' }} am {{ dt($t->created_at)->format('d.m.Y H:i') }}</p>
         </div>
         <span class="idea-status ticket-{{ $t->status }}" @if ($t->status_note) title="{{ $t->status_note }}" @endif>{{ $ticketStatus[$t->status] ?? $t->status }}@if ($t->status_note) <span aria-hidden="true">ⓘ</span>@endif</span>
     </div>
@@ -34,7 +34,7 @@
         <h2 class="chat-h">Verlauf</h2>
         @forelse ($comments as $c)
             <div class="idea-comment" id="c-{{ $c['id'] }}" style="font-size:inherit">
-                <b>{{ $c['author'] ?: 'Gelöschtes Konto' }}</b> <span class="muted small">{{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
+                {{ \App\Support\Avatar::html($c['user_id'], $c['author'] ?: '?', 26, 'av-cell') }}<b>{{ $c['author'] ?: 'Gelöschtes Konto' }}</b> <span class="muted small">{{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
                 @if ($c['can_delete'])
                     <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                 @endif
