@@ -9,6 +9,7 @@
     <form class="card form-card" method="post" action="{{ route($isRoom ? 'admin.resources.save' : 'admin.material.save') }}">
         @csrf
         @include('admin.partials.resource-fields')
+        @if ($isRoom)<label class="check-inline"><input type="checkbox" name="bookable" value="1" @checked(old('bookable'))> Dieser Raum ist einzeln buchbar <small class="muted">(legt gleich eine Buchungseinheit mit diesem Namen an)</small></label>@endif
         <fieldset><legend>Verantwortlich *</legend>@include('admin.partials.owner-fields')</fieldset>
         <div class="form-actions"><a class="btn btn-light" href="{{ route($base) }}">Abbrechen</a><button class="btn btn-dark" type="submit">Anlegen</button></div>
     </form>

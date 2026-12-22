@@ -473,17 +473,35 @@
     sum.textContent = '';
     sum.hidden = !on.length;
     if (on.length) line('Ausgewählt: ' + on.map(label).join(', '));
-    var rules = on.filter(function (b) { return b.hasAttribute('data-rules'); });
+    var rules = [], seen = {};
+    on.forEach(function (b) {
+      JSON.parse(b.getAttribute('data-rules') || '[]').forEach(function (r) { if (!seen[r.url]) { seen[r.url] = true; rules.push(r); } });
+    });
     if (rules.length) {
       line('Bitte beachte die Raumordnung: ', 'rules');
-      rules.forEach(function (b, i) {
+      rules.forEach(function (r, i) {
         var a = document.createElement('a');
-        a.href = b.getAttribute('data-rules'); a.target = '_blank'; a.textContent = label(b);
+        a.href = r.url; a.target = '_blank'; a.textContent = r.name;
         if (i) sum.lastChild.appendChild(document.createTextNode(', '));
         sum.lastChild.appendChild(a);
       });
     }
     if (clash.length) line('Zu dieser Zeit schon belegt: ' + clash.map(label).join(', ') + '. Bitte abwählen oder eine andere Zeit nehmen.', 'clash');
+  }
+  function parts(b) { return (b.getAttribute('data-parts') || '').split(' ').filter(Boolean); }
+  /* Enthält eine gewählte Buchungseinheit denselben Raum, ist die andere nicht mehr wählbar. */
+  function shared(b) {
+    var own = parts(b);
+    return boxes.filter(function (o) { return o !== b && o.checked && parts(o).some(function (p) { return own.indexOf(p) !== -1; }); })[0];
+  }
+  function lock() {
+    boxes.forEach(function (b) {
+      var l = b.closest('label'), other = b.checked ? null : shared(b), st = l.querySelector('[data-res-state]');
+      l.classList.toggle('is-shared', !!other);
+      b.disabled = !b.checked && (!!other || l.classList.contains('is-busy'));   // Gewähltes bleibt anklickbar, damit man es abwählen kann
+      st.textContent = other ? 'Raum schon in «' + label(other) + '»' : (st.getAttribute('data-busy') || '');
+    });
+    summary();
   }
   function apply(busy) {
     boxes.forEach(function (b) {
@@ -491,10 +509,9 @@
       var full = !!(x && x.confirmed);
       l.classList.toggle('is-busy', full);
       l.classList.toggle('is-asked', !!x && !full);
-      st.textContent = x ? (full ? 'belegt ' : 'angefragt ') + x.times.join(', ') : '';
-      b.disabled = full && !b.checked;   // Gewähltes bleibt anklickbar, damit man es abwählen kann
+      st.setAttribute('data-busy', x ? (full ? 'belegt ' : 'angefragt ') + x.times.join(', ') : '');
     });
-    summary();
+    lock();
   }
   function check() {
     var q = ['date', 'start', 'end'].map(function (n) { var f = form.elements[n]; return f ? f.value.slice(0, n === 'date' ? 10 : 5) : ''; });
@@ -509,11 +526,7 @@
     if (['date', 'start', 'end'].indexOf(e.target.name) === -1) return;
     clearTimeout(timer); timer = setTimeout(check, 250);
   });
-  pick.addEventListener('change', function (e) {
-    var l = e.target.closest('label');
-    if (l && l.classList.contains('is-busy')) e.target.disabled = !e.target.checked;
-    summary();
-  });
+  pick.addEventListener('change', lock);
   check();
 })();
 

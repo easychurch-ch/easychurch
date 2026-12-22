@@ -28,5 +28,5 @@
             </div>
         </section>
     @endforeach
-    @if ($resourceGroups->isEmpty())<p class="card pad muted">Noch keine Räume oder Materialien erfasst.</p>@endif
+    @if ($house['floors']->isEmpty() && $house['others']->isEmpty())<p class="card pad muted">Noch keine Räume oder Materialien erfasst.</p>@endif
 @endsection

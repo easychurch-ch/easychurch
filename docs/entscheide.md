@@ -233,3 +233,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Ein zweiter Chat mit derselben einzelnen Person ohne Thema führt den bestehenden weiter.
 - Zurückhaltend gewählt, von René noch zu bestätigen: Beginnen darf, wer das Recht `chat.use` hat (Standard ab Mitglied). Zur Auswahl stehen Konten ab Mitglied, ohne gesperrte und nie benutzte. Gäste beginnen keine freien Chats und erscheinen nicht in der Auswahl; Rückfragen zu Reservationen können sie weiterhin stellen und beantworten.
 - «Erledigt» gibt es nur bei Rückfragen und Chats mit Thema.
+
+## Räume und Buchungseinheiten (22.12.2026)
+
+- Wunsch René: Manche Räume kann man wegen des Gebäudes nur zusammen buchen, andere gar nicht; Raumordnung und Verantwortliche gehören aber zu jedem einzelnen Raum. Die Räume sind später auch die Grundlage für das Zutrittssystem.
+- **Raum** = `reservations_rooms` (Administration → Räume). **Buchungseinheit** = `reservations_resources` mit `kind = room` (Administration → Buchungseinheiten), besteht aus einem oder mehreren Räumen (`reservations_resource_rooms`). Regeln in `App\Modules\Reservations\Units`. Material bleibt, wie es ist.
+- Reservationen, Kalender und kOOL-Migration hängen weiter an der Buchungseinheit. Räume und Zuordnung überleben die Migration; neue Einträge aus kOOL werden beim Einlesen aufgeteilt.
+- Aufteilen: Steht jeder Raum mit eigenem Namen da («E1a Grosser Saal und E1b Foyer»), gilt dieser. Bei «O01+4 Cafeteria/Küche» entstehen nur «O01» und «O04»; den Namen ergänzt René (Aufgabe in der Ampel). Gleiche Raumnummer = derselbe Raum. Der erste Raum bekommt die ID der Buchungseinheit, damit bestehende Links und Angaben gültig bleiben.
+- Kommt ein Raum in zwei Buchungseinheiten vor, schliessen sie sich zur gleichen Zeit aus (beim Reservieren, bei der Belegungsanzeige und beim Bestätigen).
+- E-Mail bei einer Buchung: an die Verantwortlichen aller Räume der Einheit, pro Person eine.
+- Ein Raum lässt sich erst löschen, wenn er in keiner aktiven Buchungseinheit steckt.

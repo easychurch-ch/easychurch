@@ -15,6 +15,7 @@ return [
     'events.events' => ['label' => 'Termine', 'permission' => []],
     'reservations.reservations' => ['label' => 'Reservationen', 'permission' => []],
     'reservations.rooms' => ['label' => 'Räume', 'permission' => ['reservations.resources', 'menu.admin.resources']],
+    'reservations.units' => ['label' => 'Buchungseinheiten', 'permission' => ['reservations.resources', 'menu.admin.units']],
     'reservations.material' => ['label' => 'Material', 'permission' => ['reservations.resources', 'menu.admin.material']],
     'rota.rota' => ['label' => 'Dienstplan', 'permission' => []],
     'rota.duties' => ['label' => 'Dienste', 'permission' => ['rota.write']],

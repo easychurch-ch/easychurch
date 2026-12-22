@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\People\GroupTree;
 use App\Modules\Reservations\ReservationsLists;
 use App\Modules\Reservations\Rooms;
+use App\Modules\Reservations\Units;
 use App\Support\AdminAccess;
 use App\Support\Audit;
 use App\Support\Lists\ListQuery;
@@ -21,8 +22,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Verwaltung von Räumen (admin.resources) und Material (admin.material): Kacheln, Liste, Erfassen, Stammdaten.
- * Die Art steht als Vorgabe «kind» an der Route. Einzelheiten stehen auf der Raumseite (RoomController).
+ * Verwaltung von Räumen (admin.resources: reservations_rooms, auch nicht buchbare) und Material (admin.material): Kacheln, Liste, Erfassen, Stammdaten.
+ * Die Art steht als Vorgabe «kind» an der Route. Einzelheiten stehen auf der Raumseite (RoomController), Buchungseinheiten in UnitController.
  */
 class ResourceController extends Controller
 {
@@ -30,8 +31,17 @@ class ResourceController extends Controller
     public function index(string $kind): View
     {
         $edit = AdminAccess::view('reservations.resources', self::route($kind));
-        $items = DB::table('reservations_resources as r')->leftJoin('reservations_groups as g', 'g.id', '=', 'r.group_id')->where('r.kind', $kind)
-            ->orderBy('g.sort_order')->orderBy('g.name')->orderBy('r.sort_order')->orderBy('r.name')->get(['r.*', 'g.name as group_name']);
+        if ($kind === 'room') {
+            $units = Units::ofRooms();
+            $items = Rooms::all()->each(function ($r) use ($units) {
+                $r->units = $units[$r->id] ?? collect();
+                $r->color = $r->units->first()->color ?? Rooms::NEUTRAL;
+                $r->is_active = true;
+            });
+        } else {
+            $items = DB::table('reservations_resources as r')->leftJoin('reservations_groups as g', 'g.id', '=', 'r.group_id')->where('r.kind', $kind)
+                ->orderBy('g.sort_order')->orderBy('g.name')->orderBy('r.sort_order')->orderBy('r.name')->get(['r.*', 'g.name as group_name']);
+        }
 
         return view('admin.resources', [
             'kind' => $kind, 'canEdit' => $edit, 'items' => $items, 'owners' => Rooms::owners(), 'groups' => self::groups(),
@@ -71,48 +81,92 @@ class ResourceController extends Controller
     public function store(Request $request, string $kind): RedirectResponse
     {
         Gate::authorize('reservations.resources');
-        $v = self::values($request) + ['kind' => $kind, 'is_active' => true];
         $owner = self::owner($request);
         $id = (string) Str::uuid7();
-        DB::transaction(function () use ($v, $id, $owner) {
-            DB::table('reservations_resources')->insert($v + ['id' => $id, 'created_at' => now(), 'updated_at' => now()]);
-            Audit::log('reservations_resource', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
+        $v = $kind === 'room' ? self::roomValues($request) : self::values($request);
+        DB::transaction(function () use ($request, $kind, $v, $id, $owner) {
+            $stamps = ['id' => $id, 'created_at' => now(), 'updated_at' => now()];
+            if ($kind === 'room') {
+                DB::table('reservations_rooms')->insert($v + $stamps);
+                Audit::log('reservations_room', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
+            }
+            if ($kind === 'material' || $request->boolean('bookable')) {   // buchbarer Raum: gleich mit eigener Buchungseinheit
+                DB::table('reservations_resources')->insert(($kind === 'room' ? ['name' => $v['name'], 'color' => '#3281be', 'sort_order' => 0] : $v) + ['kind' => $kind, 'is_active' => true] + $stamps);
+                Audit::log('reservations_resource', $id, 'created', ['name' => ['from' => null, 'to' => $v['name']]]);
+                if ($kind === 'room') {
+                    Units::setRooms($id, [$id]);
+                }
+            }
             Rooms::setOwner($id, $owner);
         });
 
         return redirect()->route('rooms.show', $id)->with('status', "«{$v['name']}» angelegt. Hier kannst du ".($kind === 'room' ? 'Raumordnung und Pläne' : 'Anleitung und Fotos').' hinterlegen.');
     }
 
-    /** Stammdaten. */
-    public function update(Request $request, string $id): RedirectResponse
+    /** Stammdaten. Beim Material lässt sich die Art ändern: Es wird dann eine Buchungseinheit mit einem Raum. */
+    public function update(Request $request, string $id, string $kind): RedirectResponse
     {
         Gate::authorize('reservations.resources');
-        $old = DB::table('reservations_resources')->where('id', $id)->first() ?? abort(404);
-        $v = self::values($request) + ['kind' => $request->validate(['kind' => ['required', Rule::in(Rooms::TYPES)]])['kind'], 'is_active' => $request->boolean('is_active')];
-        DB::table('reservations_resources')->where('id', $id)->update($v + ['updated_at' => now()]);
+        $old = self::find($kind, $id);
+        if ($kind === 'room') {
+            $v = self::roomValues($request) + ['name_from' => null];
+            DB::table('reservations_rooms')->where('id', $id)->update($v + ['updated_at' => now()]);
+            Units::syncFloor(DB::table('reservations_resource_rooms')->where('room_id', $id)->pluck('resource_id')->all());
+            unset($v['name_from']);
+        } else {
+            $v = self::values($request) + ['is_active' => $request->boolean('is_active')];
+            DB::transaction(function () use ($request, $v, $id) {
+                DB::table('reservations_resources')->where('id', $id)->update($v + ['updated_at' => now()]);
+                if ($request->input('kind') === 'room') {
+                    Units::toRoom($id);
+                }
+            });
+        }
         if ($diff = Audit::diff((array) $old, $v)) {
-            Audit::log('reservations_resource', $id, 'updated', $diff);
+            Audit::log($kind === 'room' ? 'reservations_room' : 'reservations_resource', $id, 'updated', $diff);
         }
 
         return redirect()->route('rooms.show', $id)->with('status', 'Gespeichert.');
     }
 
-    /** Mit Reservationen nur deaktivieren, sonst löschen. */
-    public function destroy(string $id): RedirectResponse
+    /** Raum: nur, wenn er in keiner aktiven Buchungseinheit steckt. Material: mit Reservationen nur deaktivieren, sonst löschen. */
+    public function destroy(string $id, string $kind): RedirectResponse
     {
         Gate::authorize('reservations.resources');
-        $r = DB::table('reservations_resources')->where('id', $id)->first() ?? abort(404);
-        if (DB::table('reservations_reservations')->where('resource_id', $id)->exists()) {
-            DB::table('reservations_resources')->where('id', $id)->update(['is_active' => false]);
-            Audit::log('reservations_resource', $id, 'archived');
+        $r = self::find($kind, $id);
+        if ($kind === 'room') {
+            if ($unit = (Units::ofRooms()[$id] ?? collect())->firstWhere('is_active', 1)) {
+                return back()->with('error', "«{$r->name}» gehört zur Buchungseinheit «{$unit->name}». Nimm den Raum zuerst dort heraus oder lösche die Buchungseinheit.");
+            }
+            DB::table('reservations_rooms')->where('id', $id)->delete();
+            Rooms::forgetMissing();
+            Audit::log('reservations_room', $id, 'deleted', ['name' => ['from' => $r->name, 'to' => null]]);
 
-            return redirect()->route(self::route($r->kind))->with('status', "«{$r->name}» hat Reservationen und wurde deaktiviert.");
+            return redirect()->route(self::route($kind))->with('status', 'Gelöscht.');
         }
-        DB::table('reservations_resources')->where('id', $id)->delete();
-        Rooms::forgetMissing();
-        Audit::log('reservations_resource', $id, 'deleted', ['name' => ['from' => $r->name, 'to' => null]]);
 
-        return redirect()->route(self::route($r->kind))->with('status', 'Gelöscht.');
+        return redirect()->route(self::route($kind))->with('status', self::remove($r));
+    }
+
+    /** Buchungseinheit oder Material löschen; mit Reservationen nur deaktivieren. @return string Meldung */
+    public static function remove(object $r): string
+    {
+        if (DB::table('reservations_reservations')->where('resource_id', $r->id)->exists()) {
+            DB::table('reservations_resources')->where('id', $r->id)->update(['is_active' => false]);
+            Audit::log('reservations_resource', $r->id, 'archived');
+
+            return "«{$r->name}» hat Reservationen und wurde deaktiviert.";
+        }
+        DB::table('reservations_resources')->where('id', $r->id)->delete();
+        Rooms::forgetMissing();
+        Audit::log('reservations_resource', $r->id, 'deleted', ['name' => ['from' => $r->name, 'to' => null]]);
+
+        return 'Gelöscht.';
+    }
+
+    private static function find(string $kind, string $id): object
+    {
+        return ($kind === 'room' ? DB::table('reservations_rooms') : DB::table('reservations_resources')->where('kind', 'material'))->where('id', $id)->first() ?? abort(404);
     }
 
     public function saveGroup(Request $request): RedirectResponse
@@ -154,14 +208,21 @@ class ResourceController extends Controller
         return $all->filter(fn ($g) => $g->is_active)->mapWithKeys(fn ($g) => [$g->id => implode(' › ', array_column(GroupTree::path($g->id, $all), 1))])->sort(SORT_NATURAL | SORT_FLAG_CASE)->all();
     }
 
-    /** @return array<string, mixed> */
-    private static function values(Request $request): array
+    /** Name, Farbe, Gruppe und Reihenfolge von Material und Buchungseinheiten. @return array<string, mixed> */
+    public static function values(Request $request): array
     {
         $d = $request->validate(['name' => ['required', 'string', 'max:190'], 'color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'], 'group_id' => ['nullable', 'exists:reservations_groups,id'],
-            'capacity' => ['nullable', 'integer', 'min:0', 'max:100000'], 'floor' => ['nullable', 'string', 'max:40'], 'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
+            'sort_order' => ['nullable', 'integer']], ['name.required' => 'Bitte einen Namen angeben.']);
 
-        return ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'group_id' => $d['group_id'] ?? null, 'capacity' => $d['capacity'] ?? null,
-            'floor' => trim((string) ($d['floor'] ?? '')) ?: null, 'sort_order' => (int) ($d['sort_order'] ?? 0)];
+        return ['name' => trim($d['name']), 'color' => strtolower($d['color']), 'group_id' => $d['group_id'] ?? null, 'sort_order' => (int) ($d['sort_order'] ?? 0)];
+    }
+
+    /** @return array<string, mixed> */
+    private static function roomValues(Request $request): array
+    {
+        $d = $request->validate(['name' => ['required', 'string', 'max:190'], 'floor' => ['nullable', 'string', 'max:40'], 'capacity' => ['nullable', 'integer', 'min:0', 'max:100000']], ['name.required' => 'Bitte einen Namen angeben.']);
+
+        return ['name' => trim($d['name']), 'floor' => trim((string) ($d['floor'] ?? '')) ?: null, 'capacity' => $d['capacity'] ?? null];
     }
 
     /** Verantwortliche aus dem Formular (_owner-fields): immer nötig, eine Person oder eine Gruppe. @return array<string, string|null> */

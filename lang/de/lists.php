@@ -13,7 +13,8 @@ return [
         'usages' => ['church' => 'Gemeinde', 'private' => 'Privat'],
     ],
     'resources' => ['name' => 'Name', 'floor' => 'Geschoss', 'capacity' => 'Plätze', 'group' => 'Gruppe', 'owner' => 'Verantwortlich', 'deputy' => 'Stellvertretung', 'hasOwner' => 'Hat Verantwortliche',
-        'rules' => 'Raumordnung', 'manual' => 'Anleitung', 'plan' => 'Plan', 'description' => 'Beschreibung', 'active' => 'Reservierbar'],
+        'rules' => 'Raumordnung', 'manual' => 'Anleitung', 'plan' => 'Plan', 'description' => 'Beschreibung', 'active' => 'Reservierbar',
+        'units' => 'Buchungseinheiten', 'rooms' => 'Räume', 'roomCount' => 'Anzahl Räume', 'nameMissing' => 'Name fehlt noch'],
     'duties' => ['name' => 'Dienst', 'teams' => 'Teams', 'eventGroups' => 'Termingruppen', 'people' => 'Direkt zugeteilt', 'slots' => 'Einteilungen', 'description' => 'Beschreibung'],
     'rota' => [
         'event' => 'Termin', 'startsAt' => 'Datum', 'team' => 'Dienst', 'person' => 'Eingeteilt', 'group' => 'Termingruppe',

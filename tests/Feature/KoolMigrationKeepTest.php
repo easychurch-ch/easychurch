@@ -261,10 +261,30 @@ class KoolMigrationKeepTest extends TestCase
             $this->assertSame([$id, 'room', 'Dachgeschoss', 25, 'von Hand'], [$r->id, $r->kind, $r->floor, (int) $r->capacity, $r->description]);
             $this->assertSame('Anna Muster', \App\Modules\Reservations\Rooms::owner($id)?->person);
         }
-        // In kOOL gelöscht: die Angaben gehen mit
+        // In kOOL gelöscht: die Buchungseinheit geht, der Raum mit seinen Angaben bleibt
         DB::connection('kool')->table('ko_resitem')->delete();
         $this->migrate(true);
-        $this->assertFalse(DB::table('reservations_resource_owners')->where('resource_id', $id)->exists());
+        $this->assertFalse(DB::table('reservations_resource_rooms')->where('resource_id', $id)->exists());
+        $this->assertTrue(DB::table('reservations_rooms')->where('id', $id)->exists());
+        $this->assertTrue(DB::table('reservations_resource_owners')->where('resource_id', $id)->exists());
+    }
+
+    public function test_raeume_und_buchungseinheiten_bleiben_beim_leeren(): void
+    {
+        $this->kool('ko_resitem', ['id' => '7', 'name' => 'O71+4 Kooltest', 'beschreibung' => 'aus kOOL']);
+        $this->migrate(false);
+        $unit = DB::table('reservations_resources')->where('name', 'O71+4 Kooltest')->value('id');
+        $rooms = fn () => DB::table('reservations_resource_rooms as x')->join('reservations_rooms as m', 'm.id', '=', 'x.room_id')->where('x.resource_id', $unit)->orderBy('m.name')->pluck('m.id', 'm.name')->all();
+        $this->assertSame(['O04', 'O71'], array_keys($rooms()));
+        DB::table('reservations_rooms')->where('id', $rooms()['O71'])->update(['name' => 'O71 Cafeteria', 'name_from' => null]);
+        DB::table('reservations_rooms')->insert(['id' => $boiler = (string) Str::uuid7(), 'name' => 'U79 Heizung', 'created_at' => now(), 'updated_at' => now()]);   // nicht buchbar
+        $before = $rooms();
+        foreach ([true, false, true] as $reset) {
+            $this->migrate($reset);
+            $this->assertSame($unit, DB::table('reservations_resources')->where('name', 'O71+4 Kooltest')->value('id'));
+            $this->assertSame($before, $rooms());
+            $this->assertTrue(DB::table('reservations_rooms')->where('id', $boiler)->exists());
+        }
     }
 
     public function test_austausch_bleibt_beim_leeren(): void

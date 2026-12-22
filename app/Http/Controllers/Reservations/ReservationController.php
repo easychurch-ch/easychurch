@@ -7,6 +7,7 @@ use App\Modules\Reservations\ReservationGroups;
 use App\Modules\Reservations\ReservationsLists;
 use App\Modules\Reservations\ReservationsRepo;
 use App\Modules\Reservations\Rooms;
+use App\Modules\Reservations\Units;
 use App\Http\Controllers\ChatController;
 use App\Models\User;
 use App\Support\Audit;
@@ -95,7 +96,7 @@ class ReservationController extends Controller
 
     /**
      * Belegung zur gewählten Zeit für die Raumauswahl: Objekt-ID → {confirmed, times}. Nur Zeiten, nie wer oder wozu.
-     * Bestätigte Reservationen sperren das Objekt, Anfragen sind nur ein Hinweis (gleiche Regel wie store()).
+     * Bestätigte Reservationen sperren das Objekt und Buchungseinheiten mit einem gemeinsamen Raum, Anfragen sind nur ein Hinweis (gleiche Regel wie store()).
      */
     public function busy(Request $request): JsonResponse
     {
@@ -103,6 +104,8 @@ class ReservationController extends Controller
         $rows = DB::table('reservations_reservations')->whereIn('status', ['confirmed', 'pending'])
             ->where('starts_at', '<', "{$d['date']} {$d['end']}:00")->where('ends_at', '>', "{$d['date']} {$d['start']}:00")
             ->orderBy('starts_at')->get(['resource_id', 'status', 'starts_at', 'ends_at']);
+        $overlaps = Units::overlaps();
+        $rows = $rows->concat($rows->flatMap(fn ($r) => array_map(fn ($id) => (object) (['resource_id' => $id] + (array) $r), $overlaps[$r->resource_id] ?? [])))->sortBy('starts_at');
 
         return response()->json(['busy' => (object) $rows->groupBy('resource_id')->map(function ($all) use ($d) {
             $confirmed = $all->where('status', 'confirmed');
@@ -146,11 +149,15 @@ class ReservationController extends Controller
         }
         $booker = self::booker($request->user(), $behalf ? ($d['booker_person_id'] ?? null) : null);
 
+        $overlaps = Units::overlaps();
+        $name = fn (string $rid) => DB::table('reservations_resources')->where('id', $rid)->value('name');
         foreach ($d['resources'] as $rid) {
-            $clash = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')
-                ->where('r.resource_id', $rid)->where('r.status', 'confirmed')->where('r.starts_at', '<', $end)->where('r.ends_at', '>', $start)->value('s.name');
-            if ($clash) {
-                return back()->withErrors(['resources' => "«{$clash}» ist zu dieser Zeit bereits reserviert."])->withInput();
+            if ($both = array_intersect($overlaps[$rid] ?? [], $d['resources'])) {
+                return back()->withErrors(['resources' => "«{$name($rid)}» und «{$name(reset($both))}» haben einen Raum gemeinsam. Bitte nur eines davon wählen."])->withInput();
+            }
+            if ($clash = Units::clash($rid, $start, $end)) {
+                return back()->withErrors(['resources' => $clash->resource_id === $rid ? "«{$clash->name}» ist zu dieser Zeit bereits reserviert."
+                    : "«{$name($rid)}» ist zu dieser Zeit nicht frei: «{$clash->name}» ist reserviert und braucht denselben Raum."])->withInput();
             }
         }
         $ids = [];
@@ -183,10 +190,9 @@ class ReservationController extends Controller
         $status = $request->validate(['status' => ['required', Rule::in(['confirmed', 'rejected'])]])['status'];
         $r = DB::table('reservations_reservations')->where('id', $id)->first() ?? abort(404);
         if ($status === 'confirmed') {
-            $clash = DB::table('reservations_reservations')->where('resource_id', $r->resource_id)->where('id', '<>', $r->id)->where('status', 'confirmed')
-                ->where('starts_at', '<', $r->ends_at)->where('ends_at', '>', $r->starts_at)->exists();
+            $clash = Units::clash($r->resource_id, $r->starts_at, $r->ends_at, $r->id);
             if ($clash) {
-                return back()->with('error', 'Zu dieser Zeit gibt es schon eine bestätigte Reservation für dieses Objekt.');
+                return back()->with('error', "Zu dieser Zeit ist «{$clash->name}» schon bestätigt reserviert.");
             }
         }
         DB::table('reservations_reservations')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);

@@ -77,12 +77,14 @@ class KoolMigrationRunner
                 foreach ($rooms as $r) {
                     DB::table('reservations_resources')->where('id', $r->id)->update(['kind' => $r->kind, 'floor' => $r->floor, 'capacity' => $r->capacity] + ($r->description === null ? [] : ['description' => $r->description]));
                 }
-                \App\Modules\Reservations\Rooms::forgetMissing();
                 // Der Austausch bleibt; Verweise auf Gruppen und Reservationen, die es nicht mehr gibt, lösen
                 DB::table('chat_categories')->whereNotNull('moderator_group_id')->whereNotIn('moderator_group_id', DB::table('people_groups')->select('id'))->update(['moderator_group_id' => null]);
                 DB::table('chat_private_threads')->whereNotNull('reservation_id')->whereNotIn('reservation_id', DB::table('reservations_reservations')->select('id'))->update(['reservation_id' => null]);
                 $stats['chat'] = ['kept' => DB::table('chat_messages')->count() + DB::table('chat_private_messages')->count()];
             }
+            // Neue Buchungseinheiten auf Räume aufteilen; bestehende Räume, auch nicht buchbare, bleiben, wie sie sind
+            \App\Modules\Reservations\Units::ensureRooms();
+            \App\Modules\Reservations\Rooms::forgetMissing();
             // Regeln der Standardrollen auf alle Personen anwenden: Stufen bestehender Konten setzen (Konten entstehen erst bei der Anmeldung)
             \App\Support\LevelRules::syncAll();
             $dryRun ? DB::rollBack() : DB::commit();

@@ -95,6 +95,7 @@ class Navigation
             // Infrastruktur: eigenes Recht, damit ein Team sie ohne weitere Rechte der Administration betreuen kann
             'infrastructure' => [
                 ['admin.resources', 'admin.resources*', 'Räume', 'building', 'staff', null, 'reservations.resources'],
+                ['admin.units', 'admin.units*', 'Buchungseinheiten', 'calendar', 'staff', null, 'reservations.resources'],
                 ['admin.material', 'admin.material*', 'Material', 'grid', 'staff', null, 'reservations.resources'],
             ],
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
