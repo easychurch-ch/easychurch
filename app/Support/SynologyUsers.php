@@ -16,6 +16,7 @@ use Throwable;
  * Benutzer der Synology mit letztem Login (Administration → Benutzer → «Synology-Benutzer»): einlesen und, nur durch Administratoren, löschen.
  * Quelle ist die DSM-Web-API mit einem eigenen DSM-Konto (Anmeldung & SSO): SYNO.Core.User für die Liste. DSM führt dort kein
  * letztes Login; dieses kommt aus dem Verbindungsprotokoll (SYNO.Core.SyslogClient.Log, braucht ein Administratorkonto).
+ * Fehlt es dort, zählt das jüngste Dateidatum im persönlichen Ordner (SynologyHomes).
  * Das Passwort liegt verschlüsselt in core_settings und wird nie protokolliert.
  */
 class SynologyUsers
@@ -27,6 +28,12 @@ class SynologyUsers
 
     /** Höchstens so viele Seiten des Protokolls pro Abgleich lesen */
     private const MAX_PAGES = 100;
+
+    /** Ordner ohne erfasstes Login nach so vielen Tagen neu durchsuchen */
+    private const HOME_DAYS = 7;
+
+    /** Höchstens so viele Sekunden im Ordner eines einzelnen Benutzers suchen */
+    private const HOME_SECONDS = 300;
 
     /** Läuft das SSO über eine Synology? Nur dann gibt es den Tab. */
     public static function available(): bool
@@ -70,11 +77,11 @@ class SynologyUsers
     /**
      * Stand des letzten Abgleichs. log_since: So weit zurück reicht das ausgewertete Protokoll; log_until: neuster ausgewerteter Eintrag.
      *
-     * @return array{synced_at: ?string, error: ?string, log_error: ?string, log_since: ?string, log_until: ?string}
+     * @return array{synced_at: ?string, error: ?string, log_error: ?string, log_since: ?string, log_until: ?string, home_error: ?string, home_at: ?string, home_open: int}
      */
     public static function state(): array
     {
-        return array_merge(['synced_at' => null, 'error' => null, 'log_error' => null, 'log_since' => null, 'log_until' => null], (array) Settings::get('auth', 'synology_users_state', []));
+        return array_merge(['synced_at' => null, 'error' => null, 'log_error' => null, 'log_since' => null, 'log_until' => null, 'home_error' => null, 'home_at' => null, 'home_open' => 0], (array) Settings::get('auth', 'synology_users_state', []));
     }
 
     /** Ohne Eintrag im Protokoll (läuft täglich). */
@@ -118,8 +125,13 @@ class SynologyUsers
         }
     }
 
-    /** Benutzer und letzte Logins einlesen. Bei einem Fehler bleibt die bisherige Liste stehen. @return array der neue Stand */
-    public static function sync(): array
+    /**
+     * Benutzer, letzte Logins und persönliche Ordner einlesen. Bei einem Fehler bleibt die bisherige Liste stehen.
+     *
+     * @param  int  $seconds  so lange höchstens persönliche Ordner durchsuchen; der Rest folgt beim nächsten Mal
+     * @return array der neue Stand
+     */
+    public static function sync(int $seconds = 20): array
     {
         try {
             [$users, $logins, $log] = self::withSession(function (array $session) {
@@ -135,10 +147,85 @@ class SynologyUsers
             });
             self::save($users, $logins);
 
-            return self::store(['synced_at' => now()->toDateTimeString(), 'error' => null] + $log);
+            return self::store(['synced_at' => now()->toDateTimeString(), 'error' => null] + $log + self::syncHomes($seconds));
         } catch (RuntimeException $e) {
             return self::store(['error' => $e->getMessage()]);
         }
+    }
+
+    /** Persönliche Ordner auswerten: vorhanden, seit wann, und bei Benutzern ohne erfasstes Login das jüngste Dateidatum. */
+    private static function syncHomes(int $seconds): array
+    {
+        try {
+            self::withSession(function (array $session) use ($seconds) {
+                $homes = new SynologyHomes(fn (string $api, string $method, int $version, array $params, ?callable $explain) => self::call($api, $method, $version, $session + $params, $explain));
+                $protected = array_merge(self::administrators($session), ['admin', 'guest', mb_strtolower(self::account())]);
+                $rows = DB::table('core_synology_users')->get(['id', 'username']);
+                $folders = $homes->folders($rows->pluck('username')->all());
+                DB::transaction(function () use ($rows, $folders, $protected) {
+                    foreach ($rows as $r) {
+                        $key = mb_strtolower($r->username);
+                        $f = $folders[$key] ?? null;
+                        DB::table('core_synology_users')->where('id', $r->id)->update([
+                            'is_protected' => in_array($key, $protected, true),
+                            'home_exists' => $f === null ? null : $f !== false,
+                            'home_created_at' => $f ? self::fromUnix($f['created']) : null,
+                        ] + ($f === false ? ['home_active_at' => null, 'home_checked_at' => null] : []));
+                    }
+                });
+                self::searchHomes($homes, $folders, microtime(true) + $seconds);
+            });
+
+            return ['home_error' => null, 'home_at' => now()->toDateTimeString(), 'home_open' => self::homesToSearch()->whereNull('home_checked_at')->count()];
+        } catch (RuntimeException $e) {
+            return ['home_error' => $e->getMessage()];
+        }
+    }
+
+    /** Benutzer mit persönlichem Ordner, aber ohne erfasstes Login (weder im Protokoll der Synology noch in easychurch) */
+    private static function homesToSearch(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('core_synology_users as s')->where('home_exists', true)->whereNull('s.last_login_at')
+            ->whereNotExists(fn ($q) => $q->from('users as u')->whereColumn('u.username', 's.username')->whereNotNull('u.oidc_sub')->whereNotNull('u.last_login_at'));
+    }
+
+    /** @param array<string, false|array{path: string, created: ?int, modified: ?int}> $folders */
+    private static function searchHomes(SynologyHomes $homes, array $folders, float $until): void
+    {
+        $rows = self::homesToSearch()->where(fn ($q) => $q->whereNull('home_checked_at')->orWhere('home_checked_at', '<', now()->subDays(self::HOME_DAYS)))
+            ->orderBy('home_checked_at')->orderBy('s.id')->get(['s.id', 's.username']);
+        foreach ($rows as $r) {
+            if (microtime(true) >= $until) {
+                return;
+            }
+            $f = $folders[mb_strtolower($r->username)] ?? null;
+            if (! $f) {
+                continue;
+            }
+            $limit = microtime(true) + self::HOME_SECONDS;
+            try {
+                [$newest, $done] = $homes->newest($f['path'], min($until, $limit));
+            } catch (RuntimeException $e) {
+                if ($e->getCode() === self::SESSION_LOST) {
+                    throw $e;
+                }
+
+                continue;   // dieser Ordner bleibt offen, die anderen gehen weiter
+            }
+            if (! $done && $until < $limit) {
+                return;   // Zeit für diesen Lauf aufgebraucht, nächstes Mal nochmals
+            }
+            // Auch der Ordner selbst zählt, wenn er nach dem Erstellen verändert wurde (z. B. alles darin gelöscht)
+            if ($f['modified'] && $f['created'] && $f['modified'] > $f['created'] + 3600 && $f['modified'] <= now()->timestamp) {
+                $newest = max($newest, $f['modified']);
+            }
+            DB::table('core_synology_users')->where('id', $r->id)->update(['home_active_at' => self::fromUnix($newest), 'home_checked_at' => now()]);
+        }
+    }
+
+    private static function fromUnix(?int $time): ?string
+    {
+        return $time ? Carbon::createFromTimestamp($time, config('app.timezone'))->toDateTimeString() : null;
     }
 
     /**

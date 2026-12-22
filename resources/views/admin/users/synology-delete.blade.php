@@ -24,7 +24,7 @@
                         <tr>
                             <td><input type="hidden" name="ids[]" value="{{ $r->id }}">{{ $r->username }}</td><td>{{ $r->name }}</td>
                             @if ($people)<td>@if ($p)<a href="{{ route('people.show', $p->id) }}">{{ $p->first_name }} {{ $p->last_name }}</a>@else – @endif</td>@endif
-                            <td>@if ($r->last){{ \Illuminate\Support\Carbon::parse($r->last)->format('d.m.Y H:i') }}@if ($r->last > now()->subMonths(3)->toDateTimeString()) <b style="color:var(--danger)">kürzlich aktiv</b>@endif @else nie erfasst @endif</td>
+                            <td>@if ($r->last){{ \Illuminate\Support\Carbon::parse($r->last)->format('d.m.Y H:i') }}@if ($r->last === $r->home_active_at) (Dateien)@endif @if ($r->last > now()->subMonths(3)->toDateTimeString()) <b style="color:var(--danger)">kürzlich aktiv</b>@endif @else nie erfasst @endif @if ($r->home_exists === 0) · kein Home-Ordner @endif</td>
                         </tr>
                     @endforeach
                     </tbody>
