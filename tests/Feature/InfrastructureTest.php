@@ -57,7 +57,7 @@ class InfrastructureTest extends TestCase
         $this->actingAs($admin)->get('/admin/resources')->assertOk()->assertDontSee('section-tabs')
             ->assertSeeInOrder(['<div class="panel-group">Verwaltung</div>', '<div class="panel-group">Infrastruktur</div>', '<span>Räume</span>', '<span>Material</span>', '<div class="panel-group">Systemadministration</div>'], false);
         $nav = Navigation::for($admin);
-        $this->assertSame([route('admin.resources'), route('admin.units'), route('admin.material')], array_column($nav['infrastructure'], 'url'));
+        $this->assertSame([route('admin.resources'), route('admin.units'), route('admin.material'), route('admin.access-groups')], array_column($nav['infrastructure'], 'url'));
         $this->assertTrue($nav['infrastructure'][0]['active']);
     }
 
@@ -68,7 +68,7 @@ class InfrastructureTest extends TestCase
         $this->actingAs($u)->get('/admin/resources')->assertOk()->assertDontSee('Nur ansehen')
             ->assertSee('<div class="panel-group">Infrastruktur</div>', false)->assertDontSee('<div class="panel-group">Systemadministration</div>', false);
         $nav = Navigation::for($u);
-        $this->assertSame([3, [], []], [count($nav['infrastructure']), $nav['management'], $nav['system']]);
+        $this->assertSame([4, [], []], [count($nav['infrastructure']), $nav['management'], $nav['system']]);
         $this->assertContains('Infrastruktur', array_column(Navigation::mobile($nav)['groups'], 'label'));
 
         $name = 'Infra-Raum '.Str::random(5);

@@ -74,6 +74,9 @@ class KoolMigrationRunner
                 }
             }
             $stats['role_rights'] = RoleRightsKeeper::restore($groups, $personMap);
+            if (\App\Modules\Access\AccessGroups::ready()) {
+                $stats['access_groups'] = \App\Modules\Access\AccessGroups::resolve();   // hinterlegte Zuordnung: neue Teams berechtigen
+            }
             if ($reset) {
                 // Von Hand gepflegte Angaben zu den Räumen behalten; kOOL kennt weder Art noch Geschoss und Plätze
                 foreach ($rooms as $r) {

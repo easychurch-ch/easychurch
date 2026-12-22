@@ -40,7 +40,8 @@ class KoolMigrate extends Command
         $warnings = $stats['log_warnings']['created'] ?? 0;
         $links = $stats['user_links'] ?? null;
         $rights = $stats['role_rights'] ?? null;
-        unset($stats['log_warnings'], $stats['user_links'], $stats['role_rights'], $stats['chat']);
+        $access = $stats['access_groups'] ?? null;
+        unset($stats['access_groups'], $stats['log_warnings'], $stats['user_links'], $stats['role_rights'], $stats['chat']);
         $this->table(['Tabelle', 'neu', 'aktualisiert'], array_map(
             fn ($t, $s) => [$t, $s['created'], $s['updated']], array_keys($stats), $stats,
         ));
@@ -49,6 +50,9 @@ class KoolMigrate extends Command
         }
         if ($links) {
             $this->line("Benutzer: {$links['restored']} wieder mit ihrer Person verknüpft, {$links['kept']} ohne passende Person");
+        }
+        if ($access) {
+            $this->line("Schliesssystem: {$access['linked']} Berechtigungen neu, {$access['open']} ohne passende Gruppe");
         }
         if ($warnings > 0) {
             $this->warn("{$warnings} Angaben nicht übernommen – siehe storage/logs/kool-migration.log");

@@ -60,6 +60,8 @@ return [
     'reservations_resource_owners' => 'config',   // von Hand gepflegt, überlebt die kOOL-Migration
     'reservations_resource_muted' => 'config',
     'reservations_resource_files' => 'config',
+    'access_groups' => 'config',   // Schliessgruppen und Berechtigungen überleben die kOOL-Migration (App\Modules\Access\AccessGroups)
+    'access_group_grants' => 'config',
     'rota_duties' => 'data',
     'people_groups' => 'data',
     'people_group_grants' => 'data',

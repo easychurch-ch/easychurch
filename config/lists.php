@@ -17,6 +17,7 @@ return [
     'reservations.rooms' => ['label' => 'Räume', 'permission' => ['reservations.resources', 'menu.admin.resources']],
     'reservations.units' => ['label' => 'Buchungseinheiten', 'permission' => ['reservations.resources', 'menu.admin.units']],
     'reservations.material' => ['label' => 'Material', 'permission' => ['reservations.resources', 'menu.admin.material']],
+    'access.groups' => ['label' => 'Schliessgruppen', 'permission' => ['reservations.resources', 'menu.admin.access-groups']],
     'rota.rota' => ['label' => 'Dienstplan', 'permission' => []],
     'rota.duties' => ['label' => 'Dienste', 'permission' => ['rota.write']],
     'people.groups' => ['label' => 'Gruppen', 'permission' => ['people.read']],

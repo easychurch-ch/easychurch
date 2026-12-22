@@ -637,7 +637,8 @@ return [
                 ['Was heisst «mit Leeren»?', 'Vorher werden die Fachdaten gelöscht und alles neu eingelesen. Spezialrechte bleiben erhalten und werden den neuen Gruppen wieder zugeordnet; was nicht eindeutig passt, erscheint unter Rollen &amp; Rechte zum Zuweisen.'],
                 ['Gehen beim Leeren Feedback, Ideen und Tickets verloren?', 'Nein. Der Austausch bleibt samt Kanälen, ebenso die Spezialrechte. Nur was du unter «Vorher alle Fachdaten leeren» zusätzlich ankreuzt, wird auch geleert.'],
                 ['Bleiben die Benutzer mit ihren Personen verknüpft?', 'Ja. Die Verknüpfungen werden vor dem Leeren gemerkt und danach wiederhergestellt. Findet sich eine Person nicht mehr, bleibt das Konto bestehen und erscheint unter «Benutzer» als offene Aufgabe.'],
-                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen.'],
+                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen. Dasselbe gilt für Gruppen, die im Schliesssystem berechtigt sind.'],
+                ['Wie kommen die Teams zu ihren Schliessgruppen?', 'Lade auf dieser Seite einmal die Zuordnung «Team;Schliessgruppe» hoch. Danach berechtigt jede Migration die Teams mit passendem Namen. Was du unter Infrastruktur → Schliessgruppen von Hand änderst, bleibt.'],
             ],
         ],
         'admin-reset' => [
@@ -686,6 +687,19 @@ return [
                 ['Kann ich eine Buchungseinheit löschen?', 'Ja, die Räume bleiben. Hat sie schon Reservationen, wird sie nur deaktiviert und steht beim Reservieren nicht mehr zur Auswahl.'],
                 ['Etwas steht hier, ist aber Material. Was nun?', 'Öffne den Eintrag und klick unten auf «Das ist kein Raum, sondern Material».'],
                 ['Wozu dienen die Gruppen?', 'Sie ordnen Buchungseinheiten und Material im Kalender und im Filter, zum Beispiel «Räume» oder «Technik».'],
+            ],
+        ],
+        'admin-access-groups' => [
+            'area' => 'admin', 'title' => 'Schliessgruppen', 'menu' => 'infrastructure', 'routes' => ['admin.access-groups', 'admin.access-groups.create', 'admin.access-groups.show'],
+            'intro' => 'Hier steht, welche Gruppen und Teams im Schliesssystem worauf berechtigt sind. Berechtigt sind immer die Mitglieder, die eine Gruppe gerade hat.',
+            'faq' => [
+                ['Wie berechtige ich ein Team?', 'Öffne die Schliessgruppe, wähle das Team und klick auf «Berechtigen». Das geht auch auf der Seite des Teams, rechts unter «Schliesssystem». Ein Team kann auf mehrere Schliessgruppen berechtigt sein und umgekehrt.'],
+                ['Zählen auch die Mitglieder der Untergruppen?', 'Nur wenn du «auch Mitglieder der Untergruppen» wählst. Sonst gelten nur Personen, die direkt in der Gruppe sind.'],
+                ['Öffnet das schon die Türen?', 'Nein. easychurch hält fest, wer berechtigt ist. Karten und Schlösser werden weiterhin im Schliesssystem programmiert.'],
+                ['Was ist die Zuordnung, die ich hinterlegen kann?', 'Eine Liste «Team;Schliessgruppe», eine Zeile je Berechtigung. Du lädst sie einmal hoch, am besten vor der ersten Migration aus kOOL. Die Schliessgruppen werden angelegt und die Teams mit passendem Namen berechtigt. Eine Beispieldatei findest du beim Hochladen.'],
+                ['Muss ich die Zuordnung vor jeder Migration neu hochladen?', 'Nein. Sie bleibt gespeichert, auch bei Updates und wenn du vor der Migration alle Fachdaten leerst. Kommt ein Team erst später dazu, wird es bei der nächsten Migration berechtigt.'],
+                ['Überschreibt die Migration, was ich von Hand geändert habe?', 'Nein. Entfernte Berechtigungen kommen nicht zurück und zusätzliche bleiben. Nur wenn du selber wieder eine Datei hochlädst, werden die Berechtigungen daraus erneut gesetzt.'],
+                ['Was heisst «ohne passende Gruppe»?', 'In der Zuordnung steht ein Name, den es in easychurch nicht oder mehrmals gibt. Öffne die Schliessgruppe und wähle die richtige Gruppe, oder entferne den Eintrag.'],
             ],
         ],
         'admin-resources' => [

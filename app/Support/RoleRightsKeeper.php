@@ -2,13 +2,14 @@
 
 namespace App\Support;
 
+use App\Modules\Access\AccessGroups;
 use App\Modules\Kool\KoolPeopleMigration;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Spezialrechte (Rollen-Gruppen mit Basisrolle und Zusatzrechten) über eine Migration mit Leeren retten.
  *
- * Gerettet wird auch, was sonst noch von Hand an Rollen-Gruppen, Teams und Moderatoren-Gruppen (Support-Kategorien) hängt: das Kennzeichen «Team»,
+ * Gerettet wird auch, was sonst noch von Hand an Rollen-Gruppen, Teams, Moderatoren-Gruppen (Support-Kategorien) und im Schliesssystem berechtigten Gruppen hängt: das Kennzeichen «Team»,
  * inaktiv gesetzte Gruppen, von Hand hinzugefügte, entfernte und zum Leiter gemachte Mitglieder. Von Hand angelegte Gruppen dieser Art (ohne kOOL-ID)
  * kennt kOOL nicht; sie werden wieder angelegt. Das gilt bei jeder Migration, mit und ohne Leeren.
  *
@@ -19,13 +20,13 @@ use Illuminate\Support\Facades\DB;
  */
 class RoleRightsKeeper
 {
-    /** @return list<array<string, mixed>> Rollen-Gruppen, Teams und Moderatoren-Gruppen */
+    /** @return list<array<string, mixed>> Rollen-Gruppen, Teams, Moderatoren-Gruppen und im Schliesssystem berechtigte Gruppen */
     public static function snapshot(): array
     {
         $grants = DB::table('people_group_grants')->get()->groupBy('group_id');
         $koolIds = DB::table('core_external_ids')->where(['source' => KoolPeopleMigration::SOURCE, 'entity' => 'people.group'])->pluck('external_id', 'local_id');
         $moderators = DB::table('chat_categories')->whereNotNull('moderator_group_id')->pluck('moderator_group_id')->all();
-        $groups = DB::table('people_groups')->where(fn ($w) => $w->where('is_role', true)->orWhere('is_team', true)->orWhereIn('id', $moderators))->get();
+        $groups = DB::table('people_groups')->where(fn ($w) => $w->where('is_role', true)->orWhere('is_team', true)->orWhereIn('id', $moderators)->orWhereIn('id', AccessGroups::grantedGroupIds()))->get();
         $members = self::manualMembers($groups->pluck('id')->all());
         $out = [];
         foreach ($groups as $g) {

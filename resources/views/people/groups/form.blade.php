@@ -109,6 +109,7 @@
                     <h3 style="margin-top:0">Dienste</h3>
                     @forelse ($duties as $d)<div><a href="{{ route('rota.duties.edit', $d->id) }}">{{ $d->name }}</a></div>@empty<span class="muted">Keinem Dienst zugeteilt.</span>@endforelse
                 </div>
+                @if (\App\Modules\Access\AccessGroups::ready() && (Gate::allows('reservations.resources') || (auth()->user()->hasTier('staff') && \App\Support\Permissions::can(auth()->user(), 'menu.admin.access-groups'))))@include('people.groups._access')@endif
             </aside>
         @endif
     </div>

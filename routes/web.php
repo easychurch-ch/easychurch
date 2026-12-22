@@ -295,6 +295,20 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/units/{id}', [$unit, 'update'])->name('units.update');
         Route::delete('/units/{id}', [$unit, 'destroy'])->name('units.destroy');
         Route::post('/units/{id}/material', [$unit, 'material'])->name('units.material');
+        // Schliessgruppen: welche Gruppen und Teams im Schliesssystem worauf berechtigt sind
+        $access = \App\Http\Controllers\Admin\AccessGroupController::class;
+        Route::get('/access-groups', [$access, 'index'])->name('access-groups');
+        Route::get('/access-groups/export', [$access, 'export'])->name('access-groups.export');
+        Route::get('/access-groups/new', [$access, 'create'])->name('access-groups.create');
+        Route::get('/access-groups/example', [$access, 'example'])->name('access-groups.example');
+        Route::post('/access-groups', [$access, 'store'])->name('access-groups.save');
+        Route::post('/access-groups/file', [$access, 'file'])->name('access-groups.file');
+        Route::post('/access-groups/grants', [$access, 'grant'])->name('access-groups.grant');
+        Route::post('/access-groups/grants/{grant}', [$access, 'connect'])->name('access-groups.connect');
+        Route::delete('/access-groups/grants/{grant}', [$access, 'revoke'])->name('access-groups.revoke');
+        Route::get('/access-groups/{id}', [$access, 'show'])->name('access-groups.show');
+        Route::put('/access-groups/{id}', [$access, 'update'])->name('access-groups.update');
+        Route::delete('/access-groups/{id}', [$access, 'destroy'])->name('access-groups.destroy');
         Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
     });

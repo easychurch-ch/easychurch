@@ -254,3 +254,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - `throttle:Anzahl,Minuten` zählt pro Person und Route (`App\Http\Middleware\ThrottlePerRoute`), nicht wie bei Laravel üblich über alle Routen zusammen. Sonst verbraucht die Suche beim Tippen das Limit zum Senden.
 - Ist das Limit beim Absenden eines Formulars erreicht, geht es zurück zum Formular mit dem eingegebenen Text und einer Meldung mit der Wartezeit.
+
+## Schliessgruppen (22.12.2026)
+
+- Wunsch René: In easychurch steht, welche Gruppen und Teams auf welche Schliessgruppen des Schliesssystems berechtigt sind. **Schliessgruppe** = `access_groups`, **Berechtigung** = `access_group_grants` (Administration → Infrastruktur → Schliessgruppen und auf der Seite der Gruppe). Regeln in `App\Modules\Access\AccessGroups`. Es ist eine Zuordnung n:m. Kleingruppen gehören nicht dazu.
+- easychurch hält nur fest, wer berechtigt ist (`AccessGroups::people()`). Karten und Schlösser bleiben beim Schliesssystem; die Verbindung dorthin ist nicht Teil davon.
+- Es gelten die direkten Mitglieder; Untergruppen nur, wenn es bei der Berechtigung so gewählt ist. Inaktive Gruppen, gelöschte und ehemalige Personen zählen nicht.
+- Ändern mit `reservations.resources`. Namen der berechtigten Personen nur mit `people.read`, sonst die Anzahl.
+- **Zuordnungsdatei** «Team;Schliessgruppe»: Die echte Datei einer Gemeinde gehört nicht ins Repository (sie zeigt, wer welche Türen öffnet), nur ein Beispiel mit erfundenen Namen (`resources/examples/schliessgruppen.csv`). Sie wird einmal hochgeladen; gespeichert werden die gelesenen Paare in der Datenbank, nicht die Datei.
+- Paare ohne passende Gruppe warten (`group_id` leer) und werden nach jeder kOOL-Migration erneut gesucht, unabhängig von Gross- und Kleinschreibung, Leerzeichen und Bindestrichen. Gibt es mehrere, geht das Team vor; bleibt es mehrdeutig, ist es eine Aufgabe in der Ampel. Der kOOL-Name «HK-Leiter» meint die Gruppe «Kleingruppen-Leiter».
+- Die Migration ergänzt nur, was wartet. Von Hand Entferntes kommt nicht zurück. Die Tabellen überleben auch das Leeren; berechtigte Gruppen werden wie Teams samt Handänderungen gerettet (`RoleRightsKeeper`).

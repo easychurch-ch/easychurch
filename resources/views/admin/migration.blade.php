@@ -6,7 +6,7 @@
     $fmt = fn ($n) => number_format((int) $n, 0, '.', "'");
     $label = fn ($t) => $tables[$t] ?? $t;
     // Reihenfolge wie im Menü der Bereiche (MySQL sortiert JSON-Schlüssel um)
-    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, ['log_warnings', 'role_rights', 'user_links', 'chat'])));
+    $ordered = fn (array $stats) => array_filter(array_replace(array_fill_keys(array_keys($tables), null), \Illuminate\Support\Arr::except($stats, ['log_warnings', 'role_rights', 'user_links', 'chat', 'access_groups'])));
 @endphp
 
 @section('content')
@@ -41,6 +41,11 @@
                     @php $ul = $r['stats']['user_links']; @endphp
                     <p>Benutzer: {{ $fmt($ul['restored']) }} wieder mit ihrer Person verknüpft.
                         @if ($ul['kept'])<b>{{ $fmt($ul['kept']) }} ohne passende Person</b> – bitte unter <a href="{{ route('admin.users') }}">Benutzer</a> prüfen.@endif</p>
+                @endif
+                @if (array_filter($r['stats']['access_groups'] ?? []))
+                    @php $ag = $r['stats']['access_groups']; @endphp
+                    <p>Schliesssystem: {{ $fmt($ag['linked']) }} Berechtigungen neu verbunden.
+                        @if ($ag['open'])<b>{{ $fmt($ag['open']) }} ohne passende Gruppe</b> – bitte unter <a href="{{ route('admin.access-groups', ['f' => ['open' => '1']]) }}">Schliessgruppen</a> zuweisen oder entfernen.@endif</p>
                 @endif
                 @if (isset($r['stats']['chat']))
                     <p>Austausch: {{ $fmt($r['stats']['chat']['kept']) }} Beiträge und Nachrichten behalten.</p>
@@ -88,6 +93,8 @@
             </table>
         </section>
     </div>
+
+    @if (\App\Modules\Access\AccessGroups::ready() && Gate::allows('reservations.resources'))@include('admin.access._file')@endif
 
     <section class="card pad" aria-labelledby="run-title">
         <h2 id="run-title">Migration starten</h2>

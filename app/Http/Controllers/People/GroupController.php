@@ -239,6 +239,7 @@ class GroupController extends Controller
         abort_if(DB::table('rota_duty_groups')->where('group_id', $id)->exists(), 422, 'Die Gruppe ist noch einem Dienst zugeteilt.');
         $members = DB::table('people_group_members')->where('group_id', $id)->pluck('person_id')->all();
         DB::table('people_groups')->where('id', $id)->delete();
+        \App\Modules\Access\AccessGroups::forgetGroup($id);
         \App\Support\LevelRules::syncAll();   // Mitglieder und der Baum darunter ändern sich
         Audit::log('people_group', $id, 'deleted', ['name' => ['from' => $g->name, 'to' => null]]);
 

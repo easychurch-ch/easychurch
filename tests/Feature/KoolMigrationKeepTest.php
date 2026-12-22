@@ -383,4 +383,34 @@ class KoolMigrationKeepTest extends TestCase
         $this->assertCount(3, $m[0]);
         $this->assertStringNotContainsString('checked', implode($m[0]));
     }
+
+    public function test_schliessgruppen_zuordnung_gilt_fuer_jede_migration(): void
+    {
+        DB::table('access_groups')->delete();
+        $rows = [['Technik', '10_Test'], ['Technik', '20_Test'], ['Lobpreis', '20_Test'], ['Spaeter', '30_Test']];
+        $r = \App\Modules\Access\AccessGroups::importFile($rows, 'zuordnung.csv');
+        $this->assertSame(['created' => 3, 'linked' => 3, 'known' => 0, 'open' => 1], $r);
+        $state = fn () => DB::table('access_group_grants as a')->join('access_groups as z', 'z.id', '=', 'a.access_group_id')->leftJoin('people_groups as g', 'g.id', '=', 'a.group_id')
+            ->orderBy('z.name')->orderBy('a.group_name')->get()->map(fn ($x) => $x->name === null ? null : DB::table('access_groups')->where('id', $x->access_group_id)->value('name').':'.$x->name)->all();
+        $this->assertSame(['10_Test:Technik', '20_Test:Lobpreis', '20_Test:Technik', null], $state());
+
+        // Von Hand: eine entfernt, eine eigene Gruppe (kein Team) mit Mitglied berechtigt
+        $grant = DB::table('access_group_grants')->where('group_name', 'Lobpreis')->first();
+        \App\Modules\Access\AccessGroups::revoke($grant);
+        $own = $this->newGroup('Eigene');
+        $this->addByHand('Eigene', 'Beat');
+        $access = DB::table('access_groups')->where('name', '10_Test')->value('id');
+        \App\Modules\Access\AccessGroups::grant($access, (object) ['id' => $own, 'name' => 'Eigene']);
+        $this->kool('ko_groups', ['id' => '12', 'name' => 'Spaeter']);
+
+        $this->assertSame(['linked' => 1, 'open' => 0], $this->migrate(true)['access_groups']);
+        $want = ['10_Test:Eigene', '10_Test:Technik', '20_Test:Technik', '30_Test:Spaeter'];
+        $this->assertSame($want, $state());
+        $this->assertSame(['Anna', 'Beat', 'Carla'], \App\Modules\Access\AccessGroups::people($access)->pluck('first_name')->sort()->values()->all());
+
+        $this->assertSame(['linked' => 0, 'open' => 0], $this->migrate(false)['access_groups']);
+        $this->assertSame($want, $state());
+        // Eigene Gruppen auf Wunsch mitgeleert: ihre Berechtigung wartet, die übrigen bleiben
+        $this->assertSame(['linked' => 0, 'open' => 1], $this->migrate(true, ['rights'])['access_groups']);
+    }
 }
