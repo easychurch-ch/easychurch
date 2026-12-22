@@ -34,6 +34,8 @@ final class Column
         public readonly ?Closure $filter = null,
         // Zelle als Link: ['sql' => Ausdruck für den Wert, 'url' => fn (string $wert): string]; ohne Wert kein Link
         public readonly ?array $link = null,
+        // Der Filter wird ausserhalb der Filterzeile gesetzt (z. B. Leiste rechts): dort kein Eingabefeld, der Wert bleibt aber erhalten
+        public readonly bool $filterOutside = false,
     ) {}
 
     public function label(): string

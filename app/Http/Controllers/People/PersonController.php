@@ -57,7 +57,7 @@ class PersonController extends Controller
         $small = \App\Modules\People\GroupTree::smallGroups();
         $picks = \App\Modules\People\GroupPicks::resolve($request, $list->state, ['all' => $all->keys()->all(), 'teams' => array_column($teams, 'id'), 'small' => array_column($small, 'id')], $fresh);
 
-        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $teams, 'small' => $small, 'picks' => $picks, 'groupNames' => $all->pluck('name', 'id')->all() + array_column($small, 'name', 'id')]);
+        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $teams, 'small' => $small, 'picks' => $picks, 'staffCounts' => \App\Modules\People\StaffRoles::counts(), 'groupNames' => $all->pluck('name', 'id')->all() + array_column($small, 'name', 'id')]);
     }
 
     public function export(Request $request): StreamedResponse

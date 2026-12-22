@@ -14,6 +14,7 @@ return [
     'deleted' => 'Die Person wurde gelöscht.',
     'columns' => [
         'groups' => 'Gruppen',
+        'staff' => 'Mitarbeit',
         'name' => 'Name',
         'status' => 'Status',
         'household' => 'Haushalt',

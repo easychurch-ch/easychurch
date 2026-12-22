@@ -165,7 +165,7 @@ class GroupsUiTest extends TestCase
         $this->actingAs($this->admin());
         $this->post("/people/groups/$g/members", ['person_id' => $p, 'role' => 'deputy'])->assertRedirect();
         $this->assertSame('deputy', DB::table('people_group_members')->where(['group_id' => $g, 'person_id' => $p])->value('role'));
-        $this->get("/people/groups/$g")->assertOk()->assertSee('Leitung')->assertSee('Zum Leiter machen');
+        $this->get("/people/groups/$g")->assertOk()->assertSee('Gruppenleitung')->assertSee('Zum Leiter machen');
         $this->put("/people/groups/$g/members/$p", ['role' => 'leader'])->assertRedirect();
         $this->get("/people/groups/$g")->assertSee('Zum Mitglied machen');
         $this->put("/people/groups/$g/members/$p", ['role' => 'boss'])->assertSessionHasErrors('role');

@@ -1,8 +1,9 @@
-{{-- Mitglieder einer Gruppe oder Kleingruppe: links Leitung, rechts Mitglieder. Erwartet $g, $members, $edit (verwalten) und $r (Routennamen: add, role, remove). $full: darf auch Leiter bestimmen (sonst nur Vorschläge und Mitglied ↔ Stellvertreter); $pending: offene Aufnahme-Vorschläge. --}}
+{{-- Mitglieder einer Gruppe oder Kleingruppe: links Leitung, rechts Mitglieder. Erwartet $g, $members, $edit (verwalten) und $r (Routennamen: add, role, remove). $full: darf auch Leiter bestimmen (sonst nur Vorschläge und Mitglied ↔ Stellvertreter); $pending: offene Aufnahme-Vorschläge; $leadTitle: Titel über der Leitung. --}}
 @php
     use App\Support\Icon;
     $full ??= true;
     $pending ??= collect();
+    $leadTitle ??= 'Leitung';
     $hints ??= null;   // nur Gruppe «Kleingruppen-Leiter»: Empfehlungen aufnehmen (+) und entfernen (−)
     $leaders = $members->filter(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
     $others = $members->reject(fn ($m) => in_array($m->role, ['leader', 'deputy'], true));
@@ -31,7 +32,7 @@
     @endif
     <div class="mem-split">
         <div class="mem-lead">
-            <div class="side-title">Leitung</div>
+            <div class="side-title">{{ $leadTitle }}</div>
             <div class="chips mem-chips">
                 @forelse ($leaders as $m)
                     <span class="chip leader has-av">

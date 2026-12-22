@@ -223,6 +223,7 @@
             <x-drawer-tab for="rightbar" :label="new \Illuminate\Support\HtmlString($__env->yieldContent('rightbar-label', 'Auswahl'))" :active="trim($__env->yieldContent('rightbar-active')) !== ''" />
             <aside class="rightbar drawer" id="rightbar" data-drawer aria-label="@yield('rightbar-label', 'Auswahl')">
                 <x-drawer-head>@yield('rightbar-label', 'Auswahl')</x-drawer-head>
+                @hasSection('rightbar-top')<div class="rightbar-card rightbar-top">@yield('rightbar-top')</div>@endif
                 <div class="rightbar-card filter-body">@yield('rightbar')</div>
             </aside>
         @endif
