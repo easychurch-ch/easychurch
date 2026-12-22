@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Keys\Keys;
 use App\Modules\Kool\KoolMigrationRunner;
 use App\Support\Audit;
 use App\Support\PrivateChat;
@@ -382,5 +383,69 @@ class KoolMigrationKeepTest extends TestCase
         preg_match_all('/<input type="checkbox" name="clear\[\]"[^>]*>/', $html, $m);
         $this->assertCount(3, $m[0]);
         $this->assertStringNotContainsString('checked', implode($m[0]));
+    }
+
+    /** @return array<string, list<string>> Vorname → ausgegebene Schlüssel */
+    private function keys(): array
+    {
+        return DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->join('people_persons as p', 'p.id', '=', 'a.person_id')->whereNull('a.returned_on')
+            ->orderBy('p.first_name')->orderBy('k.name')->get(['p.first_name', 'k.name'])->groupBy('first_name')->map(fn ($r) => $r->pluck('name')->all())->all();
+    }
+
+    private function koolKeys(string $id, string $text): void
+    {
+        DB::connection('kool')->table('ko_leute')->where('id', $id)->update(['givenkeys' => $text]);
+    }
+
+    public function test_schluesselfeld_wird_in_die_schluesselverwaltung_ueberfuehrt(): void
+    {
+        $this->koolKeys('1', 'T-A12, T-Büro 3');
+        $this->koolKeys('2', 't-a12; T-Schrank/Keller');
+        $this->koolKeys('3', '-');
+        DB::connection('kool')->table('ko_leute')->where('id', '2')->update(['deleted' => '1']);   // auch eine gelöschte Person kann noch einen Schlüssel haben
+
+        $stats = $this->migrate(false);
+
+        $this->assertSame(['Anna' => ['T-A12', 'T-Büro 3'], 'Beat' => ['T-A12', 'T-Schrank/Keller']], $this->keys());
+        $this->assertSame([3, 4], [$stats['keys_keys']['created'], $stats['keys_assignments']['created']]);
+        // zweiter Lauf: nichts doppelt, mit und ohne Leeren
+        foreach ([false, true] as $reset) {
+            $stats = $this->migrate($reset);
+            $this->assertSame([0, 3, 0, 4], [$stats['keys_keys']['created'], $stats['keys_keys']['updated'], $stats['keys_assignments']['created'], $stats['keys_assignments']['updated']]);
+            $this->assertSame(['Anna' => ['T-A12', 'T-Büro 3'], 'Beat' => ['T-A12', 'T-Schrank/Keller']], $this->keys());
+        }
+    }
+
+    public function test_migration_ueberschreibt_die_schluesselverwaltung_nicht(): void
+    {
+        $this->koolKeys('1', 'T-A12, T-B1, T-Tippfehler, T-Unsinn');
+        $this->koolKeys('2', 'T-A 12, T-A12b');
+        $this->migrate(false);
+        $id = fn (string $name) => Keys::findByName($name)->id;
+        // von Hand: umbenannt, zurückgenommen, ausgegeben, zusammengelegt, gelöscht
+        DB::table('keys_keys')->where('id', $a12 = $id('T-A12'))->update(['name' => 'T-Haupteingang', 'origin' => null]);
+        Keys::takeBack(DB::table('keys_assignments')->where(['key_id' => $id('T-B1')])->first());
+        $this->assertNull(Keys::issue($id('T-B1'), $this->personId('Carla'), null, null));
+        Keys::merge($id('T-A12b'), $a12);
+        Keys::delete(Keys::findByName('T-Unsinn'));
+        $this->koolKeys('1', 'T-A12, T-B1, T-Richtig, T-Unsinn');   // Tippfehler in kOOL korrigiert
+
+        foreach ([false, true] as $reset) {
+            $this->migrate($reset);
+            $this->assertSame(['Anna' => ['T-Haupteingang', 'T-Richtig'], 'Beat' => ['T-Haupteingang'], 'Carla' => ['T-B1']], $this->keys());
+            $this->assertNull(Keys::findByName('T-Tippfehler'));
+            $this->assertNull(Keys::findByName('T-Unsinn'));
+        }
+    }
+
+    public function test_schluessel_einer_nur_in_easychurch_erfassten_person_geht_beim_leeren_nicht_vergessen(): void
+    {
+        $pid = (string) Str::uuid7();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Dora', 'last_name' => 'Lokal', 'created_at' => now(), 'updated_at' => now()]);
+        $key = Keys::create('T-Lokal');
+        $this->assertNull(Keys::issue($key, $pid, null, null));
+        $this->migrate(true);
+        $a = Keys::assignments(['key_id' => $key])->sole();
+        $this->assertSame(['Dora Lokal', 1], [$a->person, (int) $a->gone]);
     }
 }

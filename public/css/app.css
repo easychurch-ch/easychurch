@@ -1844,7 +1844,7 @@ html[data-theme="dark"] .res-check { color: #f5b95c; }
 .room-pdfs, .room-next { list-style: none; margin: 10px 0 0; padding: 0; }
 .room-pdfs li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 .room-pdfs a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-weight: 500; }
-.room-page small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.room-page small, .key-facts { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .room-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
 .room-photos figure { margin: 0; }
 .room-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r); border: 1px solid var(--line); }

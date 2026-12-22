@@ -13,7 +13,7 @@
 <div class="stack">
     <div>
         <h1>Migration aus kOOL</h1>
-        <p class="muted">Haushalte, Personen, Adressen, Kontakte und Beziehungen direkt aus der kOOL-Datenbank übernehmen.
+        <p class="muted">Haushalte, Personen, Adressen, Kontakte, Beziehungen und Schlüssel direkt aus der kOOL-Datenbank übernehmen.
             Wiederholbar: Ein weiterer Lauf aktualisiert die übernommenen Einträge, statt sie doppelt anzulegen.</p>
     </div>
 
@@ -97,7 +97,7 @@
                 <input type="checkbox" name="reset" value="1" id="reset" @checked(old('reset'))>
                 <span>Vorher alle Fachdaten leeren
                     <small>Löscht Personen, Haushalte, Gruppen, Termine, Reservationen, Dienstplan und frühere Importläufe und liest sie neu ein. Benutzerkonten, Einstellungen und Protokoll bleiben.
-                        Benutzer werden danach wieder mit ihrer Person verknüpft.
+                        Benutzer werden danach wieder mit ihrer Person verknüpft. Die Schlüsselverwaltung bleibt und wird aus kOOL nur ergänzt.
                         @if ($resetOnDeploy) In dieser Instanz ist <code>reset_on_deploy</code> eingeschaltet. @endif</small>
                 </span>
             </label>

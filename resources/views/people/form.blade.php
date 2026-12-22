@@ -149,11 +149,6 @@
                         <input type="text" name="department" @disabled(! $fw('department')) value="{{ $v('department') }}" maxlength="120">
                     </label>
                     @endif
-                    @if ($fr('key_codes'))
-                        <label class="field pf-4">{{ __('people.fields.keyCodes') }} {!! $lock !!}
-                            <input type="text" name="key_codes" @disabled(! $fw('key_codes')) value="{{ $v('key_codes') }}" maxlength="255" autocomplete="off">
-                        </label>
-                    @endif
                 </div>
             </section>
 

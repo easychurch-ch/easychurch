@@ -169,7 +169,7 @@ class PeopleLists
                 new Column('baptizedOn', 'people.fields.baptizedOn', 'date', 'p.baptized_on', defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'baptized_on')),
                 new Column('diedOn', 'people.fields.diedOn', 'date', 'p.died_on', defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'died_on')),
                 new Column('mailingItems', 'people.fields.mailingItems', 'text', 'p.mailing_items', defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'mailing_items')),
-                new Column('keyCodes', 'people.fields.keyCodes', 'text', 'p.key_codes', defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'key_codes')),
+                new Column('keyCodes', 'people.fields.keyCodes', 'text', "(select group_concat(kk.name order by kk.name separator ', ') from keys_assignments ka join keys_keys kk on kk.id = ka.key_id where ka.person_id = p.id and ka.returned_on is null)", defaultVisible: false, permission: 'keys.view'),
                 new Column('household', 'people.columns.household', 'text', 'h.name'),
                 new Column('householdRole', 'people.fields.householdRole', 'select', 'p.household_role', ['values' => self::ROLES, 'labelPrefix' => 'people.householdRole'], defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'household_role')),
                 new Column('mailingPreference', 'people.fields.mailingPreference', 'select', 'p.mailing_preference', ['values' => self::MAILING, 'labelPrefix' => 'people.mailingPreference'], defaultVisible: false, permission: \App\Support\FieldAccess::key('people.person', 'mailing_preference')),

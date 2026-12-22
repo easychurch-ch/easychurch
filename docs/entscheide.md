@@ -247,3 +247,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Kommt ein Raum in zwei Buchungseinheiten vor, schliessen sie sich zur gleichen Zeit aus (beim Reservieren, bei der Belegungsanzeige und beim Bestätigen).
 - E-Mail bei einer Buchung: an die Verantwortlichen aller Räume der Einheit, pro Person eine.
 - Ein Raum lässt sich erst löschen, wenn er in keiner aktiven Buchungseinheit steckt.
+
+## Schlüsselverwaltung (22.12.2026)
+
+- Wunsch René: Schlüssel stehen nicht mehr als Freitext bei der Person, sondern in der Schlüsselverwaltung und sind den Personen zugewiesen. **Schlüssel** = `keys_keys` (Administration → Infrastruktur → Schlüsselverwaltung), **Ausgabe** = `keys_assignments` (Hauptmenü, Abschnitt «Infrastruktur» → Schlüssel). Regeln in `App\Modules\Keys\Keys`.
+- Gibt es unter Darstellung → Menü schon einen Abschnitt «Infrastruktur», steht «Schlüssel» dort zuoberst, sonst bringt der Menüpunkt den Abschnitt mit.
+- Rechte: `keys.view` (ansehen, ab Gemeindeleitung) und `keys.assign` (ausgeben und zurücknehmen, ab Angestellte) ersetzen das Feldrecht «Schlüssel»; beim Update übernommen von allen, die das Feld sahen bzw. ändern konnten. `reservations.resources` schliesst beide ein.
+- Freitexte (beim Update, aus kOOL `givenkeys`, aus dem Import) werden bei Komma, Strichpunkt, `|`, Zeilenumbruch und « / » getrennt; «A 12» und «a12» sind derselbe Schlüssel. Der ursprüngliche Text bleibt in `source_text`, die Spalte `people_persons.key_codes` gibt es nicht mehr.
+- Die kOOL-Migration ergänzt nur. Umbenannte, zusammengelegte und gelöschte Schlüssel merkt sich `keys_aliases`. Ausgaben, die nur aus kOOL stammen (`origin = kool`), fallen weg, wenn sie dort nicht mehr stehen; von Hand Erfasstes nie. Die Tabellen überleben auch das Leeren.
+- Auch gelöschte Personen behalten ihre Schlüssel in der Liste. Bei ehemaligen und gelöschten Personen ist das eine Aufgabe in der Ampel.

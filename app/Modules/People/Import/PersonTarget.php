@@ -2,6 +2,7 @@
 
 namespace App\Modules\People\Import;
 
+use App\Modules\Keys\Keys;
 use App\Modules\People\PeopleLists;
 use App\Support\Import\Context;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ class PersonTarget extends PeopleTargetBase
         'salutation' => 'salutation', 'firstName' => 'first_name', 'lastName' => 'last_name', 'birthDate' => 'birth_date',
         'gender' => 'gender', 'status' => 'status', 'maritalStatus' => 'marital_status', 'letterSalutation' => 'letter_salutation',
         'householdRole' => 'household_role', 'mailingPreference' => 'mailing_preference', 'notes' => 'notes', 'household' => 'household_id',
-        'company' => 'company', 'department' => 'department', 'keyCodes' => 'key_codes', 'monthlyMailing' => 'monthly_mailing', 'mailingItems' => 'mailing_items',
+        'company' => 'company', 'department' => 'department', 'monthlyMailing' => 'monthly_mailing', 'mailingItems' => 'mailing_items',
         'exportAddress' => 'export_address', 'joinedOn' => 'joined_on', 'leftOn' => 'left_on', 'baptizedOn' => 'baptized_on', 'diedOn' => 'died_on',
     ];
 
@@ -127,12 +128,21 @@ class PersonTarget extends PeopleTargetBase
         return $previous;
     }
 
+    /** Schlüssel in der Schlüsselverwaltung zuweisen (ergänzt nur). @return array<string, string> neue Ausgaben, zum Rückgängigmachen */
+    private static function writeKeys(string $personId, array $v): array
+    {
+        $added = Keys::assignText($personId, $v['keyCodes'] ?? null)['added'];
+
+        return $added ? ['keys.added' => implode(',', $added)] : [];
+    }
+
     public function create(array $values, Context $ctx): string
     {
         $id = (string) Str::uuid7();
         DB::table('people_persons')->insert(['status' => 'prospect'] + self::personColumns($values) + ['id' => $id, 'created_at' => now(), 'updated_at' => now()]);
         self::writeContacts($id, $values);
         self::writeAddress('person_id', $id, $values);
+        self::writeKeys($id, $values);
         \App\Support\LevelRules::sync($id);   // Regeln der Standardrollen: Stufe eines bestehenden Kontos nachrechnen
 
         return $id;
@@ -157,7 +167,7 @@ class PersonTarget extends PeopleTargetBase
             DB::table('people_persons')->where('id', $id)->update($set + ['updated_at' => now()]);
         }
 
-        $previous += self::writeContacts($id, $values) + self::writeAddress('person_id', $id, $values);
+        $previous += self::writeContacts($id, $values) + self::writeAddress('person_id', $id, $values) + self::writeKeys($id, $values);
         \App\Support\LevelRules::sync($id);
 
         return $previous;
@@ -166,6 +176,7 @@ class PersonTarget extends PeopleTargetBase
     public function remove(string $id): void
     {
         DB::table('people_households')->where('main_contact_id', $id)->update(['main_contact_id' => null]);
+        DB::table('keys_assignments')->where('person_id', $id)->delete();
         DB::table('people_persons')->where('id', $id)->delete();
     }
 
@@ -174,6 +185,9 @@ class PersonTarget extends PeopleTargetBase
         $set = array_filter($previous, fn ($k) => ! str_contains($k, '.'), ARRAY_FILTER_USE_KEY);
         if ($set) {
             DB::table('people_persons')->where('id', $id)->update($set);
+        }
+        if ($added = $previous['keys.added'] ?? null) {
+            DB::table('keys_assignments')->whereIn('id', explode(',', (string) $added))->delete();
         }
         foreach ($previous as $k => $v) {
             if (! str_starts_with($k, 'contact.')) {

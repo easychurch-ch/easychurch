@@ -26,6 +26,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Systemseite: Updates und Jobs
 - [ ] GitHub-Remote einrichten, erstes echtes Deployment (Server-Datenbank verwenden)
 - [ ] Zutrittssystem auf Grundlage der Räume (`reservations_rooms`), Wunsch René 22.12. für später
+- [ ] Schlüssel: festhalten, welche Räume ein Schlüssel öffnet; «Meine Schlüssel» für alle im Profil
 - [ ] Private Preise pro Raum mit Preisberechnung (Entscheid Grundfunktion oder Plugin offen, René 22.12.)
 - [ ] Reservationen: Liste mit Raum-Auswahl in der rechten Leiste prüfen
 - [x] Kein anonymer Zugriff, E-Mail-Bestätigung, Besucher/Mitglied/Mitarbeiter/Leiter/Angestellte/Gemeindeleitung aus der Person – erledigt 21.11.2026

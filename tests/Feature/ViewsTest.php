@@ -45,7 +45,7 @@ class ViewsTest extends TestCase
     public function test_every_list_is_registered(): void
     {
         $ids = [];
-        foreach ([app_path('Modules/People/PeopleLists.php'), app_path('Support/AdminLists.php'), app_path('Modules/Events/EventsLists.php'), app_path('Modules/Reservations/ReservationsLists.php'), app_path('Modules/Rota/RotaLists.php'), app_path('Modules/Portal/PortalLists.php'), app_path('Support/Plugins/PluginLists.php')] as $f) {
+        foreach ([app_path('Modules/People/PeopleLists.php'), app_path('Support/AdminLists.php'), app_path('Modules/Events/EventsLists.php'), app_path('Modules/Reservations/ReservationsLists.php'), app_path('Modules/Rota/RotaLists.php'), app_path('Modules/Keys/KeysLists.php'), app_path('Modules/Portal/PortalLists.php'), app_path('Support/Plugins/PluginLists.php')] as $f) {
             preg_match_all("/new ListDefinition\(\s*id: '([^']+)'/", file_get_contents($f), $m);
             $ids = [...$ids, ...$m[1]];
         }

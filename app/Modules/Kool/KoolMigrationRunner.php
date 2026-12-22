@@ -68,6 +68,7 @@ class KoolMigrationRunner
             if ($links !== null) {
                 $l = UserLinkKeeper::restore($links);
                 $personMap = $l['map'];
+                \App\Modules\Keys\Keys::remapPeople($personMap);
                 $stats['user_links'] = ['restored' => $l['restored'], 'kept' => $l['kept']];
                 foreach (self::STABLE as $table => $entity) {   // in kOOL nicht mehr vorhanden: Zuordnung aufräumen
                     DB::table('core_external_ids')->where(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity])->whereNotIn('local_id', DB::table($table)->select('id'))->delete();

@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\DB;
  */
 class Permissions
 {
+    /** Recht → Rechte, die es einschliessen */
+    private const INCLUDED_IN = ['keys.view' => ['keys.assign', 'reservations.resources'], 'keys.assign' => ['reservations.resources']];
+
     /** @var array<int, list<array{key: string, scope_type: ?string, scope_id: ?string}>> pro Request */
     private static array $cache = [];
 
@@ -28,6 +31,12 @@ class Permissions
                 return true;
             }
             if ($scopeType !== null && $g['scope_type'] === $scopeType && $g['scope_id'] === $scopeId) {
+                return true;
+            }
+        }
+
+        foreach (self::INCLUDED_IN[$key] ?? [] as $wider) {
+            if (self::can($user, $wider)) {
                 return true;
             }
         }

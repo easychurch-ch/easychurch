@@ -60,6 +60,10 @@ return [
     'reservations_resource_owners' => 'config',   // von Hand gepflegt, überlebt die kOOL-Migration
     'reservations_resource_muted' => 'config',
     'reservations_resource_files' => 'config',
+    // Schlüsselverwaltung: überlebt die kOOL-Migration, die nur ergänzt (App\Modules\Keys\Keys)
+    'keys_keys' => 'config',
+    'keys_aliases' => 'config',
+    'keys_assignments' => 'config',
     'rota_duties' => 'data',
     'people_groups' => 'data',
     'people_group_grants' => 'data',

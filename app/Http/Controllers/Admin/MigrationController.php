@@ -24,6 +24,8 @@ class MigrationController extends Controller
         'people_addresses' => 'Adressen',
         'people_contacts' => 'Kontakte',
         'people_relationships' => 'Beziehungen',
+        'keys_keys' => 'Schlüssel',
+        'keys_assignments' => 'Schlüssel bei Personen',
         'events_groups' => 'Termingruppen',
         'events_events' => 'Termine',
         'reservations_resources' => 'Räume & Material',
