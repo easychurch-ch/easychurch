@@ -160,6 +160,13 @@
       start = null;
     });
 
+    // Seite wurde durch eine Auswahl in der Schublade neu geladen: nochmals kurz offen, damit man weitere wählen kann
+    if (dr.hasAttribute('data-drawer-resume')) {
+      set(true, false);
+      dr.scrollTop = Number(dr.getAttribute('data-drawer-resume')) || 0;
+      if (!dr.hasAttribute('data-drawer-stay')) setTimeout(function () { timer = setTimeout(function () { set(false, false); }, 2500); }, 100);   // erst nach dem Scrollen, sonst hält dieses die Schublade offen
+    }
+
     small.addEventListener('change', function () { set(false, false); });
     window.addEventListener('pagehide', function () { set(false, false); });
   });
