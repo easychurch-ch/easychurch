@@ -247,3 +247,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Kommt ein Raum in zwei Buchungseinheiten vor, schliessen sie sich zur gleichen Zeit aus (beim Reservieren, bei der Belegungsanzeige und beim Bestätigen).
 - E-Mail bei einer Buchung: an die Verantwortlichen aller Räume der Einheit, pro Person eine.
 - Ein Raum lässt sich erst löschen, wenn er in keiner aktiven Buchungseinheit steckt.
+
+## Begrenzung der Anfragen (22.12.2026)
+
+- `throttle:Anzahl,Minuten` zählt pro Person und Route (`App\Http\Middleware\ThrottlePerRoute`), nicht wie bei Laravel üblich über alle Routen zusammen. Sonst verbraucht die Suche beim Tippen das Limit zum Senden.
+- Ist das Limit beim Absenden eines Formulars erreicht, geht es zurück zum Formular mit dem eingegebenen Text und einer Meldung mit der Wartezeit.

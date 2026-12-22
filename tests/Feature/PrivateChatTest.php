@@ -352,4 +352,26 @@ class PrivateChatTest extends TestCase
         PrivateChat::rename($id, $me, 'Neu');
         $this->assertSame('04.03.2027', PrivateChat::threadsFor($me)[0]->last);
     }
+
+    public function test_personensuche_verbraucht_nicht_das_limit_zum_senden(): void
+    {
+        [$me, $other] = [$this->user('member', ['chat.use']), $this->user()];
+        $this->actingAs($me);
+        for ($i = 0; $i < 35; $i++) {   // jeder Buchstabe im Feld «An» ist eine Anfrage
+            $this->getJson('/chat/privat/personen?q=a')->assertOk();
+        }
+        $this->post('/chat/privat', ['recipients' => [$other->id], 'body' => 'Hallo'])->assertRedirect();
+        $id = PrivateChat::direct($me->id, $other->id);
+        $this->assertNotNull($id);
+        $this->postJson("/chat/privat/{$id}", ['body' => 'Nochmals'])->assertOk();
+
+        // Das eigene Limit gilt weiterhin; der Text bleibt erhalten statt der Seite «429 Too Many Requests»
+        for ($i = 0; $i < 19; $i++) {
+            $this->post('/chat/privat', ['recipients' => [$other->id], 'body' => 'x'])->assertRedirect("/chat/privat/{$id}");
+        }
+        $this->from('/chat/privat/neu')->post('/chat/privat', ['recipients' => [$other->id], 'body' => 'Mein Text'])
+            ->assertRedirect('/chat/privat/neu')->assertSessionHas('error', fn ($m) => str_contains($m, 'Sekunde'))->assertSessionHasInput('body', 'Mein Text');
+        $this->get('/chat/privat/neu')->assertOk()->assertSee('Mein Text')->assertSee('Zu viele Anfragen');
+        $this->postJson('/chat/privat', ['recipients' => [$other->id], 'body' => 'x'])->assertTooManyRequests();
+    }
 }
