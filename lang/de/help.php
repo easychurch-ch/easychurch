@@ -277,10 +277,11 @@ return [
             'area' => 'calendar', 'title' => 'Reservationen', 'menu' => 'reservations', 'routes' => ['reservations.index'],
             'intro' => 'Hier siehst du, wann welche Räume und welches Material belegt sind, und reservierst sie selbst.',
             'faq' => [
-                ['Wie reserviere ich einen Raum?', 'Klick auf «Reservation erfassen» oder direkt auf einen Tag im Kalender. Wähle Raum oder Material, Datum, Zeit und Zweck.'],
+                ['Wie reserviere ich einen Raum?', 'Klick auf «Reservation erfassen» oder direkt auf einen Tag im Kalender. Wähle Datum und Zeit, ob es für die Gemeinde oder privat ist, die Gruppe, den Zweck und den Raum oder das Material.'],
                 ['Warum ist meine Reservation blass oder gestrichelt?', 'Sie ist noch eine <b>Anfrage</b>. Das Sekretariat bestätigt sie; danach erscheint sie normal im Kalender.'],
                 ['Was ist der Belegungsplan?', 'Eine Wochenansicht mit allen Räumen untereinander. So siehst du schnell, welcher Raum wann frei ist.'],
                 ['Wie zeige ich nur bestimmte Räume an?', 'Nimm rechts den Haken bei den anderen Räumen weg (auf dem Handy über die Lasche «Räume & Infrastruktur» am rechten Rand).'],
+                ['Wie sehe ich nur meine Reservationen?', 'Klick oben auf <b>«Meine»</b>: Du siehst nur, was du selber gebucht hast. <b>«Meine Gruppen»</b> zeigt, was für deine Gruppen, Teams und Kleingruppen gebucht ist, egal von wem. Das gilt in Monat, Woche, Plan und Liste; «Alle» hebt die Auswahl auf.'],
                 ['Der Raum ist schon belegt. Was nun?', 'Eine Doppelbelegung ist nicht möglich. Wähle eine andere Zeit oder einen anderen Raum, oder sprich dich mit der Person ab, die reserviert hat: Fahr dazu mit der Maus über die Reservation und klick auf das <b>Couvert</b>.'],
                 ['Wie sehe ich, wer reserviert hat?', 'Fahr mit der Maus über die Reservation. Ab der Stufe Mitglied steht dort «Gebucht von». In der Liste steht der Name direkt bei der Reservation.'],
                 ['Wie stelle ich eine Rückfrage zu einer Reservation?', 'Fahr mit der Maus über die Reservation (in jeder Ansicht) und klick auf das <b>Couvert</b>, das dann erscheint. Schreib deine Frage und «Rückfrage senden». Sie geht an die Person, die reserviert hat; hat diese kein Konto, ans Sekretariat. Die Antwort findest du im Austausch unter «Privat», die Glocke oben rechts zeigt neue Nachrichten.'],
@@ -288,10 +289,13 @@ return [
         ],
         'reservation-form' => [
             'area' => 'calendar', 'title' => 'Reservation erfassen', 'menu' => 'reservations', 'routes' => ['reservations.create'],
-            'intro' => 'Raum oder Material wählen, Datum und Zeit angeben und kurz den Zweck nennen.',
+            'intro' => 'Datum und Zeit angeben, Gemeinde oder privat wählen, kurz den Zweck nennen und Raum oder Material ankreuzen.',
             'faq' => [
+                ['Wann wähle ich «Gemeinde», wann «Privat»?', '«Gemeinde» gilt für alles, was zur Gemeinde gehört: Gruppen, Teams, Anlässe, Sitzungen. «Privat» wählst du für eigene Anlässe, zum Beispiel ein Geburtstagsfest.'],
+                ['Welche Gruppen kann ich auswählen?', 'Die Gruppen, Teams und Kleingruppen, in denen du dabei bist oder die du leitest. Wer Reservationen verwaltet oder Personen ansehen darf, sieht alle. Fehlt das Feld, bist du in keiner Gruppe eingetragen. Bei «Privat» ist keine Gruppe nötig.'],
+                ['Wer sieht, für wen ich reserviert habe?', 'Alle ab der Stufe Mitglied sehen die Gruppe bzw. «Privat» und den Zweck. Besucher sehen nur Raum und Zeit.'],
                 ['Wird meine Reservation sofort gültig?', 'Wenn du Reservationen verwalten darfst, ja. Sonst ist sie eine Anfrage, die das Sekretariat bestätigt.'],
-                ['Warum werden Name und Telefon abgefragt?', 'Damit das Sekretariat dich bei Rückfragen erreicht. Diese Angaben sehen nur die Verantwortlichen.'],
+                ['Warum kann ich Name, E-Mail und Telefon nicht ändern?', '«Gebucht von» kommt automatisch aus deinem Konto. So ist immer klar, wer reserviert hat, und das Sekretariat erreicht dich bei Rückfragen. Stimmt etwas nicht, ändere es unter «Mein Profil». Nur wenn keine Telefonnummer hinterlegt ist, kannst du hier eine eintragen. E-Mail und Telefon sehen nur die Verantwortlichen.'],
                 ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, wähle alle benötigten Räume und Materialien aus.'],
             ],
         ],

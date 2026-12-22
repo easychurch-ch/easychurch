@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Reservations;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Reservations\ReservationGroups;
+use App\Modules\Reservations\ReservationsLists;
 use App\Modules\Reservations\ReservationsRepo;
 use App\Http\Controllers\ChatController;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\PrivateChat;
 use Illuminate\Http\RedirectResponse;
@@ -25,24 +28,27 @@ class ReservationController extends Controller
     {
         $view = in_array($request->query('view'), ['week', 'list', 'plan'], true) ? $request->query('view') : 'month';
         $month = month_from_query($request->query('m'));
-        $vars = ['view' => $view, 'month' => $month, 'resourceGroups' => ReservationsRepo::groups(), 'canManage' => Gate::allows('reservations.manage')];
+        $member = $request->user() && ! $request->user()->isVisitor();
+        $who = $member && in_array($request->query('who'), ReservationGroups::WHO, true) ? $request->query('who') : null;
+        $vars = ['view' => $view, 'month' => $month, 'who' => $who, 'canFilterWho' => $member, 'hasOwnGroups' => $member && ReservationGroups::hasOwn($request->user()),
+            'resourceGroups' => ReservationsRepo::groups(), 'canManage' => Gate::allows('reservations.manage')];
         if ($view === 'week' || $view === 'plan') {
             $d = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('d')) ? dt($request->query('d')) : today();
             $vars['weekStart'] = $d->copy()->startOfWeek();
-            $vars['items'] = ReservationsRepo::between($vars['weekStart'], $vars['weekStart']->copy()->addDays(7));
+            $vars['items'] = ReservationsRepo::between($vars['weekStart'], $vars['weekStart']->copy()->addDays(7), $who);
         } elseif ($view === 'list') {
-            $vars['items'] = ReservationsRepo::between($month, $month->copy()->addMonth());
+            $vars['items'] = ReservationsRepo::between($month, $month->copy()->addMonth(), $who);
         } else {
             $vars['gridStart'] = $month->copy()->startOfWeek();
             $vars['gridEnd'] = $month->copy()->endOfMonth()->endOfWeek()->addSecond()->startOfDay();
-            $vars['items'] = ReservationsRepo::between($vars['gridStart'], $vars['gridEnd']);
+            $vars['items'] = ReservationsRepo::between($vars['gridStart'], $vars['gridEnd'], $who);
         }
-        // Besucher sehen nur Objekt und Zeit, nicht Zweck und wer gebucht hat (ab Mitglied sichtbar)
+        // Besucher sehen nur Objekt und Zeit, nicht Zweck, Gruppe und wer gebucht hat (ab Mitglied sichtbar)
         $visitor = (bool) auth()->user()?->isVisitor();
         $vars['items']->each(function ($r) use ($visitor, $vars) {
             $r->booker = $visitor ? null : (trim((string) $r->contact_name) ?: $r->created_by_name);
             if ($visitor) {
-                $r->purpose = null;
+                $r->purpose = $r->usage_type = $r->for_name = null;
             }
             if (! $vars['canManage']) {   // Kontaktangaben nur für das Sekretariat
                 unset($r->contact_email, $r->contact_phone, $r->notes);
@@ -57,29 +63,42 @@ class ReservationController extends Controller
     {
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('date')) ? $request->query('date') : today()->format('Y-m-d');
 
-        return view('reservations.form', ['resourceGroups' => ReservationsRepo::groups(), 'date' => $date, 'canManage' => Gate::allows('reservations.manage')]);
+        return view('reservations.form', ['resourceGroups' => ReservationsRepo::groups(), 'date' => $date, 'booker' => self::booker($request->user()), 'forGroups' => ReservationGroups::options($request->user()), 'canManage' => Gate::allows('reservations.manage')]);
+    }
+
+    /** «Gebucht von»: Angaben des angemeldeten Kontos, Telefon aus der verknüpften Person. @return array{name: string, email: ?string, phone: ?string} */
+    private static function booker(User $user): array
+    {
+        $phone = DB::table('people_contacts as c')->join('people_persons as p', 'p.id', '=', 'c.person_id')->where('p.user_id', $user->id)->whereNull('p.deleted_at')
+            ->whereIn('c.type', ['mobile', 'phone'])->orderByRaw("c.type = 'mobile' desc")->orderByDesc('c.preferred')->value('c.value');
+
+        return ['name' => $user->name, 'email' => $user->email, 'phone' => $phone ? mb_substr($phone, 0, 60) : null];
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $allowed = array_merge(...array_map('array_keys', array_values(ReservationGroups::options($request->user()))));
         $d = $request->validate([
             'date' => ['required', 'date_format:Y-m-d'],
             'start' => ['required', 'date_format:H:i'],
             'end' => ['required', 'date_format:H:i', 'after:start'],
             'resources' => ['required', 'array', 'min:1'],
             'resources.*' => [Rule::exists('reservations_resources', 'id')->where('is_active', true)],
+            'usage_type' => ['required', Rule::in(ReservationsLists::USAGE)],
+            'for_group' => ['nullable', 'exclude_if:usage_type,private', Rule::in($allowed)],
             'purpose' => ['nullable', 'string', 'max:255'],
-            'contact_name' => ['required', 'string', 'max:190'],
-            'contact_email' => ['nullable', 'email', 'max:190'],
             'contact_phone' => ['nullable', 'string', 'max:60'],
         ], [
             'end.after' => 'Bitte Beginn und Ende angeben (Ende nach Beginn).',
             'resources.required' => 'Bitte mindestens einen Raum oder ein Material wählen.',
-            'contact_name.required' => 'Bitte einen Namen angeben.',
+            'usage_type.required' => 'Bitte angeben, ob die Reservation für die Gemeinde oder privat ist.',
+            'for_group.in' => 'Diese Gruppe kannst du nicht wählen.',
         ]);
         $start = "{$d['date']} {$d['start']}:00";
         $end = "{$d['date']} {$d['end']}:00";
         $manage = Gate::allows('reservations.manage');
+        // Name, E-Mail und Telefon kommen immer vom Konto; eine Nummer wird nur übernommen, wenn keine hinterlegt ist
+        $booker = self::booker($request->user());
 
         foreach ($d['resources'] as $rid) {
             $clash = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')
@@ -88,13 +107,14 @@ class ReservationController extends Controller
                 return back()->withErrors(['resources' => "«{$clash}» ist zu dieser Zeit bereits reserviert."])->withInput();
             }
         }
-        DB::transaction(function () use ($d, $start, $end, $manage, $request) {
+        DB::transaction(function () use ($d, $booker, $start, $end, $manage, $request) {
             foreach ($d['resources'] as $rid) {
                 $id = (string) Str::uuid7();
                 DB::table('reservations_reservations')->insert([
                     'id' => $id, 'resource_id' => $rid, 'starts_at' => $start, 'ends_at' => $end,
-                    'purpose' => $d['purpose'] ?? null, 'contact_name' => trim($d['contact_name']),
-                    'contact_email' => $d['contact_email'] ?? null, 'contact_phone' => $d['contact_phone'] ?? null,
+                    'usage_type' => $d['usage_type'], ...ReservationGroups::columns($d['for_group'] ?? null),
+                    'purpose' => $d['purpose'] ?? null, 'contact_name' => mb_substr($booker['name'], 0, 190),
+                    'contact_email' => $booker['email'], 'contact_phone' => $booker['phone'] ?? $d['contact_phone'] ?? null,
                     'status' => $manage ? 'confirmed' : 'pending', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
                 ]);
                 Audit::log('reservations_reservation', $id, 'created', ['starts_at' => ['from' => null, 'to' => $start], 'status' => ['from' => null, 'to' => $manage ? 'confirmed' : 'pending']]);

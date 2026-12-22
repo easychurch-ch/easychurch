@@ -3,25 +3,26 @@
     use App\Support\Icon;
     $m = $month->format('Y-m');
     $todayStr = today()->format('Y-m-d');
+    $keep = array_filter(['who' => $who]);   // Auswahl «Meine» / «Meine Gruppen» bleibt beim Blättern und Wechseln der Ansicht
     $isWeek = in_array($view, ['week', 'plan'], true);
     if ($isWeek) {
-        $prev = ['view' => $view, 'd' => $weekStart->copy()->subDays(7)->format('Y-m-d')];
-        $next = ['view' => $view, 'd' => $weekStart->copy()->addDays(7)->format('Y-m-d')];
+        $prev = ['view' => $view, 'd' => $weekStart->copy()->subDays(7)->format('Y-m-d')] + $keep;
+        $next = ['view' => $view, 'd' => $weekStart->copy()->addDays(7)->format('Y-m-d')] + $keep;
         $label = 'KW '.$weekStart->format('W').' · '.$weekStart->format('d.m.').'–'.$weekStart->copy()->addDays(6)->format('d.m.Y');
     } else {
-        $prev = array_filter(['view' => $view === 'month' ? null : $view, 'm' => $month->copy()->subMonth()->format('Y-m')]);
-        $next = array_filter(['view' => $view === 'month' ? null : $view, 'm' => $month->copy()->addMonth()->format('Y-m')]);
+        $prev = array_filter(['view' => $view === 'month' ? null : $view, 'm' => $month->copy()->subMonth()->format('Y-m')]) + $keep;
+        $next = array_filter(['view' => $view === 'month' ? null : $view, 'm' => $month->copy()->addMonth()->format('Y-m')]) + $keep;
         $label = month_label($month);
     }
     // Tooltip mit «Gebucht von» (ab Mitglied) und Couvert für eine Rückfrage (nicht bei eigenen Reservationen)
-    $tipFor = fn ($r) => dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
+    $tipFor = fn ($r) => dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->usage_type === 'private' ? ' · Privat' : '').($r->for_name ? ' · '.$r->for_name : '').($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
     $askBtn = fn ($r) => ($canInquire ?? false) && auth()->check() && (int) $r->created_by !== (int) auth()->id()
         ? '<button type="button" class="res-ask" data-ask="'.e(route('reservations.inquiry', $r->id)).'" data-ask-label="'.e($r->resource_name.', '.date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i')).'" data-ask-to="'.e($r->created_by ? ($r->booker ?? '') : 'Sekretariat (diese Reservation hat kein Konto)').'" title="Rückfrage an die Person, die reserviert hat" aria-label="Rückfrage senden">'.Icon::svg('mail', 14).'</button>'
         : '';
     // Monat: Kärtchen als Block (wegen Filter/«+ weitere») mit Link und Couvert daneben – ein Knopf darf nicht in einem Link stehen
-    $entry = function ($r, bool $withTime = true) use ($tipFor, $askBtn) {
+    $entry = function ($r, bool $withTime = true) use ($keep, $tipFor, $askBtn) {
         return '<div class="res-ev'.($r->status === 'pending' ? ' pending' : '').'" style="--c: '.e($r->color).'" data-g="'.e($r->resource_id).'" title="'.e($tipFor($r)).'">'
-            .'<a class="res-link" href="'.e(route('reservations.index', ['view' => 'list', 'm' => substr($r->starts_at, 0, 7)])).'">'
+            .'<a class="res-link" href="'.e(route('reservations.index', ['view' => 'list', 'm' => substr($r->starts_at, 0, 7)] + $keep)).'">'
             .($withTime ? '<span class="t">'.e(dt($r->starts_at)->format('H:i')).' </span>' : '').e($r->resource_name).'</a>'.$askBtn($r).'</div>';
     };
 @endphp
@@ -61,13 +62,17 @@
             <a class="btn btn-light btn-icon" href="{{ route('reservations.index', $prev) }}" aria-label="Zurück">{!! Icon::svg('chev-left', 15) !!}</a>
             <span class="month-label">{{ $isWeek ? 'KW '.$weekStart->format('W') : $label }}</span>
             <a class="btn btn-light btn-icon" href="{{ route('reservations.index', $next) }}" aria-label="Weiter">{!! Icon::svg('chev-right', 15) !!}</a>
-            <a class="btn btn-light btn-xs" href="{{ route('reservations.index', $view === 'month' ? [] : ['view' => $view]) }}">Heute</a>
+            <a class="btn btn-light btn-xs" href="{{ route('reservations.index', ($view === 'month' ? [] : ['view' => $view]) + $keep) }}">Heute</a>
         </div>
+        @if ($canFilterWho)
+            @php $here = $isWeek ? ['view' => $view, 'd' => $weekStart->format('Y-m-d')] : array_filter(['view' => $view === 'month' ? null : $view, 'm' => $m]); @endphp
+            @include('reservations._who', ['url' => fn (?string $w) => route('reservations.index', $here + array_filter(['who' => $w]))])
+        @endif
         <div class="seg">
-            <a class="{{ $view === 'month' ? 'active' : '' }}" href="{{ route('reservations.index') }}">{!! Icon::svg('cal', 14) !!}Monat</a>
-            <a class="{{ $view === 'week' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'week']) }}">{!! Icon::svg('week', 14) !!}Woche</a>
-            <a class="{{ $view === 'plan' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'plan']) }}">{!! Icon::svg('week', 14) !!}Plan</a>
-            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('reservations.list') }}">{!! Icon::svg('list', 14) !!}Liste</a>
+            <a class="{{ $view === 'month' ? 'active' : '' }}" href="{{ route('reservations.index', $keep) }}">{!! Icon::svg('cal', 14) !!}Monat</a>
+            <a class="{{ $view === 'week' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'week'] + $keep) }}">{!! Icon::svg('week', 14) !!}Woche</a>
+            <a class="{{ $view === 'plan' ? 'active' : '' }}" href="{{ route('reservations.index', ['view' => 'plan'] + $keep) }}">{!! Icon::svg('week', 14) !!}Plan</a>
+            <a class="{{ $view === 'list' ? 'active' : '' }}" href="{{ route('reservations.list', $who ? ['f' => ['mine' => $who]] : []) }}">{!! Icon::svg('list', 14) !!}Liste</a>
         </div>
     </div>
 
@@ -78,7 +83,7 @@
                 @php $byDay = $items->groupBy(fn ($r) => substr($r->starts_at, 0, 10)); @endphp
                 @for ($d = $gridStart->copy(); $d < $gridEnd; $d->addDay())
                     @php $key = $d->format('Y-m-d'); $dayItems = $byDay[$key] ?? collect(); @endphp
-                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}" data-more="{{ route('reservations.index', ['view' => 'week', 'd' => $key]) }}">
+                    <div class="cal-cell{{ $d->month !== $month->month ? ' out' : '' }}" data-more="{{ route('reservations.index', ['view' => 'week', 'd' => $key] + $keep) }}">
                         @auth
                             <a class="cal-num{{ $key === $todayStr ? ' today' : '' }}" href="{{ route('reservations.create', ['date' => $key]) }}" title="Reservation am {{ $d->format('d.m.Y') }} erfassen">{{ $d->day }}</a>
                         @else
@@ -100,7 +105,7 @@
                     <div class="week-items">
                         @forelse ($dayItems as $r)
                             <div class="week-item{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-g="{{ $r->resource_id }}" title="{{ $tipFor($r) }}">
-                                {!! $askBtn($r) !!}<b>{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</b> {{ $r->resource_name }}@if ($r->purpose) <span class="muted">· {{ $r->purpose }}</span>@endif
+                                {!! $askBtn($r) !!}<b>{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</b> {{ $r->resource_name }}@if ($r->usage_type === 'private') <span class="muted">· Privat</span>@endif @if ($r->for_name) <span class="muted">· {{ $r->for_name }}</span>@endif @if ($r->purpose) <span class="muted">· {{ $r->purpose }}</span>@endif
                             </div>
                         @empty
                             <div class="muted small">Keine Reservationen</div>
@@ -154,6 +159,7 @@
                             @endif
                             <div class="ev-meta">
                                 <span>{!! Icon::svg('clock', 13) !!}{{ dt($r->starts_at)->format('H:i') }} – {{ dt($r->ends_at)->format('H:i') }}</span>
+                                @if ($r->usage_type === 'private')<span>{!! Icon::svg('user', 13) !!}Privat</span>@elseif ($r->for_name)<span>{!! Icon::svg('users', 13) !!}{{ $r->for_name }}</span>@endif
                                 @if ($r->purpose)<span>{!! Icon::svg('chat', 13) !!}{{ $r->purpose }}</span>@endif
                                 @if ($canManage && $r->contact_name)<span>{!! Icon::svg('author', 13) !!}{{ $r->contact_name }}@if ($r->contact_phone) · {{ $r->contact_phone }}@endif</span>@elseif ($r->booker)<span>{!! Icon::svg('author', 13) !!}{{ $r->booker }}</span>@endif
                             </div>

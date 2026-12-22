@@ -67,6 +67,7 @@
                             @foreach ($list as $r)
                                 @php
                                     $tip = collect([$r->resource_name, dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').($r->status === 'pending' ? ' (Anfrage)' : ''),
+                                        $r->usage_type === 'private' ? 'Privat' : ($r->for_name ? 'Gruppe: '.$r->for_name : null),
                                         $r->purpose ? 'Beschreibung: '.$r->purpose : null, ($r->contact_name && auth()->check()) ? 'Reserviert von: '.$r->contact_name : null])->filter()->implode("\n");
                                 @endphp
                                 <div class="res-chip{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" data-tip="{{ $tip }}">

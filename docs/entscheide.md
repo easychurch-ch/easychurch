@@ -198,3 +198,11 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gespeichert bleibt die Grundfarbe, wie sie migriert oder gewählt wurde. Angezeigt werden zwei daraus berechnete Töne (`App\Support\ColorTone`), einer für das helle, einer für das dunkle Design. Es wird nichts zusätzlich gespeichert.
 - Der Farbton bleibt, die Helligkeit wird angepasst: hell mit weisser Schrift (Kontrast mindestens 4.6), dunkel mit fast schwarzer Schrift (mindestens 6.5). Blasse Farben werden kräftiger.
 - In Ansichten nie die Grundfarbe direkt verwenden, sondern `style="{{ ColorTone::css($farbe) }}"`; `--c` und `--c-ink` setzt `app.css`.
+
+## Reservation für Gemeinde, Gruppe oder privat (22.12.2026)
+
+- Beim Erfassen wird gewählt: «Gemeinde» (vorgewählt) oder «Privat», danach freiwillig Gruppe, Team oder Kleingruppe, dann der Zweck. Bei «Privat» gibt es keine Gruppe.
+- Zur Auswahl stehen die eigenen Gruppen (Mitglied oder Leitung); wer Reservationen oder Gruppen verwaltet oder Personen ansehen darf, wählt aus allen.
+- «Gebucht von» (Name, E-Mail, Telefon) kommt immer aus dem angemeldeten Konto und ist nicht änderbar; nur eine fehlende Telefonnummer kann man eintragen. Neue Reservationen sind damit immer mit einem Konto verknüpft.
+- Monat, Woche, Plan und Liste: «Alle», «Meine» (selber gebucht) und «Meine Gruppen» (für eigene Gruppen, Teams, Kleingruppen gebucht). Aus kOOL eingelesene Reservationen ohne Konto zählen zu «Meine», wenn die bestätigte E-Mail-Adresse übereinstimmt.
+- Gruppe und «Privat» sehen alle ab Stufe Mitglied, Besucher nicht. Ältere und aus kOOL eingelesene Reservationen bleiben ohne Angabe.

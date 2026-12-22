@@ -18,11 +18,42 @@
                 <div><label for="r-start">Von *</label><input id="r-start" type="time" name="start" value="{{ old('start', '18:00') }}" required></div>
                 <div><label for="r-end">Bis *</label><input id="r-end" type="time" name="end" value="{{ old('end', '20:00') }}" required></div>
             </div>
-            <div class="form-row wide"><label for="r-purpose">Zweck</label><input id="r-purpose" name="purpose" value="{{ old('purpose') }}" placeholder="z. B. Jugendabend, Sitzung …"></div>
-            <div class="form-row"><label for="r-name">Name *</label><input id="r-name" name="contact_name" value="{{ old('contact_name', auth()->user()->name) }}" required></div>
-            <div class="form-row"><label for="r-mail">E-Mail</label><input id="r-mail" type="email" name="contact_email" value="{{ old('contact_email', auth()->user()->email) }}"></div>
-            <div class="form-row"><label for="r-phone">Telefon</label><input id="r-phone" type="tel" name="contact_phone" value="{{ old('contact_phone') }}"></div>
         </div>
+        <fieldset>
+            <legend>Gebucht für</legend>
+            <div class="form-grid">
+                <div class="form-row" role="radiogroup" aria-labelledby="r-usage">
+                    <label id="r-usage">Gemeinde oder privat? *</label>
+                    @foreach (['church' => 'Gemeinde', 'private' => 'Privat'] as $k => $label)
+                        <label class="check-inline"><input type="radio" name="usage_type" value="{{ $k }}" required @checked(old('usage_type', 'church') === $k)> {{ $label }}</label>
+                    @endforeach
+                </div>
+                @if ($forGroups)
+                    <div class="form-row"><label for="r-group">Gruppe / Team</label>
+                        <select id="r-group" name="for_group">
+                            <option value="">– keine –</option>
+                            @foreach ($forGroups as $title => $options)
+                                <optgroup label="{{ $title }}">@foreach ($options as $value => $name)<option value="{{ $value }}" @selected(old('for_group') === $value)>{{ $name }}</option>@endforeach</optgroup>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                <div class="form-row"><label for="r-purpose">Zweck</label><input id="r-purpose" name="purpose" value="{{ old('purpose') }}" placeholder="z. B. Jugendabend, Sitzung …"></div>
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>Gebucht von</legend>
+            <div class="form-grid">
+                <div class="form-row"><label for="r-name">Name</label><input id="r-name" value="{{ $booker['name'] }}" readonly></div>
+                <div class="form-row"><label for="r-mail">E-Mail</label><input id="r-mail" type="email" value="{{ $booker['email'] }}" readonly></div>
+                @if ($booker['phone'])
+                    <div class="form-row"><label for="r-phone">Telefon</label><input id="r-phone" type="tel" value="{{ $booker['phone'] }}" readonly></div>
+                @else
+                    <div class="form-row"><label for="r-phone">Telefon</label><input id="r-phone" type="tel" name="contact_phone" maxlength="60" value="{{ old('contact_phone') }}" placeholder="Für Rückfragen (keine Nummer hinterlegt)"></div>
+                @endif
+            </div>
+            <p class="muted small">Diese Angaben kommen aus deinem Konto. Ändern kannst du sie unter <a href="{{ route('account') }}">Mein Profil</a>.</p>
+        </fieldset>
         <fieldset class="res-pick">
             <legend>Räume &amp; Material *</legend>
             @forelse ($resourceGroups as $g)
@@ -40,4 +71,13 @@
             <button class="btn btn-dark" type="submit">{!! Icon::svg('plus', 15) !!}Reservation speichern</button>
         </div>
     </form>
+    <script>
+        (() => {
+            // Privat: keine Gruppe wählbar
+            const group = document.getElementById('r-group'), radios = document.querySelectorAll('input[name="usage_type"]');
+            const sync = () => { if (group) { group.disabled = document.querySelector('input[name="usage_type"]:checked')?.value === 'private'; } };
+            radios.forEach((r) => r.addEventListener('change', sync));
+            sync();
+        })();
+    </script>
 @endsection
