@@ -273,11 +273,11 @@ class PeopleLists
         );
     }
 
-    /** Filter «Gruppe» der Personenliste: Gruppen-ID(s) mit Untergruppen, oder Text (Gruppenname). */
+    /** Filter «Gruppe» der Personenliste: Gruppen-ID(s) mit Untergruppen (Personen aus mindestens einer davon), oder Text (Gruppenname). */
     public static function groupFilter(): \Closure
     {
         return function (Builder $q, string $v) {
-            $ids = array_values(array_filter(array_map('trim', explode(',', $v)), fn ($x) => \Illuminate\Support\Str::isUuid($x)));
+            $ids = GroupPicks::ids($v);
             if ($ids) {
                 $all = [];
                 foreach ($ids as $id) {

@@ -168,6 +168,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Gruppenbaum (Seite «Gruppen») und Gruppenfilter bei Personen: Die ganze Zeile klappt die Untergruppen auf, mit Anzahl Untergruppen und Pfeil. Zum Öffnen gibt es den Knopf «Öffnen», zum Filtern den Kreis vor dem Namen. Zeilen ohne Untergruppen öffnen bzw. wählen direkt.
 - Farben: jede Ebene eine Stufe schwächer, abgeleitet aus der Hauptfarbe unter Darstellung → Design (hell und dunkel). Die gewählte Gruppe ist grün.
+- Gruppenfilter bei Personen: mehrere Gruppen wählbar, Personen aus mindestens einer davon. Kombiniert wird nur innerhalb eines Reiters (Alle, Teams, Kleingruppen). Beim Wechsel bleibt der alte Filter bis zum ersten Klick; jeder Reiter merkt sich seine Auswahl für die Sitzung und wendet sie beim Zurückwechseln wieder an (Wunsch René, 22.12.2026).
 
 ## Synology-Benutzer (21.12.2026)
 

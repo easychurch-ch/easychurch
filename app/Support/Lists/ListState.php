@@ -88,7 +88,7 @@ final class ListState
             return $from === '' && $to === '' ? '' : "{$from}..{$to}";
         }
 
-        return mb_substr(is_array($v) ? implode(',', array_filter(array_map('strval', $v))) : trim((string) $v), 0, 200);
+        return mb_substr(is_array($v) ? implode(',', array_filter(array_map('strval', $v))) : trim((string) $v), 0, 4000);   // lang genug für rund 100 gewählte Gruppen (je 36 Zeichen)
     }
 
     /** @return list<string>|null */

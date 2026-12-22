@@ -4,14 +4,17 @@
 @section('rightbar-label', 'Gruppen')
 @section('rightbar-active', empty($list->state->filter['groups']) ? '' : '1')
 @section('rightbar')
-    @include('people._groupbar', ['state' => $list->state, 'tree' => $tree, 'teams' => $teams, 'small' => $small])
+    @include('people._groupbar', ['state' => $list->state, 'tree' => $tree, 'teams' => $teams, 'small' => $small, 'picks' => $picks])
 @endsection
 @section('title', __('people.title'))
 
 @section('content')
     @php
         // Aus einer Gruppe heraus gefiltert: Pfad der Gruppe im Titel, jedes Element wechselt den Filter
-        $gid = $list->state->filter['groups'] ?? '';
+        $gids = \App\Modules\People\GroupPicks::ids($list->state->filter['groups'] ?? '');
+        $gid = count($gids) === 1 ? $gids[0] : '';
+        // Mehrere Gruppen: Namen im Titel, höchstens drei ausgeschrieben
+        $several = count($gids) > 1 ? array_intersect_key($groupNames, array_flip($gids)) : [];
         $path = [];
         $back = null;
         $kind = 'Gruppe';
@@ -25,7 +28,6 @@
                 $kind = 'Kleingruppe';
             }
         }
-        $toGroup = fn (string $id) => route('people.index', $list->state->toQuery(['f' => array_merge($list->state->filter, ['groups' => $id]), 'page' => null]));
     @endphp
     <div class="page-head">
         <div class="title-row">
@@ -34,8 +36,13 @@
                     <span class="title-path">aus {{ $kind }}
                         @foreach ($path as [$pid, $pname])
                             @unless ($loop->first)<span aria-hidden="true">\</span>@endunless
-                            <a href="{{ $toGroup($pid) }}" @if ($loop->last) aria-current="true" @endif>{{ $pname }}</a>
+                            <a href="{{ $picks->only($pid) }}" @if ($loop->last) aria-current="true" @endif>{{ $pname }}</a>
                         @endforeach
+                    </span>
+                @elseif ($several)
+                    <span class="title-path">aus {{ count($several) }} {{ $picks->tab === 'small' ? 'Kleingruppen' : ($picks->tab === 'teams' ? 'Teams' : 'Gruppen') }}:
+                        @foreach (array_slice($several, 0, 3, true) as $pid => $pname)<a href="{{ $picks->only($pid) }}" title="Nur diese Gruppe anzeigen">{{ $pname }}</a>{{ $loop->last ? '' : ', ' }}@endforeach
+                        @if (count($several) > 3) und {{ count($several) - 3 }} weitere @endif
                     </span>
                 @endif
             </h1>
