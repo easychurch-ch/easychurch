@@ -24,6 +24,19 @@
     });
   });
 
+  // Glocke: Fenster mit neuen Meldungen (ohne JavaScript führt der Link zu den privaten Chats)
+  var bell = $('#bell-btn'), bellPop = $('#bell-pop');
+  function setBell(open) { bellPop.classList.toggle('open', open); bell.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  if (bell && bellPop) {
+    bell.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault(); setBell(!bellPop.classList.contains('open'));
+    });
+    bell.addEventListener('keydown', function (e) { if (e.key === ' ') { e.preventDefault(); bell.click(); } });
+    document.addEventListener('click', function (e) { if (!bell.parentNode.contains(e.target)) setBell(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setBell(false); });
+  }
+
   // Seitenleiste: Hauptmenü <-> Einstellungen (Slide)
   var side = $('#side'), gear = $('#settings-btn'), back = $('#settings-back');
   if (side) requestAnimationFrame(function () { requestAnimationFrame(function () { side.classList.remove('no-anim'); }); });

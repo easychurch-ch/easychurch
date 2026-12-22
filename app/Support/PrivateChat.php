@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -10,14 +11,18 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Private Unterhaltungen im Austausch (z. B. Rückfragen zu einer Reservation). Sehen und schreiben dürfen nur die Beteiligten –
- * auch Besucher, unabhängig vom Recht chat.use. Ungelesenes zeigt die Glocke oben rechts. Per E-Mail meldet ein Sammelmail
+ * Private Unterhaltungen im Austausch: Rückfragen (z. B. zu einer Reservation) und freie Chats mit einer oder mehreren Personen.
+ * Sehen und schreiben dürfen nur die Beteiligten – auch Besucher, unabhängig vom Recht chat.use. Einen freien Chat beginnt, wer
+ * chat.use hat. Chats ohne Thema (subject leer) heissen wie ihre Beteiligten. Ungelesenes zeigt die Glocke oben rechts. Per E-Mail meldet ein Sammelmail
  * die neuen Nachrichten, spätestens nach der Zeit, die die Person im Profil wählt (NOTIFY_MINUTES).
  */
 class PrivateChat
 {
     /** Wählbare Abstände für das Sammelmail in Minuten. */
     public const NOTIFY_MINUTES = [5 => '5 Minuten', 15 => '15 Minuten', 30 => '30 Minuten', 60 => '1 Stunde', 180 => '3 Stunden'];
+
+    /** So viele Personen (ohne sich selbst) kann man zu einem Chat einladen. */
+    public const MAX_RECIPIENTS = 20;
 
     private static ?bool $ready = null;
 
@@ -49,14 +54,45 @@ class PrivateChat
             ->count();
     }
 
-    /** Glocke oben rechts: erscheint, sobald die Person eine private Unterhaltung hat. @return array{unread: int}|null */
+    /** Glocke oben rechts: immer da; mit ungelesenen Unterhaltungen (höchstens fünf) für das Fenster. @return array{unread: int, threads: Collection}|null */
     public static function bell(User $user): ?array
     {
-        if (! self::ready() || ! DB::table('chat_private_members')->where('user_id', $user->id)->exists()) {
+        if (! self::ready()) {
             return null;
         }
+        $unread = self::unreadCount($user);
 
-        return ['unread' => self::unreadCount($user)];
+        return ['unread' => $unread, 'threads' => $unread ? self::threadsFor($user)->where('unread', true)->take(5)->values() : collect()];
+    }
+
+    /** Darf diese Person von sich aus einen Chat beginnen? (Besucher nicht; sie stellen Rückfragen und antworten.) */
+    public static function canStart(User $user): bool
+    {
+        return self::ready() && Permissions::can($user, 'chat.use');
+    }
+
+    /** Konten, die man anschreiben kann: wie bei @-Erwähnungen ohne Besucher und gesperrte, dazu ohne nie benutzte Konten. */
+    public static function contacts(User $user): Builder
+    {
+        return User::query()->whereNull('locked_at')->whereKeyNot($user->id)
+            ->where(fn ($w) => $w->where('level', '<>', 'visitor')->orWhere('tier', 'admin'))
+            ->where(fn ($w) => $w->where('auto_created', false)->orWhereNotNull('password')->orWhereNotNull('oidc_sub'));
+    }
+
+    /** Bestehender Chat ohne Thema nur zwischen diesen zwei Personen (wird weitergeführt statt doppelt angelegt). */
+    public static function direct(int $a, int $b): ?string
+    {
+        return DB::table('chat_private_threads as t')->where('t.subject', '')->whereNull('t.reservation_id')
+            ->whereExists(fn ($q) => $q->from('chat_private_members')->whereColumn('thread_id', 't.id')->where('user_id', $a))
+            ->whereExists(fn ($q) => $q->from('chat_private_members')->whereColumn('thread_id', 't.id')->where('user_id', $b))
+            ->whereNotExists(fn ($q) => $q->from('chat_private_members')->whereColumn('thread_id', 't.id')->whereNotIn('user_id', [$a, $b]))
+            ->orderByDesc('t.updated_at')->value('t.id');
+    }
+
+    /** Anzeigename: Thema, sonst die Namen der anderen. @param  list<string>  $with */
+    public static function title(string $subject, array $with): string
+    {
+        return $subject !== '' ? $subject : (implode(', ', $with) ?: 'Gelöschtes Konto');
     }
 
     public static function flush(): void
@@ -71,12 +107,14 @@ class PrivateChat
             ->orderByRaw("case when t.status = 'open' then 0 else 1 end")->orderByDesc('t.updated_at')->limit(200)
             ->get(['t.id', 't.subject', 't.status', 't.updated_at', 'b.last_read_at']);
         $others = DB::table('chat_private_members as b')->join('users as u', 'u.id', '=', 'b.user_id')->whereIn('b.thread_id', $rows->pluck('id'))->where('b.user_id', '<>', $user->id)
-            ->orderBy('u.name')->get(['b.thread_id', 'u.name'])->groupBy('thread_id');
+            ->orderBy('u.name')->get(['b.thread_id', 'u.id', 'u.name'])->groupBy('thread_id');
         $last = DB::table('chat_private_messages')->whereIn('thread_id', $rows->pluck('id'))->where('user_id', '<>', $user->id)->groupBy('thread_id')
             ->selectRaw('thread_id, max(created_at) as last_at')->pluck('last_at', 'thread_id');
 
         return $rows->map(function ($t) use ($others, $last) {
             $t->with = ($others[$t->id] ?? collect())->pluck('name')->all();
+            $t->title = self::title($t->subject, $t->with);
+            $t->partner = $t->subject === '' && count($t->with) === 1 ? (int) $others[$t->id]->first()->id : null;   // Chat zu zweit: mit Bild
             $t->unread = isset($last[$t->id]) && ($t->last_read_at === null || $last[$t->id] > $t->last_read_at);
 
             return $t;
@@ -183,7 +221,7 @@ class PrivateChat
                 continue;   // noch sammeln
             }
             $n = $rows->count();
-            $lines = $rows->groupBy('thread_id')->map(fn ($g) => '- '.$g->first()->subject.' (von '.$g->pluck('sender')->filter()->unique()->implode(', ').')')->implode("\n");
+            $lines = $rows->groupBy('thread_id')->map(fn ($g) => '- '.($g->first()->subject !== '' ? $g->first()->subject : 'Privater Chat').' (von '.$g->pluck('sender')->filter()->unique()->implode(', ').')')->implode("\n");
             $body = "Hallo {$first->name}\n\nDu hast ".($n === 1 ? 'eine neue Nachricht' : "{$n} neue Nachrichten")." in {$site}:\n\n{$lines}\n\n"
                 ."Bitte lies und beantworte sie dort:\n".route('chat.private.index')."\n\n"
                 .'Wie oft du diese E-Mail höchstens bekommst, stellst du unter «Mein Profil» ein.';

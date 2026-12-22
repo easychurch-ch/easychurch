@@ -149,7 +149,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Reservationen: «Gebucht von» (Name aus der Reservation, sonst Konto) sehen alle ab Stufe Mitglied, im Tooltip und in der Liste. Besucher sehen weder Zweck noch Namen.
 - Rückfrage per Couvert bei jeder fremden Reservation in allen Ansichten (Monat, Woche, Plan, Liste), sichtbar beim Darüberfahren (Touch: immer), auch für Besucher. Sie geht an das Konto, das reserviert hat; gibt es keines (z. B. aus der Migration), an das Sekretariat (alle mit `reservations.manage`). Künftig gibt es keine anonymen Reservationen mehr.
 - Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
-- Glocke oben rechts, sobald jemand eine private Unterhaltung hat; rote Zahl = Unterhaltungen mit ungelesenen Nachrichten.
+- Glocke oben rechts immer sichtbar (seit 22.12.2026); rote Zahl = Unterhaltungen mit ungelesenen Nachrichten. Ein Klick öffnet ein Fenster mit den ungelesenen Unterhaltungen oder «Keine neuen Meldungen».
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
 
 ## Tutorial beim ersten Login (21.12.2026)
@@ -198,3 +198,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gespeichert bleibt die Grundfarbe, wie sie migriert oder gewählt wurde. Angezeigt werden zwei daraus berechnete Töne (`App\Support\ColorTone`), einer für das helle, einer für das dunkle Design. Es wird nichts zusätzlich gespeichert.
 - Der Farbton bleibt, die Helligkeit wird angepasst: hell mit weisser Schrift (Kontrast mindestens 4.6), dunkel mit fast schwarzer Schrift (mindestens 6.5). Blasse Farben werden kräftiger.
 - In Ansichten nie die Grundfarbe direkt verwenden, sondern `style="{{ ColorTone::css($farbe) }}"`; `--c` und `--c-ink` setzt `app.css`.
+
+## Private Chats frei beginnen (22.12.2026)
+
+- Unter Austausch → «Privat» → «Neuer Chat» beginnt man einen Chat mit einer oder mehreren Personen (höchstens 20), ähnlich wie in Microsoft Teams. Das Thema ist freiwillig; ohne Thema heisst der Chat wie die Beteiligten.
+- Ein zweiter Chat mit derselben einzelnen Person ohne Thema führt den bestehenden weiter.
+- Zurückhaltend gewählt, von René noch zu bestätigen: Beginnen darf, wer das Recht `chat.use` hat (Standard ab Mitglied). Zur Auswahl stehen Konten ab Mitglied, ohne gesperrte und nie benutzte. Gäste beginnen keine freien Chats und erscheinen nicht in der Auswahl; Rückfragen zu Reservationen können sie weiterhin stellen und beantworten.
+- «Erledigt» gibt es nur bei Rückfragen und Chats mit Thema.

@@ -55,8 +55,8 @@ class ChatTest extends TestCase
 
     public function test_menu_and_tile(): void
     {
-        $this->actingAs($this->user())->get('/')->assertSee(route('chat.index'));
-        $this->actingAs($this->user('community', 'visitor'))->get('/')->assertDontSee(route('chat.index'));
+        $this->actingAs($this->user())->get('/')->assertSee('href="'.route('chat.index').'"', false);
+        $this->actingAs($this->user('community', 'visitor'))->get('/')->assertDontSee('href="'.route('chat.index').'"', false);   // kein Menüpunkt; die Glocke führt nur zu /chat/privat
     }
 
     public function test_delete_own_but_not_foreign_messages(): void
