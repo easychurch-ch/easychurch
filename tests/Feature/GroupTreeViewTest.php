@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** Gruppen-Hierarchie: ganze Zeile klappt auf, eigener Knopf zum Öffnen (Baum) bzw. Kreis zum Auswählen (Filter). */
+/** Gruppen-Hierarchie: ganze Zeile klappt auf, eigener Knopf zum Öffnen (Baum) bzw. Kästchen zum Auswählen (Filter). */
 class GroupTreeViewTest extends TestCase
 {
     use DatabaseTransactions;

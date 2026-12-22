@@ -56,9 +56,12 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::get('/chat/privat/{id}', [$pc, 'show'])->whereUuid('id')->name('chat.private.show');
     Route::get('/chat/privat/{id}/messages', [$pc, 'messages'])->whereUuid('id')->name('chat.private.messages');
     Route::post('/chat/privat/{id}', [$pc, 'post'])->whereUuid('id')->middleware('throttle:30,1')->name('chat.private.post');
-    Route::put('/chat/privat/{id}/status', [$pc, 'status'])->whereUuid('id')->name('chat.private.status');
+    Route::get('/chat/privat/{id}/personen', [$pc, 'mentions'])->whereUuid('id')->middleware('throttle:120,1')->name('chat.private.mentions');
+    Route::put('/chat/privat/{id}/name', [$pc, 'rename'])->whereUuid('id')->middleware('throttle:20,1')->name('chat.private.rename');
+    Route::put('/chat/privat/{id}/archive', [$pc, 'archive'])->whereUuid('id')->name('chat.private.archive');
     Route::get('/chat', [\App\Http\Controllers\ChatController::class, 'index'])->name('chat.index');
     Route::get('/chat/mentions', [\App\Http\Controllers\ChatController::class, 'mentions'])->name('chat.mentions');
+    Route::get('/chat/refs', [\App\Http\Controllers\ChatController::class, 'refs'])->middleware('throttle:120,1')->name('chat.refs');
     // Ideen und Support-Tickets
     Route::get('/chat/items/{id}', [\App\Http\Controllers\ChatItemController::class, 'show'])->name('chat.items.show');
     Route::post('/chat/items/{id}/comments', [\App\Http\Controllers\ChatItemController::class, 'comment'])->middleware('throttle:30,1')->name('chat.items.comment');
@@ -279,9 +282,19 @@ Route::middleware(['auth', 'access'])->group(function () {
             Route::get("/{$path}/list/export", [$res, 'export'])->defaults('kind', $kind)->name("{$path}.export");
             Route::get("/{$path}/new", [$res, 'create'])->defaults('kind', $kind)->name("{$path}.create");
             Route::post("/{$path}", [$res, 'store'])->defaults('kind', $kind)->name("{$path}.save");
+            Route::put("/{$path}/{id}", [$res, 'update'])->defaults('kind', $kind)->name("{$path}.update");
+            Route::delete("/{$path}/{id}", [$res, 'destroy'])->defaults('kind', $kind)->name("{$path}.destroy");
         }
-        Route::put('/resources/{id}', [$res, 'update'])->name('resources.update');
-        Route::delete('/resources/{id}', [$res, 'destroy'])->name('resources.destroy');
+        // Buchungseinheiten: was man reserviert, aus einem oder mehreren Räumen
+        $unit = \App\Http\Controllers\Admin\UnitController::class;
+        Route::get('/units', [$unit, 'index'])->name('units');
+        Route::get('/units/export', [$unit, 'export'])->name('units.export');
+        Route::get('/units/new', [$unit, 'create'])->name('units.create');
+        Route::post('/units', [$unit, 'store'])->name('units.save');
+        Route::get('/units/{id}', [$unit, 'edit'])->name('units.edit');
+        Route::put('/units/{id}', [$unit, 'update'])->name('units.update');
+        Route::delete('/units/{id}', [$unit, 'destroy'])->name('units.destroy');
+        Route::post('/units/{id}/material', [$unit, 'material'])->name('units.material');
         Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
     });

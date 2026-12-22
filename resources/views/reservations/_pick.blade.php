@@ -1,8 +1,10 @@
-{{-- Auswahl beim Reservieren: Räume als Haus, Infrastruktur und Übriges darunter. Belegte Objekte sind zur gewählten Zeit gesperrt (public/js/app.js: data-res-pick). --}}
+{{-- Auswahl beim Reservieren: Buchungseinheiten als Haus, Infrastruktur und Übriges darunter. Belegte Objekte sind zur gewählten Zeit gesperrt (public/js/app.js: data-res-pick). --}}
 @php
     use App\Modules\Reservations\House;
     use App\Modules\Reservations\Rooms;
+    use App\Modules\Reservations\Units;
     use App\Support\ColorTone;
+    Units::withRooms($resourceGroups->pluck('items')->flatten(1));
     $house = House::split($resourceGroups);
     $chosen = (array) old('resources', array_filter([request()->query('room')], 'is_string'));
     $rules = Rooms::withRules();
@@ -11,7 +13,7 @@
     @if ($house['floors']->isNotEmpty())
         <fieldset class="res-pick">
             <legend>Räume</legend>
-            <p class="muted small house-hint">Tippe im Haus auf einen oder mehrere Räume. Das (i) zeigt Plan und Raumordnung.</p>
+            <p class="muted small house-hint">Tippe im Haus auf einen oder mehrere Räume. Manche Räume lassen sich nur zusammen buchen. Das (i) oder der Raumname darunter zeigt Plan und Raumordnung.</p>
             @include('reservations._house', ['floors' => $house['floors'], 'select' => true])
         </fieldset>
     @endif
@@ -21,7 +23,7 @@
             @forelse ($house['others'] as $g)
                 <div class="res-group"><div class="side-sub">{{ $g->name }}</div>
                     @foreach ($g->items as $r)
-                        <label class="check-inline"><input type="checkbox" name="resources[]" value="{{ $r->id }}" @checked(in_array($r->id, $chosen, true)) @if (in_array($r->id, $rules, true)) data-rules="{{ route('rooms.show', $r->id) }}#rules" @endif> <i class="dot" style="{{ ColorTone::css($r->color) }}"></i>{{ $r->name }} <span class="room-state" data-res-state></span></label>
+                        <label class="check-inline"><input type="checkbox" name="resources[]" value="{{ $r->id }}" @checked(in_array($r->id, $chosen, true)) @include('reservations._pick-data')> <i class="dot" style="{{ ColorTone::css($r->color) }}"></i>{{ $r->name }} <span class="room-state" data-res-state></span></label>
                     @endforeach
                 </div>
             @empty

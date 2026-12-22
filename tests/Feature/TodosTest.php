@@ -69,7 +69,8 @@ class TodosTest extends TestCase
         \Illuminate\Support\Facades\DB::table('core_views')->update(['share_status' => 'private', 'proposed_state' => null]);
         \Illuminate\Support\Facades\DB::table('core_plugin_todos')->delete();
         \Illuminate\Support\Facades\DB::table('core_plugins')->update(['latest_version' => null]);
-        \Illuminate\Support\Facades\DB::table('reservations_resources')->update(['is_active' => false]);   // Räume ohne Verantwortliche
+        \Illuminate\Support\Facades\DB::table('reservations_resources')->update(['is_active' => false]);   // Material ohne Verantwortliche
+        \Illuminate\Support\Facades\DB::table('reservations_rooms')->delete();
         $this->actingAs($this->admin())->get('/')->assertOk()->assertDontSee('badge-orange', false);
     }
 }

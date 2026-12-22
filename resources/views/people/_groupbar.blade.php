@@ -1,4 +1,4 @@
-{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Reitern (Alle hierarchisch, Teams, Kleingruppen). Der Kreis nimmt eine Gruppe (inkl. Untergruppen) zum Filter dazu, die Zeile klappt auf. Jeder Reiter hat seine eigene, dauerhaft gemerkte Auswahl (GroupPicks). --}}
+{{-- Rechte Leiste der Personenliste: Gruppenauswahl in drei Reitern (Alle hierarchisch, Teams, Kleingruppen). Das Kästchen nimmt eine Gruppe (inkl. Untergruppen) zum Filter dazu, die Zeile klappt auf. Jeder Reiter hat seine eigene, dauerhaft gemerkte Auswahl (GroupPicks). --}}
 @php
     $contains = function (array $node) use (&$contains, $picks) {
         if ($picks->has('all', $node['id'])) return true;

@@ -57,7 +57,7 @@ class InfrastructureTest extends TestCase
         $this->actingAs($admin)->get('/admin/resources')->assertOk()->assertDontSee('section-tabs')
             ->assertSeeInOrder(['<div class="panel-group">Verwaltung</div>', '<div class="panel-group">Infrastruktur</div>', '<span>Räume</span>', '<span>Material</span>', '<div class="panel-group">Systemadministration</div>'], false);
         $nav = Navigation::for($admin);
-        $this->assertSame([route('admin.resources'), route('admin.material')], array_column($nav['infrastructure'], 'url'));
+        $this->assertSame([route('admin.resources'), route('admin.units'), route('admin.material')], array_column($nav['infrastructure'], 'url'));
         $this->assertTrue($nav['infrastructure'][0]['active']);
     }
 
@@ -68,15 +68,16 @@ class InfrastructureTest extends TestCase
         $this->actingAs($u)->get('/admin/resources')->assertOk()->assertDontSee('Nur ansehen')
             ->assertSee('<div class="panel-group">Infrastruktur</div>', false)->assertDontSee('<div class="panel-group">Systemadministration</div>', false);
         $nav = Navigation::for($u);
-        $this->assertSame([2, [], []], [count($nav['infrastructure']), $nav['management'], $nav['system']]);
+        $this->assertSame([3, [], []], [count($nav['infrastructure']), $nav['management'], $nav['system']]);
         $this->assertContains('Infrastruktur', array_column(Navigation::mobile($nav)['groups'], 'label'));
 
         $name = 'Infra-Raum '.Str::random(5);
         $this->post('/admin/resources', ['name' => $name, 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $this->owner()])->assertSessionHasNoErrors();
-        $id = DB::table('reservations_resources')->where('name', $name)->value('id');
+        $id = DB::table('reservations_rooms')->where('name', $name)->value('id');
         $this->assertNotNull($id);
+        $this->get('/admin/units')->assertOk()->assertSee('Neue Buchungseinheit');
         $this->delete("/admin/resources/{$id}")->assertRedirect();
-        $this->assertDatabaseMissing('reservations_resources', ['id' => $id]);
+        $this->assertDatabaseMissing('reservations_rooms', ['id' => $id]);
 
         foreach (['/admin/event-groups', '/admin/users', '/admin/roles', '/admin/system', '/admin/fields'] as $url) {
             $this->get($url)->assertForbidden();
@@ -98,9 +99,15 @@ class InfrastructureTest extends TestCase
         $this->get('/admin/material')->assertOk()->assertSee($thing)->assertDontSee($room);
         // Art ändern: der Eintrag wechselt die Seite
         $id = DB::table('reservations_resources')->where('name', $thing)->value('id');
-        $this->put("/admin/resources/{$id}", ['name' => $thing, 'kind' => 'auto', 'color' => '#00aa00'])->assertSessionHasErrors('kind');
-        $this->put("/admin/resources/{$id}", ['name' => $thing, 'kind' => 'room', 'color' => '#00aa00', 'is_active' => 1])->assertSessionHasNoErrors();
+        $this->put("/admin/material/{$id}", ['name' => $thing, 'kind' => 'room', 'color' => '#00aa00', 'is_active' => 1])->assertSessionHasNoErrors();
         $this->get('/admin/resources')->assertSee($thing);
+        $this->get('/admin/units')->assertSee($thing);
+        // und zurück
+        $this->post("/admin/units/{$id}/material")->assertRedirect(route('rooms.show', $id));
+        $this->get('/admin/material')->assertSee($thing);
+        $this->get('/admin/material');
+        $this->get('/admin/resources')->assertDontSee($thing);
+        $this->assertTrue(DB::table('reservations_resource_owners')->where('resource_id', $id)->exists());
     }
 
     public function test_kind_is_guessed_for_existing_entries(): void
@@ -116,6 +123,8 @@ class InfrastructureTest extends TestCase
         foreach ([$this->user('community', 'member'), $this->user('staff', 'staff')] as $u) {
             $this->actingAs($u)->get('/admin/material')->assertForbidden();
             $this->actingAs($u)->get('/admin/resources')->assertForbidden();
+            $this->actingAs($u)->get('/admin/units')->assertForbidden();
+            $this->post('/admin/units', ['name' => 'Nein', 'color' => '#00aa00'])->assertForbidden();
             $this->assertSame([], Navigation::for($u)['infrastructure']);
             $this->post('/admin/resources', ['name' => 'Nein', 'color' => '#00aa00'])->assertForbidden();
             $this->post('/admin/resource-groups', ['name' => 'Nein'])->assertForbidden();

@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Reservations;
 use App\Http\Controllers\Admin\ResourceController;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\People\GroupController;
-use App\Modules\Reservations\House;
 use App\Modules\Reservations\ReservationsRepo;
 use App\Modules\Reservations\Rooms;
+use App\Modules\Reservations\Units;
 use App\Support\Audit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,29 +19,48 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** Räume als Haus und Seite pro Raum: Verantwortliche, Raumordnung, Pläne (Regeln in Rooms). Ab Stufe Mitglied, nicht für Besucher. */
+/** Räume als Haus und Seite pro Raum bzw. Material: Verantwortliche, Raumordnung, Pläne (Regeln in Rooms). Ab Stufe Mitglied, nicht für Besucher. */
 class RoomController extends Controller
 {
     public function index(): View
     {
         $busy = DB::table('reservations_reservations')->where('status', 'confirmed')->where('starts_at', '<=', now())->where('ends_at', '>', now())
             ->groupBy('resource_id')->selectRaw('resource_id, max(ends_at) as until')->pluck('until', 'resource_id');
+        $units = Units::ofRooms();
+        $rooms = Rooms::all()->each(function ($r) use ($units, $busy) {
+            $r->kind = 'room';
+            $own = $units[$r->id] ?? collect();
+            $r->color = $own->first()->color ?? Rooms::NEUTRAL;
+            $r->bookable = $own->contains('is_active', 1);
+            $r->until = $own->map(fn ($u) => $busy[$u->id] ?? null)->max();
+        });
+        $material = ReservationsRepo::groups()->each(fn ($g) => $g->items = $g->items->where('kind', 'material')->values());
 
-        return view('reservations.rooms', ['resourceGroups' => ReservationsRepo::groups(), 'now' => $busy]);
+        return view('reservations.rooms', ['resourceGroups' => $material->push((object) ['name' => 'Räume', 'items' => $rooms])]);
     }
 
-    public function show(Request $request, string $id): View
+    public function show(Request $request, string $id): View|RedirectResponse
     {
         $room = self::room($id);
+        if (! $room) {   // Buchungseinheit (z. B. Verweis aus einem Chat): zu ihrem ersten Raum
+            $first = (Units::roomsOf([$id])[$id] ?? collect())->first() ?? abort(404);
+
+            return redirect()->route('rooms.show', $first->id);
+        }
         $user = $request->user();
+        $isRoom = $room->kind === 'room';
+        $units = $isRoom ? (Units::ofRooms()[$id] ?? collect()) : collect();
+        $parts = $isRoom ? Units::roomsOf($units->pluck('id')->all()) : collect();
+        $units->each(fn ($u) => $u->others = $parts[$u->id]->where('id', '<>', $id)->values());
 
         return view('reservations.room', [
-            'room' => $room, 'isRoom' => $room->kind === 'room',
+            'room' => $room, 'isRoom' => $isRoom, 'units' => $units,
             'owner' => Rooms::owner($id), 'managers' => $managers = Rooms::managers($id), 'files' => Rooms::files($id),
             'me' => $managers->firstWhere('user_id', $user->id), 'canEdit' => Rooms::canEdit($user, $id), 'canAssign' => Gate::allows('reservations.resources'),
-            'groups' => ResourceController::groups(), 'teams' => ResourceController::teams(), 'used' => DB::table('reservations_reservations')->where('resource_id', $id)->exists(),
-            'next' => DB::table('reservations_reservations as r')->leftJoin('users as u', 'u.id', '=', 'r.created_by')->where('r.resource_id', $id)->where('r.status', '<>', 'rejected')
-                ->where('r.ends_at', '>=', now())->orderBy('r.starts_at')->limit(8)->get(['r.id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.status', 'r.contact_name', 'u.name as account']),
+            'groups' => ResourceController::groups(), 'teams' => ResourceController::teams(), 'used' => ! $isRoom && DB::table('reservations_reservations')->where('resource_id', $id)->exists(),
+            'next' => DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('users as u', 'u.id', '=', 'r.created_by')
+                ->whereIn('r.resource_id', $isRoom ? $units->pluck('id') : [$id])->where('r.status', '<>', 'rejected')
+                ->where('r.ends_at', '>=', now())->orderBy('r.starts_at')->limit(8)->get(['r.id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.status', 'r.contact_name', 'u.name as account', 's.name as unit']),
         ]);
     }
 
@@ -50,9 +69,9 @@ class RoomController extends Controller
     {
         $room = $this->editable($request, $id);
         $text = trim((string) $request->validate(['description' => ['nullable', 'string', 'max:1000']])['description']) ?: null;
-        DB::table('reservations_resources')->where('id', $id)->update(['description' => $text, 'updated_at' => now()]);
+        DB::table($room->kind === 'room' ? 'reservations_rooms' : 'reservations_resources')->where('id', $id)->update(['description' => $text, 'updated_at' => now()]);
         if ($diff = Audit::diff(['description' => $room->description], ['description' => $text])) {
-            Audit::log('reservations_resource', $id, 'updated', $diff);
+            Audit::log(Rooms::entity($id), $id, 'updated', $diff);
         }
 
         return $this->done($id, 'Beschreibung gespeichert.');
@@ -94,7 +113,7 @@ class RoomController extends Controller
         $this->editable($request, $id);
         $f = DB::table('reservations_resource_files')->where('id', $file)->where('resource_id', $id)->first(['id', 'kind', 'title']) ?? abort(404);
         DB::table('reservations_resource_files')->where('id', $f->id)->delete();
-        Audit::log('reservations_resource', $id, 'file_removed', [$f->kind => ['from' => $f->title, 'to' => null]]);
+        Audit::log(Rooms::entity($id), $id, 'file_removed', [$f->kind => ['from' => $f->title, 'to' => null]]);
 
         return $this->done($id, "«{$f->title}» entfernt.");
     }
@@ -111,7 +130,7 @@ class RoomController extends Controller
     public function owner(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('reservations.resources');
-        self::room($id);
+        self::room($id) ?? abort(404);
         Rooms::setOwner($id, ResourceController::owner($request));
 
         return $this->done($id, 'Verantwortliche gespeichert.');
@@ -127,16 +146,21 @@ class RoomController extends Controller
         return $this->done($id, $on ? 'Du bekommst eine E-Mail bei Buchungen.' : 'Du bekommst dazu keine E-Mails mehr.');
     }
 
-    private static function room(string $id): object
+    /** Raum oder Material mit kind, is_active und group_name; null bei einer Buchungseinheit. */
+    private static function room(string $id): ?object
     {
-        return DB::table('reservations_resources as s')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')->where('s.id', $id)->first(['s.*', 'g.name as group_name']) ?? abort(404);
+        if ($r = DB::table('reservations_rooms')->where('id', $id)->first()) {
+            return (object) ((array) $r + ['kind' => 'room', 'is_active' => true, 'group_name' => null]);
+        }
+
+        return DB::table('reservations_resources as s')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')->where('s.id', $id)->where('s.kind', 'material')->first(['s.*', 'g.name as group_name']);
     }
 
     private function editable(Request $request, string $id): object
     {
         abort_unless(Rooms::canEdit($request->user(), $id), 403);
 
-        return self::room($id);
+        return self::room($id) ?? abort(404);
     }
 
     private function done(string $id, string $status): RedirectResponse

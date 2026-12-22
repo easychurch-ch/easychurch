@@ -17,7 +17,7 @@ use Throwable;
 class KoolMigrationRunner
 {
     /** Tabelle → Entität: behalten beim Leeren ihre ID. */
-    private const STABLE = ['people_households' => 'people.household', 'people_persons' => 'people.person', 'people_groups' => 'people.group', 'reservations_reservations' => 'reservations.reservation', 'reservations_resources' => 'reservations.resource'];
+    private const STABLE = ['people_households' => 'people.household', 'people_persons' => 'people.person', 'people_groups' => 'people.group', 'people_small_groups' => 'people.small_group', 'reservations_reservations' => 'reservations.reservation', 'reservations_resources' => 'reservations.resource'];
 
     /** Was beim Leeren normalerweise bleibt und nur auf Wunsch auch geleert wird. */
     public const CLEARABLE = ['rights', 'chat', 'channels'];
@@ -44,11 +44,13 @@ class KoolMigrationRunner
             $groups = $clearRights ? [] : RoleRightsKeeper::snapshot();
             $links = null;
             if ($reset) {
-                // Verknüpfungen Konto–Person merken. Personen, Haushalte und Gruppen behalten ihre ID, damit auch andere Verweise auf sie gültig bleiben.
+                // Verknüpfungen Konto–Person merken. Personen, Haushalte, Gruppen und Kleingruppen behalten ihre ID, damit auch andere Verweise auf sie gültig bleiben.
                 $links = UserLinkKeeper::snapshot();
                 $ids = DB::table('core_external_ids')->where('source', KoolPeopleMigration::SOURCE)->whereIn('entity', self::STABLE)->get(['source', 'entity', 'external_id', 'local_id', 'created_at', 'updated_at']);
                 $rooms = DB::table('reservations_resources')->get(['id', 'kind', 'floor', 'capacity', 'description']);
-                $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId, UserLinkKeeper::userIds($links), $clearChat ? [] : DataReset::CHAT_TABLES));
+                // Auch noch nie benutzte Konten bleiben, wenn sie an einem privaten Chat beteiligt sind (z. B. Empfänger einer Rückfrage)
+                $chatUsers = $clearChat ? [] : DB::table('chat_private_members')->distinct()->pluck('user_id')->all();
+                $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId, [...UserLinkKeeper::userIds($links), ...$chatUsers], $clearChat ? [] : DataReset::CHAT_TABLES));
                 if ($clearRights) {
                     $deleted += DB::table('people_role_rights_kept')->delete();
                 }
@@ -77,12 +79,14 @@ class KoolMigrationRunner
                 foreach ($rooms as $r) {
                     DB::table('reservations_resources')->where('id', $r->id)->update(['kind' => $r->kind, 'floor' => $r->floor, 'capacity' => $r->capacity] + ($r->description === null ? [] : ['description' => $r->description]));
                 }
-                \App\Modules\Reservations\Rooms::forgetMissing();
                 // Der Austausch bleibt; Verweise auf Gruppen und Reservationen, die es nicht mehr gibt, lösen
                 DB::table('chat_categories')->whereNotNull('moderator_group_id')->whereNotIn('moderator_group_id', DB::table('people_groups')->select('id'))->update(['moderator_group_id' => null]);
                 DB::table('chat_private_threads')->whereNotNull('reservation_id')->whereNotIn('reservation_id', DB::table('reservations_reservations')->select('id'))->update(['reservation_id' => null]);
                 $stats['chat'] = ['kept' => DB::table('chat_messages')->count() + DB::table('chat_private_messages')->count()];
             }
+            // Neue Buchungseinheiten auf Räume aufteilen; bestehende Räume, auch nicht buchbare, bleiben, wie sie sind
+            \App\Modules\Reservations\Units::ensureRooms();
+            \App\Modules\Reservations\Rooms::forgetMissing();
             // Regeln der Standardrollen auf alle Personen anwenden: Stufen bestehender Konten setzen (Konten entstehen erst bei der Anmeldung)
             \App\Support\LevelRules::syncAll();
             $dryRun ? DB::rollBack() : DB::commit();

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Angaben zu einem Raum oder Gerät: Verantwortliche, Raumordnung, Pläne.
+ * Angaben zu einem Raum (reservations_rooms) oder Material (reservations_resources, kind = material): Verantwortliche, Raumordnung, Pläne.
+ * «resource_id» in den Tabellen dazu ist die ID des Raums oder des Materials, nie die einer Buchungseinheit (siehe Units).
  * Verantwortlich ist eine Person (mit oder ohne Stellvertretung) oder eine Gruppe bzw. ein Team; das bestimmt, wer Räume verwaltet
  * (reservations.resources). Beschreibung, Raumordnung und Pläne pflegen auch die Verantwortlichen selber. Ob sie bei Buchungen
  * eine E-Mail bekommen, entscheidet jede Person für sich.
@@ -22,9 +23,13 @@ class Rooms
 {
     public const KINDS = ['rules' => 'Raumordnung', 'plan' => 'Pläne'];
 
-    public const TYPES = ['room', 'material'];
+    /** Angaben je Raum oder Material. */
+    public const DETAIL_TABLES = ['reservations_resource_owners', 'reservations_resource_muted', 'reservations_resource_files'];
 
     public const MAX_MB = 10;
+
+    /** Farbe für Räume ohne Buchungseinheit. */
+    public const NEUTRAL = '#7a8699';
 
     private const PHOTO_SIDE = 1800;   // längste Seite gespeicherter Bilder in Pixeln
 
@@ -33,7 +38,13 @@ class Rooms
     /** Datenbank-Anpassung vorhanden? (Reservieren soll auch vor dem Update funktionieren.) */
     public static function ready(): bool
     {
-        return self::$ready ??= Schema::hasTable('reservations_resource_owners') && Schema::hasTable('reservations_resource_files');
+        return self::$ready ??= Schema::hasTable('reservations_resource_owners') && Schema::hasTable('reservations_resource_files') && Units::ready();
+    }
+
+    /** Alle Räume, nach Raumnummer sortiert. @return Collection<int, object> */
+    public static function all(): Collection
+    {
+        return Units::sort(DB::table('reservations_rooms')->get());
     }
 
     /** Bedingung «hat eine gültige verantwortliche Person oder Gruppe»; $id = Spalte mit der Objekt-ID. */
@@ -43,11 +54,27 @@ class Rooms
             where xo.resource_id = {$id} and (xp.id is not null or xg.id is not null))";
     }
 
-    /** Aktive Objekte ohne Verantwortliche (Aufgabe für die Verwaltung). */
+    /** Räume (auch nicht buchbare) bzw. aktives Material ohne Verantwortliche: Aufgabe für die Verwaltung. */
     public static function withoutOwner(string $kind): int
     {
-        return self::ready() && Schema::hasColumn('reservations_resources', 'kind')
-            ? DB::table('reservations_resources as s')->where('s.kind', $kind)->where('s.is_active', true)->whereRaw('not '.self::ownedSql('s.id'))->count() : 0;
+        if (! self::ready()) {
+            return 0;
+        }
+        $q = $kind === 'room' ? DB::table('reservations_rooms as s') : DB::table('reservations_resources as s')->where('s.kind', 'material')->where('s.is_active', true);
+
+        return $q->whereRaw('not '.self::ownedSql('s.id'))->count();
+    }
+
+    /** Räume, deren Name sich nicht sicher aus der Buchungseinheit ergab. */
+    public static function withoutName(): int
+    {
+        return Units::ready() ? DB::table('reservations_rooms')->whereNotNull('name_from')->count() : 0;
+    }
+
+    /** Bezeichnung im Protokoll. */
+    public static function entity(string $id): string
+    {
+        return DB::table('reservations_rooms')->where('id', $id)->exists() ? 'reservations_room' : 'reservations_resource';
     }
 
     /** Eintrag mit Namen: person_id, person, deputy_id, deputy, group_id, group. */
@@ -73,7 +100,7 @@ class Rooms
         $old = (array) DB::table('reservations_resource_owners')->where('resource_id', $resourceId)->first(array_keys($new));
         DB::table('reservations_resource_owners')->updateOrInsert(['resource_id' => $resourceId], $new + ['updated_at' => now()] + ($old ? [] : ['created_at' => now()]));
         if ($diff = Audit::diff($old, $new)) {
-            Audit::log('reservations_resource', $resourceId, 'owner_changed', $diff);
+            Audit::log(self::entity($resourceId), $resourceId, 'owner_changed', $diff);
         }
     }
 
@@ -138,7 +165,7 @@ class Rooms
         $title = trim((string) $title) ?: (trim(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)) ?: self::KINDS[$kind]);
         DB::table('reservations_resource_files')->insert(['id' => $id, 'resource_id' => $resourceId, 'kind' => $kind, 'title' => mb_substr($title, 0, 160), 'mime' => $mime,
             'size' => strlen($data), 'content' => base64_encode($data), 'created_by' => $user->id, 'created_at' => now(), 'updated_at' => now()]);
-        Audit::log('reservations_resource', $resourceId, 'file_added', [$kind => ['from' => null, 'to' => $title]]);
+        Audit::log(self::entity($resourceId), $resourceId, 'file_added', [$kind => ['from' => null, 'to' => $title]]);
 
         return true;
     }
@@ -175,7 +202,8 @@ class Rooms
 
     /**
      * E-Mail an die Verantwortlichen: eine Buchung ist gültig geworden ($cancelled = false) oder eine gültige fällt weg.
-     * Pro Person eine E-Mail, auch bei mehreren Räumen. Wer es selber gebucht oder ausgelöst hat, bekommt keine.
+     * Bei einer Buchungseinheit sind das die Verantwortlichen all ihrer Räume. Pro Person eine E-Mail, auch bei mehreren Räumen.
+     * Wer es selber gebucht oder ausgelöst hat, bekommt keine.
      *
      * @param  list<string>  $reservationIds  gleiche Zeit und gleicher Zweck
      */
@@ -186,36 +214,43 @@ class Rooms
         }
         $rows = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('users as cu', 'cu.id', '=', 'r.created_by')
             ->whereIn('r.id', $reservationIds)->where('r.ends_at', '>=', now())->orderBy('s.name')
-            ->get(['r.resource_id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.contact_name', 'r.created_by', 'r.booked_by_person_id', 'cu.name as account', 's.name as room']);
-        $people = self::managerQuery()->whereIn('o.resource_id', $rows->pluck('resource_id'))->whereNull('x.person_id')->whereNotNull('u.email')
+            ->get(['r.resource_id', 'r.starts_at', 'r.ends_at', 'r.purpose', 'r.contact_name', 'r.created_by', 'r.booked_by_person_id', 'cu.name as account', 's.name', 's.kind']);
+        // Raum bzw. Material, an dem die Verantwortung hängt: ID → Name und Buchung
+        $parts = Units::roomsOf($rows->pluck('resource_id')->all());
+        $objects = $rows->flatMap(fn ($r) => $r->kind === 'room' ? ($parts[$r->resource_id] ?? collect())->map(fn ($m) => (object) ['id' => $m->id, 'name' => $m->name, 'booking' => $r]) : [(object) ['id' => $r->resource_id, 'name' => $r->name, 'booking' => $r]]);
+        $people = self::managerQuery()->whereIn('o.resource_id', $objects->pluck('id')->unique())->whereNull('x.person_id')->whereNotNull('u.email')
             ->get(['o.resource_id', 'u.id', 'u.name', 'u.email'])->groupBy('id');
         $site = site_name();
-        foreach ($people as $userId => $rooms) {
-            $mine = $rows->whereIn('resource_id', $rooms->pluck('resource_id'));
-            $r = $mine->first();
+        foreach ($people as $userId => $own) {
+            $mine = $objects->whereIn('id', $own->pluck('resource_id'));
+            $r = $mine->first()->booking;
             if ((int) $userId === (int) auth()->id() || (int) $userId === (int) ReservationsRepo::ownerId($r)) {
                 continue;
             }
-            $names = $mine->pluck('room')->unique()->implode(', ');
+            $names = $mine->pluck('booking.name')->unique()->implode(', ');
             $sameDay = substr($r->starts_at, 0, 10) === substr($r->ends_at, 0, 10);
             $when = date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').' bis '.($sameDay ? '' : date_short(substr($r->ends_at, 0, 10)).', ').dt($r->ends_at)->format('H:i');
-            $body = "Hallo {$rooms->first()->name}\n\n".($cancelled ? 'Diese Buchung fällt weg:' : 'Diese Buchung ist gültig:')."\n\n{$names}\n{$when}\n"
+            $body = "Hallo {$own->first()->name}\n\n".($cancelled ? 'Diese Buchung fällt weg:' : 'Diese Buchung ist gültig:')."\n\n{$names}\n{$when}\n"
                 .($r->purpose ? "Zweck: {$r->purpose}\n" : '').'Gebucht von: '.(trim((string) $r->contact_name) ?: ($r->account ?: 'unbekannt'))
-                ."\n\nMehr dazu:\n".$mine->unique('resource_id')->map(fn ($m) => route('rooms.show', $m->resource_id))->implode("\n")
-                ."\n\nDu bekommst diese E-Mail, weil du dafür verantwortlich bist. Auf der verlinkten Seite kannst du sie ausschalten.";
+                ."\n\nDafür bist du verantwortlich:\n".$mine->unique('id')->map(fn ($m) => $m->name.': '.route('rooms.show', $m->id))->implode("\n")
+                ."\n\nWillst du diese E-Mails nicht, kannst du sie auf der verlinkten Seite ausschalten.";
             try {
-                Mail::raw($body, fn ($m) => $m->to($rooms->first()->email)->subject(($cancelled ? 'Buchung abgesagt: ' : 'Gebucht: ').Str::limit($names, 80)." ({$site})"));
+                Mail::raw($body, fn ($m) => $m->to($own->first()->email)->subject(($cancelled ? 'Buchung abgesagt: ' : 'Gebucht: ').Str::limit($names, 80)." ({$site})"));
             } catch (\Throwable $e) {
                 report($e);   // die Buchung selber ist gespeichert
             }
         }
     }
 
-    /** Angaben zu Räumen, die es nicht mehr gibt, entfernen. */
+    /** Angaben zu Räumen und Material, die es nicht mehr gibt, entfernen; ebenso die Raum-Zuordnung gelöschter Buchungseinheiten. Räume bleiben. */
     public static function forgetMissing(): void
     {
-        foreach (self::ready() ? ['reservations_resource_owners', 'reservations_resource_muted', 'reservations_resource_files'] : [] as $table) {
-            DB::table($table)->whereNotIn('resource_id', DB::table('reservations_resources')->select('id'))->delete();
+        if (! self::ready()) {
+            return;
+        }
+        DB::table('reservations_resource_rooms')->where(fn ($w) => $w->whereNotIn('resource_id', DB::table('reservations_resources')->select('id'))->orWhereNotIn('room_id', DB::table('reservations_rooms')->select('id')))->delete();
+        foreach (self::DETAIL_TABLES as $table) {
+            DB::table($table)->whereNotIn('resource_id', DB::table('reservations_rooms')->select('id'))->whereNotIn('resource_id', DB::table('reservations_resources')->where('kind', 'material')->select('id'))->delete();
         }
     }
 }

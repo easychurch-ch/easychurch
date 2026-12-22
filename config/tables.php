@@ -55,6 +55,8 @@ return [
     'reservations_groups' => 'data',
     'reservations_resources' => 'data',
     'reservations_reservations' => 'data',
+    'reservations_rooms' => 'config',   // einzelne Räume, auch nicht buchbare
+    'reservations_resource_rooms' => 'config',
     'reservations_resource_owners' => 'config',   // von Hand gepflegt, überlebt die kOOL-Migration
     'reservations_resource_muted' => 'config',
     'reservations_resource_files' => 'config',

@@ -40,7 +40,7 @@ class GroupPicksTest extends TestCase
         DB::table($table)->insert([$column => $this->g[$group], 'person_id' => $id, 'role' => 'member', 'created_at' => now(), 'updated_at' => now()]);
     }
 
-    /** Kreis einer Gruppe in einem Reiter anklicken. */
+    /** Kästchen einer Gruppe in einem Reiter anklicken. */
     private function pick(string $html, string $tab, string $group, bool $on = true): string
     {
         $pane = explode('data-gpane="', explode('data-gpane="'.$tab.'"', $html)[1])[0];

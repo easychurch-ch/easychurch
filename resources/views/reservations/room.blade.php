@@ -4,7 +4,7 @@
     use App\Modules\Reservations\Rooms;
     use App\Support\Avatar;
     use App\Support\Icon;
-    $facts = array_filter([House::floor($room), $room->capacity ? $room->capacity.' Plätze' : null, $isRoom ? null : $room->group_name, $room->is_active ? null : 'nicht mehr reservierbar']);
+    $facts = array_filter([House::floor($room), $room->capacity ? $room->capacity.' Plätze' : null, $isRoom ? null : $room->group_name, $isRoom ? ($units->contains('is_active', 1) ? null : 'nicht buchbar') : ($room->is_active ? null : 'nicht mehr reservierbar')]);
     $texts = [
         'rules' => [$isRoom ? 'Raumordnung' : 'Regeln und Anleitung', $isRoom ? 'Bitte beachte sie, wenn du den Raum benutzt.' : 'Bitte beachte sie bei der Benutzung.', $isRoom ? 'Noch keine Raumordnung hinterlegt.' : 'Noch nichts hinterlegt.', 'z. B. Bestuhlung und Tische'],
         'plan' => [$isRoom ? 'Situationsplan und Gebäudeplan' : 'Pläne', '', 'Noch kein Plan hinterlegt.', 'z. B. Gebäudeplan'],
@@ -19,10 +19,19 @@
         <div class="page-actions">
             @if ($canAssign)<a class="btn btn-light" href="{{ route($isRoom ? 'admin.resources' : 'admin.material') }}">{!! Icon::svg('settings', 15) !!}{{ $isRoom ? 'Räume' : 'Material' }} verwalten</a>@endif
             <a class="btn btn-light" href="{{ route('rooms.index') }}">{!! Icon::svg('building', 15) !!}Alle Räume</a>
-            @if ($room->is_active)<a class="btn btn-dark" href="{{ route('reservations.create', ['room' => $room->id]) }}">{!! Icon::svg('plus', 15) !!}{{ $isRoom ? 'Diesen Raum buchen' : 'Reservieren' }}</a>@endif
+            @if ($isRoom)
+                @if ($bookable = $units->firstWhere('is_active', 1))<a class="btn btn-dark" href="{{ route('reservations.create', ['room' => $bookable->id]) }}">{!! Icon::svg('plus', 15) !!}Diesen Raum buchen</a>@endif
+            @elseif ($room->is_active)<a class="btn btn-dark" href="{{ route('reservations.create', ['room' => $room->id]) }}">{!! Icon::svg('plus', 15) !!}Reservieren</a>@endif
         </div>
     </div>
     @if ($errors->any())<div class="flash flash-err" role="alert">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+    @if ($isRoom && $room->name_from && $canAssign)
+        <form class="todo-card todo-orange pad name-check" method="post" action="{{ route('admin.resources.update', $room->id) }}">@csrf @method('put')
+            <span><b>Wie heisst dieser Raum?</b> Er stammt aus «{{ $room->name_from }}». Daraus geht nur die Raumnummer sicher hervor.</span>
+            <input type="hidden" name="floor" value="{{ $room->floor }}"><input type="hidden" name="capacity" value="{{ $room->capacity }}">
+            <span class="btn-row"><input name="name" value="{{ old('name', $room->name) }}" maxlength="190" required aria-label="Name des Raums"><button class="btn btn-dark btn-sm">Speichern</button></span>
+        </form>
+    @endif
 
     <div class="room-page">
         <div>
@@ -110,12 +119,27 @@
                 @endif
             </section>
 
+            @if ($isRoom)
+                <section class="card pad mt">
+                    <h2 class="h2">Buchen</h2>
+                    <ul class="room-next">
+                        @forelse ($units as $u)
+                            <li>@if ($canAssign)<a href="{{ route('admin.units.edit', $u->id) }}"><b>{{ $u->name }}</b></a>@else<b>{{ $u->name }}</b>@endif @unless ($u->is_active)<span class="tag">nicht buchbar</span>@endunless
+                                <small>@if ($u->others->isEmpty()) einzeln buchbar @else nur zusammen mit @foreach ($u->others as $o)<a href="{{ route('rooms.show', $o->id) }}">{{ $o->name }}</a>{{ $loop->last ? '' : ', ' }}@endforeach @endif</small></li>
+                        @empty
+                            <li class="muted small">Dieser Raum lässt sich nicht buchen.</li>
+                        @endforelse
+                    </ul>
+                    @if ($canAssign && $units->isEmpty())<p><a class="btn btn-light btn-sm" href="{{ route('admin.units.create', ['room' => $room->id]) }}">{!! Icon::svg('plus', 14) !!}Buchbar machen</a></p>@endif
+                </section>
+            @endif
+
             <section class="card pad mt">
                 <h2 class="h2">Nächste Reservationen</h2>
                 <ul class="room-next">
                     @forelse ($next as $r)
                         <li><b>{{ date_short(substr($r->starts_at, 0, 10)) }}, {{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}</b>@if ($r->status === 'pending') <span class="tag">Anfrage</span>@endif
-                            <small>{{ implode(' · ', array_filter([$r->purpose, trim((string) $r->contact_name) ?: $r->account])) }}</small></li>
+                            <small>{{ implode(' · ', array_filter([$units->count() > 1 ? $r->unit : null, $r->purpose, trim((string) $r->contact_name) ?: $r->account])) }}</small></li>
                     @empty
                         <li class="muted small">Keine Reservationen.</li>
                     @endforelse
@@ -125,15 +149,17 @@
             @if ($canAssign)
                 <section class="card pad mt">
                     <h2 class="h2">Verwalten</h2>
-                    <details class="room-edit" @if ($errors->hasAny(['name', 'color', 'capacity', 'floor', 'kind'])) open @endif><summary>Name, Geschoss, Plätze, Farbe …</summary>
-                        <form method="post" action="{{ route('admin.resources.update', $room->id) }}">@csrf @method('put')
+                    <details class="room-edit" @if ($errors->hasAny(['name', 'color', 'capacity', 'floor'])) open @endif><summary>{{ $isRoom ? 'Name, Geschoss, Plätze' : 'Name, Gruppe, Farbe …' }}</summary>
+                        <form method="post" action="{{ route($isRoom ? 'admin.resources.update' : 'admin.material.update', $room->id) }}">@csrf @method('put')
                             @include('admin.partials.resource-fields', ['r' => $room, 'kind' => $room->kind])
-                            <label class="field">Art<select name="kind"><option value="room" @selected($isRoom)>Raum</option><option value="material" @selected(! $isRoom)>Material</option></select></label>
-                            <label class="check-inline"><input type="checkbox" name="is_active" value="1" @checked($room->is_active)> kann reserviert werden</label>
+                            @unless ($isRoom)
+                                <label class="field">Art<select name="kind"><option value="material">Material</option><option value="room">Raum</option></select></label>
+                                <label class="check-inline"><input type="checkbox" name="is_active" value="1" @checked($room->is_active)> kann reserviert werden</label>
+                            @endunless
                             <div class="actions"><button class="btn btn-dark btn-sm">Speichern</button></div>
                         </form>
                     </details>
-                    <form method="post" action="{{ route('admin.resources.destroy', $room->id) }}" class="room-edit">@csrf @method('delete')
+                    <form method="post" action="{{ route($isRoom ? 'admin.resources.destroy' : 'admin.material.destroy', $room->id) }}" class="room-edit">@csrf @method('delete')
                         <button class="btn-link" data-confirm="{{ $used ? '«'.$room->name.'» hat Reservationen und wird nur deaktiviert. Weiterfahren?' : '«'.$room->name.'» mit allen Dateien löschen?' }}">{{ $used ? 'Deaktivieren' : 'Löschen' }}</button></form>
                 </section>
             @endif

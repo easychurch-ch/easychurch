@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Reservations\Rooms;
+use App\Modules\Reservations\Units;
 use App\Support\Permissions;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
@@ -26,10 +27,12 @@ class RoomPageTest extends TestCase
         $this->room = $this->resource('E12 Raumtest');
     }
 
+    /** Buchungseinheit mit einem Raum; beide haben dieselbe ID. */
     private function resource(string $name): string
     {
         $id = (string) Str::uuid7();
         DB::table('reservations_resources')->insert(['id' => $id, 'name' => $name, 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        Units::ensureRooms();
 
         return $id;
     }
@@ -137,23 +140,27 @@ class RoomPageTest extends TestCase
         $new = ['name' => 'O77 Raumtest', 'color' => '#00aa00', 'capacity' => 12];
         $this->get('/admin/resources/new')->assertOk();
         $this->post('/admin/resources', $new)->assertSessionHasErrors('person_id');   // ohne Verantwortliche geht es nicht
-        $this->assertFalse(DB::table('reservations_resources')->where('name', 'O77 Raumtest')->exists());
+        $this->assertFalse(DB::table('reservations_rooms')->where('name', 'O77 Raumtest')->exists());
         $this->post('/admin/resources', $new + ['owner_type' => 'person', 'person_id' => $adam])->assertSessionHasNoErrors();
-        $r = DB::table('reservations_resources')->where('name', 'O77 Raumtest')->first();
-        $this->assertSame('room', $r->kind);
+        $r = DB::table('reservations_rooms')->where('name', 'O77 Raumtest')->first();
+        $this->assertSame(12, (int) $r->capacity);
+        $this->assertFalse(DB::table('reservations_resource_rooms')->where('room_id', $r->id)->exists());   // nicht buchbar, trotzdem mit Verantwortlichen
         $this->assertSame($missing, Rooms::withoutOwner('room'));
         $this->post('/admin/material', ['name' => 'Raumtest-Bus', 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $adam])->assertSessionHasNoErrors();
         $this->assertSame('material', DB::table('reservations_resources')->where('name', 'Raumtest-Bus')->value('kind'));
 
-        $this->put("/admin/resources/{$r->id}", ['name' => 'O78 Raumtest', 'color' => '#00aa00', 'kind' => 'room'])->assertSessionHasNoErrors();
-        $this->assertSame(0, (int) DB::table('reservations_resources')->where('id', $r->id)->value('is_active'));
+        $this->put("/admin/resources/{$r->id}", ['name' => 'O78 Raumtest'])->assertSessionHasNoErrors();
+        $this->assertSame('O78 Raumtest', DB::table('reservations_rooms')->where('id', $r->id)->value('name'));
+        $this->put("/admin/material/{$m}", ['name' => 'Raumtest-Beamer', 'color' => '#00aa00'])->assertSessionHasNoErrors();
+        $this->assertSame(0, (int) DB::table('reservations_resources')->where('id', $m)->value('is_active'));
         $this->delete("/admin/resources/{$r->id}");
         $this->assertFalse(DB::table('reservations_resource_owners')->where('resource_id', $r->id)->exists());
 
         [$other] = $this->person('Otto');
         $this->actingAs($other)->post('/admin/resources', $new + ['owner_type' => 'person', 'person_id' => $adam])->assertForbidden();
-        $this->put("/admin/resources/{$m}", ['name' => 'x', 'color' => '#00aa00', 'kind' => 'room'])->assertForbidden();
-        $this->delete("/admin/resources/{$m}")->assertForbidden();
+        $this->put("/admin/material/{$m}", ['name' => 'x', 'color' => '#00aa00', 'kind' => 'room'])->assertForbidden();
+        $this->delete("/admin/material/{$m}")->assertForbidden();
+        $this->delete("/admin/resources/{$this->room}")->assertForbidden();
     }
 
     public function test_dateien_durch_verantwortliche(): void

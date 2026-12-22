@@ -102,11 +102,14 @@ class PrivateChatTest extends TestCase
         $this->actingAs($this->user())->get("/chat/privat/{$thread->id}")->assertNotFound();
         $this->actingAs($this->user('leadership', [], 'admin'))->get("/chat/privat/{$thread->id}")->assertNotFound();
 
-        // Erledigt und wieder offen durch neue Nachricht
-        $this->actingAs($asker)->put("/chat/privat/{$thread->id}/status", ['status' => 'done'])->assertRedirect();
-        $this->assertSame('done', DB::table('chat_private_threads')->where('id', $thread->id)->value('status'));
-        $this->post("/chat/privat/{$thread->id}", ['body' => 'Doch noch eine Frage'])->assertRedirect();
-        $this->assertSame('open', DB::table('chat_private_threads')->where('id', $thread->id)->value('status'));
+        // Archivieren gilt nur für die Person selbst; eine neue Nachricht holt den Chat zurück
+        $archived = fn (User $u) => PrivateChat::threadsFor($u)->firstWhere('id', $thread->id)->archived_at !== null;
+        $this->actingAs($asker)->put("/chat/privat/{$thread->id}/archive", ['archived' => 1])->assertRedirect('/chat/privat');
+        $this->assertTrue($archived($asker));
+        $this->assertFalse($archived($owner));
+        $this->get('/chat/privat')->assertOk()->assertSee('Archiv (1)');
+        $this->actingAs($owner)->post("/chat/privat/{$thread->id}", ['body' => 'Noch etwas'])->assertRedirect();
+        $this->assertFalse($archived($asker));
     }
 
     public function test_ohne_konto_geht_die_rueckfrage_ans_sekretariat(): void
@@ -233,5 +236,120 @@ class PrivateChatTest extends TestCase
         $this->get('/chat/privat/neu')->assertForbidden();
         $this->getJson('/chat/privat/personen?q=a')->assertForbidden();
         $this->post('/chat/privat', ['recipients' => [$member->id], 'body' => 'x'])->assertForbidden();
+    }
+
+    public function test_chat_umbenennen_ohne_neue_meldung(): void
+    {
+        [$me, $other] = [$this->user('member', ['chat.use']), $this->user()];
+        $id = PrivateChat::start($me, '', [$other->id], 'Hallo');
+        Carbon::setTestNow(now()->addMinute());
+        $this->actingAs($other)->get("/chat/privat/{$id}")->assertOk();
+        Carbon::setTestNow(now()->addMinute());
+
+        $this->actingAs($me)->put("/chat/privat/{$id}/name", ['subject' => 'Sommerlager'])->assertRedirect("/chat/privat/{$id}");
+        $this->get("/chat/privat/{$id}")->assertOk()->assertSee('Sommerlager');
+        $this->assertSame('hat den Chat in «Sommerlager» umbenannt', PrivateChat::messages($id, $other)[1]['body']);
+        PrivateChat::flush();
+        $this->assertSame(0, PrivateChat::unreadCount($other));
+        $this->actingAs($this->user())->put("/chat/privat/{$id}/name", ['subject' => 'Fremd'])->assertNotFound();
+        $this->actingAs($me)->put("/chat/privat/{$id}/name", ['subject' => ''])->assertRedirect();
+        $this->assertSame('', DB::table('chat_private_threads')->where('id', $id)->value('subject'));
+    }
+
+    public function test_mit_at_kommen_personen_dazu_und_sehen_den_frueheren_verlauf_nicht(): void
+    {
+        [$me, $other, $new, $visitor] = [$this->user('member', ['chat.use']), $this->user(), $this->user(), $this->user('visitor')];
+        $id = PrivateChat::start($me, 'Planung', [$other->id, $visitor->id], 'Nur unter uns');
+
+        $this->actingAs($me)->getJson("/chat/privat/{$id}/personen?q=".urlencode($new->name))->assertOk()->assertJsonPath('0.hint', 'wird hinzugefügt');
+        $this->getJson("/chat/privat/{$id}/personen?q=".urlencode($other->name))->assertOk()->assertJsonPath('0.hint', '');
+
+        // ohne @Name im Text und bei Unbekannten passiert nichts; Gäste holen niemanden dazu
+        $this->postJson("/chat/privat/{$id}", ['body' => 'ohne', 'mentions' => [$new->id]])->assertOk()->assertJsonPath('reload', false);
+        $this->actingAs($visitor)->postJson("/chat/privat/{$id}", ['body' => "@{$new->name} komm", 'mentions' => [$new->id]])->assertOk()->assertJsonPath('reload', false);
+        $this->getJson("/chat/privat/{$id}/personen?q=".urlencode($new->name))->assertOk()->assertJsonCount(0);
+        $this->assertFalse(PrivateChat::isMember($id, $new->id));
+
+        $this->actingAs($me)->postJson("/chat/privat/{$id}", ['body' => "Hallo @{$new->name}, hilfst du?", 'mentions' => [$new->id]])->assertOk()->assertJsonPath('reload', true);
+        $seen = PrivateChat::messages($id, $new);
+        $this->assertSame(["hat {$new->name} hinzugefügt", "Hallo @{$new->name}, hilfst du?"], array_column($seen, 'body'));
+        $this->assertSame([$new->name], $seen[1]['mentions']);
+        $this->actingAs($new)->get("/chat/privat/{$id}")->assertOk()->assertDontSee('Nur unter uns');
+        $this->assertCount(5, PrivateChat::messages($id, $other));
+
+        // Sammelmail zählt nur, was die Person sieht
+        DB::table('chat_private_members')->where('user_id', $new->id)->update(['last_read_at' => null]);
+        Carbon::setTestNow(now()->addMinutes(61));
+        PrivateChat::sendDigests();
+        $mail = collect($this->mails())->last(fn ($m) => $m->getTo()[0]->getAddress() === $new->email);
+        $this->assertStringContainsString('eine neue Nachricht', $mail->getTextBody());
+    }
+
+    public function test_verweise_mit_raute_nur_mit_zugang_als_link(): void
+    {
+        // Verlinkt wird der einzelne Raum, auch der zweite einer Buchungseinheit und ein nicht buchbarer, nie die Einheit selber
+        $nr = 'O'.random_int(7000, 7999);
+        [$uid, $rid] = [(string) Str::uuid7(), (string) Str::uuid7()];
+        [$unit, $room] = ["{$nr}a Testsaal und {$nr}b Testfoyer", "{$nr}b Testfoyer"];
+        DB::table('reservations_resources')->insert(['id' => $uid, 'name' => $unit, 'kind' => 'room', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([$uid => "{$nr}a Testsaal", $rid => $room, (string) Str::uuid7() => "{$nr}c Testheizung"] as $roomId => $name) {
+            DB::table('reservations_rooms')->insert(['id' => $roomId, 'name' => $name, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        \App\Modules\Reservations\Units::setRooms($uid, [$uid, $rid]);
+        $mid = (string) Str::uuid7();
+        DB::table('reservations_resources')->insert(['id' => $mid, 'name' => "{$nr} Testbeamer", 'kind' => 'material', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
+        $gid = (string) Str::uuid7();
+        $group = 'Technik '.Str::random(5);
+        DB::table('people_groups')->insert(['id' => $gid, 'name' => $group, 'is_team' => true, 'created_at' => now(), 'updated_at' => now()]);
+        $me = $this->user('employee', ['chat.use', 'people.read'], 'staff');
+        $member = $this->user('member', ['chat.use']);
+        $visitor = $this->user('visitor');
+
+        $this->actingAs($me)->getJson('/chat/refs?q='.urlencode($group))->assertOk()->assertJsonPath('0.id', "group:{$gid}")->assertJsonPath('0.hint', 'Team');
+        $this->getJson('/chat/refs?q='.urlencode($room))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', "room:{$rid}")->assertJsonPath('0.hint', 'Raum');
+        $this->assertEqualsCanonicalizing(["{$nr}a Testsaal", $room, "{$nr}c Testheizung", "{$nr} Testbeamer"], array_column($this->getJson("/chat/refs?q={$nr}")->json(), 'name'));
+        $this->assertSame([], \App\Support\ChatRefs::clean($me, "#{$unit}", ["resource:{$uid}"]));
+        $material = \App\Support\ChatRefs::clean($me, "#{$nr} Testbeamer", ["resource:{$mid}"]);
+        $this->assertSame(['Material öffnen'], array_column(\App\Support\ChatRefs::links($me, ['x' => json_encode($material)])['x'], 'title'));
+        $this->get("/rooms/{$rid}")->assertOk()->assertSee($room);
+        $this->get("/rooms/{$mid}")->assertOk()->assertSee("{$nr} Testbeamer");
+        $this->actingAs($member)->getJson('/chat/refs?q='.urlencode($group))->assertOk()->assertJsonCount(0);
+
+        $thread = PrivateChat::start($me, '', [$member->id, $visitor->id], "#{$group} trifft sich in #{$room}", null, [], ["group:{$gid}", "room:{$rid}", 'group:gibt-es-nicht', 'user:1']);
+        $urls = fn (User $u) => array_column(PrivateChat::messages($thread, $u)[0]['links'], 'url', 'name');
+        $this->assertSame([$group => route('people.groups.show', $gid), $room => route('rooms.show', $rid)], $urls($me));
+        $this->assertSame([$group => null, $room => route('rooms.show', $rid)], $urls($member));
+        $this->assertSame([$group => null, $room => null], $urls($visitor));
+        $this->assertSame(3, DB::table('chat_private_members')->where('thread_id', $thread)->count());
+
+        // Wer eine Gruppe nicht sieht, kann sie auch nicht mitschicken; im Kanal gilt dasselbe
+        $this->actingAs($member)->postJson('/chat/feedback', ['body' => "#{$group} und #{$room}", 'refs' => ["group:{$gid}", "room:{$rid}"]])->assertOk();
+        $refs = json_decode(DB::table('chat_messages')->where('user_id', $member->id)->value('refs'), true);
+        $this->assertSame([$room], array_column($refs, 'n'));
+
+        DB::table('people_groups')->where('id', $gid)->delete();
+        $this->assertNull($urls($me)[$group]);
+    }
+
+    public function test_text_mit_verweisen_ist_sicher(): void
+    {
+        $html = \App\Support\ChatText::html('<b> @Eva #A&B #A', ['Eva'], [['name' => 'A', 'url' => null, 'title' => 'x'], ['name' => 'A&B', 'url' => 'http://localhost/g', 'title' => 'Gruppe öffnen']]);
+        $this->assertSame('&lt;b&gt; <span class="chat-mention">@Eva</span> <a class="chat-mention" href="http://localhost/g" title="Gruppe öffnen">#A&amp;B</a> <span class="chat-mention" title="x">#A</span>', $html);
+    }
+
+    public function test_datum_der_letzten_nachricht_und_des_starts(): void
+    {
+        [$me, $other] = [$this->user('member', ['chat.use']), $this->user()];
+        Carbon::setTestNow(Carbon::parse('2027-03-01 09:00:00'));
+        $id = PrivateChat::start($me, 'Planung', [$other->id], 'Hallo');
+        Carbon::setTestNow(Carbon::parse('2027-03-04 10:00:00'));
+        PrivateChat::reply($id, $other, 'Antwort');
+        $time = dt('2027-03-04 10:00:00')->format('H:i');
+        $this->actingAs($me)->get("/chat/privat/{$id}")->assertOk()->assertSee('Gestartet am 01.03.2027')->assertSee("Heute, {$time}");
+        Carbon::setTestNow(Carbon::parse('2027-03-05 10:00:00'));
+        $this->get("/chat/privat/{$id}")->assertSee("Gestern, {$time}");
+        Carbon::setTestNow(Carbon::parse('2027-03-09 10:00:00'));
+        PrivateChat::rename($id, $me, 'Neu');
+        $this->assertSame('04.03.2027', PrivateChat::threadsFor($me)[0]->last);
     }
 }

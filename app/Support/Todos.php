@@ -50,6 +50,8 @@ class Todos
                 fn () => ContactRequests::pendingOfficeCount()],
             ['admin.resources', 'reservations.resources', 'orange', ':n Raum ohne Verantwortliche|:n Räume ohne Verantwortliche',
                 fn () => Rooms::withoutOwner('room')],
+            ['admin.resources', 'reservations.resources', 'orange', ':n Raum, dessen Name noch fehlt|:n Räume, deren Name noch fehlt',
+                fn () => Rooms::withoutName()],
             ['admin.material', 'reservations.resources', 'orange', ':n Material ohne Verantwortliche|:n Materialien ohne Verantwortliche',
                 fn () => Rooms::withoutOwner('material')],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',

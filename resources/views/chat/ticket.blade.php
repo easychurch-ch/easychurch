@@ -14,7 +14,7 @@
     </div>
 
     <section class="card pad">
-        <div class="chat-text">{!! ChatText::html($t->body, $mentions) !!}</div>
+        <div class="chat-text">{!! ChatText::html($t->body, $mentions, $links) !!}</div>
     </section>
 
     @if ($canModerate)
@@ -38,14 +38,14 @@
                 @if ($c['can_delete'])
                     <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                 @endif
-                <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions']) !!}</div>
+                <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions'], $c['links']) !!}</div>
             </div>
         @empty
             <p class="muted small">Noch keine Kommentare.</p>
         @endforelse
         <form method="post" action="{{ route('chat.items.comment', $t->id) }}" class="idea-comment-form">
             @csrf
-            <span class="chat-input"><textarea name="body" rows="3" maxlength="2000" required data-mention placeholder="Kommentar schreiben (mit @ erwähnst du eine Person)"></textarea></span>
+            <span class="chat-input"><textarea name="body" rows="3" maxlength="2000" required data-mention placeholder="Kommentar schreiben (mit @ erwähnst du eine Person, mit # verlinkst du Gruppen und Räume)"></textarea></span>
             <button class="btn btn-dark">Senden</button>
         </form>
     </section>

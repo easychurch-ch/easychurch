@@ -1,4 +1,4 @@
-{{-- Gruppe im Filter: Kreis wählt aus (nochmals: Filter weg), die Zeile klappt die Untergruppen auf; ohne Untergruppen wählt die ganze Zeile --}}
+{{-- Gruppe im Filter: Kästchen wählt aus (nochmals: Filter weg), die Zeile klappt die Untergruppen auf; ohne Untergruppen wählt die ganze Zeile --}}
 @php $n = count($node['children']); @endphp
 <li>
     @if ($n)

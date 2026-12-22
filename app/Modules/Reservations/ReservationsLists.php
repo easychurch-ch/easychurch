@@ -56,70 +56,108 @@ class ReservationsLists
         );
     }
 
+    /** Geschoss wie in House::floor(): erfasst, sonst aus der Raumnummer. */
+    private const FLOOR = "coalesce(nullif(trim(s.floor), ''), case when s.name regexp '^[Oo][ .-]?[0-9]' then 'Obergeschoss' when s.name regexp '^[Ee][ .-]?[0-9]' then 'Erdgeschoss' when s.name regexp '^[Uu][ .-]?[0-9]' then 'Untergeschoss' end)";
+
+    private const OWNER = "coalesce(og.name, nullif(concat_ws(' ', op.first_name, op.last_name), ''))";
+
+    /** Räume, auch nicht buchbare. */
     public static function rooms(): ListDefinition
     {
+        $l = 'lists.resources.';
+        $units = '(select group_concat(u.name order by u.name separator \', \') from reservations_resource_rooms x join reservations_resources u on u.id = x.resource_id where x.room_id = s.id and u.is_active)';
+
         return new ListDefinition(
             id: 'reservations.rooms',
             permission: ['reservations.resources', 'menu.admin.resources'],
             exportRoute: 'admin.resources.export',
-            source: fn () => self::resourceSource(),
+            source: fn () => self::withOwner(DB::table('reservations_rooms as s')),
             idSql: 's.id',
-            base: fn (Builder $q) => $q->where('s.kind', 'room'),
-            search: fn (Builder $q, string $t) => self::resourceSearch($q, $t),
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('s.name', 'like', "%{$t}%")->orWhereRaw(self::FLOOR.' like ?', ["%{$t}%"])->orWhereRaw(self::OWNER.' like ?', ["%{$t}%"])),
             defaultSort: 'name',
             rowUrl: fn ($row) => route('rooms.show', $row->__id),
-            columns: self::resourceColumns(true),
+            columns: [
+                new Column('name', $l.'name', 'text', 's.name'),
+                new Column('floor', $l.'floor', 'text', self::FLOOR),
+                new Column('capacity', $l.'capacity', 'number', 's.capacity'),
+                new Column('units', $l.'units', 'text', $units),
+                ...self::detailColumns(true),
+                new Column('active', $l.'active', 'boolean', 'exists (select 1 from reservations_resource_rooms x join reservations_resources u on u.id = x.resource_id where x.room_id = s.id and u.is_active)'),
+                new Column('nameMissing', $l.'nameMissing', 'boolean', 's.name_from is not null', defaultVisible: false),
+            ],
+        );
+    }
+
+    /** Buchungseinheiten: was man reserviert, aus einem oder mehreren Räumen. */
+    public static function units(): ListDefinition
+    {
+        $l = 'lists.resources.';
+        $rooms = '(select group_concat(m.name order by m.name separator \', \') from reservations_resource_rooms x join reservations_rooms m on m.id = x.room_id where x.resource_id = s.id)';
+
+        return new ListDefinition(
+            id: 'reservations.units',
+            permission: ['reservations.resources', 'menu.admin.units'],
+            exportRoute: 'admin.units.export',
+            source: fn () => DB::table('reservations_resources as s')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id'),
+            idSql: 's.id',
+            base: fn (Builder $q) => $q->where('s.kind', 'room'),
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('s.name', 'like', "%{$t}%")->orWhere('g.name', 'like', "%{$t}%")->orWhereRaw("{$rooms} like ?", ["%{$t}%"])),
+            defaultSort: 'name',
+            rowUrl: fn ($row) => Permissions::can(auth()->user(), 'reservations.resources') ? route('admin.units.edit', $row->__id) : null,
+            columns: [
+                new Column('name', $l.'name', 'text', 's.name'),
+                new Column('rooms', $l.'rooms', 'text', $rooms),
+                new Column('roomCount', $l.'roomCount', 'number', '(select count(*) from reservations_resource_rooms x where x.resource_id = s.id)', defaultVisible: false),
+                new Column('floor', $l.'floor', 'text', self::FLOOR),
+                new Column('capacity', $l.'capacity', 'number', 'coalesce(s.capacity, (select case when count(*) = count(m.capacity) then sum(m.capacity) end from reservations_resource_rooms x join reservations_rooms m on m.id = x.room_id where x.resource_id = s.id))'),
+                new Column('group', $l.'group', 'text', 'g.name', defaultVisible: false),
+                new Column('active', $l.'active', 'boolean', 's.is_active'),
+            ],
         );
     }
 
     public static function material(): ListDefinition
     {
+        $l = 'lists.resources.';
+
         return new ListDefinition(
             id: 'reservations.material',
             permission: ['reservations.resources', 'menu.admin.material'],
             exportRoute: 'admin.material.export',
-            source: fn () => self::resourceSource(),
+            source: fn () => self::withOwner(DB::table('reservations_resources as s'))->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id'),
             idSql: 's.id',
             base: fn (Builder $q) => $q->where('s.kind', 'material'),
-            search: fn (Builder $q, string $t) => self::resourceSearch($q, $t),
+            search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('s.name', 'like', "%{$t}%")->orWhere('g.name', 'like', "%{$t}%")->orWhereRaw(self::OWNER.' like ?', ["%{$t}%"])),
             defaultSort: 'name',
             rowUrl: fn ($row) => route('rooms.show', $row->__id),
-            columns: self::resourceColumns(false),
+            columns: [
+                new Column('name', $l.'name', 'text', 's.name'),
+                new Column('group', $l.'group', 'text', 'g.name'),
+                ...self::detailColumns(false),
+                new Column('active', $l.'active', 'boolean', 's.is_active'),
+            ],
         );
     }
 
-    private static function resourceSource(): Builder
+    private static function withOwner(Builder $q): Builder
     {
-        return DB::table('reservations_resources as s')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')->leftJoin('reservations_resource_owners as o', 'o.resource_id', '=', 's.id')
+        return $q->leftJoin('reservations_resource_owners as o', 'o.resource_id', '=', 's.id')
             ->leftJoin('people_persons as op', fn ($j) => $j->on('op.id', '=', 'o.person_id')->whereNull('op.deleted_at'))
             ->leftJoin('people_persons as od', fn ($j) => $j->on('od.id', '=', 'o.deputy_id')->whereNull('od.deleted_at'))->leftJoin('people_groups as og', 'og.id', '=', 'o.group_id');
     }
 
-    private const OWNER = "coalesce(og.name, nullif(concat_ws(' ', op.first_name, op.last_name), ''))";
-
-    private static function resourceSearch(Builder $q, string $t): void
-    {
-        $q->where(fn ($w) => $w->where('s.name', 'like', "%{$t}%")->orWhere('g.name', 'like', "%{$t}%")->orWhere('s.floor', 'like', "%{$t}%")->orWhereRaw(self::OWNER.' like ?', ["%{$t}%"]));
-    }
-
-    /** @return list<Column> */
-    private static function resourceColumns(bool $rooms): array
+    /** Verantwortliche und Dateien. @return list<Column> */
+    private static function detailColumns(bool $rooms): array
     {
         $l = 'lists.resources.';
-        // Geschoss wie in House::floor(): erfasst, sonst aus der Raumnummer
-        $floor = "coalesce(nullif(trim(s.floor), ''), case when s.name regexp '^[Oo][ .-]?[0-9]' then 'Obergeschoss' when s.name regexp '^[Ee][ .-]?[0-9]' then 'Erdgeschoss' when s.name regexp '^[Uu][ .-]?[0-9]' then 'Untergeschoss' end)";
 
         return [
-            new Column('name', $l.'name', 'text', 's.name'),
-            ...($rooms ? [new Column('floor', $l.'floor', 'text', $floor), new Column('capacity', $l.'capacity', 'number', 's.capacity')] : []),
-            new Column('group', $l.'group', 'text', 'g.name', defaultVisible: ! $rooms),
             new Column('owner', $l.'owner', 'text', self::OWNER),
             new Column('deputy', $l.'deputy', 'text', "nullif(concat_ws(' ', od.first_name, od.last_name), '')"),
             new Column('hasOwner', $l.'hasOwner', 'boolean', '(op.id is not null or og.id is not null)', defaultVisible: false),
             new Column('rules', $rooms ? $l.'rules' : $l.'manual', 'boolean', "exists (select 1 from reservations_resource_files f where f.resource_id = s.id and f.kind = 'rules')"),
             new Column('plan', $l.'plan', 'boolean', "exists (select 1 from reservations_resource_files f where f.resource_id = s.id and f.kind = 'plan')", defaultVisible: $rooms),
             new Column('description', $l.'description', 'text', 's.description', defaultVisible: false),
-            new Column('active', $l.'active', 'boolean', 's.is_active'),
         ];
     }
 }
