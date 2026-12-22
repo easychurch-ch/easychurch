@@ -233,6 +233,7 @@
                     @if ($bulk)<td class="lv-check"><input type="checkbox" name="ids[]" value="{{ $row->__id }}" form="lvb-{{ $slug }}" autocomplete="off" aria-label="{{ __('view.selectRow', ['name' => $list->visible[0]->display($row->{$list->visible[0]->key} ?? null)]) }}"></td>@endif
                     @foreach ($list->visible as $i => $c)
                         <td class="{{ $c->type === 'number' ? 'num' : '' }}">
+                            @if ($i === 0 && $def->avatar){{ ($def->avatar)($row) }}@endif
                             @if ($i === 0 && $href)
                                 <a href="{{ $href }}">{{ $c->display($row->{$c->key} ?? null) ?: '–' }}</a>
                             @elseif ($c->link && ($row->{$c->key.'__link'} ?? null))

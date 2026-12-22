@@ -44,6 +44,8 @@ final class ListDefinition
         // Mehrfachauswahl: fn (): list<array{label: string, url: string, value?: string, class?: string, confirm?: string}>
         // Knöpfe senden per POST ids[] (und action = value); «:n» in confirm wird zur Anzahl. Keine Knöpfe = keine Auswahl.
         public readonly ?Closure $bulk = null,
+        // Profilbild vor der ersten Spalte: fn ($row): ?HtmlString (siehe App\Support\Avatar)
+        public readonly ?Closure $avatar = null,
     ) {}
 
     public function column(string $key): ?Column

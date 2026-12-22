@@ -6,7 +6,7 @@
 @section('content')
     <div class="page-head">
         <div class="pf-hero">
-            <span class="pf-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 2)) }}</span>
+            {{ \App\Support\Avatar::html($user->id, $user->name, 72) }}
             <div><h1 style="margin:0">{{ $user->name }}</h1><p class="muted" style="margin:2px 0 0">{{ $user->username }} · {{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</p></div>
         </div>
     </div>
@@ -30,6 +30,51 @@
                 @endif
                 <div class="actions"><button class="btn btn-primary">Speichern</button></div>
             </form>
+
+            <section class="card pf-section" id="avatar">
+                <h2><span class="pf-ic">{!! Icon::svg('user', 16) !!}</span>Profilbild</h2>
+                @php $ownAvatar = \App\Support\Avatar::hasOwn($user->id); @endphp
+                <div class="av-edit">
+                    {{ \App\Support\Avatar::html($user->id, $user->name, 96) }}
+                    <div>
+                        <p class="muted small">@if ($ownAvatar) Du verwendest ein eigenes Bild. Entfernst du es, kommt das Bild wieder von Gravatar. @else Wir nehmen automatisch dein Bild von <a href="https://gravatar.com" target="_blank" rel="noopener noreferrer">Gravatar</a>, falls es dort eines zu deiner E-Mail-Adresse gibt. Lädst du hier ein eigenes Bild hoch, gilt dieses. @endif</p>
+                        <div class="actions">
+                            <form method="post" action="{{ route('account.avatar') }}" enctype="multipart/form-data" id="avatar-form">
+                                @csrf
+                                <label class="btn btn-primary" for="avatar-file">{{ $ownAvatar ? 'Anderes Bild wählen' : 'Eigenes Bild hochladen' }}</label>
+                                <input type="file" name="avatar" id="avatar-file" class="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" required>
+                                <noscript><button class="btn">Hochladen</button></noscript>
+                            </form>
+                            @if ($ownAvatar)
+                                <form method="post" action="{{ route('account.avatar.destroy') }}">@csrf @method('delete')<button class="btn">Eigenes Bild entfernen</button></form>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <script>
+                // Bild schon im Browser quadratisch zuschneiden und verkleinern: grosse Handyfotos sind so schnell oben und bleiben unter der Grössengrenze des Servers
+                document.getElementById('avatar-file').addEventListener('change', (e) => {
+                    const input = e.target, file = input.files[0];
+                    if (!file) return;
+                    const send = () => input.form.requestSubmit();
+                    const img = new Image();
+                    img.onload = () => {
+                        const side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+                        c.width = c.height = 512;
+                        const g = c.getContext('2d');
+                        g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512);
+                        g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 512, 512);
+                        URL.revokeObjectURL(img.src);
+                        c.toBlob((b) => {
+                            if (b) { const t = new DataTransfer(); t.items.add(new File([b], 'profilbild.jpg', { type: 'image/jpeg' })); input.files = t.files; }
+                            send();
+                        }, 'image/jpeg', .9);
+                    };
+                    img.onerror = send;   // der Server meldet, was nicht stimmt
+                    img.src = URL.createObjectURL(file);
+                });
+            </script>
 
             @if (\App\Support\PrivateChat::ready())
                 <form method="post" action="{{ route('account.notify') }}" class="card pf-section">

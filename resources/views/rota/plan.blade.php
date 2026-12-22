@@ -67,7 +67,7 @@
                             <div class="plan-drop" data-event="{{ $ev->id }}" data-duty="{{ $d->id }}">
                                 @foreach ($slots as $s)
                                     <span class="pchip slot" @if ($s['person_id']) data-person="{{ $s['person_id'] }}" @endif data-slot="{{ $s['id'] }}">
-                                        {{ $s['name'] }}<b class="pmark" aria-hidden="true"></b>
+                                        @if ($s['person_id']){{ \App\Support\Avatar::forPerson($s['person_id'], $s['name'], 20) }}@endif{{ $s['name'] }}<b class="pmark" aria-hidden="true"></b>
                                         <form method="post" action="{{ route('rota.unassign', $s['id']) }}">@csrf @method('delete')<input type="hidden" name="m" value="{{ $mm }}"><button class="slot-x" aria-label="{{ $s['name'] }} entfernen">{!! Icon::svg('x', 11) !!}</button></form>
                                     </span>
                                 @endforeach
@@ -115,7 +115,7 @@
                 @endif
                 <div class="plan-people">
                     @forelse ($cand as $c)
-                        <span class="pchip person" draggable="true" data-person="{{ $c['id'] }}" data-name="{{ $c['name'] }}" title="{{ $c['team'] ?? 'direkt zugeteilt' }}">{{ $c['name'] }}@if ($c['leader']) <small>★</small>@endif<b class="pmark" aria-hidden="true"></b></span>
+                        <span class="pchip person" draggable="true" data-person="{{ $c['id'] }}" data-name="{{ $c['name'] }}" title="{{ $c['team'] ?? 'direkt zugeteilt' }}">{{ \App\Support\Avatar::forPerson($c['id'], $c['first'].' '.$c['last'], 20) }}{{ $c['name'] }}@if ($c['leader']) <small>★</small>@endif<b class="pmark" aria-hidden="true"></b></span>
                     @empty
                         <span class="muted small">Niemand vorgesehen – <a href="{{ route('rota.duties.edit', $d->id) }}">Teams oder Personen zuteilen</a>.</span>
                     @endforelse

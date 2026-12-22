@@ -5,12 +5,12 @@
 @section('content')
     <a class="back" href="{{ route('admin.users') }}">← {{ __('admin.users.title') }}</a>
     <div class="page-head">
-        <div>
+        <div class="av-line">{{ \App\Support\Avatar::html($user->id, $user->name, 64) }}<div>
             <h1 style="margin-bottom:10px">{{ $user->name }}</h1>
             <span class="sbadge">{{ $user->tier === 'admin' ? __('tier.admin') : __('tier.level.'.($user->level ?? 'visitor')) }}</span>
             @if ($user->locked_at)<span class="sbadge" style="color:var(--danger)">{{ __('admin.users.columns.locked') }}</span>@endif
             @if ($user->is_local)<span class="sbadge">Eingebauter Administrator</span>@endif
-        </div>
+        </div></div>
     </div>
 
     @if ($user->sso_email && mb_strtolower($user->sso_email) !== mb_strtolower((string) $user->email))

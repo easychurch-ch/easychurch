@@ -63,7 +63,9 @@
                     head.appendChild(del);
                 }
                 var text = document.createElement('div'); text.className = 'chat-text'; addText(text, m.body, m.mentions);
-                row.appendChild(head); row.appendChild(text); list.appendChild(row);
+                var pic = document.createElement('div'); pic.className = 'chat-pic'; pic.innerHTML = m.avatar;   // vom Server erzeugt (App\Support\Avatar)
+                var main = document.createElement('div'); main.className = 'chat-body';
+                main.appendChild(head); main.appendChild(text); row.appendChild(pic); row.appendChild(main); list.appendChild(row);
             });
             if (atEnd) { list.scrollTop = list.scrollHeight; }
         }
