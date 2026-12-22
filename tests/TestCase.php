@@ -12,6 +12,7 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Settings::flush();   // Zwischenspeicher gilt pro Prozess: keine Einstellungen aus dem vorherigen Test übernehmen
         // Test-Benutzer: E-Mail bestätigt und Freischaltstufe passend zur Stufe (ausser ein Test setzt sie selbst).
         // Besucher und unbestätigte Konten werden in den Tests dazu ausdrücklich angelegt.
         User::creating(function (User $u) {

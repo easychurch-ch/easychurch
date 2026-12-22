@@ -33,10 +33,26 @@ class CustomMenuTest extends TestCase
         return $u;
     }
 
-    public function test_admin_page_suggests_infrastructure_example(): void
+    /** Ohne Menüpunkte darf die Seite keinen Beispiel-Eintrag mitschicken: Er kam sonst nach dem Entfernen immer wieder. */
+    public function test_last_item_can_be_removed_and_stays_removed(): void
     {
-        $this->actingAs($this->user('admin', 'leadership'))->get('/admin/menu')->assertOk()
-            ->assertSee('Infrastruktur')->assertSee('Projektoren/Beamer | /beamer');
+        $admin = $this->user('admin', 'leadership');
+        $item = ['id' => 'infrastruktur', 'label' => 'Infrastruktur', 'level' => 'staff', 'tabs' => 'Projektoren/Beamer | /beamer'];
+        $this->actingAs($admin)->put('/admin/menu', ['items' => [$item]])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get('/admin/menu')->assertOk()->assertSee('name="items[0][delete]"', false);
+
+        $this->actingAs($admin)->put('/admin/menu', ['items' => [$item + ['delete' => 1], ['id' => '', 'label' => '', 'tabs' => '']]])->assertSessionHasNoErrors();
+        $this->assertSame([], CustomMenu::items());
+        $this->actingAs($admin)->get('/admin/menu')->assertOk()->assertSee('Noch keine eigenen Menüpunkte')
+            ->assertDontSee('[delete]', false)->assertDontSee('value="Infrastruktur"', false);
+    }
+
+    public function test_new_item_with_error_keeps_input_in_dialog(): void
+    {
+        $admin = $this->user('admin', 'leadership');
+        $this->actingAs($admin)->from('/admin/menu')->followingRedirects()
+            ->put('/admin/menu', ['items' => [['id' => '', 'label' => 'Netzwerk', 'level' => 'staff', 'tabs' => 'Seite | falsch']]])
+            ->assertOk()->assertSee('value="Netzwerk"', false)->assertSee('aria-labelledby="item-dlg-title" data-open', false)->assertDontSee('[delete]', false);
     }
 
     public function test_items_with_tabs_appear_for_staff_only(): void

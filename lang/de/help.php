@@ -710,7 +710,9 @@ return [
             'area' => 'admin', 'title' => 'Menü: Abschnitte und eigene Menüpunkte', 'menu' => 'admin', 'routes' => ['admin.menu'],
             'intro' => 'Abschnitte im Hauptmenü anlegen, eigene Menüpunkte für Seiten ausserhalb von easychurch erfassen und Menüpunkte sowie Plugins einem Abschnitt zuweisen.',
             'faq' => [
-                ['Wie mache ich einen neuen Abschnitt wie «Infrastruktur»?', 'Unter «Abschnitte» bei «Neuer Abschnitt» eine Überschrift eintragen und speichern. Danach kannst du bei Menüpunkten und Plugins diesen Abschnitt auswählen.'],
+                ['Wie mache ich einen neuen Abschnitt wie «Infrastruktur»?', 'Oben rechts bei «Abschnitte» auf <b>«Neuer Abschnitt»</b> klicken, eine Überschrift eintragen und speichern. Danach kannst du bei Menüpunkten und Plugins diesen Abschnitt auswählen.'],
+                ['Wie mache ich einen eigenen Menüpunkt?', 'Bei «Eigene Menüpunkte» auf <b>«Neuer Menüpunkt»</b> klicken, Name und mindestens einen Tab eintragen und speichern.'],
+                ['Wie entferne ich einen Menüpunkt oder Abschnitt?', 'Auf der Karte «Entfernen» anhaken und unten auf <b>«Speichern»</b> klicken.'],
                 ['Warum sehe ich meinen Abschnitt nicht im Menü?', 'Ein Abschnitt erscheint erst, wenn ihm Menüpunkte oder Plugins zugewiesen sind, die die Person sehen darf.'],
                 ['Wo erscheint ein Menüpunkt ohne Abschnitt?', 'Zuunterst bei den easychurch-Punkten, vor der ersten Trennlinie.'],
                 ['Kann ich bei der Dateiablage eigene Punkte ergänzen?', 'Ja. Der Abschnitt «Dateiablage» zeigt zuerst die eingeblendeten Synology-Dienste, danach alles, was du ihm zuweist. Die Überschrift kannst du hier ändern.'],
