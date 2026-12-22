@@ -90,8 +90,12 @@ class SynologyUsers
         return $state;
     }
 
-    /** Anmelden, $work mit der Sitzung ausführen, abmelden. Fehler kommen als RuntimeException mit verständlichem Text. */
-    private static function withSession(callable $work): mixed
+    /**
+     * Anmelden, $work mit der Sitzung ausführen, abmelden. Fehler kommen als RuntimeException mit verständlichem Text.
+     *
+     * @param  bool  $full  volle Sitzung wie auf der Anmeldeseite von DSM, nötig für Änderungen an Konten (siehe SynologyHandshake)
+     */
+    private static function withSession(callable $work, bool $full = false): mixed
     {
         if (! self::configured()) {
             throw new RuntimeException('Es ist kein DSM-Konto zum Auslesen eingetragen (Anmeldung & SSO).');
@@ -100,7 +104,7 @@ class SynologyUsers
             throw new RuntimeException('Die Adresse der Synology muss mit https:// beginnen, damit das Passwort nicht unverschlüsselt übertragen wird.');
         }
         for ($attempt = 1; ; $attempt++) {
-            $session = self::login();
+            $session = self::login($full);
             try {
                 return $work($session);
             } catch (RuntimeException $e) {
@@ -189,7 +193,7 @@ class SynologyUsers
                 $tried[] = $name;
                 try {
                     self::call('SYNO.Core.User', 'delete', 1, $session + $confirm + ['name' => $name],
-                        fn (int $code) => $code === 105 ? 'die Synology erlaubt es dem DSM-Konto nicht' : null);
+                        fn (int $code) => $code === 105 ? 'die Synology erlaubt es dem DSM-Konto nicht (Fehler 105'.(isset($session['handshake']) ? '' : ', eingeschränkte Sitzung').')' : null);
                 } catch (RuntimeException $e) {
                     $failed[$name] = $e->getMessage();
                 }
@@ -208,7 +212,7 @@ class SynologyUsers
             }
 
             return ['deleted' => $deleted, 'failed' => $failed];
-        });
+        }, full: true);
     }
 
     /** Mitglieder der Gruppe «administrators» (klein geschrieben). Ohne diese Angabe wird nie gelöscht. @return list<string> */
@@ -250,10 +254,11 @@ class SynologyUsers
         });
     }
 
-    /** @return array{_sid: string, SynoToken?: string} */
-    private static function login(): array
+    /** @return array{_sid: string, SynoToken?: string, handshake?: SynologyHandshake} */
+    private static function login(bool $full = false): array
     {
-        $d = self::call('SYNO.API.Auth', 'login', 6, [
+        $handshake = $full ? self::handshake() : null;
+        $d = self::call('SYNO.API.Auth', 'login', $handshake ? 7 : 6, ($handshake ? ['client' => 'browser', 'ik_message' => SynologyHandshake::encode($handshake->message)] : []) + [
             'account' => self::account(), 'passwd' => self::password(), 'session' => 'easychurch', 'format' => 'sid', 'enable_syno_token' => 'yes',
         ], fn (int $code) => match ($code) {
             400 => 'Benutzername oder Passwort des DSM-Kontos stimmt nicht.',
@@ -268,7 +273,31 @@ class SynologyUsers
             throw new RuntimeException('Die Synology hat die Anmeldung nicht bestätigt.');
         }
 
-        return array_filter(['_sid' => (string) $d['sid'], 'SynoToken' => $d['synotoken'] ?? null]);
+        try {
+            $handshake?->finish(SynologyHandshake::decode((string) ($d['ik_message'] ?? '')));
+        } catch (RuntimeException) {
+            $handshake = null;   // die Sitzung gilt trotzdem, aber eingeschränkt
+        }
+
+        return array_filter(['_sid' => (string) $d['sid'], 'SynoToken' => $d['synotoken'] ?? null, 'handshake' => $handshake]);
+    }
+
+    /** Handschlag mit dem Schlüssel der Synology vorbereiten; null, wenn sie keinen anbietet (DSM 6) oder der Server ihn nicht kann. */
+    private static function handshake(): ?SynologyHandshake
+    {
+        try {
+            $r = Http::timeout(30)->connectTimeout(5)->withoutRedirecting()->asForm()
+                ->post(self::dsmUrl().'/webapi/entry.cgi', ['api' => 'SYNO.API.Auth.UIConfig', 'method' => 'get', 'version' => 1]);
+            foreach ($r->toPsrResponse()->getHeader('Set-Cookie') as $cookie) {
+                if (preg_match('/^_SSID=([\w-]+)/', $cookie, $m)) {
+                    return app()->make(SynologyHandshake::class, ['responder' => SynologyHandshake::decode($m[1]), 'payload' => json_encode(['time' => now()->timestamp])]);
+                }
+            }
+        } catch (Throwable) {
+            // weiter mit der einfachen Anmeldung
+        }
+
+        return null;
     }
 
     private static function logout(array $session): void
@@ -387,7 +416,10 @@ class SynologyUsers
     {
         // Das Token gehört in den Kopf der Anfrage: Im Inhalt eines POST liest DSM es nicht und meldet Fehler 119
         $headers = isset($params['SynoToken']) ? ['X-SYNO-TOKEN' => $params['SynoToken']] : [];
-        unset($params['SynoToken']);
+        if (isset($params['handshake'])) {
+            $headers['X-SYNO-HASH'] = $params['handshake']->requestHash();
+        }
+        unset($params['SynoToken'], $params['handshake']);
         if ($api !== 'SYNO.API.Auth') {
             // DSM erwartet hier alle Angaben als JSON (requestFormat «JSON»), Texte also in Anführungszeichen; nur die Sitzung nicht
             foreach ($params as $k => $v) {

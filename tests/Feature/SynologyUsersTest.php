@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\People\Models\Person;
 use App\Support\Permissions;
 use App\Support\Settings;
+use App\Support\SynologyHandshake;
 use App\Support\SynologyUsers;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Crypt;
@@ -38,6 +39,19 @@ class SynologyUsersTest extends TestCase
 
     private ?string $undeletable = null;
 
+    /** Handschlag mit festen Schlüsseln, gerechnet mit einer fremden Umsetzung (Python «noiseprotocol») */
+    private const DSM_KEY = 'pOCSkrZRwni5dyxWn1-puxPZBrRqtoyd-dwrRAn4ogk';
+
+    private const MESSAGE = 'Xf7dO2vUf2-ijuFdlp1bsOpTd01Ii9r53xxuASSz7yKuY_mKbtmszZHL6vSjsG3XHPNfOBmuChIvBckuB83Ua4pZmjQcI7zxIdSr99_bqNuKwVhWybKE7Ra2JGKHucDsrIK_o35983EhJvQZCVG5rJOoXQ';
+
+    private const REPLY = 'rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8QtiPSEDzrAd3YqCOkjA8ENR';
+
+    private const HASHES = ['YA5K6ZQsOls43f9np4yEJTHPr8Iieg.MA', 'YA5K6ZQsodefFL7qb5tzupbkowaZ2g.MQ'];
+
+    private bool $offersHandshake = true;
+
+    private array $hashes = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -61,6 +75,7 @@ class SynologyUsersTest extends TestCase
             $this->entry('2026/12/18 07:30:00', 'info', 'anna', 'User [anna] from [10.0.0.2] signed in to [DSM] successfully via [password].'),
             $this->entry('2025/01/02 03:04:05', 'info', 'bruno', 'User [bruno] from [10.0.0.1] signed in to [DSM] successfully via [password].'),
         ];
+        app()->bind(SynologyHandshake::class, fn ($app, array $p) => new SynologyHandshake($p['responder'], '{"time":1797897600}', str_repeat("\x02", 32), str_repeat("\x03", 32)));
         Http::fake(function ($request) {
             $d = $request->data();
             $this->urls[] = $request->url();
@@ -74,6 +89,9 @@ class SynologyUsersTest extends TestCase
             if ($request->url() !== $this->dsm.'/webapi/entry.cgi') {
                 return Http::response('', 404);
             }
+            if ($d['api'] === 'SYNO.API.Auth.UIConfig') {
+                return Http::response(['success' => true, 'data' => []], 200, $this->offersHandshake ? ['Set-Cookie' => '_SSID='.self::DSM_KEY.'; path=/'] : []);
+            }
             // wie DSM: Sitzung und Token (nur im Kopf der Anfrage) gehören zusammen, sonst Fehler 119
             if ($d['api'] !== 'SYNO.API.Auth' && (($d['_sid'] ?? '') !== 'sid-1' || ! $request->hasHeader('X-SYNO-TOKEN', 'tok-1') || $this->loseSession-- > 0)) {
                 return Http::response(['success' => false, 'error' => ['code' => 119]]);
@@ -82,7 +100,14 @@ class SynologyUsersTest extends TestCase
                 return Http::response(['success' => false, 'error' => ['code' => $code]]);
             }
 
+            if ($hash = $request->header('X-SYNO-HASH')[0] ?? null) {
+                $this->assertNotContains($hash, $this->hashes, 'Jede Nummer gilt nur einmal');
+                $this->hashes[] = $hash;
+            }
             if ($d['api'] === 'SYNO.Core.User' && $d['method'] === 'delete') {
+                if (! $hash) {   // wie DSM: eingeschränkte Sitzung ohne Handschlag
+                    return Http::response(['success' => false, 'error' => ['code' => 105]]);
+                }
                 $this->deleteCalls[] = $d['name'];
                 if ($d['name'] !== $this->undeletable) {
                     $this->dsmUsers = array_values(array_filter($this->dsmUsers, fn ($u) => $u['name'] !== $d['name']));
@@ -92,7 +117,8 @@ class SynologyUsersTest extends TestCase
             }
 
             return Http::response(['success' => true, 'data' => match ($d['api']) {
-                'SYNO.API.Auth' => ['sid' => 'sid-1', 'synotoken' => 'tok-1'],
+                'SYNO.API.Auth' => ['sid' => 'sid-1', 'synotoken' => 'tok-1']
+                    + (($d['ik_message'] ?? '') === self::MESSAGE && (int) $d['version'] === 7 && $d['client'] === 'browser' ? ['ik_message' => self::REPLY] : []),
                 'SYNO.Core.User.PasswordConfirm' => ['SynoConfirmPWToken' => 'pw-tok'],
                 'SYNO.Core.Group.Member' => ['users' => array_map(fn ($n) => ['name' => $n], $this->admins)],
                 'SYNO.Core.User' => ['total' => count($this->dsmUsers), 'users' => array_slice($this->dsmUsers, (int) $d['offset'], (int) $d['limit'])],
@@ -213,6 +239,28 @@ class SynologyUsersTest extends TestCase
         Settings::set('auth', 'oidc_issuer', 'http://nas.example.test:5000/webman/sso');
         $this->assertStringContainsString('https://', SynologyUsers::sync()['error']);
         Http::assertNothingSent();
+    }
+
+    public function test_delete_uses_full_session(): void
+    {
+        SynologyUsers::sync();
+        $this->assertSame([], $this->hashes);   // zum Lesen genügt die einfache Anmeldung
+
+        $r = SynologyUsers::delete(['bruno'], $this->user());
+        $this->assertSame(['bruno'], $r['deleted']);
+        $this->assertSame(self::HASHES, array_slice($this->hashes, 0, 2));
+
+        $this->offersHandshake = false;
+        $r = SynologyUsers::delete(['carla'], $this->user());
+        $this->assertSame([], $r['deleted']);
+        $this->assertStringContainsString('eingeschränkte Sitzung', $r['failed']['carla']);
+    }
+
+    public function test_forged_handshake_reply_is_refused(): void
+    {
+        $h = new SynologyHandshake(SynologyHandshake::decode(self::DSM_KEY), 'x');
+        $this->expectException(\RuntimeException::class);
+        $h->finish(SynologyHandshake::decode(self::REPLY));
     }
 
     public function test_lost_session_is_retried_once(): void

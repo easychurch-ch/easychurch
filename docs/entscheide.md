@@ -171,6 +171,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 ## Synology-Benutzer (21.12.2026)
 
+- Löschen braucht eine volle DSM-Sitzung mit dem Handschlag der Anmeldeseite (`SynologyHandshake`), sonst meldet DSM 7 Fehler 105. Zum Lesen genügt die einfache Anmeldung.
 - Benutzer-Seite mit zwei Tabs: «easychurch-Benutzer» und «Synology-Benutzer». Der zweite erscheint nur, wenn das SSO über eine Synology läuft. Zweck: alte Synology-Konten finden, die gelöscht werden können.
 - Beide Listen haben eine Mehrfachauswahl (`bulk` in der `ListDefinition`). easychurch: sperren, entsperren, austragen. Synology: zur Anmeldung einladen, löschen (Wunsch René, 22.12.2026).
 - Löschen auf der Synology nur durch Administratoren, immer mit Rückfrage-Seite. Geschützt sind die Gruppe «administrators», `admin`/`guest`, das DSM-Konto von easychurch und das eigene Konto. Lassen sich die Administratoren nicht bestimmen, wird nichts gelöscht.
