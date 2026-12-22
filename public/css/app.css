@@ -1296,9 +1296,13 @@ table.mx tr.mx-group th { background: transparent; color: var(--text); font-size
 /* Chat: Kanäle links, Unterhaltung rechts */
 .chat { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
 .chat-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-.chat-channel { display: block; padding: 8px 10px; border-radius: var(--r); color: var(--ink); text-decoration: none; }
-.chat-channel:hover { background: var(--soft); }
-.chat-channel.active { background: var(--chip-bg); font-weight: 600; }
+/* Einträge als sichtbare Flächen in drei Stufen: ruhend, darüberfahren, gewählt (hell und dunkel aus den Designfarben) */
+.chat-channels { --chat-rest: var(--soft); --chat-hover: color-mix(in srgb, var(--teal) 14%, var(--soft)); --chat-active: color-mix(in srgb, var(--teal) 26%, var(--bg)); }
+html[data-theme="dark"] .chat-channels { --chat-rest: color-mix(in srgb, var(--ink) 9%, var(--bg)); --chat-hover: color-mix(in srgb, var(--ink) 17%, var(--bg)); --chat-active: color-mix(in srgb, var(--teal) 48%, var(--bg)); }
+.chat-channel { display: block; padding: 8px 10px; margin-top: 4px; border-radius: var(--r); background: var(--chat-rest); color: var(--ink); text-decoration: none; }
+.chat-channel:hover { background: var(--chat-hover); text-decoration: none; }
+.chat-channel.active { background: var(--chat-active); font-weight: 600; }
+.chat-channel.active small, .chat-channel.active .chat-hash { color: var(--ink); }
 .chat-hash { color: var(--faint); font-weight: 600; }
 .chat-form { display: grid; gap: 8px; margin-top: 8px; }
 .chat-form label { display: grid; gap: 4px; font-size: 13px; }
@@ -1871,7 +1875,7 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .bell-item small { color: var(--muted); font-size: 12px; }
 .bell-item + .btn-block { margin-top: 12px; }
 @media (max-width: 640px) { .bell-menu { position: static; } .bell-menu .popover { right: 12px; left: auto; max-width: calc(100vw - 24px); } }
-.chat-new-btn { margin-bottom: 8px; }
+.chat-new-btn { margin-bottom: 4px; }
 .chat-new-btn.active { background: var(--chip-bg); }
 .chat-partner { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-private:has(.chat-partner) { align-items: center; }

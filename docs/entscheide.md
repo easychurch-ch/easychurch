@@ -126,7 +126,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 ## Benutzer und Handänderungen bei der Migration (21.12.2026)
 
 - Verknüpfungen Konto–Person werden vor dem Leeren gemerkt und danach wiederhergestellt: über die kOOL-ID, sonst über E-Mail und Name. Verknüpfte Personen, die nur in easychurch erfasst sind, werden mit Kontakten und Adressen wieder angelegt. Was nicht passt, steht in `core_user_links_kept` (Ampel orange bei «Benutzer»).
-- Personen, Haushalte und Gruppen aus kOOL behalten beim Leeren ihre ID.
+- Personen, Haushalte, Gruppen und Kleingruppen aus kOOL behalten beim Leeren ihre ID.
 - Rollen-Gruppen, Teams und Moderatoren-Gruppen: Handänderungen gehen vor kOOL, mit und ohne Leeren (Kennzeichen «Team», inaktiv, Mitglieder hinzugefügt/entfernt, Leiter/Stellvertreter). Von Hand angelegte werden wieder angelegt. Mitglieder, die nur aus kOOL kamen und dort entfernt wurden, kommen nach dem Leeren nicht zurück.
 - Austausch (Beiträge, Ideen, Tickets, private Unterhaltungen, Kanäle, Kategorien) und Spezialrechte bleiben beim Leeren. Drei Kästchen unter «Vorher alle Fachdaten leeren», standardmässig nicht angekreuzt, leeren sie zusätzlich (Konsole: `--clear=rights|chat|channels`). Kanäle leeren schliesst die Beiträge ein und stellt die drei Standardkanäle her.
 - Bewusst nicht geschützt: von Hand geänderte Zuteilungen Team–Dienst, dort gilt kOOL.
@@ -235,4 +235,5 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Jeder Chat lässt sich umbenennen, von allen Beteiligten und für alle. Der Verlauf zeigt, wer umbenannt oder jemanden hinzugefügt hat (`chat_private_messages.event`, zählt nicht als neue Nachricht).
 - «Archivieren» ersetzt «Erledigt» und gilt nur für die Person selbst (`chat_private_members.archived_at`). Eine neue Nachricht holt den Chat bei allen zurück. Bisher erledigte Unterhaltungen sind nach dem Update bei allen Beteiligten im Archiv.
 - Mit @ holt man weitere Personen in einen Chat. Sie sehen ihn ab dieser Nachricht, nicht den früheren Verlauf (`visible_from`), weil die anderen unter sich geschrieben haben. Gäste können niemanden hinzufügen.
+- Private Chats bleiben bei einer erneuten kOOL-Migration vollständig erhalten, auch mit Leeren: Beteiligte, Namen, Archiv, Verlauf und Verweise mit #. Ausnahme: Kästchen «Beiträge» oder «Kanäle» angekreuzt. Verweise auf Gruppen, die es danach nicht mehr gibt, zeigen nur noch den Namen.
 - Mit # verlinkt man Teams, Gruppen, Kleingruppen, Räume und Material, in privaten Chats, Kanälen, Ideen und Tickets (`App\Support\ChatRefs`). Es ist nur ein Link, niemand wird benachrichtigt. Vorgeschlagen wird nur, was die schreibende Person selbst ansehen darf oder worin sie Mitglied ist. Wer beim Lesen keinen Zugang hat, sieht den Namen ohne Link.
