@@ -160,6 +160,7 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     // Reservationen erfassen (Anfrage), bestätigen/ablehnen (reservations.manage)
     Route::get('/reservations/new', [\App\Http\Controllers\Reservations\ReservationController::class, 'create'])->name('reservations.create');
+    Route::get('/reservations/people', [\App\Http\Controllers\People\GroupController::class, 'lookup'])->middleware(['can:reservations.behalf', 'throttle:120,1'])->name('reservations.people');   // Personensuche für «Gebucht von»
     Route::post('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'store'])->name('reservations.store');
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
     Route::post('/reservations/{id}/inquiry', [\App\Http\Controllers\Reservations\ReservationController::class, 'inquiry'])->middleware('throttle:10,1')->name('reservations.inquiry');   // Rückfrage (Couvert), auch Besucher

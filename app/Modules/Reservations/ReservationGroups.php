@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Gruppen, Teams und Kleingruppen, für die jemand reservieren kann: die eigenen (Mitglied oder Leitung). Wer Reservationen oder
- * Gruppen verwaltet oder Personen ansehen darf, wählt aus allen. Werte: «group:<id>» bzw. «small:<id>».
+ * Gruppen verwaltet, für andere bucht oder Personen ansehen darf, wählt aus allen. Werte: «group:<id>» bzw. «small:<id>».
  */
 class ReservationGroups
 {
@@ -28,7 +28,7 @@ class ReservationGroups
         $mine = $groups->union($smalls)->only($own);
 
         $out = ['Meine Gruppen' => $mine->all()];
-        if (Gate::forUser($user)->any(['reservations.manage', 'people.groups', 'people.read'])) {
+        if (Gate::forUser($user)->any(['reservations.manage', 'reservations.behalf', 'people.groups', 'people.read'])) {
             $isTeam = fn ($name, $key) => (bool) $all[substr($key, 6)]->is_team;
             $rest = $groups->except($own);
             $out += ['Teams' => $rest->filter($isTeam)->all(), 'Gruppen' => $rest->reject($isTeam)->all(), 'Kleingruppen' => $smalls->except($own)->all()];
@@ -59,7 +59,7 @@ class ReservationGroups
     }
 
     /**
-     * Bedingung auf reservations_reservations (Alias r): me = vom eigenen Konto gebucht, groups = für eine eigene Gruppe, ein eigenes Team oder
+     * Bedingung auf reservations_reservations (Alias r): me = «Gebucht von» bin ich (nicht: für jemanden eingetippt), groups = für eine eigene Gruppe, ein eigenes Team oder
      * eine eigene Kleingruppe. Aus kOOL eingelesene Reservationen haben kein Konto; dort zählt die bestätigte E-Mail-Adresse.
      */
     public static function whoSql(?User $user, string $who): string
@@ -71,7 +71,10 @@ class ReservationGroups
         if ($who === 'me') {
             $mail = $user->email && $user->email_verified_at ? ' or (r.created_by is null and r.contact_email = '.$quote($user->email).')' : '';
 
-            return '(r.created_by = '.(int) $user->id.$mail.')';
+            $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id');
+            $booked = $pid ? ' or r.booked_by_person_id = '.$quote($pid) : '';
+
+            return '((r.created_by = '.(int) $user->id.' and r.booked_by_person_id is null)'.$booked.$mail.')';
         }
         $or = [];
         foreach (['group:' => 'r.for_group_id', 'small:' => 'r.for_small_group_id'] as $prefix => $column) {

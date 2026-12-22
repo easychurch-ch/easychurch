@@ -26,7 +26,7 @@ class ReservationsLists
             permission: [],
             exportRoute: 'reservations.list.export',
             source: fn () => DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')->leftJoin('reservations_groups as g', 'g.id', '=', 's.group_id')
-                ->leftJoin('people_groups as fg', 'fg.id', '=', 'r.for_group_id')->leftJoin('people_small_groups as fs', 'fs.id', '=', 'r.for_small_group_id'),
+                ->leftJoin('people_groups as fg', 'fg.id', '=', 'r.for_group_id')->leftJoin('people_small_groups as fs', 'fs.id', '=', 'r.for_small_group_id')->leftJoin('users as cu', 'cu.id', '=', 'r.created_by'),
             idSql: 'r.id',
             base: function (Builder $q) {
                 if (! Permissions::can(auth()->user(), 'reservations.manage')) {
@@ -49,6 +49,7 @@ class ReservationsLists
                 new Column('purpose', 'lists.reservations.purpose', 'text', 'r.purpose'),
                 new Column('status', 'lists.reservations.status', 'select', 'r.status', ['values' => self::STATUS, 'labelPrefix' => 'lists.reservations.statuses']),
                 new Column('contactName', 'lists.reservations.contactName', 'text', 'r.contact_name', permission: 'reservations.manage'),
+                new Column('enteredBy', 'lists.reservations.enteredBy', 'text', 'cu.name', defaultVisible: false, permission: 'reservations.manage'),
                 new Column('contactEmail', 'lists.reservations.contactEmail', 'text', 'r.contact_email', defaultVisible: false, permission: 'reservations.manage'),
                 new Column('contactPhone', 'lists.reservations.contactPhone', 'text', 'r.contact_phone', defaultVisible: false, permission: 'reservations.manage'),
             ],

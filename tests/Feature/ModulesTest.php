@@ -163,6 +163,61 @@ class ModulesTest extends TestCase
         $this->actingAs($this->user('staff', ['reservations.manage']))->get('/reservations/new')->assertSee('Fremde Gruppe XY')->assertSee('Hauskreis XY');
     }
 
+    public function test_reservation_fuer_andere_person_buchen(): void
+    {
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        [$rid, $pid, $noAccount] = array_map(fn () => (string) Str::uuid7(), range(1, 3));
+        DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'Testsaal', 'color' => '#336699'] + $now);
+        $vera = $this->user();
+        $vera->forceFill(['level' => 'member'])->save();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Vera', 'last_name' => 'Vertreten', 'user_id' => $vera->id] + $now);
+        DB::table('people_persons')->insert(['id' => $noAccount, 'first_name' => 'Otto', 'last_name' => 'Ohnekonto'] + $now);
+        DB::table('people_contacts')->insert([
+            ['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'email', 'value' => 'vera@example.test', 'sensitivity' => 'internal'] + $now,
+            ['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'mobile', 'value' => '079 111 11 11', 'sensitivity' => 'sensitive'] + $now,
+        ]);
+        $save = fn (array $v) => $this->post('/reservations', $v + ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'usage_type' => 'church']);
+        $last = fn (string $purpose) => DB::table('reservations_reservations')->where('resource_id', $rid)->where('purpose', $purpose)->first();
+
+        // Ohne Recht: keine Auswahl, eine mitgeschickte Person zählt nicht
+        $plain = $this->user();
+        $plain->forceFill(['level' => 'leader'])->save();
+        $this->actingAs($plain)->get('/reservations/new')->assertOk()->assertDontSee('booker_person_id', false);
+        $this->get('/reservations/people?q=Vera')->assertForbidden();
+        $save(['booker_person_id' => $pid, 'purpose' => 'A'])->assertSessionHasNoErrors();
+        $this->assertSame([$plain->name, null], [$last('A')->contact_name, $last('A')->booked_by_person_id]);
+
+        // Standard ab Gemeindeleitung, sonst als einzelnes Recht
+        foreach (['leadership', 'employee'] as $level) {
+            $u = $this->user();
+            $u->forceFill(['level' => $level])->save();
+            Permissions::flush();
+            $this->actingAs($u)->get('/reservations/new')->assertSee('booker_person_id', false);
+        }
+        $infra = $this->user('staff', ['reservations.behalf']);
+        $this->actingAs($infra)->getJson('/reservations/people?q=Vertreten')->assertOk()->assertJsonFragment(['id' => $pid]);
+        $save(['booker_name' => 'Vera Vertr', 'purpose' => 'B'])->assertSessionHasErrors('booker_person_id');
+        $save(['booker_name' => $infra->name, 'purpose' => 'C'])->assertSessionHasNoErrors();
+        $this->assertNull($last('C')->booked_by_person_id);
+        $save(['booker_name' => 'Vera Vertreten', 'booker_person_id' => $pid, 'contact_phone' => '', 'purpose' => 'Für Vera'])->assertSessionHasNoErrors();
+        $r = $last('Für Vera');
+        $this->assertSame(['Vera Vertreten', 'vera@example.test', null, $pid, $infra->id], [$r->contact_name, $r->contact_email, $r->contact_phone, $r->booked_by_person_id, (int) $r->created_by]);
+
+        // Gehört Vera, nicht der Person, die sie eingetippt hat; Rückfragen gehen an Vera
+        $week = '/reservations?view=week&d=2027-04-10&who=me';
+        $this->get($week)->assertDontSee('Für Vera');
+        $this->actingAs($vera)->get($week)->assertSee('Für Vera')->assertDontSee('Eingetragen von');
+        $this->assertSame([[$vera->id], $vera->name], \App\Support\PrivateChat::reservationRecipients($r, $infra));
+        $this->actingAs($this->user('staff', ['reservations.manage']))->get('/reservations?view=week&d=2027-04-10')->assertSee('Eingetragen von: '.$infra->name);
+        $this->actingAs($vera)->delete("/reservations/{$r->id}")->assertRedirect();
+        $this->assertNull($last('Für Vera'));
+
+        // Person ohne Konto: Rückfragen gehen ans Sekretariat
+        $this->actingAs($infra);
+        $save(['booker_name' => 'Otto Ohnekonto', 'booker_person_id' => $noAccount, 'purpose' => 'Für Otto'])->assertSessionHasNoErrors();
+        $this->assertSame('Sekretariat', \App\Support\PrivateChat::reservationRecipients($last('Für Otto'), $vera)[1]);
+    }
+
     public function test_dienstplan_einteilen_und_meine_dienste(): void
     {
         $gid = (string) Str::uuid7();

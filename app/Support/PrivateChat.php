@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Modules\Reservations\ReservationsRepo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -134,14 +135,15 @@ class PrivateChat
     }
 
     /**
-     * Wer bei einer Reservation eine Rückfrage bekommt: das Konto, das sie erfasst hat; gibt es keines (mehr),
+     * Wer bei einer Reservation eine Rückfrage bekommt: das Konto der Person unter «Gebucht von»; gibt es keines (mehr),
      * das Sekretariat (alle mit dem Recht reservations.manage). Die fragende Person selbst nie.
      *
      * @return array{0: list<int>, 1: string} [Konten, Bezeichnung für die Anzeige]
      */
     public static function reservationRecipients(object $reservation, User $asker): array
     {
-        $owner = $reservation->created_by ? User::query()->whereKey($reservation->created_by)->whereNull('locked_at')->first() : null;
+        $ownerId = ReservationsRepo::ownerId($reservation);
+        $owner = $ownerId ? User::query()->whereKey($ownerId)->whereNull('locked_at')->first() : null;
         if ($owner && $owner->id !== $asker->id) {
             return [[$owner->id], $owner->name];
         }

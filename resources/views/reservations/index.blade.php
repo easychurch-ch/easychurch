@@ -15,9 +15,9 @@
         $label = month_label($month);
     }
     // Tooltip mit «Gebucht von» (ab Mitglied) und Couvert für eine Rückfrage (nicht bei eigenen Reservationen)
-    $tipFor = fn ($r) => dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->usage_type === 'private' ? ' · Privat' : '').($r->for_name ? ' · '.$r->for_name : '').($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '');
-    $askBtn = fn ($r) => ($canInquire ?? false) && auth()->check() && (int) $r->created_by !== (int) auth()->id()
-        ? '<button type="button" class="res-ask" data-ask="'.e(route('reservations.inquiry', $r->id)).'" data-ask-label="'.e($r->resource_name.', '.date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i')).'" data-ask-to="'.e($r->created_by ? ($r->booker ?? '') : 'Sekretariat (diese Reservation hat kein Konto)').'" title="Rückfrage an die Person, die reserviert hat" aria-label="Rückfrage senden">'.Icon::svg('mail', 14).'</button>'
+    $tipFor = fn ($r) => dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i').' '.$r->resource_name.($r->usage_type === 'private' ? ' · Privat' : '').($r->for_name ? ' · '.$r->for_name : '').($r->purpose ? ' · '.$r->purpose : '').($r->status === 'pending' ? ' (Anfrage)' : '').($r->booker ? "\nGebucht von: ".$r->booker : '').($r->entered_by ? "\nEingetragen von: ".$r->entered_by : '');
+    $askBtn = fn ($r) => ($canInquire ?? false) && auth()->check() && (int) $r->owner_id !== (int) auth()->id()
+        ? '<button type="button" class="res-ask" data-ask="'.e(route('reservations.inquiry', $r->id)).'" data-ask-label="'.e($r->resource_name.', '.date_short(substr($r->starts_at, 0, 10)).', '.dt($r->starts_at)->format('H:i').'–'.dt($r->ends_at)->format('H:i')).'" data-ask-to="'.e($r->owner_id ? ($r->booker ?? '') : 'Sekretariat (diese Reservation hat kein Konto)').'" title="Rückfrage an die Person, die reserviert hat" aria-label="Rückfrage senden">'.Icon::svg('mail', 14).'</button>'
         : '';
     // Monat: Kärtchen als Block (wegen Filter/«+ weitere») mit Link und Couvert daneben – ein Knopf darf nicht in einem Link stehen
     $entry = function ($r, bool $withTime = true) use ($keep, $tipFor, $askBtn) {

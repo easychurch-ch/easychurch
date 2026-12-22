@@ -296,6 +296,7 @@ return [
                 ['Wer sieht, für wen ich reserviert habe?', 'Alle ab der Stufe Mitglied sehen die Gruppe bzw. «Privat» und den Zweck. Besucher sehen nur Raum und Zeit.'],
                 ['Wird meine Reservation sofort gültig?', 'Wenn du Reservationen verwalten darfst, ja. Sonst ist sie eine Anfrage, die das Sekretariat bestätigt.'],
                 ['Warum kann ich Name, E-Mail und Telefon nicht ändern?', '«Gebucht von» kommt automatisch aus deinem Konto. So ist immer klar, wer reserviert hat, und das Sekretariat erreicht dich bei Rückfragen. Stimmt etwas nicht, ändere es unter «Mein Profil». Nur wenn keine Telefonnummer hinterlegt ist, kannst du hier eine eintragen. E-Mail und Telefon sehen nur die Verantwortlichen.'],
+                ['Kann ich für eine andere Person reservieren?', 'Ja, wenn du das Recht «Reservationen für andere Personen buchen» hast (standardmässig Gemeindeleitung, Angestellte und Administration). Tippe unter «Gebucht von» den Namen und wähle die Person aus den Vorschlägen. Die Reservation gehört dann dieser Person: Sie sieht sie unter «Meine» und bekommt die Rückfragen. Das Sekretariat sieht zusätzlich, wer sie eingetragen hat.'],
                 ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, wähle alle benötigten Räume und Materialien aus.'],
             ],
         ],

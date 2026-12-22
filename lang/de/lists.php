@@ -7,7 +7,7 @@ return [
     ],
     'reservations' => [
         'resource' => 'Raum / Material', 'group' => 'Raumgruppe', 'usage' => 'Für', 'forGroup' => 'Gruppe / Team', 'mine' => 'Meine', 'startsAt' => 'Beginn', 'endsAt' => 'Ende', 'purpose' => 'Zweck',
-        'status' => 'Status', 'contactName' => 'Gebucht von', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
+        'status' => 'Status', 'contactName' => 'Gebucht von', 'enteredBy' => 'Eingetragen von', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
         'statuses' => ['pending' => 'Anfrage', 'confirmed' => 'Bestätigt', 'rejected' => 'Abgelehnt'],
         'who' => ['me' => 'Meine', 'groups' => 'Meine Gruppen'],
         'usages' => ['church' => 'Gemeinde', 'private' => 'Privat'],

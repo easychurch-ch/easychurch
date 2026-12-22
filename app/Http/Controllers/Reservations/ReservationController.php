@@ -50,6 +50,8 @@ class ReservationController extends Controller
             if ($visitor) {
                 $r->purpose = $r->usage_type = $r->for_name = null;
             }
+            // Für jemand anderen eingetippt: Das Sekretariat sieht auch, von wem
+            $r->entered_by = $vars['canManage'] && $r->booked_by_person_id ? $r->created_by_name : null;
             if (! $vars['canManage']) {   // Kontaktangaben nur für das Sekretariat
                 unset($r->contact_email, $r->contact_phone, $r->notes);
             }
@@ -63,16 +65,30 @@ class ReservationController extends Controller
     {
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('date')) ? $request->query('date') : today()->format('Y-m-d');
 
-        return view('reservations.form', ['resourceGroups' => ReservationsRepo::groups(), 'date' => $date, 'booker' => self::booker($request->user()), 'forGroups' => ReservationGroups::options($request->user()), 'canManage' => Gate::allows('reservations.manage')]);
+        return view('reservations.form', ['resourceGroups' => ReservationsRepo::groups(), 'date' => $date, 'booker' => self::booker($request->user()), 'canBehalf' => Gate::allows('reservations.behalf'), 'forGroups' => ReservationGroups::options($request->user()), 'canManage' => Gate::allows('reservations.manage')]);
     }
 
-    /** «Gebucht von»: Angaben des angemeldeten Kontos, Telefon aus der verknüpften Person. @return array{name: string, email: ?string, phone: ?string} */
-    private static function booker(User $user): array
+    /**
+     * «Gebucht von»: das angemeldete Konto oder, mit dem Recht reservations.behalf, eine andere Person. Als sensibel markierte Kontakte einer
+     * anderen Person werden nicht übernommen.
+     *
+     * @return array{name: string, email: ?string, phone: ?string, person_id: ?string}
+     */
+    private static function booker(User $user, ?string $personId = null): array
     {
-        $phone = DB::table('people_contacts as c')->join('people_persons as p', 'p.id', '=', 'c.person_id')->where('p.user_id', $user->id)->whereNull('p.deleted_at')
-            ->whereIn('c.type', ['mobile', 'phone'])->orderByRaw("c.type = 'mobile' desc")->orderByDesc('c.preferred')->value('c.value');
+        $person = $personId ? DB::table('people_persons')->where('id', $personId)->whereNull('deleted_at')->first(['id', 'user_id', 'first_name', 'last_name']) : null;
+        $other = $person && (int) $person->user_id !== (int) $user->id ? $person : null;
+        $contact = fn (array $types) => DB::table('people_contacts as c')->join('people_persons as p', 'p.id', '=', 'c.person_id')->whereNull('p.deleted_at')
+            ->when($other, fn ($q) => $q->where('p.id', $other->id)->where('c.sensitivity', '<>', 'sensitive'), fn ($q) => $q->where('p.user_id', $user->id))
+            ->whereIn('c.type', $types)->orderByRaw("c.type = 'mobile' desc")->orderByDesc('c.preferred')->value('c.value');
+        $phone = $contact(['mobile', 'phone']);
 
-        return ['name' => $user->name, 'email' => $user->email, 'phone' => $phone ? mb_substr($phone, 0, 60) : null];
+        return [
+            'name' => $other ? trim("{$other->first_name} {$other->last_name}") : $user->name,
+            'email' => $other ? $contact(['email']) : $user->email,
+            'phone' => $phone ? mb_substr($phone, 0, 60) : null,
+            'person_id' => $other?->id,
+        ];
     }
 
     public function store(Request $request): RedirectResponse
@@ -87,18 +103,26 @@ class ReservationController extends Controller
             'usage_type' => ['required', Rule::in(ReservationsLists::USAGE)],
             'for_group' => ['nullable', 'exclude_if:usage_type,private', Rule::in($allowed)],
             'purpose' => ['nullable', 'string', 'max:255'],
+            'booker_person_id' => ['nullable', 'uuid', Rule::exists('people_persons', 'id')->whereNull('deleted_at')->whereNot('status', 'anonymized')],
+            'booker_name' => ['nullable', 'string', 'max:190'],
             'contact_phone' => ['nullable', 'string', 'max:60'],
         ], [
             'end.after' => 'Bitte Beginn und Ende angeben (Ende nach Beginn).',
             'resources.required' => 'Bitte mindestens einen Raum oder ein Material wählen.',
             'usage_type.required' => 'Bitte angeben, ob die Reservation für die Gemeinde oder privat ist.',
+            'booker_person_id.exists' => 'Diese Person gibt es nicht mehr. Bitte wähle eine andere.',
             'for_group.in' => 'Diese Gruppe kannst du nicht wählen.',
         ]);
         $start = "{$d['date']} {$d['start']}:00";
         $end = "{$d['date']} {$d['end']}:00";
         $manage = Gate::allows('reservations.manage');
-        // Name, E-Mail und Telefon kommen immer vom Konto; eine Nummer wird nur übernommen, wenn keine hinterlegt ist
-        $booker = self::booker($request->user());
+        // Name, E-Mail und Telefon kommen immer vom Konto oder von der gewählten Person; eine Nummer wird nur übernommen, wenn keine hinterlegt ist
+        $behalf = Gate::allows('reservations.behalf');
+        if ($behalf && empty($d['booker_person_id']) && trim((string) ($d['booker_name'] ?? '')) !== '' && trim($d['booker_name']) !== trim($request->user()->name)) {
+            // Name getippt, aber keinen Treffer gewählt: nicht stillschweigend auf den eigenen Namen buchen
+            return back()->withErrors(['booker_person_id' => 'Bitte wähle die Person unter «Gebucht von» aus den Vorschlägen.'])->withInput();
+        }
+        $booker = self::booker($request->user(), $behalf ? ($d['booker_person_id'] ?? null) : null);
 
         foreach ($d['resources'] as $rid) {
             $clash = DB::table('reservations_reservations as r')->join('reservations_resources as s', 's.id', '=', 'r.resource_id')
@@ -115,9 +139,10 @@ class ReservationController extends Controller
                     'usage_type' => $d['usage_type'], ...ReservationGroups::columns($d['for_group'] ?? null),
                     'purpose' => $d['purpose'] ?? null, 'contact_name' => mb_substr($booker['name'], 0, 190),
                     'contact_email' => $booker['email'], 'contact_phone' => $booker['phone'] ?? $d['contact_phone'] ?? null,
-                    'status' => $manage ? 'confirmed' : 'pending', 'created_by' => $request->user()->id, 'created_at' => now(), 'updated_at' => now(),
+                    'status' => $manage ? 'confirmed' : 'pending', 'created_by' => $request->user()->id, 'booked_by_person_id' => $booker['person_id'], 'created_at' => now(), 'updated_at' => now(),
                 ]);
-                Audit::log('reservations_reservation', $id, 'created', ['starts_at' => ['from' => null, 'to' => $start], 'status' => ['from' => null, 'to' => $manage ? 'confirmed' : 'pending']]);
+                Audit::log('reservations_reservation', $id, 'created', ['starts_at' => ['from' => null, 'to' => $start], 'status' => ['from' => null, 'to' => $manage ? 'confirmed' : 'pending']]
+                    + ($booker['person_id'] ? ['booked_by_person_id' => ['from' => null, 'to' => $booker['person_id']]] : []));
             }
         });
 
@@ -171,7 +196,7 @@ class ReservationController extends Controller
     public function destroy(string $id): RedirectResponse
     {
         $r = DB::table('reservations_reservations')->where('id', $id)->first() ?? abort(404);
-        abort_unless(Gate::allows('reservations.manage') || ($r->status === 'pending' && $r->created_by === auth()->id()), 403);
+        abort_unless(Gate::allows('reservations.manage') || ($r->status === 'pending' && in_array((int) auth()->id(), [(int) $r->created_by, (int) ReservationsRepo::ownerId($r)], true)), 403);
         DB::table('reservations_reservations')->where('id', $id)->delete();
         Audit::log('reservations_reservation', $id, 'deleted', ['starts_at' => ['from' => $r->starts_at, 'to' => null]]);
 
