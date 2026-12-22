@@ -30,10 +30,10 @@
                 <div class="ev-tiles">
                     @foreach ($items as $ev)
                         @php $desc = $plain($ev->description); @endphp
-                        <div class="ev-tile" style="--c: {{ $ev->color }}" @if ($desc) data-tip="{{ Str::limit($desc, 360) }}" @endif>
+                        <div class="ev-tile" style="{{ \App\Support\ColorTone::css($ev->color) }}" @if ($desc) data-tip="{{ Str::limit($desc, 360) }}" @endif>
                             <div class="ev-tile-top">
                                 <span class="ev-tile-time">{!! Icon::svg('clock', 12) !!}{{ time_range($ev) }}</span>
-                                @if ($ev->group_name)<span class="ev-badge" style="--c: {{ $ev->color }}">{{ $ev->group_name }}</span>@endif
+                                @if ($ev->group_name)<span class="ev-badge" style="{{ \App\Support\ColorTone::css($ev->color) }}">{{ $ev->group_name }}</span>@endif
                             </div>
                             <b>{{ $ev->title }}</b>
                             <div class="ev-tile-bottom">
@@ -89,12 +89,12 @@
 
     @foreach ($weekEvents as $ev)
         <dialog class="news-modal ev-modal" id="e-{{ $ev->id }}" aria-label="{{ $ev->title }}" data-q="{{ $ev->location }}" data-fallback="{{ $address }}">
-            <form method="dialog" class="news-modal-head" style="background: {{ $ev->color }}">
+            <form method="dialog" class="news-modal-head" style="background: {{ \App\Support\ColorTone::for($ev->color)['light'] }}">
                 <h3>{{ $ev->title }}<small>{{ EC_WEEKDAYS[dt($ev->starts_at)->dayOfWeek] }}, {{ dt($ev->starts_at)->format('d.m.Y') }} · {{ time_range($ev) }}</small></h3>
                 <button class="btn btn-light btn-icon" aria-label="Schliessen">{!! Icon::svg('x', 14) !!}</button>
             </form>
             <div class="ev-detail-meta">
-                @if ($ev->group_name)<span class="ev-badge" style="--c: {{ $ev->color }}">{{ $ev->group_name }}</span>@endif
+                @if ($ev->group_name)<span class="ev-badge" style="{{ \App\Support\ColorTone::css($ev->color) }}">{{ $ev->group_name }}</span>@endif
                 @if ($ev->location)<span class="ev-loc">{!! Icon::svg('building', 13) !!}{{ $ev->location }}</span>@endif
                 @if ($ev->url)<a href="{{ $ev->url }}" target="_blank" rel="noopener noreferrer">{!! Icon::svg('globe', 13) !!}Webseite</a>@endif
             </div>

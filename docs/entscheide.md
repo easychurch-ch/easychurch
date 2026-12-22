@@ -192,3 +192,9 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Gravatar fragt nur der Server, nie der Browser. Übermittelt wird nur der SHA-256-Hash der Adresse. Bilder werden 7 Tage zwischengespeichert, «kein Bild» einen Tag; ist Gravatar nicht erreichbar, 10 Minuten Pause.
 - Nur für Konten: Für Personen ohne Konto wird nichts angefragt, weil sie dem nie zugestimmt haben und die Zugehörigkeit zur Gemeinde besonders schützenswert ist.
 - Bilder liegen in `core_avatars` in der Datenbank, damit sie in der Sicherung sind. Eigene Bilder werden auf 256 × 256 neu gespeichert, ohne Aufnahmeort.
+
+## Farben der Termingruppen (22.12.2026)
+
+- Gespeichert bleibt die Grundfarbe, wie sie migriert oder gewählt wurde. Angezeigt werden zwei daraus berechnete Töne (`App\Support\ColorTone`), einer für das helle, einer für das dunkle Design. Es wird nichts zusätzlich gespeichert.
+- Der Farbton bleibt, die Helligkeit wird angepasst: hell mit weisser Schrift (Kontrast mindestens 4.6), dunkel mit fast schwarzer Schrift (mindestens 6.5). Blasse Farben werden kräftiger.
+- In Ansichten nie die Grundfarbe direkt verwenden, sondern `style="{{ ColorTone::css($farbe) }}"`; `--c` und `--c-ink` setzt `app.css`.

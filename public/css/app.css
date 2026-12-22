@@ -140,6 +140,9 @@ hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .14); margin: 12px 0; 
 .chk .tick { color: #fff; }
 .chk input:not(:checked) ~ .dot { opacity: .35; }
 .filter-body .chk .tick { color: var(--ink); }
+/* Farben der Termingruppen: ColorTone berechnet aus der Grundfarbe je einen Ton für Hell und Dunkel; --c-ink ist die Schrift darauf */
+[style*="--c-light"] { --c: var(--c-light); --c-ink: #fff; }
+html[data-theme="dark"] [style*="--c-light"] { --c: var(--c-dark); --c-ink: #14181f; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, #777); flex: none; display: inline-block; }
 .check-plain { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; color: inherit; text-decoration: none !important; }
 .check-plain .box { width: 15px; height: 15px; border-radius: 2px; background: #fff; display: inline-block; position: relative; }
@@ -1174,7 +1177,7 @@ details[open] > summary > .g-chev { transform: rotate(180deg); }
 /* Übersicht: Termin-Kacheln, Raum-Karten, Tooltip, Detail-Dialog */
 .ev-tile { gap: 6px; }
 .ev-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ev-badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: var(--c, #777); white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+.ev-badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--c-ink, #fff); background: var(--c, #777); white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
 .ev-tile-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 4px; }
 .ev-loc { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); text-align: right; }
 .res-chip { flex: 0 0 auto; width: fit-content; max-width: 100%; min-width: 0; padding: 5px 12px; cursor: default; }
@@ -1186,6 +1189,7 @@ details[open] > summary > .g-chev { transform: rotate(180deg); }
 .ec-tip { position: fixed; z-index: 1000; max-width: 340px; padding: 9px 12px; border-radius: 10px; background: #111827; color: #f9fafb; font-size: 12.5px; line-height: 1.45; white-space: pre-line; box-shadow: 0 10px 30px rgba(0, 0, 0, .3); pointer-events: none; }
 .ec-tip[hidden] { display: none; }
 .ev-modal { width: min(720px, calc(100vw - 32px)); }
+.ev-modal .news-modal-head small { color: #fff; }
 .ev-detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; font-size: 13px; }
 .ev-map { margin-bottom: 14px; }
 .ev-map iframe { width: 100%; height: 260px; border: 1px solid var(--line); border-radius: 10px; display: block; margin-bottom: 4px; }
@@ -1723,3 +1727,12 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .chat-body { flex: 1; min-width: 0; }
 .mention-item .av, .picker-list .av { margin-right: 8px; }
 @media (max-width: 560px) { .av-edit { align-items: flex-start; gap: 14px; } }
+
+/* Termingruppen: Grundfarbe mit Vorschau der berechneten Farben. Die beiden Felder zeigen immer ihr Design, egal welches gerade aktiv ist. */
+.tones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+.tones > span { display: inline-flex; align-items: center; gap: 6px; }
+.tones input[type="color"] { width: 44px; padding: 2px; margin: 0; }
+.tones .tone { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #6c737f; }
+.tones .tone.dark { background: #1b222d; border-color: #333d4b; color: #a3aab5; }
+.tones .ev-badge { max-width: 180px; --c-ink: #fff; }
+.tones .tone.dark .ev-badge { --c-ink: #14181f; }

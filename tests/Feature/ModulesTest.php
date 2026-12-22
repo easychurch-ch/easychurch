@@ -159,6 +159,14 @@ class ModulesTest extends TestCase
         $this->post('/admin/event-groups', ['name' => 'Jugend', 'color' => '#ff0000', 'is_public' => 1])->assertRedirect();
         $this->assertTrue(DB::table('events_groups')->where('name', 'Jugend')->exists());
         $this->post('/admin/event-groups', ['name' => 'X', 'color' => 'rot'])->assertSessionHasErrors('color');
+        // Grundfarbe bleibt gespeichert, angezeigt werden die berechneten Töne
+        $this->post('/admin/event-groups', ['name' => 'Blass', 'color' => '#eee0e0'])->assertRedirect();
+        $this->assertSame('#eee0e0', DB::table('events_groups')->where('name', 'Blass')->value('color'));
+        $tones = \App\Support\ColorTone::for('#eee0e0');
+        $this->get('/admin/event-groups')->assertOk()->assertSee('value="#eee0e0"', false)->assertSee($tones['light'])->assertSee($tones['dark']);
+        $this->getJson('/admin/event-groups/tones?color=%23eee0e0')->assertOk()->assertExactJson($tones);
+        $this->getJson('/admin/event-groups/tones?color=rot')->assertUnprocessable();
+        $this->get('/events')->assertOk()->assertSee(\App\Support\ColorTone::css('#eee0e0'), false)->assertDontSee('--c: #eee0e0', false);
         $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect();
         $id = DB::table('reservations_resources')->where('name', 'Saal Test')->value('id');
         DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $id, 'starts_at' => '2027-01-01 10:00:00', 'ends_at' => '2027-01-01 11:00:00', 'created_at' => now(), 'updated_at' => now()]);

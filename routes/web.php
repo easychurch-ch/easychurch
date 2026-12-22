@@ -288,6 +288,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         $c = \App\Http\Controllers\Admin\CatalogController::class;
         Route::get('/support', [\App\Http\Controllers\ChatItemController::class, 'categories'])->name('support');
         Route::get('/event-groups', [$c, 'eventGroups'])->name('event-groups');
+        Route::get('/event-groups/tones', [$c, 'eventGroupTones'])->name('event-groups.tones');
         Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
         Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');
         Route::get('/resources', [$c, 'resources'])->name('resources');
