@@ -167,7 +167,8 @@ class ModulesTest extends TestCase
         $this->getJson('/admin/event-groups/tones?color=%23eee0e0')->assertOk()->assertExactJson($tones);
         $this->getJson('/admin/event-groups/tones?color=rot')->assertUnprocessable();
         $this->get('/events')->assertOk()->assertSee(\App\Support\ColorTone::css('#eee0e0'), false)->assertDontSee('--c: #eee0e0', false);
-        $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect();
+        DB::table('people_persons')->insert(['id' => $pid = (string) Str::uuid7(), 'first_name' => 'Saal', 'last_name' => 'Wart', 'created_at' => now(), 'updated_at' => now()]);
+        $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $pid])->assertSessionHasNoErrors();
         $id = DB::table('reservations_resources')->where('name', 'Saal Test')->value('id');
         DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $id, 'starts_at' => '2027-01-01 10:00:00', 'ends_at' => '2027-01-01 11:00:00', 'created_at' => now(), 'updated_at' => now()]);
         $this->delete("/admin/resources/{$id}"); // hat Reservationen → nur deaktiviert

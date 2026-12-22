@@ -17,7 +17,7 @@ use Throwable;
 class KoolMigrationRunner
 {
     /** Tabelle → Entität: behalten beim Leeren ihre ID. */
-    private const STABLE = ['people_households' => 'people.household', 'people_persons' => 'people.person', 'people_groups' => 'people.group', 'reservations_reservations' => 'reservations.reservation'];
+    private const STABLE = ['people_households' => 'people.household', 'people_persons' => 'people.person', 'people_groups' => 'people.group', 'reservations_reservations' => 'reservations.reservation', 'reservations_resources' => 'reservations.resource'];
 
     /** Was beim Leeren normalerweise bleibt und nur auf Wunsch auch geleert wird. */
     public const CLEARABLE = ['rights', 'chat', 'channels'];
@@ -47,6 +47,7 @@ class KoolMigrationRunner
                 // Verknüpfungen Konto–Person merken. Personen, Haushalte und Gruppen behalten ihre ID, damit auch andere Verweise auf sie gültig bleiben.
                 $links = UserLinkKeeper::snapshot();
                 $ids = DB::table('core_external_ids')->where('source', KoolPeopleMigration::SOURCE)->whereIn('entity', self::STABLE)->get(['source', 'entity', 'external_id', 'local_id', 'created_at', 'updated_at']);
+                $rooms = DB::table('reservations_resources')->get(['id', 'kind', 'floor', 'capacity', 'description']);
                 $deleted = array_sum(DataReset::run('kool:migrate --reset', $userId, UserLinkKeeper::userIds($links), $clearChat ? [] : DataReset::CHAT_TABLES));
                 if ($clearRights) {
                     $deleted += DB::table('people_role_rights_kept')->delete();
@@ -72,6 +73,11 @@ class KoolMigrationRunner
             }
             $stats['role_rights'] = RoleRightsKeeper::restore($groups, $personMap);
             if ($reset) {
+                // Von Hand gepflegte Angaben zu den Räumen behalten; kOOL kennt weder Art noch Geschoss und Plätze
+                foreach ($rooms as $r) {
+                    DB::table('reservations_resources')->where('id', $r->id)->update(['kind' => $r->kind, 'floor' => $r->floor, 'capacity' => $r->capacity] + ($r->description === null ? [] : ['description' => $r->description]));
+                }
+                \App\Modules\Reservations\Rooms::forgetMissing();
                 // Der Austausch bleibt; Verweise auf Gruppen und Reservationen, die es nicht mehr gibt, lösen
                 DB::table('chat_categories')->whereNotNull('moderator_group_id')->whereNotIn('moderator_group_id', DB::table('people_groups')->select('id'))->update(['moderator_group_id' => null]);
                 DB::table('chat_private_threads')->whereNotNull('reservation_id')->whereNotIn('reservation_id', DB::table('reservations_reservations')->select('id'))->update(['reservation_id' => null]);

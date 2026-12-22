@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Reservations;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Reservations\ReservationsRepo;
+use App\Modules\Reservations\Rooms;
 use App\Http\Controllers\ChatController;
 use App\Support\Audit;
 use App\Support\PrivateChat;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +62,26 @@ class ReservationController extends Controller
         return view('reservations.form', ['resourceGroups' => ReservationsRepo::groups(), 'date' => $date, 'canManage' => Gate::allows('reservations.manage')]);
     }
 
+    /**
+     * Belegung zur gewählten Zeit für die Raumauswahl: Objekt-ID → {confirmed, times}. Nur Zeiten, nie wer oder wozu.
+     * Bestätigte Reservationen sperren das Objekt, Anfragen sind nur ein Hinweis (gleiche Regel wie store()).
+     */
+    public function busy(Request $request): JsonResponse
+    {
+        $d = $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'start' => ['required', 'date_format:H:i'], 'end' => ['required', 'date_format:H:i', 'after:start']]);
+        $rows = DB::table('reservations_reservations')->whereIn('status', ['confirmed', 'pending'])
+            ->where('starts_at', '<', "{$d['date']} {$d['end']}:00")->where('ends_at', '>', "{$d['date']} {$d['start']}:00")
+            ->orderBy('starts_at')->get(['resource_id', 'status', 'starts_at', 'ends_at']);
+
+        return response()->json(['busy' => (object) $rows->groupBy('resource_id')->map(function ($all) use ($d) {
+            $confirmed = $all->where('status', 'confirmed');
+            $time = fn (string $at) => (substr($at, 0, 10) === $d['date'] ? '' : dt($at)->format('d.m. ')).dt($at)->format('H:i');
+
+            return ['confirmed' => $confirmed->isNotEmpty(),
+                'times' => ($confirmed->isNotEmpty() ? $confirmed : $all)->map(fn ($r) => $time($r->starts_at).'–'.$time($r->ends_at))->unique()->values()];
+        })->all()]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $d = $request->validate([
@@ -88,9 +110,10 @@ class ReservationController extends Controller
                 return back()->withErrors(['resources' => "«{$clash}» ist zu dieser Zeit bereits reserviert."])->withInput();
             }
         }
-        DB::transaction(function () use ($d, $start, $end, $manage, $request) {
+        $ids = [];
+        DB::transaction(function () use ($d, $start, $end, $manage, $request, &$ids) {
             foreach ($d['resources'] as $rid) {
-                $id = (string) Str::uuid7();
+                $ids[] = $id = (string) Str::uuid7();
                 DB::table('reservations_reservations')->insert([
                     'id' => $id, 'resource_id' => $rid, 'starts_at' => $start, 'ends_at' => $end,
                     'purpose' => $d['purpose'] ?? null, 'contact_name' => trim($d['contact_name']),
@@ -100,6 +123,9 @@ class ReservationController extends Controller
                 Audit::log('reservations_reservation', $id, 'created', ['starts_at' => ['from' => null, 'to' => $start], 'status' => ['from' => null, 'to' => $manage ? 'confirmed' : 'pending']]);
             }
         });
+        if ($manage) {
+            Rooms::notify($ids);
+        }
 
         return redirect()->route('reservations.index', ['m' => substr($d['date'], 0, 7)])
             ->with('status', $manage ? 'Reservation gespeichert.' : 'Anfrage gespeichert. Sie wird nach der Bestätigung im Kalender normal angezeigt.');
@@ -120,6 +146,9 @@ class ReservationController extends Controller
         }
         DB::table('reservations_reservations')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
         Audit::log('reservations_reservation', $id, $status === 'confirmed' ? 'approved' : 'rejected', ['status' => ['from' => $r->status, 'to' => $status]]);
+        if ($r->status !== $status && ($status === 'confirmed' || $r->status === 'confirmed')) {
+            Rooms::notify([$id], $status !== 'confirmed');
+        }
 
         return back()->with('status', $status === 'confirmed' ? 'Reservation bestätigt.' : 'Reservation abgelehnt.');
     }
@@ -152,6 +181,9 @@ class ReservationController extends Controller
     {
         $r = DB::table('reservations_reservations')->where('id', $id)->first() ?? abort(404);
         abort_unless(Gate::allows('reservations.manage') || ($r->status === 'pending' && $r->created_by === auth()->id()), 403);
+        if ($r->status === 'confirmed') {
+            Rooms::notify([$id], true);
+        }
         DB::table('reservations_reservations')->where('id', $id)->delete();
         Audit::log('reservations_reservation', $id, 'deleted', ['starts_at' => ['from' => $r->starts_at, 'to' => null]]);
 

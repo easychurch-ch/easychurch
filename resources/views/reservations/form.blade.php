@@ -23,18 +23,7 @@
             <div class="form-row"><label for="r-mail">E-Mail</label><input id="r-mail" type="email" name="contact_email" value="{{ old('contact_email', auth()->user()->email) }}"></div>
             <div class="form-row"><label for="r-phone">Telefon</label><input id="r-phone" type="tel" name="contact_phone" value="{{ old('contact_phone') }}"></div>
         </div>
-        <fieldset class="res-pick">
-            <legend>Räume &amp; Material *</legend>
-            @forelse ($resourceGroups as $g)
-                <div class="res-group"><div class="side-sub">{{ $g->name }}</div>
-                    @foreach ($g->items as $r)
-                        <label class="check-inline"><input type="checkbox" name="resources[]" value="{{ $r->id }}" @checked(in_array($r->id, old('resources', []), true))> <i class="dot" style="--c: {{ $r->color }}"></i>{{ $r->name }}</label>
-                    @endforeach
-                </div>
-            @empty
-                <p class="muted">Noch keine Räume oder Materialien erfasst.</p>
-            @endforelse
-        </fieldset>
+        @include('reservations._pick')
         <div class="form-actions">
             <a class="btn btn-light" href="{{ route('reservations.index') }}">Abbrechen</a>
             <button class="btn btn-dark" type="submit">{!! Icon::svg('plus', 15) !!}Reservation speichern</button>

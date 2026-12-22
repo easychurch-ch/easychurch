@@ -50,10 +50,11 @@ class Navigation
                 ['polls', 'Termin finden', 'finder.index', [], 'user'],
                 ['absences', 'Abwesenheiten', 'finder.index', ['view' => 'absences'], 'user'],
             ]],
-            ['key' => 'reservations', 'label' => 'Reservationen', 'icon' => 'building', 'route' => 'reservations.index', 'active' => 'reservations.*', 'who' => 'all', 'children' => [
+            ['key' => 'reservations', 'label' => 'Reservationen', 'icon' => 'building', 'route' => 'reservations.index', 'active' => ['reservations.*', 'rooms.*'], 'who' => 'all', 'children' => [
                 ['month', 'Kalender', 'reservations.index', [], null],
                 ['plan', 'Belegungsplan', 'reservations.index', ['view' => 'plan'], null],
                 ['list', 'Liste', 'reservations.list', [], 'user'],
+                ['rooms', 'Räume', 'rooms.index', [], 'user'],
                 ['new', 'Reservation erfassen', 'reservations.create', [], 'user'],
             ]],
             ['key' => 'rota', 'label' => 'Dienstplan', 'icon' => 'list', 'route' => 'rota.index', 'active' => 'rota.*', 'who' => 'duty', 'children' => [

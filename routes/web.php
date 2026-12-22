@@ -160,6 +160,18 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     // Reservationen erfassen (Anfrage), bestätigen/ablehnen (reservations.manage)
     Route::get('/reservations/new', [\App\Http\Controllers\Reservations\ReservationController::class, 'create'])->name('reservations.create');
+    Route::get('/reservations/busy', [\App\Http\Controllers\Reservations\ReservationController::class, 'busy'])->name('reservations.busy');   // Belegung zur gewählten Zeit (Raumauswahl)
+    // Räume als Haus und Seite pro Raum (Verantwortliche, Raumordnung, Pläne)
+    $rc = \App\Http\Controllers\Reservations\RoomController::class;
+    Route::get('/rooms', [$rc, 'index'])->name('rooms.index');
+    Route::get('/rooms/people', [$rc, 'people'])->name('rooms.people');   // Personen zum Eintragen als Verantwortliche
+    Route::get('/rooms/{id}', [$rc, 'show'])->name('rooms.show');
+    Route::put('/rooms/{id}', [$rc, 'update'])->name('rooms.update');
+    Route::put('/rooms/{id}/notify', [$rc, 'notify'])->name('rooms.notify');
+    Route::post('/rooms/{id}/files', [$rc, 'addFiles'])->name('rooms.files.store');
+    Route::get('/rooms/{id}/files/{file}', [$rc, 'file'])->name('rooms.files.show');
+    Route::delete('/rooms/{id}/files/{file}', [$rc, 'deleteFile'])->name('rooms.files.destroy');
+    Route::put('/rooms/{id}/owner', [$rc, 'owner'])->name('rooms.owner');
     Route::post('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'store'])->name('reservations.store');
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
     Route::post('/reservations/{id}/inquiry', [\App\Http\Controllers\Reservations\ReservationController::class, 'inquiry'])->middleware('throttle:10,1')->name('reservations.inquiry');   // Rückfrage (Couvert), auch Besucher
@@ -255,13 +267,19 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     // Infrastruktur: ohne Mindeststufe, damit auch ein Team aus Mitgliedern sie mit dem Recht reservations.resources betreuen kann (Prüfung im Controller)
     Route::prefix('admin')->name('admin.')->group(function () {
-        $c = \App\Http\Controllers\Admin\CatalogController::class;
-        Route::get('/resources', [$c, 'resources'])->name('resources');
-        Route::get('/material', [$c, 'material'])->name('material');
-        Route::post('/resources', [$c, 'saveResource'])->name('resources.save');
-        Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
-        Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
-        Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
+        // Räume und Material: gleiche Seiten, die Art steht als Vorgabe an der Route
+        $res = \App\Http\Controllers\Admin\ResourceController::class;
+        foreach (['resources' => 'room', 'material' => 'material'] as $path => $kind) {
+            Route::get("/{$path}", [$res, 'index'])->defaults('kind', $kind)->name($path);
+            Route::get("/{$path}/list", [$res, 'list'])->defaults('kind', $kind)->name("{$path}.list");
+            Route::get("/{$path}/list/export", [$res, 'export'])->defaults('kind', $kind)->name("{$path}.export");
+            Route::get("/{$path}/new", [$res, 'create'])->defaults('kind', $kind)->name("{$path}.create");
+            Route::post("/{$path}", [$res, 'store'])->defaults('kind', $kind)->name("{$path}.save");
+        }
+        Route::put('/resources/{id}', [$res, 'update'])->name('resources.update');
+        Route::delete('/resources/{id}', [$res, 'destroy'])->name('resources.destroy');
+        Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
+        Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
     });
 
     // Administration: Stufe Mitarbeiter plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins

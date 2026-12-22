@@ -206,3 +206,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Das Recht genügt allein: keine Stufe Mitarbeiter und kein zusätzlicher Menüpunkt nötig. So kann ein Team über Spezialrechte die Infrastruktur betreuen, ohne sonst etwas in der Administration zu sehen.
 - Ansehen ohne Ändern bleibt wie bei der Systemadministration ab «Gemeindeleitung» (Menüpunkt in der Matrix).
 - Reservationen bestätigen (`reservations.manage`) ist ein getrenntes Recht und nicht eingeschlossen.
+
+## Räume als Haus, Raumseite (22.12.2026)
+
+- Beim Reservieren und unter «Räume» stehen die Räume als Haus mit Stockwerken (`App\Modules\Reservations\House`). Das Geschoss steht am Raum, sonst gilt der Anfang der Raumnummer (U, E, O). Material steht getrennt darunter.
+- Die aus kOOL übernommene Gruppe «Raum» heisst «Räume».
+- Räume und Material haben je eine Seite (`App\Modules\Reservations\Rooms`), sichtbar ab Stufe Mitglied, nicht für Besucher. Verantwortlich ist immer eine Person, mit oder ohne Stellvertretung, oder eine Gruppe bzw. ein Team; beim Erfassen Pflicht, sonst Aufgabe in der Ampel. Beschreibung, Raumordnung und Pläne pflegen auch die Verantwortlichen.
+- Verwaltung: Kacheln (Räume nach Stockwerk, Material nach Gruppe) und Liste. Erfasst wird auf einer eigenen Seite, geändert auf der Seite des Raums.
+- E-Mail an die Verantwortlichen erst, wenn eine Buchung gültig ist, und wenn eine gültige wegfällt. Jede verantwortliche Person schaltet das selber ein oder aus (vorgewählt: ein).
+- Dateien liegen als Base64 in der Datenbank, damit sie in der Sicherung sind. Verantwortliche, Dateien, Geschoss, Plätze und Beschreibung überleben eine erneute kOOL-Migration.

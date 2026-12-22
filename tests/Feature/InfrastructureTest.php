@@ -43,6 +43,14 @@ class InfrastructureTest extends TestCase
         return $u->fresh();
     }
 
+    private function owner(): string
+    {
+        $id = (string) Str::uuid7();
+        DB::table('people_persons')->insert(['id' => $id, 'first_name' => 'Haus', 'last_name' => 'Wart', 'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    }
+
     public function test_section_sits_between_management_and_system(): void
     {
         $admin = $this->user('admin', 'leadership');
@@ -64,7 +72,7 @@ class InfrastructureTest extends TestCase
         $this->assertContains('Infrastruktur', array_column(Navigation::mobile($nav)['groups'], 'label'));
 
         $name = 'Infra-Raum '.Str::random(5);
-        $this->post('/admin/resources', ['name' => $name, 'color' => '#00aa00', 'is_active' => 1])->assertRedirect(route('admin.resources'));
+        $this->post('/admin/resources', ['name' => $name, 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $this->owner()])->assertSessionHasNoErrors();
         $id = DB::table('reservations_resources')->where('name', $name)->value('id');
         $this->assertNotNull($id);
         $this->delete("/admin/resources/{$id}")->assertRedirect();
@@ -82,15 +90,16 @@ class InfrastructureTest extends TestCase
     {
         $this->actingAs($this->user('admin', 'leadership'));
         [$room, $thing] = ['Infra-Saal '.Str::random(5), 'Infra-Leiter '.Str::random(5)];
-        $this->post('/admin/resources', ['name' => $room, 'kind' => 'room', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect(route('admin.resources'));
-        $this->post('/admin/resources', ['name' => $thing, 'kind' => 'material', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect(route('admin.material'));
+        $new = fn (string $name) => ['name' => $name, 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $this->owner()];
+        $this->post('/admin/resources', $new($room))->assertSessionHasNoErrors();
+        $this->post('/admin/material', $new($thing))->assertSessionHasNoErrors();
+        $this->get('/admin/material');   // zeigt die Meldung «angelegt» mit dem Namen
         $this->get('/admin/resources')->assertOk()->assertSee($room)->assertDontSee($thing);
         $this->get('/admin/material')->assertOk()->assertSee($thing)->assertDontSee($room);
-        $this->post('/admin/resources', ['name' => 'x', 'kind' => 'auto', 'color' => '#00aa00'])->assertSessionHasErrors('kind');
-        // Speichern ohne Angabe lässt die Art stehen, mit Angabe wechselt der Eintrag die Seite
+        // Art ändern: der Eintrag wechselt die Seite
         $id = DB::table('reservations_resources')->where('name', $thing)->value('id');
-        $this->post('/admin/resources', ['id' => $id, 'name' => $thing, 'color' => '#00aa00', 'is_active' => 1])->assertRedirect(route('admin.material'));
-        $this->post('/admin/resources', ['id' => $id, 'name' => $thing, 'kind' => 'room', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect(route('admin.resources'));
+        $this->put("/admin/resources/{$id}", ['name' => $thing, 'kind' => 'auto', 'color' => '#00aa00'])->assertSessionHasErrors('kind');
+        $this->put("/admin/resources/{$id}", ['name' => $thing, 'kind' => 'room', 'color' => '#00aa00', 'is_active' => 1])->assertSessionHasNoErrors();
         $this->get('/admin/resources')->assertSee($thing);
     }
 

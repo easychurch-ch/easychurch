@@ -247,6 +247,26 @@ class KoolMigrationKeepTest extends TestCase
         return [$message, $thread, $reservation];
     }
 
+    public function test_angaben_zu_raeumen_bleiben_beim_leeren(): void
+    {
+        $this->kool('ko_resitem', ['id' => '7', 'name' => 'Arche', 'beschreibung' => 'aus kOOL']);
+        $this->migrate(true);
+        $id = DB::table('reservations_resources')->where('name', 'Arche')->value('id');
+        $this->assertSame('material', DB::table('reservations_resources')->where('id', $id)->value('kind'));
+        DB::table('reservations_resources')->where('id', $id)->update(['kind' => 'room', 'floor' => 'Dachgeschoss', 'capacity' => 25, 'description' => 'von Hand']);
+        \App\Modules\Reservations\Rooms::setOwner($id, ['person_id' => $this->personId('Anna')]);
+        foreach ([true, false] as $reset) {
+            $this->migrate($reset);
+            $r = DB::table('reservations_resources')->where('name', 'Arche')->first();
+            $this->assertSame([$id, 'room', 'Dachgeschoss', 25, 'von Hand'], [$r->id, $r->kind, $r->floor, (int) $r->capacity, $r->description]);
+            $this->assertSame('Anna Muster', \App\Modules\Reservations\Rooms::owner($id)?->person);
+        }
+        // In kOOL gelöscht: die Angaben gehen mit
+        DB::connection('kool')->table('ko_resitem')->delete();
+        $this->migrate(true);
+        $this->assertFalse(DB::table('reservations_resource_owners')->where('resource_id', $id)->exists());
+    }
+
     public function test_austausch_bleibt_beim_leeren(): void
     {
         [$message, $thread, $reservation] = $this->chat();

@@ -25,6 +25,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Personen: «Kurse & Lager», «Newsletter»
 - [ ] Systemseite: Updates und Jobs
 - [ ] GitHub-Remote einrichten, erstes echtes Deployment (Server-Datenbank verwenden)
+- [ ] Private Preise pro Raum mit Preisberechnung (Entscheid Grundfunktion oder Plugin offen, René 22.12.)
 - [ ] Reservationen: Liste mit Raum-Auswahl in der rechten Leiste prüfen
 - [x] Kein anonymer Zugriff, E-Mail-Bestätigung, Besucher/Mitglied/Mitarbeiter/Leiter/Angestellte/Gemeindeleitung aus der Person – erledigt 21.11.2026
 - [ ] Stufen konkret ausbauen: heute sehen Besucher nur Kalender und Raumreservierung, Mitglied bis Gemeindeleitung gleich viel wie bisher (Mitarbeiter ab «staff»); Unterschiede pro Stufe festlegen

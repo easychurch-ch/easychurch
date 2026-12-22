@@ -293,7 +293,20 @@ return [
             'faq' => [
                 ['Wird meine Reservation sofort gültig?', 'Wenn du Reservationen verwalten darfst, ja. Sonst ist sie eine Anfrage, die das Sekretariat bestätigt.'],
                 ['Warum werden Name und Telefon abgefragt?', 'Damit das Sekretariat dich bei Rückfragen erreicht. Diese Angaben sehen nur die Verantwortlichen.'],
-                ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, wähle alle benötigten Räume und Materialien aus.'],
+                ['Wie wähle ich einen Raum?', 'Die Räume sind wie ein <b>Haus</b> gezeichnet: oben das Obergeschoss, in der Mitte das Erdgeschoss, unter dem Boden das Untergeschoss. Tipp auf einen Raum, dann geht dort das Licht an und er ist ausgewählt. Nochmals tippen wählt ihn wieder ab. Beamer und anderes Material stehen unter dem Haus.'],
+                ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, tipp auf alle benötigten Räume und Materialien. Unter dem Haus steht, was du ausgewählt hast.'],
+                ['Warum kann ich einen Raum nicht anwählen?', 'Er ist zur gewählten Zeit schon <b>belegt</b>; die Zeit steht im Raum. Ändere Datum oder Zeit, dann wird die Anzeige sofort neu geprüft. Bei <b>angefragt</b> liegt erst eine unbestätigte Anfrage vor, du kannst den Raum trotzdem anfragen.'],
+            ],
+        ],
+        'rooms' => [
+            'area' => 'calendar', 'title' => 'Räume im Haus', 'menu' => 'reservations', 'routes' => ['rooms.index', 'rooms.show'],
+            'intro' => 'Alle Räume als Haus mit Stockwerken. Jeder Raum hat eine eigene Seite mit Verantwortlichen, Raumordnung und Plan.',
+            'faq' => [
+                ['Was finde ich auf der Seite eines Raums?', 'Beschreibung, <b>Raumordnung</b> (PDF und Fotos, wie alles stehen soll), <b>Situationsplan und Gebäudeplan</b>, die Raumverantwortlichen und die nächsten Reservationen. Mit «Diesen Raum buchen» reservierst du ihn direkt.'],
+                ['Wer ist verantwortlich?', 'Entweder eine Person, auf Wunsch mit <b>Stellvertretung</b>, oder eine ganze <b>Gruppe</b> bzw. ein Team. Wer Räume und Material verwalten darf, trägt das auf der Seite des Raums unter «Verantwortlich» ein.'],
+                ['Ich bin verantwortlich. Was kann ich tun?', 'Du änderst Beschreibung, Raumordnung und Pläne selber. Dafür brauchst du kein weiteres Recht.'],
+                ['Bekomme ich eine E-Mail, wenn mein Raum gebucht wird?', 'Ja, sobald eine Buchung gültig ist, und auch, wenn eine gültige Buchung wegfällt. Willst du das nicht, nimm auf der Seite des Raums den Haken bei «Mir eine E-Mail schicken» weg. Das gilt nur für dich, die anderen Verantwortlichen entscheiden selber. Für eigene Buchungen kommt keine E-Mail.'],
+                ['Welche Dateien kann ich hinterlegen?', 'PDF und Bilder (JPG, PNG, WebP) bis 10 MB. Fotos werden automatisch verkleinert, und der Aufnahmeort wird entfernt.'],
             ],
         ],
         'reservations-list' => [
@@ -635,14 +648,17 @@ return [
             ],
         ],
         'admin-resources' => [
-            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'infrastructure', 'routes' => ['admin.resources', 'admin.material'],
-            'intro' => 'Alles, was reserviert werden kann: Räume, Beamer, Fahrzeuge … Räume und Material haben je eine eigene Seite unter Administration → Infrastruktur.',
+            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'infrastructure', 'routes' => ['admin.resources', 'admin.resources.list', 'admin.resources.create', 'admin.material', 'admin.material.list', 'admin.material.create'],
+            'intro' => 'Alles, was reserviert werden kann: Räume nach Stockwerk, daneben das Material wie Beamer oder Fahrzeuge. Klick auf eine Kachel für alle Angaben.',
             'faq' => [
+                ['Wie erfasse ich einen Raum oder ein Material?', 'Mit dem Knopf «Neuer Raum» bzw. «Neues Material» oben rechts. Nach dem Anlegen kannst du auf der Seite Raumordnung, Fotos und Pläne hinterlegen.'],
+                ['Wer muss verantwortlich sein?', 'Jeder Raum und jedes Material braucht eine verantwortliche Person, auf Wunsch mit Stellvertretung, oder eine Gruppe. Fehlt jemand, steht das orange auf der Kachel und als Zahl im Menü.'],
+                ['Kann ich einen Raum löschen?', 'Ja, auf seiner Seite unter «Verwalten». Hat er schon Reservationen, wird er nur deaktiviert. So bleiben die alten Reservationen nachvollziehbar.'],
+                ['Etwas steht bei den Räumen, ist aber Material. Was nun?', 'Öffne die Seite und ändere unter «Verwalten» die Art.'],
+                ['Wozu dienen die Gruppen?', 'Sie ordnen Räume und Material im Kalender und im Filter, zum Beispiel «Räume» oder «Technik».'],
+                ['Wie kommt ein Raum ins richtige Stockwerk?', 'Beim Reservieren erscheinen die Räume als Haus. Beginnt der Name mit einer Raumnummer, geht das von selbst: <b>U</b> für Untergeschoss, <b>E</b> für Erdgeschoss, <b>O</b> für Obergeschoss, zum Beispiel «E12 Saal». Sonst trägst du das Geschoss beim Raum ein, auch «2. Obergeschoss» oder «Dachgeschoss». Räume ohne Geschoss stehen unter dem Haus.'],
                 ['Wie gebe ich einem Team die Verantwortung für die Infrastruktur?', 'Ein Administrator öffnet Rollen & Rechte → «Spezialrechte» und fügt die Gruppe oder das Team hinzu, falls es dort noch fehlt. Dann «Rechte, Menüpunkte und Felder» aufklappen, «Alle einblenden» wählen, unter «Infrastruktur» das Häkchen bei «Infrastruktur verwalten» setzen und speichern. Die Mitglieder sehen danach das Zahnrad mit dem Abschnitt «Infrastruktur», sonst nichts Neues.'],
                 ['Warum kann ich hier nichts ändern?', 'Dann darfst du die Seite nur ansehen. Zum Ändern brauchst du das Recht «Infrastruktur verwalten».'],
-                ['Etwas steht auf der falschen Seite. Wie verschiebe ich es?', 'Wähle beim Eintrag «Raum» oder «Material» und klicke auf «Speichern». Er wechselt dann auf die andere Seite, seine Reservationen bleiben.'],
-                ['Kann ich einen Raum löschen?', 'Hat er schon Reservationen, wird er nur deaktiviert. So bleiben die alten Reservationen nachvollziehbar.'],
-                ['Wozu dienen die Gruppen?', 'Sie ordnen Räume und Material im Kalender und im Filter, zum Beispiel «Erdgeschoss» oder «Technik».'],
             ],
         ],
         'admin-support' => [

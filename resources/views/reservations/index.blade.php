@@ -2,6 +2,7 @@
 @php
     use App\Support\Icon;
     $m = $month->format('Y-m');
+    $showRooms = auth()->check() && ! auth()->user()->isVisitor();   // Raumseiten ab Stufe Mitglied
     $todayStr = today()->format('Y-m-d');
     $isWeek = in_array($view, ['week', 'plan'], true);
     if ($isWeek) {
@@ -48,6 +49,7 @@
     <div class="page-head">
         <h1>Reservationen <small>{{ $isWeek ? $label : month_label($month) }}</small></h1>
         <div class="page-actions">
+            @if ($showRooms)<a class="btn btn-light" href="{{ route('rooms.index') }}">{!! Icon::svg('building', 15) !!}Räume</a>@endif
             @auth
                 <a class="btn btn-dark" href="{{ route('reservations.create') }}">{!! Icon::svg('plus', 15) !!}Reservation erfassen</a>
             @else
@@ -122,7 +124,7 @@
                     <tr class="plan-group"><td colspan="8">{{ $g->name }}</td></tr>
                     @foreach ($g->items as $res)
                         <tr data-g="{{ $res->id }}">
-                            <td class="plan-res"><i class="dot" style="--c: {{ $res->color }}"></i>{{ $res->name }}</td>
+                            <td class="plan-res"><i class="dot" style="--c: {{ $res->color }}"></i>@if ($showRooms)<a href="{{ route('rooms.show', $res->id) }}" title="Angaben zum Raum">{{ $res->name }}</a>@else{{ $res->name }}@endif</td>
                             @for ($i = 0; $i < 7; $i++)
                                 @php $key = $weekStart->copy()->addDays($i)->format('Y-m-d'); @endphp
                                 <td>@foreach ($items as $r)@if ($r->resource_id === $res->id && substr($r->starts_at, 0, 10) === $key)<span class="plan-slot{{ $r->status === 'pending' ? ' pending' : '' }}" style="--c: {{ $r->color }}" title="{{ $tipFor($r) }}">{{ dt($r->starts_at)->format('H:i') }}–{{ dt($r->ends_at)->format('H:i') }}{!! $askBtn($r) !!}</span>@endif @endforeach</td>

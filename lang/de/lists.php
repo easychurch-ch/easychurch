@@ -10,6 +10,8 @@ return [
         'status' => 'Status', 'contactName' => 'Kontakt', 'contactEmail' => 'E-Mail', 'contactPhone' => 'Telefon',
         'statuses' => ['pending' => 'Anfrage', 'confirmed' => 'Bestätigt', 'rejected' => 'Abgelehnt'],
     ],
+    'resources' => ['name' => 'Name', 'floor' => 'Geschoss', 'capacity' => 'Plätze', 'group' => 'Gruppe', 'owner' => 'Verantwortlich', 'deputy' => 'Stellvertretung', 'hasOwner' => 'Hat Verantwortliche',
+        'rules' => 'Raumordnung', 'manual' => 'Anleitung', 'plan' => 'Plan', 'description' => 'Beschreibung', 'active' => 'Reservierbar'],
     'duties' => ['name' => 'Dienst', 'teams' => 'Teams', 'eventGroups' => 'Termingruppen', 'people' => 'Direkt zugeteilt', 'slots' => 'Einteilungen', 'description' => 'Beschreibung'],
     'rota' => [
         'event' => 'Termin', 'startsAt' => 'Datum', 'team' => 'Dienst', 'person' => 'Eingeteilt', 'group' => 'Termingruppe',

@@ -65,6 +65,7 @@ return [
         'reservations' => [
             'month' => 'die Belegung im Monat',
             'plan' => 'alle Räume nebeneinander',
+            'rooms' => 'alle Räume im Haus, mit Plan und Raumordnung',
             'list' => 'alle Reservationen zum Suchen und Filtern',
             'new' => 'einen Raum oder Material buchen',
         ],
