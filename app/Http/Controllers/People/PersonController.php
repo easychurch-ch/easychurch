@@ -47,12 +47,17 @@ class PersonController extends Controller
         if (! \App\Support\Nda::satisfied($user)) {
             return view('people.locked');   // erst den Hinweis zum Schutz von Personendaten bestätigen
         }
+        $fresh = ListState::isFresh($request, 'people.people');
         $list = $this->list($request);
 
         $all = \App\Modules\People\GroupTree::all();
         $flat = fn (string $flag) => $all->filter(fn ($g) => $g->{$flag} && $g->is_active)->sortBy('name')->map(fn ($g) => ['id' => $g->id, 'name' => $g->name, 'members' => $g->members])->values()->all();
 
-        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $flat('is_team'), 'small' => \App\Modules\People\GroupTree::smallGroups()]);
+        $teams = $flat('is_team');
+        $small = \App\Modules\People\GroupTree::smallGroups();
+        $picks = \App\Modules\People\GroupPicks::resolve($request, $list->state, ['all' => $all->keys()->all(), 'teams' => array_column($teams, 'id'), 'small' => array_column($small, 'id')], $fresh);
+
+        return view('people.index', ['list' => $list, 'result' => $list->page(), 'tree' => \App\Modules\People\GroupTree::tree(null, $all), 'teams' => $teams, 'small' => $small, 'picks' => $picks, 'groupNames' => $all->pluck('name', 'id')->all() + array_column($small, 'name', 'id')]);
     }
 
     public function export(Request $request): StreamedResponse

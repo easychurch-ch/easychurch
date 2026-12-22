@@ -32,15 +32,21 @@ class Backup
         $gz = $gzip ? gzopen($file, 'wb6') : fopen($file, 'wb');
         $write = $gzip ? 'gzwrite' : 'fwrite';
         $pdo = DB::connection()->getPdo();
+        $buffered = constant(defined('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY') ? 'Pdo\Mysql::ATTR_USE_BUFFERED_QUERY' : 'PDO::MYSQL_ATTR_USE_BUFFERED_QUERY');
         $write($gz, "-- easychurch Backup {$name}\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n\n");
 
         foreach (Schema::getTables() as $t) {
             $table = $t['name'];
             $create = (array) DB::selectOne("SHOW CREATE TABLE `{$table}`");
             $write($gz, "DROP TABLE IF EXISTS `{$table}`;\n".array_values($create)[1].";\n\n");
-            foreach (DB::table($table)->cursor() as $row) {
-                $values = array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), (array) $row);
-                $write($gz, "INSERT INTO `{$table}` VALUES (".implode(',', $values).");\n");
+            $pdo->setAttribute($buffered, false);   // Zeile für Zeile vom Server: Bilder und PDFs dürfen den Speicher nicht füllen
+            try {
+                foreach (DB::table($table)->cursor() as $row) {
+                    $values = array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string) $v), (array) $row);
+                    $write($gz, "INSERT INTO `{$table}` VALUES (".implode(',', $values).");\n");
+                }
+            } finally {
+                $pdo->setAttribute($buffered, true);
             }
             $write($gz, "\n");
         }

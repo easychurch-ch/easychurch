@@ -7,7 +7,8 @@
  *   area   – Bereich auf der Hilfeseite (siehe 'areas')
  *   title  – Titel
  *   menu   – sichtbar, wenn der Menüpunkt im Hauptmenü der Person steht (Schlüssel aus Navigation),
- *            'member' = ab Mitglied, 'admin' = hat Zugang zur Administration, null/fehlt = alle Angemeldeten
+ *            'member' = ab Mitglied, 'admin' = hat Zugang zu Verwaltung oder Systemadministration,
+ *            'infrastructure' = sieht den Abschnitt Infrastruktur der Administration, null/fehlt = alle Angemeldeten
  *   can    – zusätzlich nötiges Recht (eines genügt)
  *   routes – Seiten, auf denen das (i) beim Titel dieses Thema öffnet ('route?view=x' für Unteransichten)
  *   intro  – kurze Erklärung, faq – [Frage, Antwort] aus Sicht der Anwender (einfaches HTML erlaubt)
@@ -85,6 +86,7 @@ return [
             'faq' => [
                 ['Wie suche ich in einer Liste?', 'Tipp oben ins Suchfeld. Gesucht wird in den angezeigten Spalten.'],
                 ['Wie filtere ich nach einer Spalte?', 'Klick auf das <b>Filter-Symbol</b> in der Werkzeugleiste. Unter den Spaltenköpfen erscheint eine Filterzeile. Trag dort ein, was du suchst, zum Beispiel einen Ort oder einen Zeitraum. Nochmals auf das Symbol klicken blendet die Zeile wieder aus.'],
+                ['Wie entferne ich alle Filter auf einmal?', 'Sobald ein Filter aktiv ist, steht rechts am Filter-Knopf ein <b>rotes X</b>. Ein Klick darauf entfernt alle Filter der Liste. Suche, Sortierung und Spalten bleiben. Bei den Personen verschwindet dabei auch die Gruppenauswahl im offenen Reiter.'],
                 ['Wie sortiere ich?', 'Klick auf einen Spaltenkopf. Ein zweiter Klick dreht die Reihenfolge um.'],
                 ['Wie blende ich Spalten ein oder aus?', 'Über den Knopf «Spalten» wählst du, welche Spalten angezeigt werden.'],
                 ['Wofür sind die Kästchen am Zeilenanfang?', 'Bei manchen Listen, zum Beispiel Benutzer, wählst du damit mehrere Einträge aus. Oben erscheinen dann die möglichen Aktionen.'],
@@ -102,7 +104,8 @@ return [
             'intro' => 'Die Personenliste zeigt alle erfassten Personen der Gemeinde. Rechts filterst du nach Gruppen, Teams oder Kleingruppen.',
             'faq' => [
                 ['Wie finde ich eine bestimmte Person?', 'Tipp den Namen oben ins Suchfeld der Liste. Schon zwei Buchstaben genügen.'],
-                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts (auf dem Handy über die Lasche «Gruppen» am rechten Rand) auf den <b>Kreis</b> vor der Gruppe, dem Team oder der Kleingruppe; ein zweiter Klick hebt den Filter wieder auf. Ein Klick auf die Zeile klappt die Untergruppen auf. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
+                ['Wie sehe ich nur die Mitglieder einer Gruppe?', 'Klick rechts (auf dem Handy über die Lasche «Gruppen» am rechten Rand) auf den <b>Kreis</b> vor der Gruppe, dem Team oder der Kleingruppe; ein zweiter Klick nimmt sie wieder weg. Ein Klick auf die Zeile klappt die Untergruppen auf. Der Titel zeigt dann den Gruppenpfad; ein Klick auf einen Teil des Pfads wechselt zur übergeordneten Gruppe. Über die drei Punkte beim Titel kommst du zurück zur Gruppe.'],
+                ['Kann ich mehrere Gruppen gleichzeitig anzeigen?', 'Ja, klick einfach mehrere Kreise an. Die Liste zeigt dann alle Personen, die in <b>mindestens einer</b> dieser Gruppen sind, jede nur einmal. «Alle», «Teams» und «Kleingruppen» haben je ihre eigene Auswahl: Wechselst du den Reiter, gilt die Auswahl dieses Reiters; hat er keine, siehst du alle Personen. easychurch merkt sich deine Auswahl, auch nach dem Abmelden. <b>«Filter entfernen»</b> löscht nur die Auswahl im offenen Reiter.'],
                 ['Wie schreibe ich allen Personen in der Liste eine E-Mail?', 'Filtere die Liste wie gewünscht und wähle beim Export «Als E-Mail-Adressliste». Du erhältst alle Adressen mit Semikolon getrennt, doppelte nur einmal. Füge sie in deinem Mail-Programm am besten ins Feld «BCC» ein.'],
                 ['Wie erfasse ich eine neue Person?', 'Mit «+ Neue Person» oben rechts. Nur Vor- und Nachname sind nötig, den Rest kannst du später ergänzen. Den Knopf sieht nur, wer Personen bearbeiten darf.'],
                 ['Wie lade ich eine Person zu easychurch ein?', 'Über die drei Punkte am Zeilenende → «Einladen». Die Person erhält eine E-Mail mit einem Link, um ihr Konto einzurichten. Dafür braucht sie eine E-Mail-Adresse.'],
@@ -277,10 +280,11 @@ return [
             'area' => 'calendar', 'title' => 'Reservationen', 'menu' => 'reservations', 'routes' => ['reservations.index'],
             'intro' => 'Hier siehst du, wann welche Räume und welches Material belegt sind, und reservierst sie selbst.',
             'faq' => [
-                ['Wie reserviere ich einen Raum?', 'Klick auf «Reservation erfassen» oder direkt auf einen Tag im Kalender. Wähle Raum oder Material, Datum, Zeit und Zweck.'],
+                ['Wie reserviere ich einen Raum?', 'Klick auf «Reservation erfassen» oder direkt auf einen Tag im Kalender. Wähle Datum und Zeit, ob es für die Gemeinde oder privat ist, die Gruppe, den Zweck und den Raum oder das Material.'],
                 ['Warum ist meine Reservation blass oder gestrichelt?', 'Sie ist noch eine <b>Anfrage</b>. Das Sekretariat bestätigt sie; danach erscheint sie normal im Kalender.'],
                 ['Was ist der Belegungsplan?', 'Eine Wochenansicht mit allen Räumen untereinander. So siehst du schnell, welcher Raum wann frei ist.'],
                 ['Wie zeige ich nur bestimmte Räume an?', 'Nimm rechts den Haken bei den anderen Räumen weg (auf dem Handy über die Lasche «Räume & Infrastruktur» am rechten Rand).'],
+                ['Wie sehe ich nur meine Reservationen?', 'Klick oben auf <b>«Meine»</b>: Du siehst nur, was du selber gebucht hast. <b>«Meine Gruppen»</b> zeigt, was für deine Gruppen, Teams und Kleingruppen gebucht ist, egal von wem. Das gilt in Monat, Woche, Plan und Liste; «Alle» hebt die Auswahl auf.'],
                 ['Der Raum ist schon belegt. Was nun?', 'Eine Doppelbelegung ist nicht möglich. Wähle eine andere Zeit oder einen anderen Raum, oder sprich dich mit der Person ab, die reserviert hat: Fahr dazu mit der Maus über die Reservation und klick auf das <b>Couvert</b>.'],
                 ['Wie sehe ich, wer reserviert hat?', 'Fahr mit der Maus über die Reservation. Ab der Stufe Mitglied steht dort «Gebucht von». In der Liste steht der Name direkt bei der Reservation.'],
                 ['Wie stelle ich eine Rückfrage zu einer Reservation?', 'Fahr mit der Maus über die Reservation (in jeder Ansicht) und klick auf das <b>Couvert</b>, das dann erscheint. Schreib deine Frage und «Rückfrage senden». Sie geht an die Person, die reserviert hat; hat diese kein Konto, ans Sekretariat. Die Antwort findest du im Austausch unter «Privat», die Glocke oben rechts zeigt neue Nachrichten.'],
@@ -288,11 +292,28 @@ return [
         ],
         'reservation-form' => [
             'area' => 'calendar', 'title' => 'Reservation erfassen', 'menu' => 'reservations', 'routes' => ['reservations.create'],
-            'intro' => 'Raum oder Material wählen, Datum und Zeit angeben und kurz den Zweck nennen.',
+            'intro' => 'Datum und Zeit angeben, Gemeinde oder privat wählen, kurz den Zweck nennen und Raum oder Material ankreuzen.',
             'faq' => [
+                ['Wann wähle ich «Gemeinde», wann «Privat»?', '«Gemeinde» gilt für alles, was zur Gemeinde gehört: Gruppen, Teams, Anlässe, Sitzungen. «Privat» wählst du für eigene Anlässe, zum Beispiel ein Geburtstagsfest.'],
+                ['Welche Gruppen kann ich auswählen?', 'Die Gruppen, Teams und Kleingruppen, in denen du dabei bist oder die du leitest. Wer Reservationen verwaltet oder Personen ansehen darf, sieht alle. Fehlt das Feld, bist du in keiner Gruppe eingetragen. Bei «Privat» ist keine Gruppe nötig.'],
+                ['Wer sieht, für wen ich reserviert habe?', 'Alle ab der Stufe Mitglied sehen die Gruppe bzw. «Privat» und den Zweck. Besucher sehen nur Raum und Zeit.'],
                 ['Wird meine Reservation sofort gültig?', 'Wenn du Reservationen verwalten darfst, ja. Sonst ist sie eine Anfrage, die das Sekretariat bestätigt.'],
-                ['Warum werden Name und Telefon abgefragt?', 'Damit das Sekretariat dich bei Rückfragen erreicht. Diese Angaben sehen nur die Verantwortlichen.'],
-                ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, wähle alle benötigten Räume und Materialien aus.'],
+                ['Warum kann ich Name, E-Mail und Telefon nicht ändern?', '«Gebucht von» kommt automatisch aus deinem Konto. So ist immer klar, wer reserviert hat, und das Sekretariat erreicht dich bei Rückfragen. Stimmt etwas nicht, ändere es unter «Mein Profil». Nur wenn keine Telefonnummer hinterlegt ist, kannst du hier eine eintragen. E-Mail und Telefon sehen nur die Verantwortlichen.'],
+                ['Kann ich für eine andere Person reservieren?', 'Ja, wenn du das Recht «Reservationen für andere Personen buchen» hast (standardmässig Gemeindeleitung, Angestellte und Administration). Tippe unter «Gebucht von» den Namen und wähle die Person aus den Vorschlägen. Die Reservation gehört dann dieser Person: Sie sieht sie unter «Meine» und bekommt die Rückfragen. Das Sekretariat sieht zusätzlich, wer sie eingetragen hat.'],
+                ['Wie wähle ich einen Raum?', 'Die Räume sind wie ein <b>Haus</b> gezeichnet: oben das Obergeschoss, in der Mitte das Erdgeschoss, unter dem Boden das Untergeschoss. Tipp auf einen Raum, dann geht dort das Licht an und er ist ausgewählt. Nochmals tippen wählt ihn wieder ab. Beamer und anderes Material stehen unter dem Haus.'],
+                ['Kann ich mehrere Räume auf einmal reservieren?', 'Ja, tipp auf alle benötigten Räume und Materialien. Unter dem Haus steht, was du ausgewählt hast.'],
+                ['Warum kann ich einen Raum nicht anwählen?', 'Er ist zur gewählten Zeit schon <b>belegt</b>; die Zeit steht im Raum. Ändere Datum oder Zeit, dann wird die Anzeige sofort neu geprüft. Bei <b>angefragt</b> liegt erst eine unbestätigte Anfrage vor, du kannst den Raum trotzdem anfragen.'],
+            ],
+        ],
+        'rooms' => [
+            'area' => 'calendar', 'title' => 'Räume im Haus', 'menu' => 'reservations', 'routes' => ['rooms.index', 'rooms.show'],
+            'intro' => 'Alle Räume als Haus mit Stockwerken. Jeder Raum hat eine eigene Seite mit Verantwortlichen, Raumordnung und Plan.',
+            'faq' => [
+                ['Was finde ich auf der Seite eines Raums?', 'Beschreibung, <b>Raumordnung</b> (PDF und Fotos, wie alles stehen soll), <b>Situationsplan und Gebäudeplan</b>, die Raumverantwortlichen und die nächsten Reservationen. Mit «Diesen Raum buchen» reservierst du ihn direkt.'],
+                ['Wer ist verantwortlich?', 'Entweder eine Person, auf Wunsch mit <b>Stellvertretung</b>, oder eine ganze <b>Gruppe</b> bzw. ein Team. Wer Räume und Material verwalten darf, trägt das auf der Seite des Raums unter «Verantwortlich» ein.'],
+                ['Ich bin verantwortlich. Was kann ich tun?', 'Du änderst Beschreibung, Raumordnung und Pläne selber. Dafür brauchst du kein weiteres Recht.'],
+                ['Bekomme ich eine E-Mail, wenn mein Raum gebucht wird?', 'Ja, sobald eine Buchung gültig ist, und auch, wenn eine gültige Buchung wegfällt. Willst du das nicht, nimm auf der Seite des Raums den Haken bei «Mir eine E-Mail schicken» weg. Das gilt nur für dich, die anderen Verantwortlichen entscheiden selber. Für eigene Buchungen kommt keine E-Mail.'],
+                ['Welche Dateien kann ich hinterlegen?', 'PDF und Bilder (JPG, PNG, WebP) bis 10 MB. Fotos werden automatisch verkleinert, und der Aufnahmeort wird entfernt.'],
             ],
         ],
         'reservations-list' => [
@@ -439,14 +460,16 @@ return [
             ],
         ],
         'chat-private' => [
-            'area' => 'chat', 'title' => 'Private Nachrichten und Rückfragen', 'routes' => ['chat.private.index', 'chat.private.show'],
-            'intro' => 'Hier stehen deine privaten Unterhaltungen, zum Beispiel Rückfragen zu einer Reservation. Nur die Beteiligten sehen sie.',
+            'area' => 'chat', 'title' => 'Private Chats und Rückfragen', 'routes' => ['chat.private.index', 'chat.private.show', 'chat.private.create'],
+            'intro' => 'Hier schreibst du einer oder mehreren Personen direkt. Auch Rückfragen zu einer Reservation stehen hier. Nur die Beteiligten sehen einen Chat.',
             'faq' => [
-                ['Woher weiss ich, dass eine Nachricht auf mich wartet?', 'Oben rechts erscheint eine <b>Glocke</b> mit einer roten Zahl. Zusätzlich bekommst du eine E-Mail, wenn du die Nachricht nicht vorher gelesen hast.'],
+                ['Wie beginne ich einen neuen Chat?', 'Klick links unter «Privat» auf <b>Neuer Chat</b>. Gib einen Namen ein und wähle die Person aus der Liste. Für einen Chat zu mehreren wählst du weitere Personen. Schreib deine Nachricht und klick auf «Senden». Neue Chats beginnen kannst du ab Stufe Mitglied, wenn der Austausch für dich freigeschaltet ist.'],
+                ['Wozu dient das Thema?', 'Das Thema ist freiwillig und wird zum Titel des Chats. Ohne Thema heisst der Chat wie die beteiligten Personen. Schreibst du einer einzelnen Person ohne Thema, geht euer bisheriger Chat weiter.'],
+                ['Warum finde ich eine Person nicht?', 'Du kannst nur Personen wählen, die ein Konto haben und mindestens Mitglied sind. Gäste und gesperrte Konten erscheinen nicht.'],
+                ['Woher weiss ich, dass eine Nachricht auf mich wartet?', 'Die <b>Glocke</b> oben rechts zeigt eine rote Zahl. Klick darauf, um die neuen Nachrichten zu sehen. Ohne Zahl gibt es nichts Neues. Zusätzlich bekommst du eine E-Mail, wenn du die Nachricht nicht vorher gelesen hast.'],
                 ['Wie oft bekomme ich E-Mails?', 'easychurch sammelt neue Nachrichten und schickt dir spätestens nach der Zeit, die du unter <b>Mein Profil → Benachrichtigung per E-Mail</b> wählst, eine E-Mail: 5, 15 oder 30 Minuten, 1 oder 3 Stunden (Standard: 1 Stunde). Die Nachricht selbst steht nicht im Mail; du liest und beantwortest sie hier.'],
                 ['Wie antworte ich?', 'Schreib unten ins Feld und drück <kbd>Enter</kbd>. Für eine neue Zeile drückst du <kbd>Umschalt</kbd>+<kbd>Enter</kbd>.'],
-                ['Was bedeutet «Erledigt»?', 'Ist die Frage geklärt, klick oben auf «Erledigt». Die Unterhaltung rückt in der Liste nach unten. Schreibt jemand wieder, ist sie automatisch wieder offen.'],
-                ['Wie beginne ich eine neue Unterhaltung?', 'Im Moment über eine Rückfrage: bei den Reservationen mit dem Couvert.'],
+                ['Was bedeutet «Erledigt»?', 'Bei Rückfragen und Chats mit Thema: Ist die Frage geklärt, klick oben auf «Erledigt». Die Unterhaltung rückt in der Liste nach unten. Schreibt jemand wieder, ist sie automatisch wieder offen.'],
                 ['Kann die Administration meine privaten Nachrichten lesen?', 'Nein, in easychurch sehen nur die Beteiligten eine Unterhaltung.'],
             ],
         ],
@@ -634,11 +657,17 @@ return [
             ],
         ],
         'admin-resources' => [
-            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'admin', 'routes' => ['admin.resources'],
-            'intro' => 'Alles, was reserviert werden kann: Räume, Beamer, Fahrzeuge …',
+            'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'infrastructure', 'routes' => ['admin.resources', 'admin.resources.list', 'admin.resources.create', 'admin.material', 'admin.material.list', 'admin.material.create'],
+            'intro' => 'Alles, was reserviert werden kann: Räume nach Stockwerk, daneben das Material wie Beamer oder Fahrzeuge. Klick auf eine Kachel für alle Angaben.',
             'faq' => [
-                ['Kann ich einen Raum löschen?', 'Hat er schon Reservationen, wird er nur deaktiviert. So bleiben die alten Reservationen nachvollziehbar.'],
-                ['Wozu dienen die Gruppen?', 'Sie ordnen Räume und Material im Kalender und im Filter, zum Beispiel «Erdgeschoss» oder «Technik».'],
+                ['Wie erfasse ich einen Raum oder ein Material?', 'Mit dem Knopf «Neuer Raum» bzw. «Neues Material» oben rechts. Nach dem Anlegen kannst du auf der Seite Raumordnung, Fotos und Pläne hinterlegen.'],
+                ['Wer muss verantwortlich sein?', 'Jeder Raum und jedes Material braucht eine verantwortliche Person, auf Wunsch mit Stellvertretung, oder eine Gruppe. Fehlt jemand, steht das orange auf der Kachel und als Zahl im Menü.'],
+                ['Kann ich einen Raum löschen?', 'Ja, auf seiner Seite unter «Verwalten». Hat er schon Reservationen, wird er nur deaktiviert. So bleiben die alten Reservationen nachvollziehbar.'],
+                ['Etwas steht bei den Räumen, ist aber Material. Was nun?', 'Öffne die Seite und ändere unter «Verwalten» die Art.'],
+                ['Wozu dienen die Gruppen?', 'Sie ordnen Räume und Material im Kalender und im Filter, zum Beispiel «Räume» oder «Technik».'],
+                ['Wie kommt ein Raum ins richtige Stockwerk?', 'Beim Reservieren erscheinen die Räume als Haus. Beginnt der Name mit einer Raumnummer, geht das von selbst: <b>U</b> für Untergeschoss, <b>E</b> für Erdgeschoss, <b>O</b> für Obergeschoss, zum Beispiel «E12 Saal». Sonst trägst du das Geschoss beim Raum ein, auch «2. Obergeschoss» oder «Dachgeschoss». Räume ohne Geschoss stehen unter dem Haus.'],
+                ['Wie gebe ich einem Team die Verantwortung für die Infrastruktur?', 'Ein Administrator öffnet Rollen & Rechte → «Spezialrechte» und fügt die Gruppe oder das Team hinzu, falls es dort noch fehlt. Dann «Rechte, Menüpunkte und Felder» aufklappen, «Alle einblenden» wählen, unter «Infrastruktur» das Häkchen bei «Infrastruktur verwalten» setzen und speichern. Die Mitglieder sehen danach das Zahnrad mit dem Abschnitt «Infrastruktur», sonst nichts Neues.'],
+                ['Warum kann ich hier nichts ändern?', 'Dann darfst du die Seite nur ansehen. Zum Ändern brauchst du das Recht «Infrastruktur verwalten».'],
             ],
         ],
         'admin-support' => [

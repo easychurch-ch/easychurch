@@ -22,10 +22,10 @@ use Illuminate\Support\Facades\DB;
  */
 class LevelMatrix
 {
-    /** Themen = Hauptmenü und die beiden Bereiche der Administration; Reihenfolge wie im Menü. */
+    /** Themen = Hauptmenü und die drei Bereiche der Administration; Reihenfolge wie im Menü. */
     public const THEMES = [
         'portal' => 'Portal', 'overview' => 'Übersicht', 'people' => 'Personen', 'search' => 'Personensuche', 'groups' => 'Gruppen', 'mygroups' => 'Meine Gruppen', 'events' => 'Termine',
-        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch', 'plugins' => 'Plugins', 'management' => 'Verwaltung', 'system' => 'Systemadministration',
+        'reservations' => 'Reservationen', 'rota' => 'Dienstplan', 'chat' => 'Austausch', 'plugins' => 'Plugins', 'management' => 'Verwaltung', 'infrastructure' => 'Infrastruktur', 'system' => 'Systemadministration',
     ];
 
     /**
@@ -36,12 +36,13 @@ class LevelMatrix
         'people.search' => 'visitor',
         'people.directory.address' => 'staff', 'people.directory.phone' => 'staff', 'people.contact.request' => 'staff',
         'people.read' => 'leadership', 'people.fields.sensitive' => 'leadership', 'admin.audit' => 'leadership', 'rota.names' => 'staff', 'chat.use' => 'member',
+        'reservations.behalf' => 'leadership',
     ];
 
-    /** Rechte der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
+    /** Rechte der Infrastruktur und der Systemadministration: standardmässig nur der Administrator (Angestellte sehen die Seiten nur an); in der Matrix vergebbar. */
     public const ADMIN_ONLY = ['admin.roles', 'admin.import', 'events.groups', 'reservations.resources', 'admin.system', 'admin.auth', 'admin.settings', 'admin.design', 'admin.views', 'admin.fields', 'people.groups.roles', 'chat.manage', 'admin.plugins'];
 
-    /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
+    /** Menüpunkte, die nicht schon ab «Mitglied» gelten: Infrastruktur und Systemadministration (nur ansehen) ab «Gemeindeleitung», Personensuche ab «Registriert». */
     public static function menuDefaultLevel(string $key): string
     {
         $main = explode('.', $key)[1] ?? '';
@@ -56,9 +57,9 @@ class LevelMatrix
     private const RIGHT_THEME = [
         'people.search' => 'search', 'people.directory.address' => 'search', 'people.directory.phone' => 'search', 'people.contact.request' => 'search', 'people.read' => 'people', 'people.write' => 'people', 'people.restore' => 'people', 'people.import' => 'people',
         'people.export' => 'people', 'people.fields.sensitive' => 'people', 'people.groups' => 'groups', 'people.groups.approve' => 'groups', 'people.groups.roles' => 'groups', 'people.changes.approve' => 'people', 'people.contact.approve' => 'people',
-        'events.write' => 'events', 'reservations.manage' => 'reservations',
+        'events.write' => 'events', 'reservations.manage' => 'reservations', 'reservations.behalf' => 'reservations',
         'rota.write' => 'rota', 'rota.names' => 'rota', 'chat.use' => 'chat', 'chat.manage' => 'chat',
-        'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'system', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system', 'admin.plugins' => 'system',
+        'admin.roles' => 'system', 'admin.import' => 'system', 'events.groups' => 'system', 'reservations.resources' => 'infrastructure', 'admin.system' => 'system', 'admin.auth' => 'system', 'admin.settings' => 'system', 'admin.design' => 'system', 'admin.views' => 'system', 'admin.fields' => 'system', 'admin.plugins' => 'system',
     ];
 
     /** @return list<string> */

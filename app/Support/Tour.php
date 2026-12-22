@@ -84,7 +84,7 @@ class Tour
         $steps[] = self::step('bell', ['#bell-btn']);
         $steps[] = self::step('help', ['#help-btn']);
         $steps[] = self::step('user', ['#user-btn']);
-        if ($nav['management'] || $nav['system']) {
+        if ($nav['management'] || $nav['infrastructure'] || $nav['system']) {
             $steps[] = self::step('admin', ['#settings-btn']);
         }
         $steps[] = self::step($visitor ? 'endVisitor' : 'end', []);

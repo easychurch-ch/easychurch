@@ -39,7 +39,7 @@ class MobileMenuTest extends TestCase
         $html = $this->actingAs($admin)->get('/overview')->assertOk()->getContent();
         $bottom = substr($html, strpos($html, '<nav class="bottom-nav"'));
         $nav = Navigation::for($admin);
-        $all = array_merge($nav['main'], $nav['extra'], $nav['management'], $nav['system'], ...array_column($nav['sections'], 'items'));
+        $all = array_merge($nav['main'], $nav['extra'], $nav['management'], $nav['infrastructure'], $nav['system'], ...array_column($nav['sections'], 'items'));
         $this->assertContains('Infrastruktur', array_column($all, 'label'));
         foreach ($all as $i) {
             $this->assertStringContainsString('href="'.e($i['url']).'"', $bottom, 'Fehlt auf dem Handy: '.$i['label']);
@@ -50,7 +50,7 @@ class MobileMenuTest extends TestCase
     public function test_sections_follow_with_their_heading(): void
     {
         $item = fn (string $key, bool $active = false, ?array $todo = null) => ['key' => $key, 'label' => $key, 'icon' => 'grid', 'url' => '/'.$key, 'active' => $active, 'todo' => $todo];
-        $nav = ['main' => array_map($item, ['portal', 'a', 'b', 'c', 'd', 'e', 'f', 'g']), 'extra' => [], 'management' => [], 'system' => [],
+        $nav = ['main' => array_map($item, ['portal', 'a', 'b', 'c', 'd', 'e', 'f', 'g']), 'extra' => [], 'management' => [], 'infrastructure' => [], 'system' => [],
             'sections' => [['key' => 'synology', 'label' => 'Dateiablage', 'items' => [$item('file', true, ['count' => 2, 'level' => 'orange', 'label' => 'x'])]]]];
         $m = Navigation::mobile($nav);
         $this->assertSame(['a', 'b', 'c', 'd', 'e', 'f'], array_column($m['bar'], 'key'));

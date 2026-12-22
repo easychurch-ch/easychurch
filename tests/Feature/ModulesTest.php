@@ -93,7 +93,7 @@ class ModulesTest extends TestCase
     {
         $rid = (string) Str::uuid7();
         DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'Testsaal', 'color' => '#336699', 'created_at' => now(), 'updated_at' => now()]);
-        $req = ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'contact_name' => 'Anna'];
+        $req = ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'usage_type' => 'church', 'contact_name' => 'Anna'];
         $this->actingAs($this->user())->post('/reservations', $req)->assertRedirect();
         $r = DB::table('reservations_reservations')->where('resource_id', $rid)->first();
         $this->assertSame('pending', $r->status);
@@ -105,6 +105,117 @@ class ModulesTest extends TestCase
         $this->actingAs($this->user())->post('/reservations', ['start' => '19:00', 'end' => '21:00'] + $req)->assertSessionHasErrors('resources');
         $this->post('/reservations', ['start' => '20:00', 'end' => '21:00'] + $req)->assertSessionHasNoErrors();
         $this->post('/reservations', ['end' => '17:00'] + $req)->assertSessionHasErrors('end');
+    }
+
+    public function test_reservation_fuer_gemeinde_gruppe_oder_privat(): void
+    {
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        [$rid, $own, $other, $small, $pid] = array_map(fn () => (string) Str::uuid7(), range(1, 5));
+        DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'Testsaal', 'color' => '#336699'] + $now);
+        DB::table('people_groups')->insert([['id' => $own, 'name' => 'Eigenes Team XY', 'is_team' => true] + $now, ['id' => $other, 'name' => 'Fremde Gruppe XY', 'is_team' => false] + $now]);
+        DB::table('people_small_groups')->insert(['id' => $small, 'name' => 'Hauskreis XY'] + $now);
+        $u = $this->user();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Max', 'last_name' => 'Muster', 'user_id' => $u->id] + $now);
+        DB::table('people_group_members')->insert(['group_id' => $own, 'person_id' => $pid] + $now);
+        DB::table('people_small_group_members')->insert(['small_group_id' => $small, 'person_id' => $pid] + $now);
+        $save = fn (array $v) => $this->post('/reservations', $v + ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'contact_name' => 'Max', 'usage_type' => 'church']);
+        $last = fn (string $purpose) => DB::table('reservations_reservations')->where('resource_id', $rid)->where('purpose', $purpose)->first();
+
+        // Ohne Recht nur die eigenen Gruppen, Teams und Kleingruppen
+        $this->actingAs($u)->get('/reservations/new')->assertOk()->assertSee('Eigenes Team XY')->assertSee('Hauskreis XY')->assertDontSee('Fremde Gruppe XY');
+        $save(['for_group' => "group:{$own}", 'purpose' => 'A'])->assertSessionHasNoErrors();
+        $this->assertSame(['church', $own, null], [$last('A')->usage_type, $last('A')->for_group_id, $last('A')->for_small_group_id]);
+        $save(['for_group' => "small:{$small}", 'purpose' => 'B'])->assertSessionHasNoErrors();
+        $this->assertSame([null, $small], [$last('B')->for_group_id, $last('B')->for_small_group_id]);
+        $save(['for_group' => "group:{$other}", 'purpose' => 'C'])->assertSessionHasErrors('for_group');
+        // «Gebucht von» kommt vom Konto, nicht aus dem Formular
+        DB::table('people_contacts')->insert(['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'mobile', 'value' => '079 000 00 00'] + $now);
+        $save(['contact_name' => 'Jemand anders', 'contact_phone' => '111', 'purpose' => 'F'])->assertSessionHasNoErrors();
+        $this->assertSame([$u->name, '079 000 00 00', $u->id], [$last('F')->contact_name, $last('F')->contact_phone, (int) $last('F')->created_by]);
+        // Privat: Gruppe wird nicht gespeichert; Angabe ist Pflicht
+        $save(['usage_type' => 'private', 'for_group' => "group:{$own}", 'purpose' => 'D'])->assertSessionHasNoErrors();
+        $this->assertSame(['private', null], [$last('D')->usage_type, $last('D')->for_group_id]);
+        $save(['usage_type' => '', 'purpose' => 'E'])->assertSessionHasErrors('usage_type');
+
+        // Anzeige ab Mitglied, nicht für Besucher; Liste mit den neuen Spalten
+        $u->forceFill(['level' => 'member'])->save();
+        $this->actingAs($u)->get('/reservations?view=week&d=2027-04-10')->assertSee('Eigenes Team XY')->assertSee('· Privat');
+        $this->get('/reservations/list')->assertOk()->assertSee('Hauskreis XY')->assertSee('Gemeinde');
+        $visitor = $this->user();
+        $visitor->forceFill(['level' => 'visitor'])->save();
+        $this->actingAs($visitor)->get('/reservations?view=week&d=2027-04-10')->assertOk()->assertDontSee('Eigenes Team XY')->assertDontSee('· Privat');
+
+        // «Meine» und «Meine Gruppen»: eigene Buchungen bzw. Buchungen anderer für die eigenen Gruppen
+        $res = fn (string $purpose, array $v) => DB::table('reservations_reservations')->insert($v + ['id' => (string) Str::uuid7(), 'resource_id' => $rid, 'starts_at' => '2027-04-10 08:00:00', 'ends_at' => '2027-04-10 09:00:00', 'purpose' => $purpose, 'status' => 'confirmed'] + $now);
+        $u->forceFill(['email' => 'max.xy@example.test', 'email_verified_at' => now()])->save();
+        $res('Von anderen fürs Team', ['for_group_id' => $own, 'created_by' => $visitor->id]);
+        $res('Von anderen sonst', ['for_group_id' => $other, 'created_by' => $visitor->id]);
+        $res('Aus kOOL von mir', ['contact_email' => 'max.xy@example.test']);
+        $this->actingAs($u);
+        foreach (['/reservations?view=week&d=2027-04-10&who=%s', '/reservations?view=list&m=2027-04&who=%s', '/reservations/list?f[mine]=%s'] as $url) {
+            $this->get(sprintf($url, 'me'))->assertOk()->assertSee('Aus kOOL von mir')->assertDontSee('Von anderen');
+            $this->get(sprintf($url, 'groups'))->assertOk()->assertSee('Von anderen fürs Team')->assertDontSee('Von anderen sonst')->assertDontSee('Aus kOOL von mir');
+            $this->get(sprintf($url, ''))->assertOk()->assertSee('Von anderen sonst')->assertSee('Aus kOOL von mir');
+        }
+        $this->get('/reservations?view=plan&d=2027-04-10&who=me')->assertOk()->assertSee('who=me', false);
+
+        // Wer Reservationen verwaltet, wählt aus allen
+        $this->actingAs($this->user('staff', ['reservations.manage']))->get('/reservations/new')->assertSee('Fremde Gruppe XY')->assertSee('Hauskreis XY');
+    }
+
+    public function test_reservation_fuer_andere_person_buchen(): void
+    {
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        [$rid, $pid, $noAccount] = array_map(fn () => (string) Str::uuid7(), range(1, 3));
+        DB::table('reservations_resources')->insert(['id' => $rid, 'name' => 'Testsaal', 'color' => '#336699'] + $now);
+        $vera = $this->user();
+        $vera->forceFill(['level' => 'member'])->save();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Vera', 'last_name' => 'Vertreten', 'user_id' => $vera->id] + $now);
+        DB::table('people_persons')->insert(['id' => $noAccount, 'first_name' => 'Otto', 'last_name' => 'Ohnekonto'] + $now);
+        DB::table('people_contacts')->insert([
+            ['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'email', 'value' => 'vera@example.test', 'sensitivity' => 'internal'] + $now,
+            ['id' => (string) Str::uuid7(), 'person_id' => $pid, 'type' => 'mobile', 'value' => '079 111 11 11', 'sensitivity' => 'sensitive'] + $now,
+        ]);
+        $save = fn (array $v) => $this->post('/reservations', $v + ['date' => '2027-04-10', 'start' => '18:00', 'end' => '20:00', 'resources' => [$rid], 'usage_type' => 'church']);
+        $last = fn (string $purpose) => DB::table('reservations_reservations')->where('resource_id', $rid)->where('purpose', $purpose)->first();
+
+        // Ohne Recht: keine Auswahl, eine mitgeschickte Person zählt nicht
+        $plain = $this->user();
+        $plain->forceFill(['level' => 'leader'])->save();
+        $this->actingAs($plain)->get('/reservations/new')->assertOk()->assertDontSee('booker_person_id', false);
+        $this->get('/reservations/people?q=Vera')->assertForbidden();
+        $save(['booker_person_id' => $pid, 'purpose' => 'A'])->assertSessionHasNoErrors();
+        $this->assertSame([$plain->name, null], [$last('A')->contact_name, $last('A')->booked_by_person_id]);
+
+        // Standard ab Gemeindeleitung, sonst als einzelnes Recht
+        foreach (['leadership', 'employee'] as $level) {
+            $u = $this->user();
+            $u->forceFill(['level' => $level])->save();
+            Permissions::flush();
+            $this->actingAs($u)->get('/reservations/new')->assertSee('booker_person_id', false);
+        }
+        $infra = $this->user('staff', ['reservations.behalf']);
+        $this->actingAs($infra)->getJson('/reservations/people?q=Vertreten')->assertOk()->assertJsonFragment(['id' => $pid]);
+        $save(['booker_name' => 'Vera Vertr', 'purpose' => 'B'])->assertSessionHasErrors('booker_person_id');
+        $save(['booker_name' => $infra->name, 'purpose' => 'C'])->assertSessionHasNoErrors();
+        $this->assertNull($last('C')->booked_by_person_id);
+        $save(['booker_name' => 'Vera Vertreten', 'booker_person_id' => $pid, 'contact_phone' => '', 'purpose' => 'Für Vera'])->assertSessionHasNoErrors();
+        $r = $last('Für Vera');
+        $this->assertSame(['Vera Vertreten', 'vera@example.test', null, $pid, $infra->id], [$r->contact_name, $r->contact_email, $r->contact_phone, $r->booked_by_person_id, (int) $r->created_by]);
+
+        // Gehört Vera, nicht der Person, die sie eingetippt hat; Rückfragen gehen an Vera
+        $week = '/reservations?view=week&d=2027-04-10&who=me';
+        $this->get($week)->assertDontSee('Für Vera');
+        $this->actingAs($vera)->get($week)->assertSee('Für Vera')->assertDontSee('Eingetragen von');
+        $this->assertSame([[$vera->id], $vera->name], \App\Support\PrivateChat::reservationRecipients($r, $infra));
+        $this->actingAs($this->user('staff', ['reservations.manage']))->get('/reservations?view=week&d=2027-04-10')->assertSee('Eingetragen von: '.$infra->name);
+        $this->actingAs($vera)->delete("/reservations/{$r->id}")->assertRedirect();
+        $this->assertNull($last('Für Vera'));
+
+        // Person ohne Konto: Rückfragen gehen ans Sekretariat
+        $this->actingAs($infra);
+        $save(['booker_name' => 'Otto Ohnekonto', 'booker_person_id' => $noAccount, 'purpose' => 'Für Otto'])->assertSessionHasNoErrors();
+        $this->assertSame('Sekretariat', \App\Support\PrivateChat::reservationRecipients($last('Für Otto'), $vera)[1]);
     }
 
     public function test_dienstplan_einteilen_und_meine_dienste(): void
@@ -167,7 +278,8 @@ class ModulesTest extends TestCase
         $this->getJson('/admin/event-groups/tones?color=%23eee0e0')->assertOk()->assertExactJson($tones);
         $this->getJson('/admin/event-groups/tones?color=rot')->assertUnprocessable();
         $this->get('/events')->assertOk()->assertSee(\App\Support\ColorTone::css('#eee0e0'), false)->assertDontSee('--c: #eee0e0', false);
-        $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'is_active' => 1])->assertRedirect();
+        DB::table('people_persons')->insert(['id' => $pid = (string) Str::uuid7(), 'first_name' => 'Saal', 'last_name' => 'Wart', 'created_at' => now(), 'updated_at' => now()]);
+        $this->post('/admin/resources', ['name' => 'Saal Test', 'color' => '#00aa00', 'owner_type' => 'person', 'person_id' => $pid])->assertSessionHasNoErrors();
         $id = DB::table('reservations_resources')->where('name', 'Saal Test')->value('id');
         DB::table('reservations_reservations')->insert(['id' => (string) Str::uuid7(), 'resource_id' => $id, 'starts_at' => '2027-01-01 10:00:00', 'ends_at' => '2027-01-01 11:00:00', 'created_at' => now(), 'updated_at' => now()]);
         $this->delete("/admin/resources/{$id}"); // hat Reservationen → nur deaktiviert

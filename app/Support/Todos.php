@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Modules\Reservations\Rooms;
 use App\Modules\Rota\RotaSwaps;
 use App\Support\Plugins\Plugins;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,10 @@ class Todos
                 fn (User $u) => RotaSwaps::deadCount($u)],
             ['people.contact-requests', 'people.contact.approve', 'orange', ':n Kontaktanfrage für eine Person ohne Konto|:n Kontaktanfragen für Personen ohne Konto',
                 fn () => ContactRequests::pendingOfficeCount()],
+            ['admin.resources', 'reservations.resources', 'orange', ':n Raum ohne Verantwortliche|:n Räume ohne Verantwortliche',
+                fn () => Rooms::withoutOwner('room')],
+            ['admin.material', 'reservations.resources', 'orange', ':n Material ohne Verantwortliche|:n Materialien ohne Verantwortliche',
+                fn () => Rooms::withoutOwner('material')],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',
                 fn () => Plugins::all()->filter(fn ($p) => Plugins::updateAvailable($p))->count()],
             ['admin.roles', 'admin.roles', 'orange', ':n Spezialrecht ohne Gruppe nach der Migration|:n Spezialrechte ohne Gruppe nach der Migration',

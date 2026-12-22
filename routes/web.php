@@ -47,9 +47,12 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     Route::get('/overview', [HomeController::class, 'overview'])->name('overview');
     // Chat: Kanäle wie in Teams
-    // Private Unterhaltungen (Rückfragen): nur Beteiligte, auch Besucher
+    // Private Unterhaltungen (Rückfragen, freie Chats): nur Beteiligte, auch Besucher; neu beginnen mit chat.use (im Controller geprüft)
     $pc = \App\Http\Controllers\PrivateChatController::class;
     Route::get('/chat/privat', [$pc, 'index'])->name('chat.private.index');
+    Route::get('/chat/privat/neu', [$pc, 'create'])->name('chat.private.create');
+    Route::get('/chat/privat/personen', [$pc, 'contacts'])->middleware('throttle:120,1')->name('chat.private.contacts');
+    Route::post('/chat/privat', [$pc, 'store'])->middleware('throttle:20,1')->name('chat.private.store');
     Route::get('/chat/privat/{id}', [$pc, 'show'])->whereUuid('id')->name('chat.private.show');
     Route::get('/chat/privat/{id}/messages', [$pc, 'messages'])->whereUuid('id')->name('chat.private.messages');
     Route::post('/chat/privat/{id}', [$pc, 'post'])->whereUuid('id')->middleware('throttle:30,1')->name('chat.private.post');
@@ -160,6 +163,19 @@ Route::middleware(['auth', 'access'])->group(function () {
 
     // Reservationen erfassen (Anfrage), bestätigen/ablehnen (reservations.manage)
     Route::get('/reservations/new', [\App\Http\Controllers\Reservations\ReservationController::class, 'create'])->name('reservations.create');
+    Route::get('/reservations/busy', [\App\Http\Controllers\Reservations\ReservationController::class, 'busy'])->name('reservations.busy');   // Belegung zur gewählten Zeit (Raumauswahl)
+    // Räume als Haus und Seite pro Raum (Verantwortliche, Raumordnung, Pläne)
+    $rc = \App\Http\Controllers\Reservations\RoomController::class;
+    Route::get('/rooms', [$rc, 'index'])->name('rooms.index');
+    Route::get('/rooms/people', [$rc, 'people'])->name('rooms.people');   // Personen zum Eintragen als Verantwortliche
+    Route::get('/rooms/{id}', [$rc, 'show'])->name('rooms.show');
+    Route::put('/rooms/{id}', [$rc, 'update'])->name('rooms.update');
+    Route::put('/rooms/{id}/notify', [$rc, 'notify'])->name('rooms.notify');
+    Route::post('/rooms/{id}/files', [$rc, 'addFiles'])->name('rooms.files.store');
+    Route::get('/rooms/{id}/files/{file}', [$rc, 'file'])->name('rooms.files.show');
+    Route::delete('/rooms/{id}/files/{file}', [$rc, 'deleteFile'])->name('rooms.files.destroy');
+    Route::put('/rooms/{id}/owner', [$rc, 'owner'])->name('rooms.owner');
+    Route::get('/reservations/people', [\App\Http\Controllers\People\GroupController::class, 'lookup'])->middleware(['can:reservations.behalf', 'throttle:120,1'])->name('reservations.people');   // Personensuche für «Gebucht von»
     Route::post('/reservations', [\App\Http\Controllers\Reservations\ReservationController::class, 'store'])->name('reservations.store');
     Route::put('/reservations/{id}/status', [\App\Http\Controllers\Reservations\ReservationController::class, 'status'])->name('reservations.status');
     Route::post('/reservations/{id}/inquiry', [\App\Http\Controllers\Reservations\ReservationController::class, 'inquiry'])->middleware('throttle:10,1')->name('reservations.inquiry');   // Rückfrage (Couvert), auch Besucher
@@ -253,6 +269,23 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
+    // Infrastruktur: ohne Mindeststufe, damit auch ein Team aus Mitgliedern sie mit dem Recht reservations.resources betreuen kann (Prüfung im Controller)
+    Route::prefix('admin')->name('admin.')->group(function () {
+        // Räume und Material: gleiche Seiten, die Art steht als Vorgabe an der Route
+        $res = \App\Http\Controllers\Admin\ResourceController::class;
+        foreach (['resources' => 'room', 'material' => 'material'] as $path => $kind) {
+            Route::get("/{$path}", [$res, 'index'])->defaults('kind', $kind)->name($path);
+            Route::get("/{$path}/list", [$res, 'list'])->defaults('kind', $kind)->name("{$path}.list");
+            Route::get("/{$path}/list/export", [$res, 'export'])->defaults('kind', $kind)->name("{$path}.export");
+            Route::get("/{$path}/new", [$res, 'create'])->defaults('kind', $kind)->name("{$path}.create");
+            Route::post("/{$path}", [$res, 'store'])->defaults('kind', $kind)->name("{$path}.save");
+        }
+        Route::put('/resources/{id}', [$res, 'update'])->name('resources.update');
+        Route::delete('/resources/{id}', [$res, 'destroy'])->name('resources.destroy');
+        Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
+        Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
+    });
+
     // Administration: Stufe Mitarbeiter plus das jeweilige Recht (Prüfung im Controller); Migration nur Admins
     Route::middleware('tier:staff')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [UserController::class, 'index'])->name('users');
@@ -291,11 +324,6 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/event-groups/tones', [$c, 'eventGroupTones'])->name('event-groups.tones');
         Route::post('/event-groups', [$c, 'saveEventGroup'])->name('event-groups.save');
         Route::delete('/event-groups/{id}', [$c, 'deleteEventGroup'])->name('event-groups.destroy');
-        Route::get('/resources', [$c, 'resources'])->name('resources');
-        Route::post('/resources', [$c, 'saveResource'])->name('resources.save');
-        Route::delete('/resources/{id}', [$c, 'deleteResource'])->name('resources.destroy');
-        Route::post('/resource-groups', [$c, 'saveResourceGroup'])->name('resource-groups.save');
-        Route::delete('/resource-groups/{id}', [$c, 'deleteResourceGroup'])->name('resource-groups.destroy');
 
         $pg = \App\Http\Controllers\Admin\PageController::class;
         Route::get('/pages', [$pg, 'index'])->name('pages');

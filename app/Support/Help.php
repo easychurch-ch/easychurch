@@ -78,6 +78,9 @@ class Help
         if ($menu === 'admin') {
             return (bool) ($nav['management'] || $nav['system']);
         }
+        if ($menu === 'infrastructure') {
+            return (bool) $nav['infrastructure'];
+        }
         if ($menu === 'member') {
             return ! $user->isVisitor();
         }

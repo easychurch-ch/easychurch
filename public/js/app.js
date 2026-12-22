@@ -24,6 +24,19 @@
     });
   });
 
+  // Glocke: Fenster mit neuen Meldungen (ohne JavaScript führt der Link zu den privaten Chats)
+  var bell = $('#bell-btn'), bellPop = $('#bell-pop');
+  function setBell(open) { bellPop.classList.toggle('open', open); bell.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  if (bell && bellPop) {
+    bell.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault(); setBell(!bellPop.classList.contains('open'));
+    });
+    bell.addEventListener('keydown', function (e) { if (e.key === ' ') { e.preventDefault(); bell.click(); } });
+    document.addEventListener('click', function (e) { if (!bell.parentNode.contains(e.target)) setBell(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setBell(false); });
+  }
+
   // Seitenleiste: Hauptmenü <-> Einstellungen (Slide)
   var side = $('#side'), gear = $('#settings-btn'), back = $('#settings-back');
   if (side) requestAnimationFrame(function () { requestAnimationFrame(function () { side.classList.remove('no-anim'); }); });
@@ -160,6 +173,13 @@
       start = null;
     });
 
+    // Seite wurde durch eine Auswahl in der Schublade neu geladen: nochmals kurz offen, damit man weitere wählen kann
+    if (dr.hasAttribute('data-drawer-resume')) {
+      set(true, false);
+      dr.scrollTop = Number(dr.getAttribute('data-drawer-resume')) || 0;
+      if (!dr.hasAttribute('data-drawer-stay')) setTimeout(function () { timer = setTimeout(function () { set(false, false); }, 2500); }, 100);   // erst nach dem Scrollen, sonst hält dieses die Schublade offen
+    }
+
     small.addEventListener('change', function () { set(false, false); });
     window.addEventListener('pagehide', function () { set(false, false); });
   });
@@ -235,8 +255,9 @@
   $$('[data-person-picker]').forEach(function (box) {
     var input = $('input[type="search"]', box), hidden = $('input[type="hidden"]', box), list = $('.picker-list', box), timer = null;
     function close() { list.hidden = true; list.innerHTML = ''; }
+    function changed() { hidden.dispatchEvent(new Event('change', { bubbles: true })); }
     input.addEventListener('input', function () {
-      hidden.value = '';
+      hidden.value = ''; changed();
       clearTimeout(timer);
       var q = input.value.trim();
       if (q.length < 2) { close(); return; }
@@ -249,7 +270,7 @@
               var li = document.createElement('li'), b = document.createElement('button');
               b.type = 'button'; b.innerHTML = p.avatar || ''; b.appendChild(document.createTextNode(p.name + (p.hint ? ' · ' + p.hint : '')));
               b.addEventListener('click', function () {
-                hidden.value = p.id; input.value = p.name; close();
+                hidden.value = p.id; input.value = p.name; close(); changed();
                 if (box.hasAttribute('data-submit') && input.form) input.form.requestSubmit();
               });
               li.appendChild(b); list.appendChild(li);
@@ -422,5 +443,110 @@
     var b = e.target.closest('[data-help]');
     if (b) { e.preventDefault(); e.stopPropagation(); show(b.getAttribute('data-help')); return; }
     if (e.target === dialog) dialog.close();   // Klick neben das Fenster schliesst es
+  });
+})();
+
+/* Reservation erfassen: belegte Räume und Geräte zur gewählten Zeit sperren und die Auswahl zusammenfassen (reservations/_pick). */
+(function () {
+  var pick = document.querySelector('[data-res-pick]');
+  if (!pick || !pick.closest('form')) return;
+  var form = pick.closest('form'), sum = pick.querySelector('[data-res-sum]');
+  var boxes = Array.prototype.slice.call(pick.querySelectorAll('input[name="resources[]"]'));
+  var turn = 0, timer = null;
+
+  function label(b) {
+    var l = b.closest('label'), n = l.querySelector('.room-name');
+    if (n) return n.textContent.trim();
+    var copy = l.cloneNode(true), st = copy.querySelector('[data-res-state]');
+    if (st) st.remove();
+    return copy.textContent.trim();
+  }
+  function line(text, cls) {
+    var s = document.createElement('span');
+    if (cls) s.className = cls;
+    s.textContent = text;
+    sum.appendChild(s);
+  }
+  function summary() {
+    var on = boxes.filter(function (b) { return b.checked; });
+    var clash = on.filter(function (b) { return b.closest('label').classList.contains('is-busy'); });
+    sum.textContent = '';
+    sum.hidden = !on.length;
+    if (on.length) line('Ausgewählt: ' + on.map(label).join(', '));
+    var rules = on.filter(function (b) { return b.hasAttribute('data-rules'); });
+    if (rules.length) {
+      line('Bitte beachte die Raumordnung: ', 'rules');
+      rules.forEach(function (b, i) {
+        var a = document.createElement('a');
+        a.href = b.getAttribute('data-rules'); a.target = '_blank'; a.textContent = label(b);
+        if (i) sum.lastChild.appendChild(document.createTextNode(', '));
+        sum.lastChild.appendChild(a);
+      });
+    }
+    if (clash.length) line('Zu dieser Zeit schon belegt: ' + clash.map(label).join(', ') + '. Bitte abwählen oder eine andere Zeit nehmen.', 'clash');
+  }
+  function apply(busy) {
+    boxes.forEach(function (b) {
+      var l = b.closest('label'), x = busy[b.value], st = l.querySelector('[data-res-state]');
+      var full = !!(x && x.confirmed);
+      l.classList.toggle('is-busy', full);
+      l.classList.toggle('is-asked', !!x && !full);
+      st.textContent = x ? (full ? 'belegt ' : 'angefragt ') + x.times.join(', ') : '';
+      b.disabled = full && !b.checked;   // Gewähltes bleibt anklickbar, damit man es abwählen kann
+    });
+    summary();
+  }
+  function check() {
+    var q = ['date', 'start', 'end'].map(function (n) { var f = form.elements[n]; return f ? f.value.slice(0, n === 'date' ? 10 : 5) : ''; });
+    var mine = ++turn;
+    if (!q[0] || !q[1] || !q[2] || q[2] <= q[1]) { apply({}); return; }
+    fetch(pick.getAttribute('data-res-pick') + '?date=' + encodeURIComponent(q[0]) + '&start=' + encodeURIComponent(q[1]) + '&end=' + encodeURIComponent(q[2]), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (d) { if (mine === turn) apply(d.busy || {}); })
+      .catch(function () { if (mine === turn) apply({}); });   // ohne Auskunft bleibt alles wählbar, das Speichern prüft nochmals
+  }
+  form.addEventListener('input', function (e) {
+    if (['date', 'start', 'end'].indexOf(e.target.name) === -1) return;
+    clearTimeout(timer); timer = setTimeout(check, 250);
+  });
+  pick.addEventListener('change', function (e) {
+    var l = e.target.closest('label');
+    if (l && l.classList.contains('is-busy')) e.target.disabled = !e.target.checked;
+    summary();
+  });
+  check();
+})();
+
+/* Raumseite: Fotos schon im Browser verkleinern, damit auch Handyfotos unter der Upload-Grenze des Servers bleiben. PDFs bleiben unverändert. */
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-shrink-photos]'), function (form) {
+    var input = form.querySelector('input[type="file"]'), ready = false;
+    function shrink(file) {
+      return new Promise(function (resolve) {
+        if (file.type.indexOf('image/') !== 0) { resolve(file); return; }
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };   // der Server meldet, was nicht stimmt
+        img.onload = function () {
+          var f = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+          c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+          var g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { resolve(b ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', .86);
+        };
+        img.src = url;
+      });
+    }
+    form.addEventListener('submit', function (e) {
+      if (ready || !window.DataTransfer) return;
+      e.preventDefault();
+      form.querySelector('button').disabled = true;
+      Promise.all(Array.prototype.map.call(input.files, shrink)).then(function (files) {
+        var t = new DataTransfer();
+        files.forEach(function (f) { t.items.add(f); });
+        input.files = t.files; ready = true;
+        form.submit();
+      });
+    });
   });
 })();

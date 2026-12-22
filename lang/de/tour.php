@@ -35,7 +35,7 @@ return [
         'sections' => ['Weitere Bereiche', 'Diese Kacheln enthalten zusätzliche Seiten und Apps deiner Gemeinde.'],
         'news' => ['News', 'Farbige Kacheln mit «News» sind Mitteilungen der Gemeinde. Ein Klick zeigt die ganze Meldung.'],
         'mode' => ['Hell oder dunkel', 'Hier wechselst du zwischen hellem und dunklem Design.'],
-        'bell' => ['Private Nachrichten', 'Die Glocke führt zu deinen privaten Unterhaltungen. Eine rote Zahl heisst: Es gibt Neues für dich.'],
+        'bell' => ['Meldungen', 'Die Glocke zeigt neue private Nachrichten. Eine rote Zahl heisst: Es gibt Neues für dich.'],
         'help' => ['Hilfe', 'Das Fragezeichen öffnet die Hilfe mit Antworten auf häufige Fragen. Auf den einzelnen Seiten findest du beim Titel zudem ein blaues (i) mit der passenden Erklärung.'],
         'user' => ['Dein Konto', 'Unter deinem Namen findest du «Mein Profil» mit deinen Angaben und Einstellungen. Hier meldest du dich auch ab.'],
         'admin' => ['Administration', 'Das Zahnrad öffnet die Verwaltung. Eine farbige Zahl zeigt, wie viele Aufgaben dort offen sind.'],
@@ -65,6 +65,7 @@ return [
         'reservations' => [
             'month' => 'die Belegung im Monat',
             'plan' => 'alle Räume nebeneinander',
+            'rooms' => 'alle Räume im Haus, mit Plan und Raumordnung',
             'list' => 'alle Reservationen zum Suchen und Filtern',
             'new' => 'einen Raum oder Material buchen',
         ],

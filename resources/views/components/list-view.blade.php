@@ -1,5 +1,5 @@
 {{--
-    Liste wie in myChurchPortal (Referenz: Personen): Suche, Filter-Symbol (blendet eine Filterzeile unter den Spaltenköpfen ein/aus),
+    Liste wie in myChurchPortal (Referenz: Personen): Suche, Filter-Symbol (blendet eine Filterzeile unter den Spaltenköpfen ein/aus; mit aktivem Filter daneben ein rotes X «Alle Filter entfernen»),
     Spaltenauswahl, Ansichten (speichern, für alle vorschlagen), Sortierung, Seiten, CSV-Export.
     Der Zustand steht in der Adresse; eine gespeicherte Ansicht ist genau dieser Zustand (Spalten, Filter, Sortierung, Suche).
     Props: $list (App\Support\Lists\ListQuery), $result (ListQuery::page()), $action (Adresse der Seite)
@@ -48,9 +48,14 @@
             <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
             <x-help topic="lists" />
 
+            {{-- Filter auf ausgeblendeten Spalten (z. B. Gruppen bei Personen) bleiben beim Suchen und Filtern erhalten --}}
+            @foreach (array_diff_key($state->filter, array_flip($visibleKeys)) as $k => $v)<input type="hidden" name="f[{{ $k }}]" value="{{ $v }}">@endforeach
+            <span class="lv-filter-group">
             <button type="button" class="btn lv-filter-toggle" data-lv-filter-toggle aria-pressed="false" title="{{ __('view.filterShow') }}">
                 {!! Icon::svg('filter', 14) !!}<span class="lv-filter-text">{{ $activeFilters ? __('view.filterActiveCount', ['amount' => $activeFilters]) : __('view.filter') }}</span>
             </button>
+            @if ($activeFilters)<a class="lv-filter-clear" href="{{ $action.'?'.http_build_query($state->withoutFilters()) }}" title="{{ __('view.filterReset') }}" aria-label="{{ __('view.filterReset') }}">{!! Icon::svg('x', 15) !!}</a>@endif
+            </span>
 
             <details class="lv-menu">
                 <summary class="btn">{{ __('view.columns') }}</summary>
@@ -221,7 +226,7 @@
                         @endif
                     </th>
                 @endforeach
-                @if ($def->rowAction)<th class="lv-fcell">@if ($activeFilters)<a class="btn-link" href="{{ $url(['f' => null, 'page' => null]) }}">{{ __('view.filterReset') }}</a>@endif</th>@endif
+                @if ($def->rowAction)<th class="lv-fcell"></th>@endif
                 @if ($def->rowMenu)<th class="lv-fcell"></th>@endif
             </tr>
             </thead>
