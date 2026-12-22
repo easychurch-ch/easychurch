@@ -167,4 +167,71 @@ class PrivateChatTest extends TestCase
         $this->assertSame(5, (int) $owner->fresh()->notify_minutes);
         $this->put('/account/notify', ['notify_minutes' => 1])->assertSessionHasErrors('notify_minutes');
     }
+
+    public function test_glocke_ist_immer_da_und_sagt_wenn_nichts_neu_ist(): void
+    {
+        foreach (['member', 'visitor'] as $level) {
+            $this->actingAs($this->user($level))->get('/events')->assertOk()->assertSee('id="bell-btn"', false)->assertSee('Keine neuen Meldungen');
+        }
+    }
+
+    public function test_neuer_chat_mit_einer_person_wird_weitergefuehrt(): void
+    {
+        [$me, $other] = [$this->user('member', ['chat.use']), $this->user()];
+        $this->actingAs($me)->get('/chat/privat')->assertOk()->assertSee('Du hast noch keine privaten Chats')->assertSee('/chat/privat/neu');
+        $this->get('/chat/privat/neu')->assertOk()->assertSee('chat-to-box', false);
+
+        $this->post('/chat/privat', ['recipients' => [$other->id], 'body' => 'Hallo du'])->assertRedirect();
+        $thread = PrivateChat::direct($me->id, $other->id);
+        $this->assertNotNull($thread);
+        $this->get("/chat/privat/{$thread}")->assertOk()->assertSee($other->name)->assertDontSee('Erledigt</button>', false);
+
+        // Glocke beim Gegenüber nennt den Chat; die Antwort in Gegenrichtung landet im selben Chat
+        PrivateChat::flush();
+        $this->actingAs($other)->get('/events')->assertOk()->assertSee('class="bell-item"', false)->assertSee($me->name);
+        PrivateChat::start($other, 'Mit Thema', [$me->id], 'Eigenes Thema');
+        PrivateChat::start($other, '', [$me->id, $this->user()->id], 'Zu dritt');
+        $this->assertSame($thread, PrivateChat::direct($other->id, $me->id));
+
+        $this->actingAs($me)->post('/chat/privat', ['recipients' => [$other->id], 'body' => 'Nochmals'])->assertRedirect("/chat/privat/{$thread}");
+        $this->assertSame(2, DB::table('chat_private_messages')->where('thread_id', $thread)->count());
+    }
+
+    public function test_neuer_chat_mit_mehreren_personen_und_sammelmail_ohne_thema(): void
+    {
+        [$me, $a, $b] = [$this->user('member', ['chat.use']), $this->user(), $this->user()];
+        $this->actingAs($me)->post('/chat/privat', ['recipients' => [$a->id, $b->id], 'subject' => '', 'body' => 'Hallo zusammen'])->assertRedirect();
+        $thread = DB::table('chat_private_threads')->where('created_by', $me->id)->value('id');
+        $this->assertEqualsCanonicalizing([$me->id, $a->id, $b->id], DB::table('chat_private_members')->where('thread_id', $thread)->pluck('user_id')->map(fn ($v) => (int) $v)->all());
+        $this->actingAs($a)->get("/chat/privat/{$thread}")->assertOk()->assertSee('Hallo zusammen')->assertSee('3 Personen');
+        $this->actingAs($this->user())->get("/chat/privat/{$thread}")->assertNotFound();
+
+        Carbon::setTestNow(now()->addMinutes(61));
+        PrivateChat::sendDigests();
+        $mail = collect($this->mails())->last(fn ($m) => $m->getTo()[0]->getAddress() === $b->email);
+        $this->assertStringContainsString("Privater Chat (von {$me->name})", $mail->getTextBody());
+    }
+
+    public function test_wer_chats_beginnen_darf_und_wer_zur_auswahl_steht(): void
+    {
+        $me = $this->user('member', ['chat.use']);
+        [$member, $visitor, $locked, $unused] = [$this->user(), $this->user('visitor'), $this->user(), $this->user()];
+        $locked->forceFill(['locked_at' => now()])->save();
+        $unused->forceFill(['auto_created' => true])->save();
+
+        $this->actingAs($me);
+        $this->getJson('/chat/privat/personen?q='.urlencode($member->name))->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $member->id);
+        foreach ([$visitor, $locked, $unused, $me] as $no) {
+            $this->getJson('/chat/privat/personen?q='.urlencode($no->name))->assertOk()->assertJsonCount(0);
+            $this->post('/chat/privat', ['recipients' => [$member->id, $no->id], 'body' => 'x'])->assertSessionHasErrors('recipients');
+        }
+        $this->post('/chat/privat', ['body' => 'x'])->assertSessionHasErrors('recipients');
+        $this->post('/chat/privat', ['recipients' => [$member->id], 'body' => ''])->assertSessionHasErrors('body');
+        $this->assertSame(0, DB::table('chat_private_threads')->where('created_by', $me->id)->count());
+
+        $this->actingAs($visitor)->get('/chat/privat')->assertOk()->assertDontSee('/chat/privat/neu');
+        $this->get('/chat/privat/neu')->assertForbidden();
+        $this->getJson('/chat/privat/personen?q=a')->assertForbidden();
+        $this->post('/chat/privat', ['recipients' => [$member->id], 'body' => 'x'])->assertForbidden();
+    }
 }

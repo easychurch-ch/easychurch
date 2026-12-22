@@ -76,8 +76,8 @@ class ImportTemplatesTest extends TestCase
         foreach (['Rollen & Rechte', 'Termingruppen', 'Räume & Material', 'Import & Export'] as $l) {
             $this->assertNotContains($l, $management, $l);
         }
-        // Termingruppen, Räume & Material und Import & Export sind Tabs unter «Inhalte» bzw. «System»
-        $this->get('/admin/event-groups')->assertSeeInOrder(['section-tabs', 'Termingruppen', 'Räume &amp; Material'], false);
+        // Termingruppen und Import & Export sind Tabs unter «Inhalte» bzw. «System»
+        $this->get('/admin/event-groups')->assertSeeInOrder(['section-tabs', 'Termingruppen', 'Austausch-Kanäle'], false);
         $this->get('/admin/import')->assertSeeInOrder(['section-tabs', 'Import &amp; Export'], false);
     }
 }

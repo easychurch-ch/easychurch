@@ -5,7 +5,7 @@
     use App\Support\Navigation;
     $user = auth()->user();
     $nav = Navigation::for($user);
-    $hasAdmin = $nav['management'] || $nav['system'];
+    $hasAdmin = $nav['management'] || $nav['infrastructure'] || $nav['system'];
     $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
     $theme = \App\Support\Design::current()['theme'] ?? 'light';
@@ -58,7 +58,7 @@
                         <button type="button" class="panel-back" id="settings-back" title="{{ __('nav.back') }}" aria-label="{{ __('nav.back') }}">{!! Icon::svg('arrow-left', 18) !!}</button>
                         <span>{{ __('nav.admin') }}</span>
                     </div>
-                    @foreach (['management' => __('nav.management'), 'system' => __('nav.systemAdmin')] as $group => $title)
+                    @foreach (['management' => __('nav.management'), 'infrastructure' => __('nav.infrastructure'), 'system' => __('nav.systemAdmin')] as $group => $title)
                         @if ($nav[$group])
                             <div class="panel-group">{{ $title }}</div>
                             <ul class="nav">
@@ -123,8 +123,19 @@
             <div class="topbar-actions">
                 <button type="button" class="icon-btn" id="mode-btn" aria-label="Dunkles Design umschalten">{!! Icon::svg('moon', 20, 'ic ic-moon') !!}{!! Icon::svg('sun', 20, 'ic ic-sun') !!}</button>
                 @if ($user && ($bell = \App\Support\PrivateChat::bell($user)))
-                    {{-- Glocke: private Unterhaltungen (Rückfragen); rote Zahl = Unterhaltungen mit ungelesenen Nachrichten --}}
-                    <a class="icon-btn bell-btn{{ $bell['unread'] ? ' has-new' : '' }}" id="bell-btn" href="{{ route('chat.private.index') }}" title="{{ $bell['unread'] ? $bell['unread'].' Unterhaltung'.($bell['unread'] === 1 ? '' : 'en').' mit neuen Nachrichten' : 'Private Nachrichten' }}" aria-label="Private Nachrichten{{ $bell['unread'] ? ', '.$bell['unread'].' neu' : '' }}">{!! Icon::svg('bell', 22) !!}@if ($bell['unread'])<span class="badge">{{ $bell['unread'] }}</span>@endif</a>
+                    {{-- Glocke: immer da; rote Zahl = private Unterhaltungen mit ungelesenen Nachrichten, das Fenster listet sie auf --}}
+                    <div class="user-menu bell-menu">
+                    <a class="icon-btn bell-btn{{ $bell['unread'] ? ' has-new' : '' }}" id="bell-btn" href="{{ route('chat.private.index') }}" role="button" aria-haspopup="true" aria-expanded="false" title="{{ $bell['unread'] ? $bell['unread'].' Unterhaltung'.($bell['unread'] === 1 ? '' : 'en').' mit neuen Nachrichten' : 'Keine neuen Meldungen' }}" aria-label="Meldungen, {{ $bell['unread'] ? $bell['unread'].' neu' : 'keine neuen' }}">{!! Icon::svg('bell', 22) !!}@if ($bell['unread'])<span class="badge">{{ $bell['unread'] }}</span>@endif</a>
+                        <div class="popover" id="bell-pop" role="dialog" aria-label="Meldungen">
+                            <h3>Meldungen</h3>
+                            @forelse ($bell['threads'] as $t)
+                                <a class="bell-item" href="{{ route('chat.private.show', $t->id) }}"><b>{{ $t->title }}</b><small>{{ $t->subject !== '' && $t->with ? 'mit '.implode(', ', $t->with).' · ' : '' }}{{ dt($t->updated_at)->format('d.m.Y H:i') }}</small></a>
+                            @empty
+                                <p class="muted">Keine neuen Meldungen.</p>
+                            @endforelse
+                            <a class="btn btn-light btn-block" href="{{ route('chat.private.index') }}">Private Chats öffnen</a>
+                        </div>
+                    </div>
                 @endif
                 @if ($user)
                     <a class="icon-btn help-btn" id="help-btn" href="{{ route('help.index', $helpTopic ? ['t' => $helpTopic] : []) }}{{ $helpTopic ? '#'.$helpTopic : '' }}" title="Hilfe" aria-label="Hilfe">{!! Icon::svg('help', 22) !!}</a>

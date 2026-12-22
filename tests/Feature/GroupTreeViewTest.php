@@ -57,8 +57,8 @@ class GroupTreeViewTest extends TestCase
         $this->assertStringContainsString($this->top, $this->linkFor($html, 'Nach Gruppe filtern: Baum Oben'));
 
         $html = $this->get('/people?f[groups]='.$this->sub)->assertOk()->getContent();
-        $this->assertStringNotContainsString($this->sub, $this->linkFor($html, 'Filter entfernen: Baum Unten'));
+        $this->assertStringNotContainsString($this->sub, $this->linkFor($html, 'Aus dem Filter nehmen: Baum Unten'));
         // Obergruppe ist aufgeklappt, damit die Auswahl sichtbar ist
-        $this->assertMatchesRegularExpression('/<details\s+open\s*>\s*<summary class="g-row">\s*<a [^>]*aria-label="Nach Gruppe filtern: Baum Oben"/', $html);
+        $this->assertMatchesRegularExpression('/<details data-gid="[^"]+"\s+open\s*>\s*<summary class="g-row">\s*<a [^>]*aria-label="Nach Gruppe filtern: Baum Oben"/', $html);
     }
 }
