@@ -9,7 +9,7 @@
             @csrf
             <label>Titel <input type="text" name="title" required maxlength="150" value="{{ old('title') }}" placeholder="Worum geht es in einem Satz?"></label>
             <label>Beschreibung (optional)
-                <span class="chat-input"><textarea name="body" rows="3" maxlength="4000" data-mention placeholder="Was soll easychurch können? Mit @ erwähnst du eine Person.">{{ old('body') }}</textarea></span>
+                <span class="chat-input"><textarea name="body" rows="3" maxlength="4000" data-mention placeholder="Was soll easychurch können? Mit @ erwähnst du eine Person, mit # verlinkst du Gruppen und Räume.">{{ old('body') }}</textarea></span>
             </label>
             <div><button class="btn btn-dark">Idee speichern</button></div>
         </form>
@@ -34,7 +34,7 @@
                     @endif
                 </div>
                 <div class="muted small">{{ \App\Support\Avatar::html($i['user_id'], $i['author'] ?: '?', 20, 'av-cell') }}{{ $i['author'] ?: 'Gelöschtes Konto' }} · {{ dt($i['created_at'])->format('d.m.Y') }}</div>
-                @if ($i['body'])<div class="chat-text">{!! ChatText::html($i['body'], $i['mentions']) !!}</div>@endif
+                @if ($i['body'])<div class="chat-text">{!! ChatText::html($i['body'], $i['mentions'], $i['links']) !!}</div>@endif
 
                 <details class="idea-comments">
                     <summary class="small">Kommentare ({{ count($i['comments']) }})</summary>
@@ -44,7 +44,7 @@
                             @if ($c['can_delete'])
                                 <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                             @endif
-                            <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions']) !!}</div>
+                            <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions'], $c['links']) !!}</div>
                         </div>
                     @endforeach
                     <form method="post" action="{{ route('chat.items.comment', $i['id']) }}" class="idea-comment-form">

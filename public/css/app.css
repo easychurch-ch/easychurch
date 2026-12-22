@@ -1305,9 +1305,13 @@ table.mx tr.mx-group th { background: transparent; color: var(--text); font-size
 /* Chat: Kanäle links, Unterhaltung rechts */
 .chat { display: grid; grid-template-columns: 240px 1fr; gap: 16px; align-items: start; }
 .chat-h { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
-.chat-channel { display: block; padding: 8px 10px; border-radius: var(--r); color: var(--ink); text-decoration: none; }
-.chat-channel:hover { background: var(--soft); }
-.chat-channel.active { background: var(--chip-bg); font-weight: 600; }
+/* Einträge als sichtbare Flächen in drei Stufen: ruhend, darüberfahren, gewählt (hell und dunkel aus den Designfarben) */
+.chat-channels { --chat-rest: var(--soft); --chat-hover: color-mix(in srgb, var(--teal) 14%, var(--soft)); --chat-active: color-mix(in srgb, var(--teal) 26%, var(--bg)); }
+html[data-theme="dark"] .chat-channels { --chat-rest: color-mix(in srgb, var(--ink) 9%, var(--bg)); --chat-hover: color-mix(in srgb, var(--ink) 17%, var(--bg)); --chat-active: color-mix(in srgb, var(--teal) 48%, var(--bg)); }
+.chat-channel { display: block; padding: 8px 10px; margin-top: 4px; border-radius: var(--r); background: var(--chat-rest); color: var(--ink); text-decoration: none; }
+.chat-channel:hover { background: var(--chat-hover); text-decoration: none; }
+.chat-channel.active { background: var(--chat-active); font-weight: 600; }
+.chat-channel.active small, .chat-channel.active .chat-hash { color: var(--ink); }
 .chat-hash { color: var(--faint); font-weight: 600; }
 .chat-form { display: grid; gap: 8px; margin-top: 8px; }
 .chat-form label { display: grid; gap: 4px; font-size: 13px; }
@@ -1580,7 +1584,6 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .chat-private small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
 .chat-private.unread { font-weight: 700; }
 .chat-private .dot { width: 8px; height: 8px; border-radius: 50%; background: #e03131; flex: none; }
-.chat-private.done { opacity: .6; }
 .chat-h + .chat-h, .chat-channels .chat-h.sep { margin-top: 16px; }
 
 /* Schublade: Auswahl rechts (Termingruppen, Räume, Gruppen, Personen beim Einteilen). Auf dem PC steht sie fest neben dem Inhalt,
@@ -1897,7 +1900,7 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .bell-item small { color: var(--muted); font-size: 12px; }
 .bell-item + .btn-block { margin-top: 12px; }
 @media (max-width: 640px) { .bell-menu { position: static; } .bell-menu .popover { right: 12px; left: auto; max-width: calc(100vw - 24px); } }
-.chat-new-btn { margin-bottom: 8px; }
+.chat-new-btn { margin-bottom: 4px; }
 .chat-new-btn.active { background: var(--chip-bg); }
 .chat-partner { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chat-private:has(.chat-partner) { align-items: center; }
@@ -1913,3 +1916,15 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .picker-list button.active { background: var(--chip-bg); }
 .picker-none { padding: 7px 10px; }
 .chat-new-foot { display: flex; gap: 8px; }
+.chat-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.chat-tools form { margin: 0; }
+.chat-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--soft); }
+.chat-rename[hidden] { display: none; }
+.chat-rename label { font-size: 14px; font-weight: 500; }
+.chat-rename input[type=text] { flex: 1 1 220px; margin: 0; }
+.chat-event { text-align: center; color: var(--muted); font-size: 12px; margin: 8px 0; overflow-wrap: anywhere; }
+.chat-archive { margin-top: 8px; }
+.chat-archive summary { cursor: pointer; padding: 6px 10px; color: var(--muted); font-size: 13px; }
+.mention-item small { float: right; margin-left: 12px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.mention-box { min-width: min(340px, 100%); }
+a.chat-mention:hover { text-decoration: underline; }

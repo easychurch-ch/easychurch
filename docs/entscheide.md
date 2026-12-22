@@ -126,7 +126,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 ## Benutzer und Handänderungen bei der Migration (21.12.2026)
 
 - Verknüpfungen Konto–Person werden vor dem Leeren gemerkt und danach wiederhergestellt: über die kOOL-ID, sonst über E-Mail und Name. Verknüpfte Personen, die nur in easychurch erfasst sind, werden mit Kontakten und Adressen wieder angelegt. Was nicht passt, steht in `core_user_links_kept` (Ampel orange bei «Benutzer»).
-- Personen, Haushalte und Gruppen aus kOOL behalten beim Leeren ihre ID.
+- Personen, Haushalte, Gruppen und Kleingruppen aus kOOL behalten beim Leeren ihre ID.
 - Rollen-Gruppen, Teams und Moderatoren-Gruppen: Handänderungen gehen vor kOOL, mit und ohne Leeren (Kennzeichen «Team», inaktiv, Mitglieder hinzugefügt/entfernt, Leiter/Stellvertreter). Von Hand angelegte werden wieder angelegt. Mitglieder, die nur aus kOOL kamen und dort entfernt wurden, kommen nach dem Leeren nicht zurück.
 - Austausch (Beiträge, Ideen, Tickets, private Unterhaltungen, Kanäle, Kategorien) und Spezialrechte bleiben beim Leeren. Drei Kästchen unter «Vorher alle Fachdaten leeren», standardmässig nicht angekreuzt, leeren sie zusätzlich (Konsole: `--clear=rights|chat|channels`). Kanäle leeren schliesst die Beiträge ein und stellt die drei Standardkanäle her.
 - Bewusst nicht geschützt: von Hand geänderte Zuteilungen Team–Dienst, dort gilt kOOL.
@@ -148,7 +148,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Reservationen: «Gebucht von» (Name aus der Reservation, sonst Konto) sehen alle ab Stufe Mitglied, im Tooltip und in der Liste. Besucher sehen weder Zweck noch Namen.
 - Rückfrage per Couvert bei jeder fremden Reservation in allen Ansichten (Monat, Woche, Plan, Liste), sichtbar beim Darüberfahren (Touch: immer), auch für Besucher. Sie geht an das Konto, das reserviert hat; gibt es keines (z. B. aus der Migration), an das Sekretariat (alle mit `reservations.manage`). Künftig gibt es keine anonymen Reservationen mehr.
-- Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Status offen/erledigt; neue Nachricht öffnet wieder.
+- Die Rückfrage ist eine private Unterhaltung im Austausch («Privat», Tabellen `chat_private_*`): nur Beteiligte sehen sie, auch nicht die Administration. Archivieren siehe «Private Chats frei beginnen».
 - Glocke oben rechts immer sichtbar (seit 22.12.2026); rote Zahl = Unterhaltungen mit ungelesenen Nachrichten. Ein Klick öffnet ein Fenster mit den ungelesenen Unterhaltungen oder «Keine neuen Meldungen».
 - E-Mail: Sammelmail ohne Inhalt, spätestens nach der Zeit, die die Person im Profil wählt (5, 15, 30 Minuten, 1 oder 3 Stunden, Standard 1 Stunde; kein «sofort», bei 5 Minuten Warnung). Gelesenes löst kein Mail aus. Läuft über den Scheduler (`easychurch:notify-messages`, jede Minute).
 
@@ -231,8 +231,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - Unter Austausch → «Privat» → «Neuer Chat» beginnt man einen Chat mit einer oder mehreren Personen (höchstens 20), ähnlich wie in Microsoft Teams. Das Thema ist freiwillig; ohne Thema heisst der Chat wie die Beteiligten.
 - Ein zweiter Chat mit derselben einzelnen Person ohne Thema führt den bestehenden weiter.
-- Zurückhaltend gewählt, von René noch zu bestätigen: Beginnen darf, wer das Recht `chat.use` hat (Standard ab Mitglied). Zur Auswahl stehen Konten ab Mitglied, ohne gesperrte und nie benutzte. Gäste beginnen keine freien Chats und erscheinen nicht in der Auswahl; Rückfragen zu Reservationen können sie weiterhin stellen und beantworten.
-- «Erledigt» gibt es nur bei Rückfragen und Chats mit Thema.
+- Von René am 22.12. bestätigt: Beginnen darf, wer das Recht `chat.use` hat (Standard ab Mitglied). Zur Auswahl stehen Konten ab Mitglied, ohne gesperrte und nie benutzte. Gäste beginnen keine freien Chats und erscheinen nicht in der Auswahl; Rückfragen zu Reservationen können sie weiterhin stellen und beantworten.
+- Jeder Chat lässt sich umbenennen, von allen Beteiligten und für alle. Der Verlauf zeigt, wer umbenannt oder jemanden hinzugefügt hat (`chat_private_messages.event`, zählt nicht als neue Nachricht).
+- «Archivieren» ersetzt «Erledigt» und gilt nur für die Person selbst (`chat_private_members.archived_at`). Eine neue Nachricht holt den Chat bei allen zurück. Bisher erledigte Unterhaltungen sind nach dem Update bei allen Beteiligten im Archiv.
+- Mit @ holt man weitere Personen in einen Chat. Sie sehen ihn ab dieser Nachricht, nicht den früheren Verlauf (`visible_from`), weil die anderen unter sich geschrieben haben. Gäste können niemanden hinzufügen.
+- Private Chats bleiben bei einer erneuten kOOL-Migration vollständig erhalten, auch mit Leeren: Beteiligte, Namen, Archiv, Verlauf und Verweise mit #. Ausnahme: Kästchen «Beiträge» oder «Kanäle» angekreuzt. Verweise auf Gruppen, die es danach nicht mehr gibt, zeigen nur noch den Namen.
+- Mit # verlinkt man Teams, Gruppen, Kleingruppen, Räume und Material, in privaten Chats, Kanälen, Ideen und Tickets (`App\Support\ChatRefs`). Es ist nur ein Link, niemand wird benachrichtigt. Vorgeschlagen wird nur, was die schreibende Person selbst ansehen darf oder worin sie Mitglied ist. Wer beim Lesen keinen Zugang hat, sieht den Namen ohne Link.
 
 ## Räume und Buchungseinheiten (22.12.2026)
 

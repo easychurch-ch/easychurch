@@ -10,7 +10,7 @@
                 </label>
                 <label>Titel <input type="text" name="title" required maxlength="150" value="{{ old('title') }}" placeholder="Worum geht es in einem Satz?"></label>
                 <label>Beschreibung
-                    <span class="chat-input"><textarea name="body" rows="4" maxlength="4000" required data-mention placeholder="Was ist passiert? Was hast du erwartet? Mit @ erwähnst du eine Person.">{{ old('body') }}</textarea></span>
+                    <span class="chat-input"><textarea name="body" rows="4" maxlength="4000" required data-mention placeholder="Was ist passiert? Was hast du erwartet? Mit @ erwähnst du eine Person, mit # verlinkst du Gruppen und Räume.">{{ old('body') }}</textarea></span>
                 </label>
                 <div><button class="btn btn-dark">Ticket eröffnen</button></div>
             </form>

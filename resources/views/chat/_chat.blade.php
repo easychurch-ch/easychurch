@@ -1,16 +1,16 @@
 <div class="chat-list" id="chat-list" aria-live="polite"></div>
 
 @php
-    // Gleiche Unterhaltung für Kanäle und private Unterhaltungen (dann mit eigenen Adressen, ohne @-Erwähnungen)
+    // Gleiche Unterhaltung für Kanäle und private Unterhaltungen (dann mit eigenen Adressen, mit eigener Auswahl für @)
     $chatPost ??= route('chat.post', $channel->slug);
     $chatPoll ??= route('chat.messages', $channel->slug);
-    $chatPlaceholder ??= 'Nachricht an #'.$channel->name.' (@ erwähnt eine Person, Enter sendet, Umschalt+Enter macht eine neue Zeile)';
+    $chatPlaceholder ??= 'Nachricht an #'.$channel->name.' (@ erwähnt Personen, # verlinkt Gruppen und Räume, Enter sendet)';
     $chatMentions ??= true;
 @endphp
 <form class="chat-compose" id="chat-compose" method="post" action="{{ $chatPost }}">
     @csrf
     <div class="chat-input">
-        <textarea name="body" id="chat-body" rows="2" maxlength="4000" required @if ($chatMentions) data-mention @endif placeholder="{{ $chatPlaceholder }}"></textarea>
+        <textarea name="body" id="chat-body" rows="2" maxlength="4000" required @if ($chatMentions) data-mention="{{ $chatMentions === true ? '' : $chatMentions }}" @endif placeholder="{{ $chatPlaceholder }}"></textarea>
     </div>
     <button class="btn btn-dark" id="chat-send">Senden</button>
 </form>
@@ -25,11 +25,15 @@
         var urlMessages = @json($chatPoll), urlDelete = @json(url('/chat/messages'));
         var last = '';
 
-        function addText(el, text, names) {
-            if (!names || !names.length) { el.appendChild(document.createTextNode(text)); return; }
-            var esc = names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return '@' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+        function addText(el, text, names, links) {
+            var marks = {};
+            (names || []).forEach(function (n) { marks['@' + n] = {}; });
+            (links || []).forEach(function (l) { marks['#' + l.name] = marks['#' + l.name] || l; });
+            var keys = Object.keys(marks);
+            if (!keys.length) { el.appendChild(document.createTextNode(text)); return; }
+            var esc = keys.sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
             text.split(new RegExp('(' + esc.join('|') + ')')).forEach(function (part, i) {
-                if (i % 2) { var s = document.createElement('span'); s.className = 'chat-mention'; s.textContent = part; el.appendChild(s); }
+                if (i % 2) { var m = marks[part], s = document.createElement(m.url ? 'a' : 'span'); s.className = 'chat-mention'; if (m.url) { s.href = m.url; } if (m.title) { s.title = m.title; } s.textContent = part; el.appendChild(s); }
                 else if (part) { el.appendChild(document.createTextNode(part)); }
             });
         }
@@ -49,6 +53,9 @@
                     day = m.day;
                     var d = document.createElement('div'); d.className = 'chat-day'; d.textContent = day; list.appendChild(d);
                 }
+                if (m.event) {   // Hinweis im Verlauf: umbenannt, Person hinzugefügt
+                    var note = document.createElement('div'); note.className = 'chat-event'; note.textContent = m.name + ' ' + m.body; list.appendChild(note); return;
+                }
                 var row = document.createElement('div'); row.className = 'chat-msg' + (m.mine ? ' mine' : '');
                 var head = document.createElement('div'); head.className = 'chat-meta';
                 var who = document.createElement('b'); who.textContent = m.name;
@@ -62,7 +69,7 @@
                     });
                     head.appendChild(del);
                 }
-                var text = document.createElement('div'); text.className = 'chat-text'; addText(text, m.body, m.mentions);
+                var text = document.createElement('div'); text.className = 'chat-text'; addText(text, m.body, m.mentions, m.links);
                 var pic = document.createElement('div'); pic.className = 'chat-pic'; pic.innerHTML = m.avatar;   // vom Server erzeugt (App\Support\Avatar)
                 var main = document.createElement('div'); main.className = 'chat-body';
                 main.appendChild(head); main.appendChild(text); row.appendChild(pic); row.appendChild(main); list.appendChild(row);
@@ -74,7 +81,8 @@
             var opt = { method: method, headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' };
             if (data) { opt.body = data; }
             return fetch(url, opt).then(function (r) {
-                if (!r.ok) { throw new Error('Fehler ' + r.status); }
+                if (r.status === 422) { return r.json().then(function (e) { throw new Error(e.message); }); }
+                if (!r.ok) { throw new Error('Der Beitrag konnte nicht gesendet werden.'); }
                 return r.json();
             });
         }
@@ -87,8 +95,8 @@
         function submit() {
             if (!body.value.trim()) { return; }
             send.disabled = true;
-            request('POST', form.action, new FormData(form)).then(function (r) { body.value = ''; if (window.chatMentionsReset) { window.chatMentionsReset(form); } render(r.messages, true); })
-                .catch(function () { alert('Der Beitrag konnte nicht gesendet werden.'); })
+            request('POST', form.action, new FormData(form)).then(function (r) { body.value = ''; if (r.reload) { location.reload(); return; } if (window.chatMentionsReset) { window.chatMentionsReset(form); } render(r.messages, true); })
+                .catch(function (e) { alert(e instanceof TypeError ? 'Der Beitrag konnte nicht gesendet werden.' : e.message); })
                 .then(function () { send.disabled = false; body.focus(); });
         }
 

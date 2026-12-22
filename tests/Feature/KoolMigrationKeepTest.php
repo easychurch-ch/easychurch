@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Kool\KoolMigrationRunner;
 use App\Support\Audit;
+use App\Support\PrivateChat;
 use App\Support\UserLinkKeeper;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ class KoolMigrationKeepTest extends TestCase
         'ko_grouproles' => 'id name',
         'ko_rota_teams' => 'id group_id eg_id name sort allow_consensus consensus_description',
         'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id', 'ko_resitem' => 'id gruppen_id name farbe beschreibung', 'ko_reservation' => 'id item_id startdatum', 'ko_reservation_mod' => 'id',
-        'ko_news' => 'id', 'ko_kleingruppen' => 'id name', 'ko_rota_schedulling' => 'team_id', 'ko_rota_consensus' => 'team_id', 'ko_rota_consensus_comment' => 'team_id',
+        'ko_news' => 'id', 'ko_kleingruppen' => 'id name wochentag treffen geschlecht', 'ko_rota_schedulling' => 'team_id', 'ko_rota_consensus' => 'team_id', 'ko_rota_consensus_comment' => 'team_id',
     ];
 
     protected function setUp(): void
@@ -303,6 +304,42 @@ class KoolMigrationKeepTest extends TestCase
         DB::connection('kool')->table('ko_reservation')->delete();
         $this->migrate(true);
         $this->assertNull(DB::table('chat_private_threads')->where('id', $thread)->first()->reservation_id);
+    }
+
+    /** Freie Chats mit Beteiligten, Namen, Archiv, späterem Einstieg und Verweisen, obwohl Personen, Gruppen und Räume neu eingelesen werden. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('modes')]
+    public function test_private_chats_bleiben_vollstaendig(bool $reset): void
+    {
+        $this->kool('ko_resitem', ['id' => '5', 'name' => 'Theatersaal']);
+        $this->kool('ko_kleingruppen', ['id' => '3', 'name' => 'Hauskreis Ost']);
+        $this->migrate(false);
+        $anna = $this->user('anna', ['level' => 'employee', 'tier' => 'admin']);
+        $beat = $this->user('beat', ['level' => 'member']);
+        $carla = $this->user('carla', ['level' => 'member']);
+        $neu = $this->user('unbenutzt', ['password' => null, 'auto_created' => true]);   // ohne Person und nie angemeldet
+        $this->link($anna, $this->personId('Anna'));
+        $this->link($beat, $this->personId('Beat'));
+
+        $refs = ['group:'.$this->groupId('Technik'), 'small:'.DB::table('people_small_groups')->where('name', 'Hauskreis Ost')->value('id'), 'resource:'.DB::table('reservations_resources')->where('name', 'Theatersaal')->value('id')];
+        $id = PrivateChat::start($anna, '', [$beat->id, $neu->id], '#Technik und #Hauskreis Ost im #Theatersaal', null, [], $refs);
+        PrivateChat::rename($id, $anna, 'Planung');
+        PrivateChat::reply($id, $anna, '@carla hilf bitte', [$carla->id]);
+        PrivateChat::archive($id, $beat->id, true);
+
+        $tables = ['chat_private_threads' => 'id', 'chat_private_members' => 'user_id', 'chat_private_messages' => 'id'];
+        $rows = fn () => array_map(fn ($t, $o) => DB::table($t)->orderBy($o)->get()->map(fn ($r) => (array) $r)->all(), array_keys($tables), $tables);
+        $before = $rows();
+        $links = PrivateChat::messages($id, $anna)[0]['links'];
+        $this->assertSame(['Technik', 'Hauskreis Ost', 'Theatersaal'], array_column($links, 'name'));
+        $this->assertNotContains(null, array_column($links, 'url'));
+
+        foreach ([1, 2] as $lauf) {
+            $this->migrate($reset);
+            $this->assertSame($before, $rows());
+            $this->assertSame($links, PrivateChat::messages($id, $anna)[0]['links']);   // Verweise führen zum gleichen Ziel
+            $this->assertCount(2, PrivateChat::messages($id, $carla));
+            $this->assertNotNull(PrivateChat::threadsFor($beat)->first()->archived_at);
+        }
     }
 
     public function test_angekreuzte_beitraege_werden_geleert_kanaele_bleiben(): void

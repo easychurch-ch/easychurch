@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\Audit;
 use App\Support\ChatAccess;
 use App\Support\ChatLists;
+use App\Support\ChatRefs;
 use App\Support\ChatText;
 use App\Support\TicketNumber;
 use App\Support\Lists\ListQuery;
@@ -50,7 +51,7 @@ class ChatItemController extends Controller
         Gate::authorize('chat.use');
         ChatController::refuseImpersonation();
         $channel = DB::table('chat_channels')->where('slug', $slug)->whereIn('type', ['ideas', 'tickets'])->first() ?? abort(404);
-        $rules = ['title' => ['required', 'string', 'max:150'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer']];
+        $rules = ['title' => ['required', 'string', 'max:150'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer'], 'refs' => ['nullable', 'array', 'max:20'], 'refs.*' => ['string', 'max:60']];
         $rules['body'] = $channel->type === 'tickets' ? ['required', 'string', 'max:4000'] : ['nullable', 'string', 'max:4000'];
         if ($channel->type === 'tickets') {
             $rules['category_id'] = ['required', 'string'];
@@ -64,6 +65,7 @@ class ChatItemController extends Controller
         $number = $channel->type === 'tickets' ? TicketNumber::next((int) now()->format('Y')) : null;
         DB::table('chat_messages')->insert([
             'id' => $id, 'number' => $number, 'channel_id' => $channel->id, 'user_id' => $request->user()->id, 'title' => trim($data['title']), 'body' => trim((string) ($data['body'] ?? '')),
+            'refs' => ChatRefs::encode(ChatRefs::clean($request->user(), (string) ($data['body'] ?? ''), $data['refs'] ?? [])),
             'status' => $channel->type === 'tickets' ? 'open' : null, 'category_id' => $category, 'created_at' => now(), 'updated_at' => now(),
         ]);
         ChatText::saveMentions($id, (string) ($data['body'] ?? '').' '.$data['title'], $data['mentions'] ?? []);
@@ -80,7 +82,7 @@ class ChatItemController extends Controller
         abort_unless(ChatAccess::canSeeTicket($request->user(), $t), 403);
 
         return view('chat.ticket', [
-            't' => $t, 'comments' => $this->comments($id), 'ticketStatus' => self::TICKET_STATUS, 'mentions' => ChatText::names($id),
+            't' => $t, 'comments' => $this->comments($id), 'ticketStatus' => self::TICKET_STATUS, 'mentions' => ChatText::names($id), 'links' => ChatRefs::links($request->user(), [$id => $t->refs])[$id] ?? [],
             'canModerate' => ChatAccess::moderates($request->user(), $t->category_id),
             'categories' => DB::table('chat_categories')->where('channel_id', $t->channel_id)->orderBy('sort_order')->get(['id', 'name']),
             'statusBy' => $t->status_by ? DB::table('users')->where('id', $t->status_by)->value('name') : null,
@@ -102,9 +104,9 @@ class ChatItemController extends Controller
         Gate::authorize('chat.use');
         ChatController::refuseImpersonation();
         $item = $this->item($id, $request);
-        $data = $request->validate(['body' => ['required', 'string', 'max:2000'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer']]);
+        $data = $request->validate(['body' => ['required', 'string', 'max:2000'], 'mentions' => ['nullable', 'array', 'max:20'], 'mentions.*' => ['integer'], 'refs' => ['nullable', 'array', 'max:20'], 'refs.*' => ['string', 'max:60']]);
         $cid = (string) Str::uuid7();
-        DB::table('chat_messages')->insert(['id' => $cid, 'channel_id' => $item->channel_id, 'parent_id' => $id, 'user_id' => $request->user()->id, 'body' => trim($data['body']), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('chat_messages')->insert(['id' => $cid, 'channel_id' => $item->channel_id, 'parent_id' => $id, 'user_id' => $request->user()->id, 'body' => trim($data['body']), 'refs' => ChatRefs::encode(ChatRefs::clean($request->user(), $data['body'], $data['refs'] ?? [])), 'created_at' => now(), 'updated_at' => now()]);
         ChatText::saveMentions($cid, $data['body'], $data['mentions'] ?? []);
         DB::table('chat_messages')->where('id', $id)->update(['updated_at' => now()]);
 
@@ -265,17 +267,18 @@ class ChatItemController extends Controller
     {
         $rows = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->leftJoin('users as s', 's.id', '=', 'm.status_by')
             ->where('m.channel_id', $channel->id)->whereNull('m.parent_id')->whereNotNull('m.title')
-            ->selectRaw('m.id, m.title, m.body, m.status, m.status_note, m.status_at, m.created_at, m.user_id, u.name as author, s.name as status_by_name,
+            ->selectRaw('m.id, m.title, m.body, m.refs, m.status, m.status_note, m.status_at, m.created_at, m.user_id, u.name as author, s.name as status_by_name,
                 (select count(*) from chat_votes v where v.message_id = m.id and v.value = 1) as up,
                 (select count(*) from chat_votes v where v.message_id = m.id and v.value = -1) as down,
                 (select v.value from chat_votes v where v.message_id = m.id and v.user_id = ?) as mine', [$user->id])
             ->when($sort === 'new', fn ($q) => $q->orderByDesc('m.created_at'), fn ($q) => $q->orderByRaw('(up - down) desc')->orderByDesc('m.created_at'))->get();
-        $comments = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->whereIn('m.parent_id', $rows->pluck('id'))->orderBy('m.created_at')->get(['m.id', 'm.parent_id', 'm.body', 'm.user_id', 'm.created_at', 'u.name as author'])->groupBy('parent_id');
+        $comments = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->whereIn('m.parent_id', $rows->pluck('id'))->orderBy('m.created_at')->get(['m.id', 'm.parent_id', 'm.body', 'm.refs', 'm.user_id', 'm.created_at', 'u.name as author'])->groupBy('parent_id');
         $names = DB::table('chat_mentions as c')->join('users as u', 'u.id', '=', 'c.user_id')->whereIn('c.message_id', $rows->pluck('id')->merge($comments->flatten()->pluck('id')))->get(['c.message_id', 'u.name'])->groupBy('message_id');
+        $links = ChatRefs::links($user, $rows->concat($comments->flatten())->pluck('refs', 'id'));
 
         return $rows->map(fn ($r) => (array) $r + [
-            'mentions' => ($names[$r->id] ?? collect())->pluck('name')->all(),
-            'comments' => ($comments[$r->id] ?? collect())->map(fn ($c) => (array) $c + ['mentions' => ($names[$c->id] ?? collect())->pluck('name')->all(), 'can_delete' => (int) $c->user_id === (int) $user->id || ChatAccess::manager($user)])->all(),
+            'mentions' => ($names[$r->id] ?? collect())->pluck('name')->all(), 'links' => $links[$r->id] ?? [],
+            'comments' => ($comments[$r->id] ?? collect())->map(fn ($c) => (array) $c + ['links' => $links[$c->id] ?? [], 'mentions' => ($names[$c->id] ?? collect())->pluck('name')->all(), 'can_delete' => (int) $c->user_id === (int) $user->id || ChatAccess::manager($user)])->all(),
             'can_delete' => (int) $r->user_id === (int) $user->id || ChatAccess::manager($user),
         ])->all();
     }
@@ -284,9 +287,10 @@ class ChatItemController extends Controller
     private function comments(string $id): array
     {
         $user = auth()->user();
-        $rows = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->where('m.parent_id', $id)->orderBy('m.created_at')->get(['m.id', 'm.body', 'm.user_id', 'm.created_at', 'u.name as author']);
+        $rows = DB::table('chat_messages as m')->leftJoin('users as u', 'u.id', '=', 'm.user_id')->where('m.parent_id', $id)->orderBy('m.created_at')->get(['m.id', 'm.body', 'm.refs', 'm.user_id', 'm.created_at', 'u.name as author']);
+        $links = ChatRefs::links($user, $rows->pluck('refs', 'id'));
         $names = DB::table('chat_mentions as c')->join('users as u', 'u.id', '=', 'c.user_id')->whereIn('c.message_id', $rows->pluck('id'))->get(['c.message_id', 'u.name'])->groupBy('message_id');
 
-        return $rows->map(fn ($c) => (array) $c + ['mentions' => ($names[$c->id] ?? collect())->pluck('name')->all(), 'can_delete' => (int) $c->user_id === (int) $user->id || ChatAccess::manager($user)])->all();
+        return $rows->map(fn ($c) => (array) $c + ['links' => $links[$c->id] ?? [], 'mentions' => ($names[$c->id] ?? collect())->pluck('name')->all(), 'can_delete' => (int) $c->user_id === (int) $user->id || ChatAccess::manager($user)])->all();
     }
 }
