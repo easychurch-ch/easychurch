@@ -321,4 +321,20 @@ class PrivateChatTest extends TestCase
         $html = \App\Support\ChatText::html('<b> @Eva #A&B #A', ['Eva'], [['name' => 'A', 'url' => null, 'title' => 'x'], ['name' => 'A&B', 'url' => 'http://localhost/g', 'title' => 'Gruppe öffnen']]);
         $this->assertSame('&lt;b&gt; <span class="chat-mention">@Eva</span> <a class="chat-mention" href="http://localhost/g" title="Gruppe öffnen">#A&amp;B</a> <span class="chat-mention" title="x">#A</span>', $html);
     }
+
+    public function test_datum_der_letzten_nachricht_und_des_starts(): void
+    {
+        [$me, $other] = [$this->user('member', ['chat.use']), $this->user()];
+        Carbon::setTestNow(Carbon::parse('2027-03-01 09:00:00'));
+        $id = PrivateChat::start($me, 'Planung', [$other->id], 'Hallo');
+        Carbon::setTestNow(Carbon::parse('2027-03-04 10:00:00'));
+        PrivateChat::reply($id, $other, 'Antwort');
+        $time = dt('2027-03-04 10:00:00')->format('H:i');
+        $this->actingAs($me)->get("/chat/privat/{$id}")->assertOk()->assertSee('Gestartet am 01.03.2027')->assertSee("Heute, {$time}");
+        Carbon::setTestNow(Carbon::parse('2027-03-05 10:00:00'));
+        $this->get("/chat/privat/{$id}")->assertSee("Gestern, {$time}");
+        Carbon::setTestNow(Carbon::parse('2027-03-09 10:00:00'));
+        PrivateChat::rename($id, $me, 'Neu');
+        $this->assertSame('04.03.2027', PrivateChat::threadsFor($me)[0]->last);
+    }
 }

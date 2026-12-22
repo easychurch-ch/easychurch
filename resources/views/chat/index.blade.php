@@ -55,6 +55,7 @@
                     <div>
                         <h2 class="chat-title"><span class="chat-hash">{!! \App\Support\Icon::svg('mail', 16) !!}</span> {{ $title }}</h2>
                         <div class="muted small">Privat mit {{ implode(', ', $others) ?: 'niemandem' }}@if ($reservation) · <a href="{{ route('reservations.index', ['view' => 'week', 'd' => substr($reservation->starts_at, 0, 10)]) }}">Reservation im Kalender</a>@endif</div>
+                        <div class="muted small">Gestartet am {{ dt($private->created_at)->format('d.m.Y') }}</div>
                     </div>
                     <div class="chat-tools">
                         <button type="button" class="btn btn-light btn-sm" id="chat-rename-btn" aria-expanded="false" aria-controls="chat-rename">{!! \App\Support\Icon::svg('edit', 14) !!}Umbenennen</button>

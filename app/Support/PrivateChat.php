@@ -90,6 +90,18 @@ class PrivateChat
             ->orderByDesc('t.updated_at')->value('t.id');
     }
 
+    /** Kurze Zeitangabe für die Liste: heute und gestern mit Uhrzeit, sonst das Datum. */
+    public static function when(string $at): string
+    {
+        $d = dt($at);
+
+        return match (true) {
+            $d->isToday() => 'Heute, '.$d->format('H:i'),
+            $d->isYesterday() => 'Gestern, '.$d->format('H:i'),
+            default => $d->format('d.m.Y'),
+        };
+    }
+
     /** Anzeigename: Thema, sonst die Namen der anderen. @param  list<string>  $with */
     public static function title(string $subject, array $with): string
     {
@@ -115,6 +127,7 @@ class PrivateChat
         return $rows->map(function ($t) use ($others, $last) {
             $t->with = ($others[$t->id] ?? collect())->pluck('name')->all();
             $t->title = self::title($t->subject, $t->with);
+            $t->last = self::when($t->updated_at);   // letzte Nachricht (Umbenennen und Archivieren zählen nicht)
             $t->partner = $t->subject === '' && count($t->with) === 1 ? (int) $others[$t->id]->first()->id : null;   // Chat zu zweit: mit Bild
             $t->unread = isset($last[$t->id]) && ($t->last_read_at === null || $last[$t->id] > $t->last_read_at);
 
