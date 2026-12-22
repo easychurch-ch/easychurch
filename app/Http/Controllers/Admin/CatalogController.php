@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
+use App\Support\ColorTone;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +29,14 @@ class CatalogController extends Controller
 
         return view('admin.event-groups', ['groups' => DB::table('events_groups as g')
             ->selectRaw('g.*, (select count(*) from events_events e where e.group_id = g.id) as n')->orderBy('sort_order')->orderBy('name')->get()]);
+    }
+
+    /** Vorschau: berechnete Anzeigefarben zu einer Grundfarbe. */
+    public function eventGroupTones(Request $request): JsonResponse
+    {
+        \App\Support\AdminAccess::view('events.groups');
+
+        return response()->json(ColorTone::for($request->validate(['color' => self::COLOR])['color']));
     }
 
     public function saveEventGroup(Request $request): RedirectResponse

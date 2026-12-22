@@ -62,7 +62,7 @@
                     <p class="hint" style="margin-bottom:10px">Bei Terminen dieser Gruppen erscheint der Dienst automatisch. Bei einzelnen Terminen lässt er sich abwählen, bei anderen ad hoc ergänzen.</p>
                     <div class="pf-checks">
                         @foreach ($eventGroups as $g)
-                            <label class="chk"><input type="checkbox" name="event_groups[]" value="{{ $g->id }}" @checked(in_array($g->id, $chosenE, true))> <span><i class="dot" style="--c: {{ $g->color }}"></i>{{ $g->name }}@if (! $g->has_rota) <small class="muted">(Dienste nicht standardmässig)</small>@endif</span></label>
+                            <label class="chk"><input type="checkbox" name="event_groups[]" value="{{ $g->id }}" @checked(in_array($g->id, $chosenE, true))> <span><i class="dot" style="{{ \App\Support\ColorTone::css($g->color) }}"></i>{{ $g->name }}@if (! $g->has_rota) <small class="muted">(Dienste nicht standardmässig)</small>@endif</span></label>
                         @endforeach
                     </div>
                 </section>

@@ -628,6 +628,7 @@ return [
             'area' => 'admin', 'title' => 'Termingruppen', 'menu' => 'admin', 'routes' => ['admin.event-groups'],
             'intro' => 'Termingruppen färben Termine im Kalender, steuern den Filter und legen Standards für neue Termine fest.',
             'faq' => [
+                ['Warum sieht die Farbe im Kalender anders aus als die gewählte?', 'Du wählst die Grundfarbe. Daraus berechnet easychurch je einen gut lesbaren Ton für das helle und das dunkle Design: Zu blasse Farben werden kräftiger, zu dunkle heller. Der Farbton bleibt. Die Vorschau neben der Grundfarbe zeigt beide.'],
                 ['Was bewirken die Standard-Dienste?', 'Neue Termine dieser Gruppe bekommen diese Dienste und erscheinen damit im Dienstplan. Am einzelnen Termin lässt sich das ändern.'],
                 ['Was heisst «publizieren» bei der Gruppe?', 'Neue Termine dieser Gruppe sind standardmässig für die öffentliche Webseite markiert.'],
             ],

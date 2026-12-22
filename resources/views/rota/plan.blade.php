@@ -48,7 +48,7 @@
                     <div class="plan-date"><b>{{ $wd[(int) date('w', strtotime($date))] }}</b> {{ date('d.m.', strtotime($date)) }}<small>{{ dt($ev->starts_at)->format('H:i') }}</small></div>
                     <div class="plan-title">
                         <b>{{ $ev->title }}</b>
-                        @if ($ev->group_name)<small><i class="dot" style="--c: {{ $ev->color }}"></i>{{ $ev->group_name }}</small>@endif
+                        @if ($ev->group_name)<small><i class="dot" style="{{ \App\Support\ColorTone::css($ev->color) }}"></i>{{ $ev->group_name }}</small>@endif
                     </div>
                     <span class="plan-stat {{ $stat }}" title="Dienste mit Einteilung">{{ $filled }}/{{ $evDuties->count() }}</span>
                     <a class="btn btn-light btn-icon" href="{{ route('events.edit', $ev->id) }}" title="Termin und Dienste bearbeiten" aria-label="Termin bearbeiten">{!! Icon::svg('settings', 14) !!}</a>
