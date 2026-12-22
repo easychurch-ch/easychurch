@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -72,7 +71,7 @@ class PrivateChat
     }
 
     /** Konten, die man anschreiben kann: wie bei @-Erwähnungen ohne Besucher und gesperrte, dazu ohne nie benutzte Konten. */
-    public static function contacts(User $user): Builder
+    public static function contacts(User $user): \Illuminate\Database\Eloquent\Builder
     {
         return User::query()->whereNull('locked_at')->whereKeyNot($user->id)
             ->where(fn ($w) => $w->where('level', '<>', 'visitor')->orWhere('tier', 'admin'))
