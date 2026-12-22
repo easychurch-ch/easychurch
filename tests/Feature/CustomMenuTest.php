@@ -24,12 +24,6 @@ class CustomMenuTest extends TestCase
         Settings::set('menu', 'plugin_sections', null);
     }
 
-    protected function tearDown(): void
-    {
-        Settings::flush();   // Zwischenspeicher gilt pro Prozess, sonst sehen andere Tests diese Menüpunkte
-        parent::tearDown();
-    }
-
     private function user(string $tier, string $level): User
     {
         $u = User::create(['username' => 'cm-'.Str::random(8), 'name' => 'Cm '.Str::random(4), 'email' => Str::random(6).'@example.test', 'tier' => $tier]);
