@@ -41,6 +41,9 @@
   --pad: 24px;
   --icon-cut: #fff;
 }
+/* Browser-eigene Teile (Kalender- und Uhrsymbol, Datumsauswahl, Auswahllisten, Bildlaufleisten) im dunklen Design ebenfalls dunkel; eingebettete Seiten bleiben, wie sie sind */
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="dark"] iframe { color-scheme: normal; }
 html[data-theme="dark"] {
   --ink: #e6e9ee;
   --muted: #a3aab5;
@@ -1081,16 +1084,22 @@ details[open] > summary > .g-chev { transform: rotate(180deg); }
 .gbar-clear:hover, .lv-filter-clear:hover { background: color-mix(in srgb, var(--danger) 24%, var(--bg)); }
 .gbar-clear { gap: 6px; min-height: 34px; margin: 0 3px 8px; border-radius: 8px; font-size: 13px; font-weight: 600; }
 @media (max-width: 1023px) { .gbar-clear { min-height: 44px; font-size: 15px; } }
-.gbar-tree { max-height: 62vh; overflow: auto; padding: 3px; }
+/* Filter: ruhigere Töne als auf der Seite «Gruppen», damit die Auswahl ohne kräftige Flächen auffällt */
+.gbar { --gfp: 24%; --gf: 11%; --gf1: 7%; --gf2: 3%; --gsel: 26%; }
+html[data-theme="dark"] .gbar { --gfp: 42%; --gf: 20%; --gf1: 12%; --gf2: 5%; --gsel: 17%; }
+.gbar .gtree { --g: color-mix(in srgb, var(--teal) var(--gf1), var(--bg)); --gp: color-mix(in srgb, var(--teal) var(--gfp), var(--bg)); --gp-ink: var(--ink); }
+.gbar .gtree-root { --g: color-mix(in srgb, var(--teal) var(--gf), var(--bg)); }
+.gbar .gtree .gtree .gtree { --g: color-mix(in srgb, var(--teal) var(--gf2), var(--bg)); }
+.gbar-tree { max-height: 62vh; overflow: auto; padding: 3px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 30%, var(--bg)) transparent; }
 .gbar .gtree .gtree { padding-left: 10px; }
-.gbar .gtree-root { --gw: 600; }
+.gbar .gtree-root { --gw: 500; }
 .gbar .g-row { gap: 3px; padding: 2px 5px 2px 0; font-size: 13px; }
 .gbar .g-name { flex: 1; hyphens: auto; }
 .gbar .g-pick { flex: none; align-self: stretch; width: 30px; display: flex; align-items: center; justify-content: center; }
-.gbar .g-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; background: var(--bg); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
-.gbar .g-row.on { background: var(--lime); border-color: var(--lime); color: var(--g-on-ink); --gp: var(--g-on-ink); --gp-ink: #fff; }
-.gbar .g-row.on .g-dot { background: var(--g-on-ink); border-color: var(--g-on-ink); color: #fff; }
-.gbar .g-row.on .g-count { color: inherit; }
+.gbar .g-box { width: 16px; height: 16px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--ink) 62%, var(--bg)); background: var(--bg); display: inline-flex; align-items: center; justify-content: center; }
+.gbar .g-pick:hover .g-box { border-color: var(--ink); }
+.gbar .g-row.on { background: color-mix(in srgb, var(--lime) var(--gsel), var(--bg)); border-color: color-mix(in srgb, var(--lime) 55%, var(--bg)); }
+.gbar .g-row.on .g-box { background: var(--lime); border-color: color-mix(in srgb, var(--lime) 75%, #000); color: var(--g-on-ink); }
 .gbar .g-pill { padding: 1px 7px; }
 @media (max-width: 1023px) { .gbar .g-pick { width: 44px; } .gbar .g-row { font-size: 15px; padding-right: 10px; } .gbar-tree { max-height: none; } }
 .rightbar { width: 100%; }
