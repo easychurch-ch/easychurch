@@ -600,6 +600,7 @@ return [
                 ['Wie spiele ich ein Update ein?', 'Bei «Updates» auf «Jetzt prüfen». Ist eine neue Version da, klick auf «Version … einspielen». easychurch sichert vorher die Datenbank und passt sie nach dem Update an.'],
                 ['Was macht der Wartungsmodus?', 'Alle ausser den Administratoren sehen die Seite «Wir sind gleich wieder da». Nützlich bei grösseren Arbeiten.'],
                 ['Wo finde ich die Sicherungen?', 'Unter «Sicherungen» kannst du eine Sicherung erstellen und herunterladen.'],
+                ['Was ist die «Danger Zone»?', 'Der rote Tab fasst die Seiten zusammen, auf denen ein Fehler grosse Folgen haben kann: Anmeldung & SSO, Import & Export, Migration und Werkreset. Du findest sie dort als Untertabs. Migration und Werkreset sehen nur Administratoren. Erstelle vorher am besten eine Sicherung.'],
             ],
         ],
         'admin-settings' => [

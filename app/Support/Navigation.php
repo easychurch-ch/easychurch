@@ -121,18 +121,44 @@ class Navigation
     /**
      * Systemadministration im Zahnrad-Panel: wenige Hauptpunkte, die Seiten darunter erscheinen als Tabs oben auf der Seite.
      * Jeder Tab ist eine eigene Seite (eigene URL, Menüpunkt in der Matrix wie bisher). [Schlüssel, Text, Icon, Tabs: Route => Tab-Text oder null (Text aus admin())]
+     * Ein Tab kann Seiten als Untertabs zusammenfassen: Schlüssel => ['label' => Text, 'danger' => rot, 'routes' => Tabs wie oben].
      *
-     * @return list<array{0: string, 1: string, 2: string, 3: array<string, ?string>}>
+     * @return list<array{0: string, 1: string, 2: string, 3: array<string, string|array|null>}>
      */
     private static function systemSections(): array
     {
         return [
-            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]],
+            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null,
+                'danger' => ['label' => __('nav.dangerZone'), 'danger' => true, 'routes' => ['admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]]]],
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
             ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.support' => null]],
             ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null, 'admin.menu' => null]],
             ['plugins', 'Plugins', 'puzzle', ['admin.plugins' => null]],
         ];
+    }
+
+    /**
+     * Sichtbare Seiten als Tabs. Fasst ein Tab mehrere Seiten zusammen, führt er auf die erste sichtbare und trägt sie als «children» (Untertabs).
+     *
+     * @param  array<string, string|array|null>  $routes  aus systemSections()
+     * @param  array<string, array>  $pages  sichtbare Seiten (Route => Eintrag)
+     * @return list<array>
+     */
+    private static function sectionTabs(array $routes, array $pages): array
+    {
+        $tabs = [];
+        foreach ($routes as $route => $tab) {
+            if (is_array($tab)) {
+                if ($children = self::sectionTabs($tab['routes'], $pages)) {
+                    $tabs[] = ['label' => $tab['label'], 'url' => $children[0]['url'], 'active' => in_array(true, array_column($children, 'active'), true),
+                        'todo' => self::sumTodos(array_column($children, 'todo')), 'danger' => $tab['danger'] ?? false, 'children' => $children];
+                }
+            } elseif (isset($pages[$route])) {
+                $tabs[] = ['label' => $tab ?? $pages[$route]['label'], 'danger' => false, 'children' => []] + $pages[$route];
+            }
+        }
+
+        return $tabs;
     }
 
     /** Ampel mehrerer Seiten zusammenfassen (Summe, höchste Stufe). */
@@ -298,12 +324,7 @@ class Navigation
         $groups['system'] = [];
         $tabs = [];
         foreach (self::systemSections() as [$key, $label, $icon, $routes]) {
-            $sectionTabs = [];
-            foreach ($routes as $route => $tabLabel) {
-                if (isset($pages[$route])) {
-                    $sectionTabs[] = ['label' => $tabLabel ?? $pages[$route]['label']] + $pages[$route];
-                }
-            }
+            $sectionTabs = self::sectionTabs($routes, $pages);
             if (! $sectionTabs) {
                 continue;
             }

@@ -29,6 +29,7 @@ return [
     'import' => 'Import & Export',
     'migration' => 'Migration',
     'reset' => 'Werkreset',
+    'dangerZone' => 'Danger Zone',
     'mainMenu' => 'Hauptmenü',
     'more' => 'Mehr',
     'moreTitle' => 'Weitere Menüpunkte',

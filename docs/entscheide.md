@@ -254,3 +254,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - `throttle:Anzahl,Minuten` zählt pro Person und Route (`App\Http\Middleware\ThrottlePerRoute`), nicht wie bei Laravel üblich über alle Routen zusammen. Sonst verbraucht die Suche beim Tippen das Limit zum Senden.
 - Ist das Limit beim Absenden eines Formulars erreicht, geht es zurück zum Formular mit dem eingegebenen Text und einer Meldung mit der Wartezeit.
+
+## Danger Zone (22.12.2026)
+
+- Wunsch René: Anmeldung & SSO, Import & Export, Migration und Werkreset stehen unter System nicht mehr als einzelne Tabs, sondern als Untertabs im roten Tab «Danger Zone» (`Navigation::systemSections()`). Adressen, Rechte und Menüpunkte in der Matrix bleiben gleich.
