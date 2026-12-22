@@ -169,6 +169,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     $ac = \App\Http\Controllers\AccountController::class;
     Route::get('/account', [$ac, 'show'])->name('account');
     Route::put('/account', [$ac, 'update'])->name('account.update');
+    $av = \App\Http\Controllers\AvatarController::class;
+    Route::post('/account/avatar', [$av, 'store'])->middleware('throttle:20,1')->name('account.avatar');
+    Route::delete('/account/avatar', [$av, 'destroy'])->name('account.avatar.destroy');
+    Route::get('/avatar/{user}/{key}', [$av, 'show'])->whereNumber('user')->where('key', '[a-f0-9]{24}')->name('avatar');
     Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
     Route::post('/account/membership', [$ac, 'membershipRequest'])->name('account.membership');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');

@@ -88,7 +88,7 @@
                         </form>
                         <div class="chips">
                             @forelse ($rows as $p)
-                                <span class="chip">{{ $p->first_name }} {{ $p->last_name }}
+                                <span class="chip has-av">{{ \App\Support\Avatar::forPerson($p->id, $p->first_name.' '.$p->last_name, 22) }}{{ $p->first_name }} {{ $p->last_name }}
                                     <form method="post" action="{{ route('rota.duties.people.remove', [$d->id, $p->id]) }}">@csrf @method('delete')<button class="chip-x" aria-label="Entfernen">×</button></form>
                                 </span>
                             @empty

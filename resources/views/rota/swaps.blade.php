@@ -20,7 +20,7 @@
             @foreach ($requests as $r)
                 <article class="card swap-card{{ $r->answer === null ? ' todo-card todo-orange' : '' }}" data-swap="{{ $r->id }}">
                     <div class="swap-date"><b>{{ date_short($r->starts_at) }}</b> <span class="muted">{{ $time($r->starts_at) }} · {{ $r->title }}</span></div>
-                    <p class="swap-what"><b>{{ $r->person }}</b> sucht Ersatz für <b>{{ $r->duty }}</b>.</p>
+                    <p class="swap-what">{{ \App\Support\Avatar::forPerson($r->person_id, $r->person, 28, 'av-cell') }}<b>{{ $r->person }}</b> sucht Ersatz für <b>{{ $r->duty }}</b>.</p>
                     @if ($r->note)<p class="swap-note">«{{ $r->note }}»</p>@endif
                     <form method="post" action="{{ route('rota.swaps.take', $r->id) }}" class="swap-form" id="take-{{ $r->id }}">
                         @csrf
@@ -54,7 +54,7 @@
                     @php $dead = $r->declined >= $r->asked; @endphp
                     <article class="card swap-card{{ $own && $dead ? ' todo-card todo-orange' : '' }}">
                         <div class="swap-date"><b>{{ date_short($r->starts_at) }}</b> <span class="muted">{{ $time($r->starts_at) }} · {{ $r->title }}</span></div>
-                        <p class="swap-what">@if ($own)Du suchst @else<b>{{ $r->person }}</b> sucht @endif Ersatz für <b>{{ $r->duty }}</b>.</p>
+                        <p class="swap-what">@if ($own)Du suchst @else{{ \App\Support\Avatar::forPerson($r->person_id, $r->person, 28, 'av-cell') }}<b>{{ $r->person }}</b> sucht @endif Ersatz für <b>{{ $r->duty }}</b>.</p>
                         @if ($r->note)<p class="swap-note">«{{ $r->note }}»</p>@endif
                         <p class="muted small" style="margin:0">
                             {{ $r->asked === 1 ? '1 Person angefragt' : $r->asked.' Personen angefragt' }}{{ $r->declined ? ', '.$r->declined.($r->declined === 1 ? ' kann nicht' : ' können nicht') : '' }}.

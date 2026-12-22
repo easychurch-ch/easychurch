@@ -34,9 +34,9 @@
             <div class="side-title">Leitung</div>
             <div class="chips mem-chips">
                 @forelse ($leaders as $m)
-                    <span class="chip leader">
+                    <span class="chip leader has-av">
                         <span class="role-ic" title="{{ $m->role === 'leader' ? 'Leiter' : 'Stellvertreter' }}">{!! Icon::svg($m->role === 'leader' ? 'shield' : 'user', 13) !!}</span>
-                        <a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
+                        {{ \App\Support\Avatar::forPerson($m->id, $m->first_name.' '.$m->last_name, 22) }}<a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
                         <small class="muted">{{ $m->role === 'leader' ? 'Leiter' : 'Stellvertreter' }}</small>
                         @if ($edit && ($full || $m->role === 'deputy'))
                             @if ($m->role === 'deputy' && $full){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
@@ -53,8 +53,8 @@
             <div class="side-title">Mitglieder</div>
             <div class="chips mem-chips">
                 @forelse ($others as $m)
-                    <span class="chip">
-                        <a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
+                    <span class="chip has-av">
+                        {{ \App\Support\Avatar::forPerson($m->id, $m->first_name.' '.$m->last_name, 22) }}<a href="{{ route('people.show', $m->id) }}">{{ $m->first_name }} {{ $m->last_name }}</a>
                         @if ($edit)
                             @if ($full){!! $roleForm($m, 'leader', 'arrow-up', 'Zum Leiter machen') !!}@endif
                             <form method="post" action="{{ route($r['role'], [$g->id, $m->id]) }}">@csrf @method('put')<input type="hidden" name="role" value="deputy"><button class="chip-x chip-txt" title="Zum Stellvertreter machen" aria-label="Zum Stellvertreter machen">Stv.</button></form>
@@ -70,8 +70,8 @@
                 @endforelse
                 @if ($hints && $edit)
                     @foreach ($hints['add'] as $s)
-                        <span class="chip chip-suggest" title="Leitet derzeit eine Kleingruppe und sollte hier aufgenommen werden.">
-                            <a href="{{ route('people.show', $s->id) }}">{{ $s->first_name }} {{ $s->last_name }}</a>
+                        <span class="chip chip-suggest has-av" title="Leitet derzeit eine Kleingruppe und sollte hier aufgenommen werden.">
+                            {{ \App\Support\Avatar::forPerson($s->id, $s->first_name.' '.$s->last_name, 22) }}<a href="{{ route('people.show', $s->id) }}">{{ $s->first_name }} {{ $s->last_name }}</a>
                             <form method="post" action="{{ route($r['add'], $g->id) }}">@csrf <input type="hidden" name="person_id" value="{{ $s->id }}"><input type="hidden" name="role" value="member"><button class="chip-x chip-plus" aria-label="Empfehlung: aufnehmen" title="Leitet derzeit eine Kleingruppe und sollte hier aufgenommen werden.">+</button></form>
                         </span>
                     @endforeach

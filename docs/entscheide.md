@@ -185,3 +185,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Untere Leiste: die ersten sechs Punkte des Hauptmenüs direkt, ganz rechts «Mehr». Dort stehen alle übrigen Punkte der Seitenleiste mit denselben Abschnitten: Portal, eigene Menüpunkte, Synology-Dienste, Plugins, Verwaltung und Systemadministration (`Navigation::mobile()`). Kein seitliches Wischen, weil man sonst nicht sieht, dass es weitere Punkte gibt.
 - «Admin» steht darum nicht mehr einzeln in der Leiste. Offene Aufgaben (Ampel) zeigt «Mehr» als Summe.
 - Ohne weitere Punkte (z. B. Besucher) gibt es kein «Mehr».
+
+## Profilbilder mit Gravatar (22.12.2026)
+
+- Reihenfolge: eigenes Bild (hochgeladen unter «Mein Profil»), sonst Gravatar zur E-Mail-Adresse des Kontos, sonst Kreis mit Initialen. Anzeige immer über `App\Support\Avatar::html()` bzw. `forPerson()`, in Listen über `avatar` der `ListDefinition`.
+- Gravatar fragt nur der Server, nie der Browser. Übermittelt wird nur der SHA-256-Hash der Adresse. Bilder werden 7 Tage zwischengespeichert, «kein Bild» einen Tag; ist Gravatar nicht erreichbar, 10 Minuten Pause.
+- Nur für Konten: Für Personen ohne Konto wird nichts angefragt, weil sie dem nie zugestimmt haben und die Zugehörigkeit zur Gemeinde besonders schützenswert ist.
+- Bilder liegen in `core_avatars` in der Datenbank, damit sie in der Sicherung sind. Eigene Bilder werden auf 256 × 256 neu gespeichert, ohne Aufnahmeort.

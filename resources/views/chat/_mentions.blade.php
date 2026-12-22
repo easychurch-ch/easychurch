@@ -12,7 +12,7 @@
             function draw() {
                 box.textContent = '';
                 items.forEach(function (u, i) {
-                    var b = document.createElement('button'); b.type = 'button'; b.className = 'mention-item' + (i === idx ? ' active' : ''); b.textContent = u.name;
+                    var b = document.createElement('button'); b.type = 'button'; b.className = 'mention-item' + (i === idx ? ' active' : ''); b.innerHTML = u.avatar; b.appendChild(document.createTextNode(u.name));
                     b.addEventListener('mousedown', function (e) { e.preventDefault(); pick(u); });
                     box.appendChild(b);
                 });

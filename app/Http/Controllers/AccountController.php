@@ -24,6 +24,7 @@ class AccountController extends Controller
     public function show(Request $request): View
     {
         $user = $request->user();
+        \App\Support\Avatar::recheck($user);
 
         $pid = DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->value('id');
         // «Mitglied werden»: nur für Konten, die noch nicht Mitglied sind (Stufe «Registriert»), mit Person und vorhandener Gruppe «Mitglieder»

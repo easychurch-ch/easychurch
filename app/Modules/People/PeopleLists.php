@@ -149,6 +149,8 @@ class PeopleLists
             },
             defaultSort: 'name',
             rowUrl: fn ($row) => route('people.show', $row->__id),
+            // die Liste zeigt «Nachname Vorname», die Initialen stehen wie überall in der Reihenfolge Vorname Nachname
+            avatar: fn ($row) => isset($row->name) ? \App\Support\Avatar::forPerson($row->__id, implode(' ', array_reverse(explode(' ', trim($row->name)))), 26, 'av-cell') : null,
             extensible: ['entity' => 'people.person', 'idSql' => 'p.id'],
             columns: [
                 new Column('name', 'people.columns.name', 'text', "concat(p.last_name, ' ', p.first_name)"),

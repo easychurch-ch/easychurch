@@ -20,6 +20,7 @@ class AdminLists
             idSql: 'u.id',
             defaultSort: 'name',
             rowUrl: fn ($row) => route('admin.users.show', $row->__id),
+            avatar: fn ($row) => isset($row->name) ? Avatar::html((int) $row->__id, $row->name, 26, 'av-cell') : null,
             bulk: fn () => array_map(fn ($a) => ['url' => route('admin.users.bulk')] + $a, [
                 ['label' => 'Sperren', 'value' => 'lock', 'confirm' => ':n Konten sperren? Die Personen werden sofort abgemeldet und können sich nicht mehr anmelden.'],
                 ['label' => 'Entsperren', 'value' => 'unlock', 'confirm' => ':n Konten entsperren?'],

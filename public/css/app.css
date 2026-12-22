@@ -1701,3 +1701,25 @@ h2.plugin-heading { margin: 4px 0 12px; }
 .rx-sens { color: var(--danger); }
 .rx-empty { margin: 8px 0 4px; }
 .rx-list:not(.rx-all) .rx-row:not(.rx-on), .rx-list:not(.rx-all) .rx-group:not(:has(.rx-on)), .rx-list.rx-all .rx-empty, .rx-list:has(.rx-on) .rx-empty { display: none; }
+
+/* Profilbild (App\Support\Avatar): rund, Initialen als Rückfall unter dem Bild */
+.av { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--av, 24px); height: var(--av, 24px); border-radius: 50%; overflow: hidden; vertical-align: middle;
+  background: linear-gradient(135deg, var(--teal), var(--navy)); color: #fff; font-size: calc(var(--av, 24px) * .38); font-weight: 700; font-style: normal; line-height: 1; letter-spacing: 0; user-select: none; }
+.av img, .pf-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pf-avatar { position: relative; overflow: hidden; }
+.av-cell { margin-right: 8px; }
+.av-line { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.av-line.av-s { gap: 8px; }
+.av-edit { display: flex; align-items: center; gap: 20px; }
+.av-edit p { margin: 0 0 12px; }
+.av-edit .actions { flex-wrap: wrap; margin: 0; }
+.av-edit form { margin: 0; }
+#avatar-file:focus-visible + noscript, #avatar-form:focus-within .btn { outline: 2px solid var(--teal); outline-offset: 2px; }
+.chip.has-av { padding-left: 4px; }
+.pchip > .av { margin-left: -7px; }
+#user-btn .av { margin: -3px 0 -3px -4px; }
+.chat-msg { display: flex; gap: 10px; align-items: flex-start; }
+.chat-pic { flex: none; padding-top: 2px; }
+.chat-body { flex: 1; min-width: 0; }
+.mention-item .av, .picker-list .av { margin-right: 8px; }
+@media (max-width: 560px) { .av-edit { align-items: flex-start; gap: 14px; } }
