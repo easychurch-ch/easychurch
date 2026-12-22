@@ -217,4 +217,35 @@ class RotaPlanTest extends TestCase
         $this->assertStringContainsString('Ferien', $html);   // Abwesenheit steht in den Plan-Daten
         $this->assertStringContainsString($p, $html);
     }
+
+    /** Öffentlicher Dienstplan: nur Anlässe ab heute, der nächste noch laufende oder kommende ist markiert und aufgeklappt. */
+    public function test_public_plan_hides_past_and_marks_next(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2037-03-10 12:00')); // weit voraus: keine anderen Termine in der Datenbank
+        $g = $this->eventGroup(true);
+        DB::table('rota_duty_event_groups')->insert(['event_group_id' => $g, 'duty_id' => $this->duty()]);
+        $at = function (string $title, $start, $end, ?string $group) {
+            $id = $this->event($group);
+            DB::table('events_events')->where('id', $id)->update(['title' => $title, 'starts_at' => $start, 'ends_at' => $end]);
+
+            return $id;
+        };
+        $at('Von gestern', now()->subDay(), now()->subDay()->addHour(), $g);
+        $at('Heute früh', today()->setTime(8, 0), today()->setTime(9, 0), $g);
+        $next = $at('Heute Abend', today()->setTime(19, 0), today()->setTime(20, 0), $g);
+        $at('Nächste Woche', now()->addWeek(), null, $g);
+        $at('Ohne Dienste', now()->addWeek(), null, $this->eventGroup(true));
+
+        $this->assertSame($next, RotaRepo::nextId(RotaRepo::upcoming()));
+        $html = $this->actingAs($this->admin())->get('/rota')->assertOk()
+            ->assertDontSee('Von gestern')->assertDontSee('Ohne Dienste')
+            ->assertSeeInOrder(['Heute früh', 'Als Nächstes · heute', 'Heute Abend', 'Nächste Woche'])->getContent();
+        $this->assertSame(1, substr_count($html, 'duty-card is-next'));
+    }
+
+    public function test_public_plan_without_events(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2037-03-10 12:00'));
+        $this->actingAs($this->admin())->get('/rota')->assertOk()->assertSee('keine kommenden Anlässe')->assertDontSee('data-duty-all>', false);
+    }
 }

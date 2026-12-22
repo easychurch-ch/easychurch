@@ -42,7 +42,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Footer «easychurch – © René Zimmerli» immer unten rechts, dezent.
 - Ampel (orange, rot, ohne Rand) für offene Aufgaben: am Menüpunkt, am Zahnrad und auf der Detailseite. Siehe `CLAUDE.md`.
 - Wartungsseite statt 503: «Wir sind gleich wieder da», lädt automatisch neu.
-- Der Dienstplan zeigt volle Namen ab Mitarbeiter. Schreibweise «Mitarbeiter» (nicht «Mitarbeitende»).
+- Der öffentliche Dienstplan zeigt allen angemeldeten Personen volle Namen (Entscheid 22.12.2026: anonym kommt niemand auf die Seite) und nur Anlässe ab heute, als aufklappbare Karten. In der Dienstplan-Liste und im Export braucht es für Namen weiterhin `rota.names` (ab Mitarbeiter). Schreibweise «Mitarbeiter» (nicht «Mitarbeitende»).
 - «Meine Dienste», Verfügbarkeit und Abwesenheiten nur ab Mitarbeiter. Verfügbarkeit: pro Sonntag eine Karte, vergangene Termine ausgeblendet, Abwesenheiten am Stück im Terminfinder eintragen.
 
 ## Betrieb
