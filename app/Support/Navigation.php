@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 /**
  * Menü im Aufbau des Prototyps (legacy/templates/layout.php):
  *   Hauptmenü mit Untermenü der aktiven App, Zahnrad-Panel „Administration“ mit
- *   Verwaltung (Sekretariat), Infrastruktur (Räume und Material) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
+ *   Verwaltung (Sekretariat), Infrastruktur (Räume, Material, Schliessgruppen, Schlüssel) und Systemadministration (IT, privilegiert), untere Leiste auf dem Handy.
  * Ein Eintrag erscheint nur, wenn seine Bedingung erfüllt ist (Gast, Stufe, Recht).
  */
 class Navigation
@@ -70,6 +70,8 @@ class Navigation
                 ['settings', 'Einstellungen', 'rota.settings', [], 'user'],
             ]],
             ['key' => 'chat', 'label' => 'Austausch', 'icon' => 'chat', 'route' => 'chat.index', 'active' => 'chat.*', 'who' => 'chat.use', 'children' => []],
+            // Steht im Abschnitt «Infrastruktur» des Hauptmenüs (siehe for()), in der Matrix beim gleichen Thema
+            ['key' => 'keys', 'label' => 'Schlüssel', 'icon' => 'key', 'route' => 'keys.index', 'active' => 'keys.*', 'who' => 'keys.view', 'theme' => 'infrastructure', 'tile' => 'Wer welchen Schlüssel hat', 'children' => []],
         ];
     }
 
@@ -97,6 +99,8 @@ class Navigation
                 ['admin.resources', 'admin.resources*', 'Räume', 'building', 'staff', null, 'reservations.resources'],
                 ['admin.units', 'admin.units*', 'Buchungseinheiten', 'calendar', 'staff', null, 'reservations.resources'],
                 ['admin.material', 'admin.material*', 'Material', 'grid', 'staff', null, 'reservations.resources'],
+                ['admin.access-groups', 'admin.access-groups*', 'Schliessgruppen', 'lock', 'staff', null, 'reservations.resources'],
+                ['admin.keys', 'admin.keys*', 'Schlüsselverwaltung', 'key', 'staff', null, 'reservations.resources'],
             ],
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
@@ -121,18 +125,44 @@ class Navigation
     /**
      * Systemadministration im Zahnrad-Panel: wenige Hauptpunkte, die Seiten darunter erscheinen als Tabs oben auf der Seite.
      * Jeder Tab ist eine eigene Seite (eigene URL, Menüpunkt in der Matrix wie bisher). [Schlüssel, Text, Icon, Tabs: Route => Tab-Text oder null (Text aus admin())]
+     * Ein Tab kann Seiten als Untertabs zusammenfassen: Schlüssel => ['label' => Text, 'danger' => rot, 'routes' => Tabs wie oben].
      *
-     * @return list<array{0: string, 1: string, 2: string, 3: array<string, ?string>}>
+     * @return list<array{0: string, 1: string, 2: string, 3: array<string, string|array|null>}>
      */
     private static function systemSections(): array
     {
         return [
-            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]],
+            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null,
+                'danger' => ['label' => __('nav.dangerZone'), 'danger' => true, 'routes' => ['admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]]]],
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
             ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.support' => null]],
             ['display', 'Darstellung', 'palette', ['admin.views' => null, 'admin.design' => null, 'admin.menu' => null]],
             ['plugins', 'Plugins', 'puzzle', ['admin.plugins' => null]],
         ];
+    }
+
+    /**
+     * Sichtbare Seiten als Tabs. Fasst ein Tab mehrere Seiten zusammen, führt er auf die erste sichtbare und trägt sie als «children» (Untertabs).
+     *
+     * @param  array<string, string|array|null>  $routes  aus systemSections()
+     * @param  array<string, array>  $pages  sichtbare Seiten (Route => Eintrag)
+     * @return list<array>
+     */
+    private static function sectionTabs(array $routes, array $pages): array
+    {
+        $tabs = [];
+        foreach ($routes as $route => $tab) {
+            if (is_array($tab)) {
+                if ($children = self::sectionTabs($tab['routes'], $pages)) {
+                    $tabs[] = ['label' => $tab['label'], 'url' => $children[0]['url'], 'active' => in_array(true, array_column($children, 'active'), true),
+                        'todo' => self::sumTodos(array_column($children, 'todo')), 'danger' => $tab['danger'] ?? false, 'children' => $children];
+                }
+            } elseif (isset($pages[$route])) {
+                $tabs[] = ['label' => $tab ?? $pages[$route]['label'], 'danger' => false, 'children' => []] + $pages[$route];
+            }
+        }
+
+        return $tabs;
     }
 
     /** Ampel mehrerer Seiten zusammenfassen (Summe, höchste Stufe). */
@@ -157,7 +187,7 @@ class Navigation
     {
         $out = [];
         foreach (self::main() as $item) {
-            $out[] = ['key' => 'menu.'.$item['key'], 'label' => 'Menü «'.$item['label'].'»', 'theme' => $item['key']];
+            $out[] = ['key' => 'menu.'.$item['key'], 'label' => 'Menü «'.$item['label'].'»', 'theme' => $item['theme'] ?? $item['key']];
             foreach ($item['children'] as $c) {
                 $out[] = ['key' => 'menu.'.$item['key'].'.'.$c[0], 'label' => 'Menü «'.$item['label'].'» → '.$c[1], 'theme' => $item['key']];
             }
@@ -247,6 +277,7 @@ class Navigation
     public static function for(?User $user): array
     {
         $main = [];
+        $infra = [];   // Punkte des Hauptmenüs im Abschnitt «Infrastruktur»
         $section = null;
         foreach (self::main() as $item) {
             if (! empty($item['hidden']) || ! Route::has($item['route']) || ! (self::allowed($user, $item['who']) || (isset($item['alt_who']) && self::allowed($user, $item['alt_who']))) || ! (self::visible($user, 'menu.'.$item['key']) || (isset($item['alt']) && ! ($user && Gate::forUser($user)->allows('people.read') && $user->hasTier('staff')) && self::visible($user, $item['alt']))) || ($user?->isVisitor() && ! in_array($item['key'], ['portal', 'events', 'reservations', 'people'], true))) {
@@ -259,10 +290,15 @@ class Navigation
             }
             $sub = $active ? self::currentSub($children) : null;
             $childTodos = array_map(fn ($c) => Todos::forRoute($user, $c[2]), $children);   // Ampel der Unterseiten: am Unterpunkt und gesammelt am Menüpunkt
-            $main[] = [
+            $entry = [
                 'key' => $item['key'], 'label' => $item['label'], 'icon' => $item['icon'], 'url' => route($item['route'], $item['key'] === 'rota' ? \App\Modules\Rota\RotaRepo::startParams() : []), 'active' => $active, 'todo' => self::sumTodos($childTodos),
                 'children' => array_map(fn ($c, $todo) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub, 'todo' => $todo], $children, $childTodos),
             ];
+            if (($item['theme'] ?? null) === 'infrastructure') {
+                $infra[] = ['todo' => Todos::forRoute($user, $item['route']), 'tile' => $item['tile'] ?? ''] + $entry;
+            } else {
+                $main[] = $entry;
+            }
         }
 
         // Plugins: je eingeschaltetes Plugin ein Menüpunkt im zugewiesenen Abschnitt (Darstellung → Menü), sichtbar mit dem Recht plugin.<id>.view (nicht über die Menü-Matrix)
@@ -298,12 +334,7 @@ class Navigation
         $groups['system'] = [];
         $tabs = [];
         foreach (self::systemSections() as [$key, $label, $icon, $routes]) {
-            $sectionTabs = [];
-            foreach ($routes as $route => $tabLabel) {
-                if (isset($pages[$route])) {
-                    $sectionTabs[] = ['label' => $tabLabel ?? $pages[$route]['label']] + $pages[$route];
-                }
-            }
+            $sectionTabs = self::sectionTabs($routes, $pages);
             if (! $sectionTabs) {
                 continue;
             }
@@ -330,9 +361,17 @@ class Navigation
         foreach (\App\Support\CustomMenu::sections() as $s) {
             $items = array_merge($s['id'] === \App\Support\CustomMenu::SYNOLOGY ? $external : [],
                 array_filter($custom, fn ($i) => $i['section'] === $s['id']), array_filter($plugins, fn ($i) => $i['section'] === $s['id']));
+            if ($infra && mb_strtolower($s['label']) === mb_strtolower(__('nav.infrastructure'))) {   // selber angelegter Abschnitt «Infrastruktur»: dort zuerst
+                $items = array_merge($infra, $items);
+                $infra = [];
+            }
             if ($items) {
                 $sections[] = ['key' => $s['id'], 'label' => $s['label'], 'items' => array_values($items)];
             }
+        }
+
+        if ($infra) {
+            array_unshift($sections, ['key' => 'infrastructure', 'label' => __('nav.infrastructure'), 'items' => $infra]);
         }
 
         return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['infrastructure'] || $groups['system'])];

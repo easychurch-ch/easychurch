@@ -96,6 +96,7 @@ class PrivateChatTest extends TestCase
         $this->get("/chat/privat/{$thread->id}")->assertOk()->assertSee('Braucht ihr den Raum bis 21 Uhr?');
         PrivateChat::flush();
         $this->assertSame(0, PrivateChat::unreadCount($owner));
+        Carbon::setTestNow(now()->addSeconds(2));   // Antwort später als das letzte Lesen, sonst hängt der Test an der Sekundengrenze
         $this->postJson("/chat/privat/{$thread->id}", ['body' => 'Ja, bis 21 Uhr.'])->assertOk()->assertJsonPath('messages.1.body', 'Ja, bis 21 Uhr.');
 
         // Unbeteiligte – auch die Administration – sehen nichts
@@ -104,6 +105,7 @@ class PrivateChatTest extends TestCase
 
         // Archivieren gilt nur für die Person selbst; eine neue Nachricht holt den Chat zurück
         $archived = fn (User $u) => PrivateChat::threadsFor($u)->firstWhere('id', $thread->id)->archived_at !== null;
+        $this->actingAs($asker)->get("/chat/privat/{$thread->id}")->assertOk();   // archiviert wird im geöffneten, also gelesenen Chat
         $this->actingAs($asker)->put("/chat/privat/{$thread->id}/archive", ['archived' => 1])->assertRedirect('/chat/privat');
         $this->assertTrue($archived($asker));
         $this->assertFalse($archived($owner));

@@ -254,3 +254,26 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 - `throttle:Anzahl,Minuten` zählt pro Person und Route (`App\Http\Middleware\ThrottlePerRoute`), nicht wie bei Laravel üblich über alle Routen zusammen. Sonst verbraucht die Suche beim Tippen das Limit zum Senden.
 - Ist das Limit beim Absenden eines Formulars erreicht, geht es zurück zum Formular mit dem eingegebenen Text und einer Meldung mit der Wartezeit.
+
+## Schliessgruppen (22.12.2026)
+
+- Wunsch René: In easychurch steht, welche Gruppen und Teams auf welche Schliessgruppen des Schliesssystems berechtigt sind. **Schliessgruppe** = `access_groups`, **Berechtigung** = `access_group_grants` (Administration → Infrastruktur → Schliessgruppen und auf der Seite der Gruppe). Regeln in `App\Modules\Access\AccessGroups`. Es ist eine Zuordnung n:m. Kleingruppen gehören nicht dazu.
+- easychurch hält nur fest, wer berechtigt ist (`AccessGroups::people()`). Karten und Schlösser bleiben beim Schliesssystem; die Verbindung dorthin ist nicht Teil davon.
+- Es gelten die direkten Mitglieder; Untergruppen nur, wenn es bei der Berechtigung so gewählt ist. Inaktive Gruppen, gelöschte und ehemalige Personen zählen nicht.
+- Ändern mit `reservations.resources`. Namen der berechtigten Personen nur mit `people.read`, sonst die Anzahl.
+- **Zuordnungsdatei** «Team;Schliessgruppe»: Die echte Datei einer Gemeinde gehört nicht ins Repository (sie zeigt, wer welche Türen öffnet), nur ein Beispiel mit erfundenen Namen (`resources/examples/schliessgruppen.csv`). Sie wird einmal hochgeladen; gespeichert werden die gelesenen Paare in der Datenbank, nicht die Datei.
+- Paare ohne passende Gruppe warten (`group_id` leer) und werden nach jeder kOOL-Migration erneut gesucht, unabhängig von Gross- und Kleinschreibung, Leerzeichen und Bindestrichen. Gibt es mehrere, geht das Team vor; bleibt es mehrdeutig, ist es eine Aufgabe in der Ampel. Der kOOL-Name «HK-Leiter» meint die Gruppe «Kleingruppen-Leiter».
+- Die Migration ergänzt nur, was wartet. Von Hand Entferntes kommt nicht zurück. Die Tabellen überleben auch das Leeren; berechtigte Gruppen werden wie Teams samt Handänderungen gerettet (`RoleRightsKeeper`).
+
+## Danger Zone (22.12.2026)
+
+- Wunsch René: Anmeldung & SSO, Import & Export, Migration und Werkreset stehen unter System nicht mehr als einzelne Tabs, sondern als Untertabs im roten Tab «Danger Zone» (`Navigation::systemSections()`). Adressen, Rechte und Menüpunkte in der Matrix bleiben gleich.
+
+## Schlüsselverwaltung (22.12.2026)
+
+- Wunsch René: Schlüssel stehen nicht mehr als Freitext bei der Person, sondern in der Schlüsselverwaltung und sind den Personen zugewiesen. **Schlüssel** = `keys_keys` (Administration → Infrastruktur → Schlüsselverwaltung), **Ausgabe** = `keys_assignments` (Hauptmenü, Abschnitt «Infrastruktur» → Schlüssel). Regeln in `App\Modules\Keys\Keys`.
+- Gibt es unter Darstellung → Menü schon einen Abschnitt «Infrastruktur», steht «Schlüssel» dort zuoberst, sonst bringt der Menüpunkt den Abschnitt mit.
+- Rechte: `keys.view` (ansehen, ab Gemeindeleitung) und `keys.assign` (ausgeben und zurücknehmen, ab Angestellte) ersetzen das Feldrecht «Schlüssel»; beim Update übernommen von allen, die das Feld sahen bzw. ändern konnten. `reservations.resources` schliesst beide ein.
+- Freitexte (beim Update, aus kOOL `givenkeys`, aus dem Import) werden bei Komma, Strichpunkt, `|`, Zeilenumbruch und « / » getrennt; «A 12» und «a12» sind derselbe Schlüssel. Der ursprüngliche Text bleibt in `source_text`, die Spalte `people_persons.key_codes` gibt es nicht mehr.
+- Die kOOL-Migration ergänzt nur. Umbenannte, zusammengelegte und gelöschte Schlüssel merkt sich `keys_aliases`. Ausgaben, die nur aus kOOL stammen (`origin = kool`), fallen weg, wenn sie dort nicht mehr stehen; von Hand Erfasstes nie. Die Tabellen überleben auch das Leeren.
+- Auch gelöschte Personen behalten ihre Schlüssel in der Liste. Bei ehemaligen und gelöschten Personen ist das eine Aufgabe in der Ampel.

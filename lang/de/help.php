@@ -600,6 +600,7 @@ return [
                 ['Wie spiele ich ein Update ein?', 'Bei «Updates» auf «Jetzt prüfen». Ist eine neue Version da, klick auf «Version … einspielen». easychurch sichert vorher die Datenbank und passt sie nach dem Update an.'],
                 ['Was macht der Wartungsmodus?', 'Alle ausser den Administratoren sehen die Seite «Wir sind gleich wieder da». Nützlich bei grösseren Arbeiten.'],
                 ['Wo finde ich die Sicherungen?', 'Unter «Sicherungen» kannst du eine Sicherung erstellen und herunterladen.'],
+                ['Was ist die «Danger Zone»?', 'Der rote Tab fasst die Seiten zusammen, auf denen ein Fehler grosse Folgen haben kann: Anmeldung & SSO, Import & Export, Migration und Werkreset. Du findest sie dort als Untertabs. Migration und Werkreset sehen nur Administratoren. Erstelle vorher am besten eine Sicherung.'],
             ],
         ],
         'admin-settings' => [
@@ -637,7 +638,8 @@ return [
                 ['Was heisst «mit Leeren»?', 'Vorher werden die Fachdaten gelöscht und alles neu eingelesen. Spezialrechte bleiben erhalten und werden den neuen Gruppen wieder zugeordnet; was nicht eindeutig passt, erscheint unter Rollen &amp; Rechte zum Zuweisen.'],
                 ['Gehen beim Leeren Feedback, Ideen und Tickets verloren?', 'Nein. Der Austausch bleibt samt Kanälen, ebenso die Spezialrechte. Nur was du unter «Vorher alle Fachdaten leeren» zusätzlich ankreuzt, wird auch geleert.'],
                 ['Bleiben die Benutzer mit ihren Personen verknüpft?', 'Ja. Die Verknüpfungen werden vor dem Leeren gemerkt und danach wiederhergestellt. Findet sich eine Person nicht mehr, bleibt das Konto bestehen und erscheint unter «Benutzer» als offene Aufgabe.'],
-                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen.'],
+                ['Was passiert mit Änderungen von Hand an Teams?', 'Bei Rollen-Gruppen und Teams bleiben von Hand hinzugefügte oder entfernte Mitglieder und geänderte Leiter so, wie du sie in easychurch gesetzt hast. Auch von Hand angelegte Rollen-Gruppen und Teams bleiben bestehen. Dasselbe gilt für Gruppen, die im Schliesssystem berechtigt sind.'],
+                ['Wie kommen die Teams zu ihren Schliessgruppen?', 'Lade auf dieser Seite einmal die Zuordnung «Team;Schliessgruppe» hoch. Danach berechtigt jede Migration die Teams mit passendem Namen. Was du unter Infrastruktur → Schliessgruppen von Hand änderst, bleibt.'],
             ],
         ],
         'admin-reset' => [
@@ -688,6 +690,19 @@ return [
                 ['Wozu dienen die Gruppen?', 'Sie ordnen Buchungseinheiten und Material im Kalender und im Filter, zum Beispiel «Räume» oder «Technik».'],
             ],
         ],
+        'admin-access-groups' => [
+            'area' => 'admin', 'title' => 'Schliessgruppen', 'menu' => 'infrastructure', 'routes' => ['admin.access-groups', 'admin.access-groups.create', 'admin.access-groups.show'],
+            'intro' => 'Hier steht, welche Gruppen und Teams im Schliesssystem worauf berechtigt sind. Berechtigt sind immer die Mitglieder, die eine Gruppe gerade hat.',
+            'faq' => [
+                ['Wie berechtige ich ein Team?', 'Öffne die Schliessgruppe, wähle das Team und klick auf «Berechtigen». Das geht auch auf der Seite des Teams, rechts unter «Schliesssystem». Ein Team kann auf mehrere Schliessgruppen berechtigt sein und umgekehrt.'],
+                ['Zählen auch die Mitglieder der Untergruppen?', 'Nur wenn du «auch Mitglieder der Untergruppen» wählst. Sonst gelten nur Personen, die direkt in der Gruppe sind.'],
+                ['Öffnet das schon die Türen?', 'Nein. easychurch hält fest, wer berechtigt ist. Karten und Schlösser werden weiterhin im Schliesssystem programmiert.'],
+                ['Was ist die Zuordnung, die ich hinterlegen kann?', 'Eine Liste «Team;Schliessgruppe», eine Zeile je Berechtigung. Du lädst sie einmal hoch, am besten vor der ersten Migration aus kOOL. Die Schliessgruppen werden angelegt und die Teams mit passendem Namen berechtigt. Eine Beispieldatei findest du beim Hochladen.'],
+                ['Muss ich die Zuordnung vor jeder Migration neu hochladen?', 'Nein. Sie bleibt gespeichert, auch bei Updates und wenn du vor der Migration alle Fachdaten leerst. Kommt ein Team erst später dazu, wird es bei der nächsten Migration berechtigt.'],
+                ['Überschreibt die Migration, was ich von Hand geändert habe?', 'Nein. Entfernte Berechtigungen kommen nicht zurück und zusätzliche bleiben. Nur wenn du selber wieder eine Datei hochlädst, werden die Berechtigungen daraus erneut gesetzt.'],
+                ['Was heisst «ohne passende Gruppe»?', 'In der Zuordnung steht ein Name, den es in easychurch nicht oder mehrmals gibt. Öffne die Schliessgruppe und wähle die richtige Gruppe, oder entferne den Eintrag.'],
+            ],
+        ],
         'admin-resources' => [
             'area' => 'admin', 'title' => 'Räume und Material', 'menu' => 'infrastructure', 'routes' => ['admin.resources', 'admin.resources.list', 'admin.resources.create', 'admin.material', 'admin.material.list', 'admin.material.create'],
             'intro' => 'Alle Räume im Gebäude nach Stockwerk, auch solche, die man nicht buchen kann, daneben das Material wie Beamer oder Fahrzeuge. Klick auf eine Kachel für alle Angaben.',
@@ -701,6 +716,29 @@ return [
                 ['Wie kommt ein Raum ins richtige Stockwerk?', 'Beim Reservieren erscheinen die Räume als Haus. Beginnt der Name mit einer Raumnummer, geht das von selbst: <b>U</b> für Untergeschoss, <b>E</b> für Erdgeschoss, <b>O</b> für Obergeschoss, zum Beispiel «E12 Saal». Sonst trägst du das Geschoss beim Raum ein, auch «2. Obergeschoss» oder «Dachgeschoss». Räume ohne Geschoss stehen unter dem Haus.'],
                 ['Wie gebe ich einem Team die Verantwortung für die Infrastruktur?', 'Ein Administrator öffnet Rollen & Rechte → «Spezialrechte» und fügt die Gruppe oder das Team hinzu, falls es dort noch fehlt. Dann «Rechte, Menüpunkte und Felder» aufklappen, «Alle einblenden» wählen, unter «Infrastruktur» das Häkchen bei «Infrastruktur verwalten» setzen und speichern. Die Mitglieder sehen danach das Zahnrad mit dem Abschnitt «Infrastruktur», sonst nichts Neues.'],
                 ['Warum kann ich hier nichts ändern?', 'Dann darfst du die Seite nur ansehen. Zum Ändern brauchst du das Recht «Infrastruktur verwalten».'],
+            ],
+        ],
+        'keys' => [
+            'area' => 'more', 'title' => 'Schlüssel', 'can' => ['keys.view'], 'routes' => ['keys.index', 'keys.show', 'keys.create'],
+            'intro' => 'Hier siehst du, wer welchen Schlüssel hat. Mit dem nötigen Recht gibst du Schlüssel aus und nimmst sie zurück.',
+            'faq' => [
+                ['Wie gebe ich einen Schlüssel aus?', 'Klick auf <b>«Schlüssel ausgeben»</b>, wähl den Schlüssel und such die Person. Das geht auch auf der Seite der Person oder des Schlüssels.'],
+                ['Wie nehme ich einen Schlüssel zurück?', 'Kreuz ihn in der Liste an und klick auf <b>«Zurücknehmen»</b>, auch mehrere miteinander. Der Knopf steht auch auf der Seite des Schlüssels und der Person. Es gilt das heutige Datum.'],
+                ['Wo sehe ich, wer einen Schlüssel früher hatte?', 'Auf der Seite des Schlüssels unter «Zurückgegeben». In der Liste blendest du die Spalte «Stand» ein und filterst nach «zurück».'],
+                ['Was bedeutet die orange Zahl?', 'So viele Schlüssel sind noch bei Personen, die ehemalig oder gelöscht sind. Verlang sie zurück und klick dann auf «Zurücknehmen».'],
+                ['Warum fehlt bei manchen das Datum?', 'Diese Schlüssel standen früher als Text bei der Person oder kommen aus kOOL. Dort war nicht festgehalten, seit wann die Person den Schlüssel hat.'],
+                ['Der gesuchte Schlüssel steht nicht zur Auswahl. Was nun?', 'Er muss zuerst in der Schlüsselverwaltung erfasst sein (Zahnrad → Infrastruktur). Das macht, wer die Infrastruktur verwaltet.'],
+            ],
+        ],
+        'admin-keys' => [
+            'area' => 'admin', 'title' => 'Schlüsselverwaltung', 'menu' => 'infrastructure', 'routes' => ['admin.keys', 'admin.keys.create', 'admin.keys.edit'],
+            'intro' => 'Hier erfasst du, welche Schlüssel es gibt. Wer sie hat, steht im Hauptmenü unter «Schlüssel».',
+            'faq' => [
+                ['Wie erfasse ich einen Schlüssel?', 'Mit <b>«Neuer Schlüssel»</b> oben rechts. Trag die Bezeichnung ein, wofür er ist und, wenn du es weisst, wie viele Exemplare es gibt. easychurch zeigt dann, wie viele noch da sind, und gibt nicht mehr aus als vorhanden.'],
+                ['Derselbe Schlüssel steht zweimal in der Liste. Was nun?', 'Das kommt vor, wenn er früher verschieden geschrieben wurde. Öffne den einen, klick auf «Bearbeiten» und wähl unten bei <b>«Ist derselbe Schlüssel wie»</b> den anderen. Die Personen werden übernommen.'],
+                ['Bringt eine neue Migration aus kOOL meine Änderungen durcheinander?', 'Nein. Umbenannte, zusammengelegte und gelöschte Schlüssel bleiben so, und was du ausgegeben oder zurückgenommen hast, auch. Die Migration ergänzt nur, was in kOOL neu dazugekommen ist.'],
+                ['Ein Schlüssel soll nicht mehr ausgegeben werden. Muss ich ihn löschen?', 'Nein, nimm beim Bearbeiten das Häkchen bei «wird ausgegeben» weg. Beim Löschen geht auch verloren, wer ihn hat und hatte.'],
+                ['Wer darf Schlüssel ausgeben?', 'Wer das Recht «Schlüssel ausgeben und zurücknehmen» oder «Infrastruktur verwalten» hat. Beides steht unter Rollen & Rechte beim Thema «Infrastruktur» und lässt sich auch einem Team geben.'],
             ],
         ],
         'admin-support' => [

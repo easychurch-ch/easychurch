@@ -25,7 +25,7 @@ Am einfachsten mit der Datei `index.php` (Bootstrap). Sie lädt den Installer se
    4. **Fertig:** Der Installer prüft die fertige Installation nach und zeigt jeden Punkt einzeln an: `.env` vorhanden und lesbar mit Schlüssel, Datenbank-Zugang eingetragen, Datenbank mit Tabellen und Administrator, die Webseite (`<Adresse>/login`) wird tatsächlich aufgerufen, und die `.env` ist aus dem Web nicht abrufbar. Bei einem Fehler steht die Fehlerzeile aus `storage/logs/laravel.log` direkt auf der Seite; nach der Korrektur auf «Erneut prüfen» klicken. Mit «Installer löschen» entfernt er sich und die `index.php`.
 
    Die `.env` wird erst geschrieben, wenn die Datenbank erfolgreich aufgebaut ist. Bricht ein Schritt ab, bleibt nichts Halbfertiges zurück, und der Installer lässt sich wiederholen.
-7. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → Anmeldung & SSO die Synology-Anmeldung einrichten.
+7. Anmelden unter `<Adresse>/login` über die «System-Anmeldung» mit dem Administrator. Danach unter Administration → System → Danger Zone → Anmeldung & SSO die Synology-Anmeldung einrichten.
 
 Statt `index.php` kann auch direkt `easychurch-installer.php` (ebenfalls am Release) in den Ordner gelegt und aufgerufen werden.
 

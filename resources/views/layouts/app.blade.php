@@ -5,6 +5,7 @@
     use App\Support\Navigation;
     $user = auth()->user();
     $nav = Navigation::for($user);
+    $subtabs = collect($nav['tabs'])->firstWhere('active', true)['children'] ?? [];   // Untertabs des aktiven Tabs
     $hasAdmin = $nav['management'] || $nav['infrastructure'] || $nav['system'];
     $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
@@ -203,13 +204,13 @@
             @if (session('error'))
                 <div class="flash flash-err" role="alert">{{ session('error') }}</div>
             @endif
-            @if ($nav['tabs'])
-                <nav class="tabs section-tabs" aria-label="Unterseiten">
-                    @foreach ($nav['tabs'] as $t)
-                        <a class="tab{{ $t['active'] ? ' active' : '' }}" href="{{ $t['url'] }}" @if ($t['active']) aria-current="page" @endif>{{ $t['label'] }}@if ($t['todo'])<span class="badge badge-{{ $t['todo']['level'] }}" title="{{ $t['todo']['label'] }}">{{ $t['todo']['count'] }}</span>@endif</a>
+            @foreach (array_filter([$nav['tabs'], $subtabs]) as $row => $tabs)
+                <nav class="tabs section-tabs{{ $row ? ' section-subtabs' : '' }}" aria-label="{{ $row ? 'Untertabs' : 'Unterseiten' }}">
+                    @foreach ($tabs as $t)
+                        <a class="tab{{ $t['active'] ? ' active' : '' }}{{ $t['danger'] ? ' tab-danger' : '' }}" href="{{ $t['url'] }}" @if ($t['active']) aria-current="{{ $t['children'] ? 'true' : 'page' }}" @endif>{{ $t['label'] }}@if ($t['todo'])<span class="badge badge-{{ $t['todo']['level'] }}" title="{{ $t['todo']['label'] }}">{{ $t['todo']['count'] }}</span>@endif</a>
                     @endforeach
                 </nav>
-            @endif
+            @endforeach
             @if (request()->attributes->get('admin.readonly'))
                 <div class="flash" role="status">Nur ansehen: Zum Ändern fehlt dir in dieser Systemadministration das Recht. Die Stufen und Rechte legt die Matrix unter «Rollen & Rechte» fest.</div>
                 <fieldset disabled style="border:0;padding:0;margin:0;min-width:0">@yield('content')</fieldset>

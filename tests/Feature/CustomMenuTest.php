@@ -104,7 +104,7 @@ class CustomMenuTest extends TestCase
         $this->assertGreaterThan(strpos($html, '<span>Technik</span>'), strpos($html, route('links.show', 'infrastruktur')));
         $nav = \App\Support\Navigation::for($admin);
         $this->assertSame([], $nav['extra']);
-        $this->assertSame(['technik'], array_column($nav['sections'], 'key'));
+        $this->assertSame(['infrastructure', 'technik'], array_column($nav['sections'], 'key'));   // «Schlüssel» bringt seinen Abschnitt mit
 
         // Abschnitt entfernen: Menüpunkt rückt zu den easychurch-Punkten
         $this->actingAs($admin)->put('/admin/menu', ['sections' => [['id' => 'technik', 'label' => 'Technik', 'delete' => 1]], 'items' => [$item + ['id' => 'infrastruktur', 'section' => 'technik']]])->assertSessionHasNoErrors();

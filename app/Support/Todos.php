@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Modules\Access\AccessGroups;
+use App\Modules\Keys\Keys;
 use App\Modules\Reservations\Rooms;
 use App\Modules\Rota\RotaSwaps;
 use App\Support\Plugins\Plugins;
@@ -54,6 +56,10 @@ class Todos
                 fn () => Rooms::withoutName()],
             ['admin.material', 'reservations.resources', 'orange', ':n Material ohne Verantwortliche|:n Materialien ohne Verantwortliche',
                 fn () => Rooms::withoutOwner('material')],
+            ['admin.access-groups', 'reservations.resources', 'orange', ':n Berechtigung im Schliesssystem ohne passende Gruppe|:n Berechtigungen im Schliesssystem ohne passende Gruppe',
+                fn () => AccessGroups::openCount()],
+            ['keys.index', 'keys.assign', 'orange', ':n Schlüssel bei einer ehemaligen oder gelöschten Person|:n Schlüssel bei ehemaligen oder gelöschten Personen',
+                fn () => Keys::goneCount()],
             ['admin.plugins', 'admin.plugins', 'orange', ':n Plugin mit neuer Version|:n Plugins mit neuer Version',
                 fn () => Plugins::all()->filter(fn ($p) => Plugins::updateAvailable($p))->count()],
             ['admin.roles', 'admin.roles', 'orange', ':n Spezialrecht ohne Gruppe nach der Migration|:n Spezialrechte ohne Gruppe nach der Migration',

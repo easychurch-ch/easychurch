@@ -56,10 +56,31 @@ class AdminTest extends TestCase
         $this->assertSame('content', collect($nav['system'])->firstWhere('active', true)['key']);
         $this->assertSame(route('admin.event-groups'), collect($nav['tabs'])->firstWhere('active', true)['url']);
         $this->assertNotContains(route('admin.resources'), array_column($nav['tabs'], 'url'), '«Räume» steht unter Infrastruktur');
-        // System: Migration und Werkreset als Tabs; Rollen & Rechte hat nur eine Seite, also keine Tabs
-        $this->actingAs($admin)->get('/admin/reset')->assertOk()->assertSeeInOrder(['Übersicht', 'Anmeldung &amp; SSO', 'Migration'], false);
+        // Rollen & Rechte hat nur eine Seite, also keine Tabs
         $this->actingAs($admin)->get('/admin/roles')->assertOk()->assertDontSee('section-tabs');
         $this->actingAs($admin)->get('/admin/plugins')->assertOk()->assertSee('Plugins');
+    }
+
+    public function test_danger_zone_fasst_vier_seiten_als_untertabs_zusammen(): void
+    {
+        $admin = $this->user('admin');
+        $this->actingAs($admin)->get('/admin/system')->assertOk()->assertSee('tab-danger')->assertDontSee('section-subtabs');
+        $tabs = \App\Support\Navigation::for($admin)['tabs'];
+        $this->assertSame(['Übersicht', 'Einstellungen', 'Danger Zone'], array_column($tabs, 'label'));
+        $this->assertSame(['Anmeldung & SSO', 'Import & Export', 'Migration', 'Werkreset'], array_column($tabs[2]['children'], 'label'));
+        $this->assertSame(route('admin.auth'), $tabs[2]['url'], 'führt auf die erste Seite');
+
+        foreach (['auth', 'import', 'migration', 'reset'] as $i => $page) {
+            $this->get('/admin/'.$page)->assertOk()->assertSee('tab active tab-danger')->assertSee('section-subtabs');
+            $tab = \App\Support\Navigation::for($admin)['tabs'][2];
+            $this->assertSame([$i], array_keys(array_filter(array_column($tab['children'], 'active'))));
+        }
+
+        // Ohne Stufe Admin fehlen Migration und Werkreset auch als Untertabs
+        $staff = $this->user('staff');
+        $staff->forceFill(['level' => 'employee'])->save();
+        $this->actingAs($staff)->get('/admin/auth')->assertOk();
+        $this->assertSame(['Anmeldung & SSO', 'Import & Export'], array_column(collect(\App\Support\Navigation::for($staff)['tabs'])->firstWhere('danger', true)['children'], 'label'));
     }
 
     public function test_seiten_nur_mit_recht(): void

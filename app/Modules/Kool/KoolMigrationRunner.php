@@ -68,12 +68,16 @@ class KoolMigrationRunner
             if ($links !== null) {
                 $l = UserLinkKeeper::restore($links);
                 $personMap = $l['map'];
+                \App\Modules\Keys\Keys::remapPeople($personMap);
                 $stats['user_links'] = ['restored' => $l['restored'], 'kept' => $l['kept']];
                 foreach (self::STABLE as $table => $entity) {   // in kOOL nicht mehr vorhanden: Zuordnung aufräumen
                     DB::table('core_external_ids')->where(['source' => KoolPeopleMigration::SOURCE, 'entity' => $entity])->whereNotIn('local_id', DB::table($table)->select('id'))->delete();
                 }
             }
             $stats['role_rights'] = RoleRightsKeeper::restore($groups, $personMap);
+            if (\App\Modules\Access\AccessGroups::ready()) {
+                $stats['access_groups'] = \App\Modules\Access\AccessGroups::resolve();   // hinterlegte Zuordnung: neue Teams berechtigen
+            }
             if ($reset) {
                 // Von Hand gepflegte Angaben zu den Räumen behalten; kOOL kennt weder Art noch Geschoss und Plätze
                 foreach ($rooms as $r) {

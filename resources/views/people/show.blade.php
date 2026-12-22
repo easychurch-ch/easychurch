@@ -67,7 +67,6 @@
                 @if ($fr('monthly_mailing') && $p->monthly_mailing)<div><span>{{ __('people.fields.monthlyMailing') }}</span><span>Ja</span></div>@endif
                 @if ($fr('mailing_items') && $p->mailing_items)<div><span>{{ __('people.fields.mailingItems') }}</span><span>{{ $p->mailing_items }}</span></div>@endif
                 @if ($fr('export_address') && $p->export_address)<div><span>{{ __('people.fields.exportAddress') }}</span><span>{{ __("people.exportAddress.{$p->export_address}") }}</span></div>@endif
-                @if ($fr('key_codes') && $p->key_codes)<div><span>{{ __('people.fields.keyCodes') }} {!! $lock !!}</span><span>{{ $p->key_codes }}</span></div>@endif
                 @if ($household && $p->household_role)<div><span>{{ __('people.fields.householdRole') }}</span><span>{{ __("people.householdRole.{$p->household_role}") }}</span></div>@endif
             </div>
             <x-custom-field-values entity="people.person" :record="$p->id" :sensitive="$sensitive" />
@@ -295,6 +294,8 @@
                 </details>
             @endif
         </section>
+
+        @if ($keys !== null)@include('keys.person-card')@endif
 
         @if ($accessAdmin)
             <section class="card pad">

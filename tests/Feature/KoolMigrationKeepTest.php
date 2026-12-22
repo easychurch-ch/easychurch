@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Keys\Keys;
 use App\Modules\Kool\KoolMigrationRunner;
 use App\Support\Audit;
 use App\Support\PrivateChat;
@@ -382,5 +383,99 @@ class KoolMigrationKeepTest extends TestCase
         preg_match_all('/<input type="checkbox" name="clear\[\]"[^>]*>/', $html, $m);
         $this->assertCount(3, $m[0]);
         $this->assertStringNotContainsString('checked', implode($m[0]));
+    }
+
+    public function test_schliessgruppen_zuordnung_gilt_fuer_jede_migration(): void
+    {
+        DB::table('access_groups')->delete();
+        $rows = [['Technik', '10_Test'], ['Technik', '20_Test'], ['Lobpreis', '20_Test'], ['Spaeter', '30_Test']];
+        $r = \App\Modules\Access\AccessGroups::importFile($rows, 'zuordnung.csv');
+        $this->assertSame(['created' => 3, 'linked' => 3, 'known' => 0, 'open' => 1], $r);
+        $state = fn () => DB::table('access_group_grants as a')->join('access_groups as z', 'z.id', '=', 'a.access_group_id')->leftJoin('people_groups as g', 'g.id', '=', 'a.group_id')
+            ->orderBy('z.name')->orderBy('a.group_name')->get()->map(fn ($x) => $x->name === null ? null : DB::table('access_groups')->where('id', $x->access_group_id)->value('name').':'.$x->name)->all();
+        $this->assertSame(['10_Test:Technik', '20_Test:Lobpreis', '20_Test:Technik', null], $state());
+
+        // Von Hand: eine entfernt, eine eigene Gruppe (kein Team) mit Mitglied berechtigt
+        $grant = DB::table('access_group_grants')->where('group_name', 'Lobpreis')->first();
+        \App\Modules\Access\AccessGroups::revoke($grant);
+        $own = $this->newGroup('Eigene');
+        $this->addByHand('Eigene', 'Beat');
+        $access = DB::table('access_groups')->where('name', '10_Test')->value('id');
+        \App\Modules\Access\AccessGroups::grant($access, (object) ['id' => $own, 'name' => 'Eigene']);
+        $this->kool('ko_groups', ['id' => '12', 'name' => 'Spaeter']);
+
+        $this->assertSame(['linked' => 1, 'open' => 0], $this->migrate(true)['access_groups']);
+        $want = ['10_Test:Eigene', '10_Test:Technik', '20_Test:Technik', '30_Test:Spaeter'];
+        $this->assertSame($want, $state());
+        $this->assertSame(['Anna', 'Beat', 'Carla'], \App\Modules\Access\AccessGroups::people($access)->pluck('first_name')->sort()->values()->all());
+
+        $this->assertSame(['linked' => 0, 'open' => 0], $this->migrate(false)['access_groups']);
+        $this->assertSame($want, $state());
+        // Eigene Gruppen auf Wunsch mitgeleert: ihre Berechtigung wartet, die übrigen bleiben
+        $this->assertSame(['linked' => 0, 'open' => 1], $this->migrate(true, ['rights'])['access_groups']);
+    }
+
+    /** @return array<string, list<string>> Vorname → ausgegebene Schlüssel */
+    private function keys(): array
+    {
+        return DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->join('people_persons as p', 'p.id', '=', 'a.person_id')->whereNull('a.returned_on')
+            ->orderBy('p.first_name')->orderBy('k.name')->get(['p.first_name', 'k.name'])->groupBy('first_name')->map(fn ($r) => $r->pluck('name')->all())->all();
+    }
+
+    private function koolKeys(string $id, string $text): void
+    {
+        DB::connection('kool')->table('ko_leute')->where('id', $id)->update(['givenkeys' => $text]);
+    }
+
+    public function test_schluesselfeld_wird_in_die_schluesselverwaltung_ueberfuehrt(): void
+    {
+        $this->koolKeys('1', 'T-A12, T-Büro 3');
+        $this->koolKeys('2', 't-a12; T-Schrank/Keller');
+        $this->koolKeys('3', '-');
+        DB::connection('kool')->table('ko_leute')->where('id', '2')->update(['deleted' => '1']);   // auch eine gelöschte Person kann noch einen Schlüssel haben
+
+        $stats = $this->migrate(false);
+
+        $this->assertSame(['Anna' => ['T-A12', 'T-Büro 3'], 'Beat' => ['T-A12', 'T-Schrank/Keller']], $this->keys());
+        $this->assertSame([3, 4], [$stats['keys_keys']['created'], $stats['keys_assignments']['created']]);
+        // zweiter Lauf: nichts doppelt, mit und ohne Leeren
+        foreach ([false, true] as $reset) {
+            $stats = $this->migrate($reset);
+            $this->assertSame([0, 3, 0, 4], [$stats['keys_keys']['created'], $stats['keys_keys']['updated'], $stats['keys_assignments']['created'], $stats['keys_assignments']['updated']]);
+            $this->assertSame(['Anna' => ['T-A12', 'T-Büro 3'], 'Beat' => ['T-A12', 'T-Schrank/Keller']], $this->keys());
+        }
+    }
+
+    public function test_migration_ueberschreibt_die_schluesselverwaltung_nicht(): void
+    {
+        $this->koolKeys('1', 'T-A12, T-B1, T-Tippfehler, T-Unsinn');
+        $this->koolKeys('2', 'T-A 12, T-A12b');
+        $this->migrate(false);
+        $id = fn (string $name) => Keys::findByName($name)->id;
+        // von Hand: umbenannt, zurückgenommen, ausgegeben, zusammengelegt, gelöscht
+        DB::table('keys_keys')->where('id', $a12 = $id('T-A12'))->update(['name' => 'T-Haupteingang', 'origin' => null]);
+        Keys::takeBack(DB::table('keys_assignments')->where(['key_id' => $id('T-B1')])->first());
+        $this->assertNull(Keys::issue($id('T-B1'), $this->personId('Carla'), null, null));
+        Keys::merge($id('T-A12b'), $a12);
+        Keys::delete(Keys::findByName('T-Unsinn'));
+        $this->koolKeys('1', 'T-A12, T-B1, T-Richtig, T-Unsinn');   // Tippfehler in kOOL korrigiert
+
+        foreach ([false, true] as $reset) {
+            $this->migrate($reset);
+            $this->assertSame(['Anna' => ['T-Haupteingang', 'T-Richtig'], 'Beat' => ['T-Haupteingang'], 'Carla' => ['T-B1']], $this->keys());
+            $this->assertNull(Keys::findByName('T-Tippfehler'));
+            $this->assertNull(Keys::findByName('T-Unsinn'));
+        }
+    }
+
+    public function test_schluessel_einer_nur_in_easychurch_erfassten_person_geht_beim_leeren_nicht_vergessen(): void
+    {
+        $pid = (string) Str::uuid7();
+        DB::table('people_persons')->insert(['id' => $pid, 'first_name' => 'Dora', 'last_name' => 'Lokal', 'created_at' => now(), 'updated_at' => now()]);
+        $key = Keys::create('T-Lokal');
+        $this->assertNull(Keys::issue($key, $pid, null, null));
+        $this->migrate(true);
+        $a = Keys::assignments(['key_id' => $key])->sole();
+        $this->assertSame(['Dora Lokal', 1], [$a->person, (int) $a->gone]);
     }
 }

@@ -272,6 +272,17 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::delete('/{id}/relationships/{relationship}', [PersonPartsController::class, 'destroyRelationship'])->name('relationships.destroy');
     });
 
+    // Schlüssel: wer welchen hat, ausgeben und zurücknehmen (Rechte keys.view und keys.assign, Prüfung im Controller)
+    Route::prefix('keys')->name('keys.')->controller(\App\Http\Controllers\KeyController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/export', 'export')->name('export');
+        Route::get('/people', 'people')->name('people');
+        Route::get('/issue', 'create')->name('create');
+        Route::post('/issue', 'issue')->name('issue');
+        Route::post('/return', 'takeBack')->name('return');
+        Route::get('/{id}', 'show')->name('show');
+    });
+
     // Infrastruktur: ohne Mindeststufe, damit auch ein Team aus Mitgliedern sie mit dem Recht reservations.resources betreuen kann (Prüfung im Controller)
     Route::prefix('admin')->name('admin.')->group(function () {
         // Räume und Material: gleiche Seiten, die Art steht als Vorgabe an der Route
@@ -295,6 +306,30 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/units/{id}', [$unit, 'update'])->name('units.update');
         Route::delete('/units/{id}', [$unit, 'destroy'])->name('units.destroy');
         Route::post('/units/{id}/material', [$unit, 'material'])->name('units.material');
+        // Schliessgruppen: welche Gruppen und Teams im Schliesssystem worauf berechtigt sind
+        $access = \App\Http\Controllers\Admin\AccessGroupController::class;
+        Route::get('/access-groups', [$access, 'index'])->name('access-groups');
+        Route::get('/access-groups/export', [$access, 'export'])->name('access-groups.export');
+        Route::get('/access-groups/new', [$access, 'create'])->name('access-groups.create');
+        Route::get('/access-groups/example', [$access, 'example'])->name('access-groups.example');
+        Route::post('/access-groups', [$access, 'store'])->name('access-groups.save');
+        Route::post('/access-groups/file', [$access, 'file'])->name('access-groups.file');
+        Route::post('/access-groups/grants', [$access, 'grant'])->name('access-groups.grant');
+        Route::post('/access-groups/grants/{grant}', [$access, 'connect'])->name('access-groups.connect');
+        Route::delete('/access-groups/grants/{grant}', [$access, 'revoke'])->name('access-groups.revoke');
+        Route::get('/access-groups/{id}', [$access, 'show'])->name('access-groups.show');
+        Route::put('/access-groups/{id}', [$access, 'update'])->name('access-groups.update');
+        Route::delete('/access-groups/{id}', [$access, 'destroy'])->name('access-groups.destroy');
+        // Schlüsselverwaltung: welche Schlüssel es gibt; ausgegeben wird unter /keys
+        $key = \App\Http\Controllers\Admin\KeyController::class;
+        Route::get('/keys', [$key, 'index'])->name('keys');
+        Route::get('/keys/export', [$key, 'export'])->name('keys.export');
+        Route::get('/keys/new', [$key, 'create'])->name('keys.create');
+        Route::post('/keys', [$key, 'store'])->name('keys.save');
+        Route::get('/keys/{id}', [$key, 'edit'])->name('keys.edit');
+        Route::put('/keys/{id}', [$key, 'update'])->name('keys.update');
+        Route::post('/keys/{id}/merge', [$key, 'merge'])->name('keys.merge');
+        Route::delete('/keys/{id}', [$key, 'destroy'])->name('keys.destroy');
         Route::post('/resource-groups', [$res, 'saveGroup'])->name('resource-groups.save');
         Route::delete('/resource-groups/{id}', [$res, 'deleteGroup'])->name('resource-groups.destroy');
     });
