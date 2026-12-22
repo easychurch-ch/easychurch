@@ -30,7 +30,7 @@ Die Rollen kommen aus Regeln, nicht aus von Hand markierten Gruppen. Vorbelegt s
 - Leiter/Stellvertreter kommen aus der kOOL-Gruppenrolle (Rollenname mit «Stv» → Stellvertreter, übrige Rollen mit «leit» → Leiter).
 
 ## Voraussetzungen
-1. **E-Mail-Bestätigung ausschalten** (Systemadministration → Anmeldung & SSO → «E-Mail-Adresse bestätigen lassen» abwählen). Nur zum Testen; im Betrieb eingeschaltet lassen.
+1. **E-Mail-Bestätigung ausschalten** (Systemadministration → System → Danger Zone → Anmeldung & SSO → «E-Mail-Adresse bestätigen lassen» abwählen). Nur zum Testen; im Betrieb eingeschaltet lassen.
 2. Migration (mit Zurücksetzen) neu durchführen, damit Gruppen, Leiter/Stv und der Personenstatus stimmen.
 3. In der Synology die Benutzer mit diesen E-Mail-Adressen anlegen und der SSO-Gruppe «Community» zuordnen.
 

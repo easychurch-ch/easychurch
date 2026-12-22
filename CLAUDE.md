@@ -19,7 +19,7 @@ Jede neue Seite bekommt ein Hilfethema in `lang/de/help.php` (Route unter `route
 
 ## Zusammenarbeit mit René
 - Antworten in einfachem, klarem Deutsch. «Mitarbeiter», nicht «Mitarbeitende».
-- «Migration» heisst nur das Einlesen der kOOL-Datenbank (Administration → Migration). Datenbank-Migrationen von Laravel ihm gegenüber «Datenbank-Anpassung beim Update» nennen.
+- «Migration» heisst nur das Einlesen der kOOL-Datenbank (Administration → System → Danger Zone → Migration). Datenbank-Migrationen von Laravel ihm gegenüber «Datenbank-Anpassung beim Update» nennen.
 - Seiten über die volle Bildschirmbreite, keine zentrierte Spalte mit `max-w-*`; Raster mit `auto-fill`/`minmax`. Ausnahme höchstens schmale Formulare oder Fliesstext, dann nachfragen.
 - Nach jeder fertigen Änderung die betroffene Seite zeigen (lokal: http://localhost/easychurch) und fragen, wie es weitergeht. Nicht ungefragt weiterbauen.
 - Bewusst Zurückgestelltes in `docs/todo-phase2.md` eintragen, Erledigtes abhaken. Entscheide stehen in `docs/entscheide.md`.

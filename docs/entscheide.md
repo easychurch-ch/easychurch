@@ -264,3 +264,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - **Zuordnungsdatei** «Team;Schliessgruppe»: Die echte Datei einer Gemeinde gehört nicht ins Repository (sie zeigt, wer welche Türen öffnet), nur ein Beispiel mit erfundenen Namen (`resources/examples/schliessgruppen.csv`). Sie wird einmal hochgeladen; gespeichert werden die gelesenen Paare in der Datenbank, nicht die Datei.
 - Paare ohne passende Gruppe warten (`group_id` leer) und werden nach jeder kOOL-Migration erneut gesucht, unabhängig von Gross- und Kleinschreibung, Leerzeichen und Bindestrichen. Gibt es mehrere, geht das Team vor; bleibt es mehrdeutig, ist es eine Aufgabe in der Ampel. Der kOOL-Name «HK-Leiter» meint die Gruppe «Kleingruppen-Leiter».
 - Die Migration ergänzt nur, was wartet. Von Hand Entferntes kommt nicht zurück. Die Tabellen überleben auch das Leeren; berechtigte Gruppen werden wie Teams samt Handänderungen gerettet (`RoleRightsKeeper`).
+
+## Danger Zone (22.12.2026)
+
+- Wunsch René: Anmeldung & SSO, Import & Export, Migration und Werkreset stehen unter System nicht mehr als einzelne Tabs, sondern als Untertabs im roten Tab «Danger Zone» (`Navigation::systemSections()`). Adressen, Rechte und Menüpunkte in der Matrix bleiben gleich.

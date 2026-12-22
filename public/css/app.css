@@ -1474,6 +1474,13 @@ html[data-theme="dark"] .ov-dot.draft { border-color: #fff; }
 
 /* Systemadministration: Unterseiten eines Hauptpunkts als Tabs */
 .section-tabs .badge { margin-left: 6px; box-shadow: none; vertical-align: 1px; }
+/* «Danger Zone»: roter Tab, seine Seiten als Untertabs in einer zweiten Reihe */
+.section-tabs a.tab-danger { color: var(--danger); font-weight: 600; }
+.section-tabs a.tab-danger:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.section-tabs a.tab-danger.active { color: var(--danger); border-bottom-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.section-tabs:has(+ .section-subtabs) { margin-bottom: 6px; }
+.section-subtabs a { font-size: 13.5px; }
+.section-subtabs a.active { border-bottom-color: var(--danger); }
 /* Plugins: eingebettete App über die volle Breite und fast die ganze Höhe (Rahmen-Seite /apps/<id>) */
 .plugin-frame-wrap { position: relative; }
 .frame-loading { display: none; position: absolute; inset: 0 0 auto; height: min(calc(100vh - 150px), 480px); align-items: center; justify-content: center; gap: 10px; color: var(--muted); pointer-events: none; z-index: 1; }
