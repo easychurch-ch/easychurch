@@ -4,7 +4,7 @@ Installiert wird mit **einer einzigen Datei**: `easychurch-installer.php`. Sie l
 
 ## Voraussetzungen
 
-- Webserver mit **PHP 8.2 oder neuer** (Synology: Web Station mit PHP-Profil 8.2). Erweiterungen: `pdo_mysql`, `mbstring`, `openssl`, `ctype`, `tokenizer`, `json`, `fileinfo`, `dom`, `curl`, `zip`, `iconv`; empfohlen `intl`, `gd`. Der Installer prüft das und zeigt, was fehlt.
+- Webserver mit **PHP 8.4** (empfohlen; Synology: Web Station mit PHP-Profil 8.4). easychurch läuft ab PHP 8.2, aber PHP 8.2 erhält ab dem 1. Januar 2027 keine Sicherheitsupdates mehr. Umstellen: siehe [PHP-Version wechseln](#php-version-wechseln). Erweiterungen: `pdo_mysql`, `mbstring`, `openssl`, `ctype`, `tokenizer`, `json`, `fileinfo`, `dom`, `curl`, `zip`, `iconv`; empfohlen `intl`, `gd`. Der Installer prüft das und zeigt, was fehlt.
 - **MariaDB/MySQL** mit einem Administrator-Konto (meist `root`). Der Installer legt damit die Datenbank und einen eigenen Datenbank-Benutzer an.
 - Der Web-Benutzer (Synology: `http`) braucht **Schreibrechte** auf den Ordner, in dem easychurch liegen soll.
 - Bei einem **privaten** GitHub-Repository ein **Token**: GitHub → Settings → Developer settings → Fine-grained tokens, nur dieses Repository, Berechtigung «Contents: Read-only».
@@ -76,10 +76,24 @@ Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EA
 Systemsteuerung → Aufgabenplaner → Geplante Aufgabe → Benutzerdefiniertes Skript, **jede Minute**, als Web-Benutzer (`http`), **nicht `root`** (sonst gehören neue Dateien in `storage/` `root` und der Webserver kann sie nicht schreiben):
 
 ```sh
-cd /volume1/web/easychurch && php82 artisan schedule:run >> /dev/null 2>&1
+cd /volume1/web/easychurch && php84 artisan schedule:run >> /dev/null 2>&1
 ```
 
-Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und die tägliche Update-Prüfung (4:00). Der Aufruf von PHP heisst je nach Version `php82` oder ähnlich.
+Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und die tägliche Update-Prüfung (4:00). Der Aufruf von PHP richtet sich nach der Version, bei PHP 8.4 `php84`, bei PHP 8.3 `php83`.
+
+### PHP-Version wechseln
+
+Von PHP 8.2 auf 8.4 auf der Synology, zuerst auf einer Testumgebung. Es ändert sich nur die PHP-Version, easychurch und die Datenbank bleiben gleich.
+
+1. **Backup:** Administration → System → Backup erstellen.
+2. **Paket-Zentrum:** «PHP 8.4» installieren und aktualisieren. PHP 8.2 vorerst behalten.
+3. **Web Station → Skriptspracheneinstellungen:** ein Profil für PHP 8.4 anlegen, mit denselben Erweiterungen wie bisher (Liste unter [Voraussetzungen](#voraussetzungen)) und denselben Werten, zum Beispiel für die Grösse von Uploads.
+4. **Web Station → Webdienst** von easychurch: das neue Profil auswählen. Plugins liegen im selben Ordner und wechseln mit. Glutz Gateway, XLOCK Gateway und eigenständig betriebene Plugins haben einen eigenen Webdienst und werden einzeln umgestellt.
+5. **Aufgabenplaner:** in jeder Aufgabe, die PHP aufruft, `php82` durch `php84` ersetzen, die Aufgabe einmal von Hand ausführen und das Ergebnis ansehen.
+6. **Prüfen:** anmelden (auch über die Synology), eine Person öffnen, eine Liste exportieren, jedes Plugin einmal öffnen. Am nächsten Tag nachsehen, ob das nächtliche Backup da ist.
+7. Läuft alles, PHP 8.2 im Paket-Zentrum deinstallieren, sofern kein anderer Webdienst es braucht.
+
+**Zurück:** im Webdienst wieder das alte Profil auswählen und im Aufgabenplaner `php82` eintragen.
 
 ## Update
 

@@ -14,7 +14,7 @@ class ChatTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private function user(string $tier = 'community', string $level = 'member', string $name = null): User
+    private function user(string $tier = 'community', string $level = 'member', ?string $name = null): User
     {
         $u = new User;
         $u->forceFill(['username' => 'ch-'.Str::random(8), 'name' => $name ?? 'Chat '.Str::random(4), 'tier' => $tier, 'level' => $level, 'email_verified_at' => now()])->save();
