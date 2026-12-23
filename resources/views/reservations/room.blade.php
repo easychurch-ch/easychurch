@@ -3,6 +3,7 @@
     use App\Modules\Reservations\House;
     use App\Modules\Reservations\Rooms;
     use App\Support\Avatar;
+    use App\Support\ColorTone;
     use App\Support\Icon;
     $facts = array_filter([House::floor($room), $room->capacity ? $room->capacity.' Plätze' : null, $isRoom ? null : $room->group_name, $isRoom ? ($units->contains('is_active', 1) ? null : 'nicht buchbar') : ($room->is_active ? null : 'nicht mehr reservierbar')]);
     $texts = [
@@ -15,7 +16,7 @@
 
 @section('content')
     <div class="page-head">
-        <h1>{{ $room->name }} <small>{{ implode(' · ', $facts) }}</small></h1>
+        <h1 @class(['has-icon' => $icon])>@if ($icon)<span class="room-badge" style="{{ ColorTone::css($units->first()->color ?? Rooms::NEUTRAL) }}">{!! $icon !!}</span>@endif<span>{{ $room->name }} <small>{{ implode(' · ', $facts) }}</small></span></h1>
         <div class="page-actions">
             @if ($canAssign)<a class="btn btn-light" href="{{ route($isRoom ? 'admin.resources' : 'admin.material') }}">{!! Icon::svg('settings', 15) !!}{{ $isRoom ? 'Räume' : 'Material' }} verwalten</a>@endif
             <a class="btn btn-light" href="{{ route('rooms.index') }}">{!! Icon::svg('building', 15) !!}Alle Räume</a>
@@ -131,6 +132,20 @@
                         @endforelse
                     </ul>
                     @if ($canAssign && $units->isEmpty())<p><a class="btn btn-light btn-sm" href="{{ route('admin.units.create', ['room' => $room->id]) }}">{!! Icon::svg('plus', 14) !!}Buchbar machen</a></p>@endif
+                </section>
+            @endif
+
+            @if ($isRoom && $canEdit)
+                <section class="card pad mt" id="icon">
+                    <h2 class="h2">Raumsymbol</h2>
+                    <p class="muted small">{{ $icon ? 'Erscheint auf der Kachel und oben auf dieser Seite.' : 'Noch kein Symbol. Es zeigt die Form des Raums auf der Kachel und oben auf dieser Seite.' }}</p>
+                    @if ($f = ($files['icon'] ?? collect())->first())<form method="post" action="{{ route('rooms.files.destroy', [$room->id, $f->id]) }}">@csrf @method('delete')<button class="btn btn-light btn-sm" data-confirm="Raumsymbol entfernen?">Entfernen</button></form>@endif
+                    <details class="room-edit" @if ($errors->has('icon')) open @endif><summary>{{ $icon ? 'Symbol ersetzen' : 'Symbol hochladen' }}</summary>
+                        <form method="post" action="{{ route('rooms.icon', $room->id) }}" enctype="multipart/form-data">@csrf
+                            <label class="field">SVG-Datei<input type="file" name="icon" required accept=".svg,image/svg+xml"></label>
+                            <div class="actions"><button class="btn btn-dark btn-sm">{!! Icon::svg('upload', 14) !!}Hochladen</button></div>
+                        </form>
+                    </details>
                 </section>
             @endif
 

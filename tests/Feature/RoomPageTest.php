@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Reservations\RoomIcon;
 use App\Modules\Reservations\Rooms;
 use App\Modules\Reservations\Units;
 use App\Support\Permissions;
@@ -269,5 +270,52 @@ class RoomPageTest extends TestCase
         $this->assertFalse((bool) Rooms::managers($this->room)[0]->notify);
         $this->put("/rooms/{$this->room}/notify", ['notify' => 1]);
         $this->assertTrue((bool) Rooms::managers($this->room)[0]->notify);
+    }
+
+    private const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" onload="alert(1)"><script>alert(2)</script><defs><path d="M9 9"/></defs>'
+        .'<polygon points="1,2 3,4 5,6" fill="url(#x)" onclick="alert(3)" fill-opacity=".28"/><path d="M0 0L9 9" fill="none" stroke="#f00" stroke-width="5" style="background:url(//boese)"/><image href="//boese"/></svg>';
+
+    public function test_raumsymbol_nur_formen_auf_kachel_und_raumseite(): void
+    {
+        [$admin] = $this->person('Adam', ['reservations.resources']);
+        [$other] = $this->person('Otto');
+        $svg = fn (string $text = self::SVG) => UploadedFile::fake()->createWithContent('E12.svg', $text);
+        $this->actingAs($other)->post("/rooms/{$this->room}/icon", ['icon' => $svg()])->assertForbidden();
+        $this->actingAs($admin)->get("/rooms/{$this->room}")->assertOk()->assertDontSee('room-badge')->assertSee('Symbol hochladen');
+        foreach (['<html></html>', '<svg viewBox="0 0 9 9"><text>x</text></svg>', '<!DOCTYPE svg [<!ENTITY a "b">]>'.self::SVG, '<svg viewBox="0 0 0 0"><path d="M0 0"/></svg>', 'kein xml'] as $bad) {
+            $this->post("/rooms/{$this->room}/icon", ['icon' => $svg($bad)])->assertSessionHasErrors('icon');
+        }
+        $this->post("/rooms/{$this->room}/icon", ['icon' => $svg()])->assertSessionHasNoErrors();
+        $this->post("/rooms/{$this->room}/icon", ['icon' => $svg()])->assertSessionHasNoErrors();   // ersetzt das bisherige
+
+        $this->assertCount(1, Rooms::files($this->room)['icon']);
+        $icon = RoomIcon::for([$this->room])[$this->room];
+        $this->assertSame('<svg class="room-icon" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><polygon points="1,2 3,4 5,6" fill-opacity=".28"/><path d="M0 0L9 9" stroke-width="5" fill="none" stroke="currentColor"/></svg>', $icon);
+        $this->get("/rooms/{$this->room}")->assertOk()->assertSee('room-badge')->assertSee($icon, false);
+        $this->get('/admin/resources')->assertOk()->assertSee($icon, false);
+        $id = Rooms::files($this->room)['icon'][0]->id;
+        $this->get("/rooms/{$this->room}/files/{$id}")->assertNotFound();   // nie als eigene Datei ausliefern
+        $this->delete("/rooms/{$this->room}/files/{$id}");
+        $this->assertSame([], RoomIcon::for([$this->room]));
+    }
+
+    public function test_plaene_und_symbole_fuer_mehrere_raeume(): void
+    {
+        $this->assertSame(['u4a', 'u4a', 'o1', 'e12', null, null], array_map([RoomIcon::class, 'number'], ['U04a Küche', 'U4a.svg', 'O01', 'E12 Saal.png', 'Saal 3', 'Plan']));
+        [$admin] = $this->person('Adam', ['reservations.resources']);
+        [$other] = $this->person('Otto');
+        $a = $this->resource('U971a Raumtest');
+        $b = $this->resource('U0972 Raumtest');
+        $files = fn () => ['files' => [UploadedFile::fake()->createWithContent('U971a.svg', self::SVG), UploadedFile::fake()->image('U0971a Plan.png', 60, 40), UploadedFile::fake()->image('U972 Plan.jpg', 60, 40)]];
+        $this->actingAs($other)->post('/admin/resources/plans', $files())->assertForbidden();
+        $this->actingAs($admin)->post('/admin/resources/plans', $files())->assertSessionHasNoErrors()->assertSessionHas('status', '3 Dateien zugeordnet.');
+        $this->post('/admin/resources/plans', $files())->assertSessionHasNoErrors();   // nochmals: ersetzt statt verdoppelt
+        $this->assertSame(['U0971a Plan'], Rooms::files($a)['plan']->pluck('title')->all());
+        $this->assertCount(1, Rooms::files($a)['icon']);
+        $this->assertCount(1, Rooms::files($b)['plan']);
+
+        DB::table('reservations_rooms')->insert(['id' => (string) Str::uuid7(), 'name' => 'U972 Doppelt', 'created_at' => now(), 'updated_at' => now()]);
+        $this->post('/admin/resources/plans', ['files' => [UploadedFile::fake()->image('U972.png', 9, 9), UploadedFile::fake()->image('Plan.png', 9, 9), UploadedFile::fake()->createWithContent('U971a.svg', 'x')]])->assertSessionHasErrors('files')->assertSessionMissing('status');
+        $this->assertCount(1, Rooms::files($b)['plan']);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Modules\People\GroupTree;
 use App\Modules\Reservations\ReservationsLists;
+use App\Modules\Reservations\RoomIcon;
 use App\Modules\Reservations\Rooms;
 use App\Modules\Reservations\Units;
 use App\Support\AdminAccess;
@@ -13,6 +14,7 @@ use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -45,6 +47,7 @@ class ResourceController extends Controller
 
         return view('admin.resources', [
             'kind' => $kind, 'canEdit' => $edit, 'items' => $items, 'owners' => Rooms::owners(), 'groups' => self::groups(),
+            'icons' => $kind === 'room' ? RoomIcon::for($items->pluck('id')) : [],
             'covers' => DB::table('reservations_resource_files')->whereIn('resource_id', $items->pluck('id'))->where('kind', 'rules')->where('mime', 'image/jpeg')->orderByDesc('created_at')->orderByDesc('id')->pluck('id', 'resource_id'),
         ]);
     }
@@ -101,6 +104,49 @@ class ResourceController extends Controller
         });
 
         return redirect()->route('rooms.show', $id)->with('status', "«{$v['name']}» angelegt. Hier kannst du ".($kind === 'room' ? 'Raumordnung und Pläne' : 'Anleitung und Fotos').' hinterlegen.');
+    }
+
+    /** Pläne (PDF, Bild) und Symbole (SVG) vieler Räume auf einmal: Die Raumnummer am Anfang des Dateinamens bestimmt den Raum. */
+    public function plans(Request $request): RedirectResponse
+    {
+        Gate::authorize('reservations.resources');
+        $request->validate(['files' => ['required', 'array', 'min:1'], 'files.*' => ['file', 'max:'.(Rooms::MAX_MB * 1024)]],
+            ['files.required' => 'Bitte Dateien auswählen.', 'files.*' => 'Eine Datei ist zu gross (höchstens '.Rooms::MAX_MB.' MB).']);
+        $rooms = Rooms::all()->groupBy(fn ($r) => RoomIcon::number($r->name) ?? '');
+        $done = 0;
+        $bad = [];
+        foreach ($request->file('files') as $file) {
+            $name = $file->getClientOriginalName();
+            $number = RoomIcon::number($name);
+            $match = $number === null ? collect() : ($rooms[$number] ?? collect());
+            if ($match->count() !== 1) {
+                $bad[] = $name.($match->isEmpty() ? ' (kein Raum mit dieser Nummer)' : ' (mehrere Räume mit dieser Nummer)');
+            } elseif (strtolower($file->getClientOriginalExtension()) === 'svg' ? RoomIcon::store($match[0]->id, $file, $request->user()) : self::plan($match[0]->id, $file, $request)) {
+                $done++;
+            } else {
+                $bad[] = $name.' (nicht lesbar)';
+            }
+        }
+        $back = redirect()->route('admin.resources');
+        $back = $done ? $back->with('status', $done === 1 ? '1 Datei zugeordnet.' : "{$done} Dateien zugeordnet.") : $back;
+
+        return $bad ? $back->withErrors(['files' => 'Nicht zugeordnet: '.implode(', ', $bad)]) : $back;
+    }
+
+    /** Plan hinterlegen; ein bisheriger mit gleichem Titel wird ersetzt. */
+    private static function plan(string $id, UploadedFile $file, Request $request): bool
+    {
+        $title = mb_substr(trim(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME)), 0, 160);
+
+        return DB::transaction(function () use ($id, $file, $title, $request) {
+            $old = DB::table('reservations_resource_files')->where('resource_id', $id)->where('kind', 'plan')->where('title', $title)->pluck('id');
+            $ok = Rooms::addFile($id, 'plan', $file, $title, $request->user());
+            if ($ok) {
+                DB::table('reservations_resource_files')->whereIn('id', $old)->delete();
+            }
+
+            return $ok;
+        });
     }
 
     /** Stammdaten. Beim Material lässt sich die Art ändern: Es wird dann eine Buchungseinheit mit einem Raum. */
