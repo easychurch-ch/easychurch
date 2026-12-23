@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ResourceController;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\People\GroupController;
 use App\Modules\Reservations\ReservationsRepo;
+use App\Modules\Reservations\RoomIcon;
 use App\Modules\Reservations\Rooms;
 use App\Modules\Reservations\Units;
 use App\Support\Audit;
@@ -54,7 +55,7 @@ class RoomController extends Controller
         $units->each(fn ($u) => $u->others = $parts[$u->id]->where('id', '<>', $id)->values());
 
         return view('reservations.room', [
-            'room' => $room, 'isRoom' => $isRoom, 'units' => $units,
+            'room' => $room, 'isRoom' => $isRoom, 'units' => $units, 'icon' => $isRoom ? (RoomIcon::for([$id])[$id] ?? null) : null,
             'owner' => Rooms::owner($id), 'managers' => $managers = Rooms::managers($id), 'files' => Rooms::files($id),
             'me' => $managers->firstWhere('user_id', $user->id), 'canEdit' => Rooms::canEdit($user, $id), 'canAssign' => Gate::allows('reservations.resources'),
             'groups' => ResourceController::groups(), 'teams' => ResourceController::teams(), 'used' => ! $isRoom && DB::table('reservations_reservations')->where('resource_id', $id)->exists(),
@@ -98,9 +99,19 @@ class RoomController extends Controller
         return $bad ? redirect()->route('rooms.show', $id)->withErrors(['files' => 'Diese Datei lässt sich nicht verarbeiten: '.implode(', ', $bad)]) : $this->done($id, 'Gespeichert.');
     }
 
+    /** Raumsymbol hochladen, ein bisheriges wird ersetzt. */
+    public function icon(Request $request, string $id): RedirectResponse
+    {
+        abort_unless($this->editable($request, $id)->kind === 'room', 404);
+        $request->validate(['icon' => ['required', 'file', 'max:'.RoomIcon::MAX_KB]], ['icon.required' => 'Bitte eine Datei auswählen.', 'icon.*' => 'Das Symbol ist zu gross (höchstens '.RoomIcon::MAX_KB.' KB).']);
+
+        return RoomIcon::store($id, $request->file('icon'), $request->user()) ? $this->done($id, 'Raumsymbol gespeichert.')
+            : redirect()->route('rooms.show', $id)->withErrors(['icon' => 'Dieses Symbol lässt sich nicht verwenden. Bitte eine SVG-Datei mit gezeichneten Formen wählen.']);
+    }
+
     public function file(string $id, string $file): Response
     {
-        $f = DB::table('reservations_resource_files')->where('id', $file)->where('resource_id', $id)->first() ?? abort(404);
+        $f = DB::table('reservations_resource_files')->where('id', $file)->where('resource_id', $id)->whereIn('kind', array_keys(Rooms::KINDS))->first() ?? abort(404);
         $name = (Str::slug($f->title) ?: 'datei').($f->mime === 'application/pdf' ? '.pdf' : '.jpg');
 
         // Der Inhalt zu einer ID ändert sich nie

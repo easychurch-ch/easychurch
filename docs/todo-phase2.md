@@ -28,6 +28,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Zutrittssystem auf Grundlage der Räume (`reservations_rooms`), Wunsch René 22.12. für später
 - [ ] Schliesssystem, zwei Plugins (Wunsch René 22.12.): zuerst Glutz eAccess (Türen, pflegt dort die Mitglieder der Gruppen), dann XLOCK (Möbelschlösser, rechnet Gruppe → Schlösser → Karten selber um). Schliessgruppen heissen in beiden gleich wie in easychurch. Dafür braucht die Plugin-Schnittstelle Schliessgruppen mit berechtigten Personen (`AccessGroups::people()`) und ihren Schlüsseln bzw. Karten
 - [ ] Schlüssel: festhalten, welche Räume ein Schlüssel öffnet; «Meine Schlüssel» für alle im Profil
+- [ ] Plugin zum Zeichnen der Raumpläne: Pläne als bearbeitbare Räume, Export und Import für Open-Source-Planungsprogramme (René 23.12.)
 - [ ] Private Preise pro Raum mit Preisberechnung (Entscheid Grundfunktion oder Plugin offen, René 22.12.)
 - [ ] Reservationen: Liste mit Raum-Auswahl in der rechten Leiste prüfen
 - [x] Kein anonymer Zugriff, E-Mail-Bestätigung, Besucher/Mitglied/Mitarbeiter/Leiter/Angestellte/Gemeindeleitung aus der Person – erledigt 21.11.2026

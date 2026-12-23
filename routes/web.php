@@ -176,6 +176,7 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::put('/rooms/{id}/notify', [$rc, 'notify'])->name('rooms.notify');
     Route::post('/rooms/{id}/files', [$rc, 'addFiles'])->name('rooms.files.store');
     Route::get('/rooms/{id}/files/{file}', [$rc, 'file'])->name('rooms.files.show');
+    Route::post('/rooms/{id}/icon', [$rc, 'icon'])->name('rooms.icon');
     Route::delete('/rooms/{id}/files/{file}', [$rc, 'deleteFile'])->name('rooms.files.destroy');
     Route::put('/rooms/{id}/owner', [$rc, 'owner'])->name('rooms.owner');
     Route::get('/reservations/people', [\App\Http\Controllers\People\GroupController::class, 'lookup'])->middleware(['can:reservations.behalf', 'throttle:120,1'])->name('reservations.people');   // Personensuche für «Gebucht von»
@@ -296,6 +297,7 @@ Route::middleware(['auth', 'access'])->group(function () {
             Route::put("/{$path}/{id}", [$res, 'update'])->defaults('kind', $kind)->name("{$path}.update");
             Route::delete("/{$path}/{id}", [$res, 'destroy'])->defaults('kind', $kind)->name("{$path}.destroy");
         }
+        Route::post('/resources/plans', [$res, 'plans'])->name('resources.plans');   // Pläne und Symbole vieler Räume auf einmal
         // Buchungseinheiten: was man reserviert, aus einem oder mehreren Räumen
         $unit = \App\Http\Controllers\Admin\UnitController::class;
         Route::get('/units', [$unit, 'index'])->name('units');
