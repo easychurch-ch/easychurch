@@ -272,6 +272,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Alles in einer Antwort, damit ein Plugin nie mit einem halben Stand jemanden entfernt. `waiting` je Schliessgruppe sagt, dass ein Team noch fehlt.
 - Zurückgestellt: Kartennummer je Ausgabe in der Schlüsselverwaltung.
 
+## Private Plugins (23.12.2026)
+
+- Wunsch René: Private Plugins der eigenen Organisation erscheinen in der Liste «Offizielle Plugins» (Vermerk «privat»), sobald ein GitHub-Token hinterlegt ist.
+- Der Token wird unter Plugins eingetragen (Recht `admin.plugins`), bei GitHub geprüft, verschlüsselt gespeichert, nie wieder angezeigt und im Protokoll verdeckt. `EASYCHURCH_PLUGIN_TOKEN` in der `.env` geht vor, wie bei allen Zugangsdaten.
+- Ein abgelaufener Token blockiert die öffentlichen Plugins nicht: easychurch fragt dann ohne Token und zeigt den Fehler an.
+
 ## Danger Zone (22.12.2026)
 
 - Wunsch René: Anmeldung & SSO, Import & Export, Migration und Werkreset stehen unter System nicht mehr als einzelne Tabs, sondern als Untertabs im roten Tab «Danger Zone» (`Navigation::systemSections()`). Adressen, Rechte und Menüpunkte in der Matrix bleiben gleich.

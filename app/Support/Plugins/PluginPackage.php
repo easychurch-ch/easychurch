@@ -240,15 +240,18 @@ final class PluginPackage
         return $d;
     }
 
-    private static function apiBase(): string
+    public static function apiBase(): string
     {
         return rtrim((string) (config('easychurch.github_api') ?: 'https://api.github.com'), '/');
     }
 
-    private static function request(string $accept = 'application/vnd.github+json')
+    /** true, wenn GitHub den Token beim letzten Aufruf von api() abgelehnt hat und es ohne ging. */
+    public static bool $tokenRejected = false;
+
+    private static function request(string $accept = 'application/vnd.github+json', ?string $token = null)
     {
         $req = Http::timeout(60)->withHeaders(['Accept' => $accept, 'X-GitHub-Api-Version' => '2022-11-28', 'User-Agent' => 'easychurch-plugins']);
-        if ($token = trim((string) config('easychurch.plugin_token'))) {
+        if ($token) {
             $req = $req->withToken($token);
         }
 
@@ -264,16 +267,25 @@ final class PluginPackage
     /** Release-Angaben oder null (kein Release). @return array<string, mixed>|null */
     private static function github(string $url): ?array
     {
+        self::$tokenRejected = false;
+        $token = GitHubToken::get();
         try {
-            $res = self::request()->get($url);
+            $res = self::request(token: $token)->get($url);
+            if ($token && in_array($res->status(), [401, 403], true) && $res->header('X-RateLimit-Remaining') !== '0') {
+                self::$tokenRejected = true;   // öffentliche Plugins sollen trotz abgelaufenem Token gehen
+                $res = self::request()->get($url);
+            }
         } catch (Throwable $e) {
             throw new PluginException('GitHub nicht erreichbar: '.mb_substr($e->getMessage(), 0, 160));
+        }
+        if ($res->status() === 404 && self::$tokenRejected) {
+            throw new PluginException('GitHub lehnt den Token ab (abgelaufen, widerrufen oder ohne Leserecht «Contents» für dieses Repository).');
         }
         if ($res->status() === 404) {
             return null;
         }
         if (in_array($res->status(), [401, 403], true)) {
-            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: EASYCHURCH_PLUGIN_TOKEN in der .env eintragen).');
+            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: Token unter «Private Plugins» eintragen).');
         }
         if (! $res->ok()) {
             throw new PluginException('GitHub antwortete mit Status '.$res->status().'.');
@@ -284,7 +296,11 @@ final class PluginPackage
 
     private static function download(string $url, string $dest, string $accept = 'application/vnd.github+json'): void
     {
-        $res = self::request($accept)->withOptions(['sink' => $dest])->get($url);
+        $token = GitHubToken::get();
+        $res = self::request($accept, $token)->withOptions(['sink' => $dest])->get($url);
+        if ($token && in_array($res->status(), [401, 403], true) && $res->header('X-RateLimit-Remaining') !== '0') {
+            $res = self::request($accept)->withOptions(['sink' => $dest])->get($url);
+        }
         if ($res->status() === 404) {
             throw new PluginException('Repository, Tag oder Branch nicht gefunden (bei einem privaten Repository: fehlt der Token?).');
         }
