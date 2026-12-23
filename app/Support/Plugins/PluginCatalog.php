@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Offizielle Plugins: alle Repositories der GitHub-Organisation (Standard easychurch-ch) mit dem Topic
  * «easychurch-plugin» oder mit einem Namen «easychurch-…» und einer gültigen plugin.json. Je Repository werden das neueste Release und dessen plugin.json gelesen (ID, Name, Beschreibung).
- * Private Repositories sind dabei, wenn ein Token hinterlegt ist, der sie lesen darf (GitHubToken).
+ * Private Repositories sind dabei, wenn der Token aus der .env sie lesen darf (PluginPackage::token).
  * Das Ergebnis liegt in core_settings (core.plugin_catalog), damit die Seite ohne Netzzugriff antworten kann.
  * Danach erhalten installierte Plugins mit derselben ID die neueste Version (core_plugins.latest_*) – auch solche,
  * die aus einer ZIP-Datei stammen. So zeigen Ampel und Liste ein Update an, und es lässt sich direkt aus der offiziellen
@@ -80,6 +80,7 @@ class PluginCatalog
     /** Liste auf GitHub neu lesen, speichern und auf die installierten Plugins übertragen. @return array<string, mixed> */
     public static function refresh(): array
     {
+        DB::table('core_settings')->where(['namespace' => Settings::CORE, 'key' => 'plugin_github_token'])->delete();   // 0.19/0.20: im Portal eingetragener Token, gilt nicht mehr
         $owner = self::owner();
         if ($owner === '') {
             return self::store(['items' => [], 'error' => null, 'token_error' => null]);
@@ -87,37 +88,100 @@ class PluginCatalog
         if (! preg_match('#^[A-Za-z0-9_.-]+$#', $owner)) {
             return self::store(['error' => 'Ungültiges Konto für offizielle Plugins: '.$owner]);
         }
-        $tokenError = null;
         try {
-            $repos = PluginPackage::api('/orgs/'.$owner.'/repos?type='.(GitHubToken::get() ? 'all' : 'public').'&per_page=100')
-                ?? PluginPackage::api('/users/'.$owner.'/repos?type=owner&per_page=100')
+            // 1. Ohne Token: alle öffentlichen Plugins. So stehen sie auch dann in der Liste, wenn der Token nicht stimmt.
+            $public = PluginPackage::api('/orgs/'.$owner.'/repos?type=public&per_page=100', false)
+                ?? PluginPackage::api('/users/'.$owner.'/repos?type=owner&per_page=100', false)
                 ?? throw new PluginException("Das Konto «{$owner}» gibt es auf GitHub nicht.");
-            if (PluginPackage::$tokenRejected) {
-                $tokenError = 'GitHub lehnt den hinterlegten Token ab (abgelaufen, widerrufen oder von der Organisation gesperrt). Private Plugins fehlen darum in der Liste.';
-            }
-            $items = [];
-            foreach ($repos as $r) {
-                if (! is_array($r) || ($r['archived'] ?? false) || ($r['fork'] ?? false)) {
-                    continue;
-                }
-                // Mit Topic immer (Fehler sichtbar); sonst Repositories «easychurch-…», sofern sie eine gültige plugin.json haben
-                $topic = in_array(self::TOPIC, (array) ($r['topics'] ?? []), true);
-                if (! $topic && ! str_starts_with(strtolower((string) ($r['name'] ?? '')), 'easychurch-')) {
-                    continue;
-                }
-                $item = self::item($r);
-                if ($topic || $item['id'] || ($item['private'] && $item['failed'])) {
-                    $items[] = array_diff_key($item, ['failed' => true]);
-                }
-            }
+            $items = self::plugins($public);
         } catch (PluginException $e) {
             return self::store(['error' => mb_substr($e->getMessage(), 0, 250)]);   // alter Stand bleibt sichtbar
         }
-        usort($items, fn ($a, $b) => strcasecmp((string) $a['name'], (string) $b['name']));
+        // 2. Mit Token: die privaten dazu
+        [$private, $tokenError] = self::privateRepos($owner);
+        $items = [...$items, ...self::plugins($private)];
         $state = self::store(['items' => $items, 'error' => null, 'token_error' => $tokenError]);
         self::sync($items);
 
         return $state;
+    }
+
+    /**
+     * Private Repositories des Kontos, die der Token aus der .env sieht, und was damit nicht stimmt.
+     *
+     * @return array{0: list<array<string, mixed>>, 1: ?string}
+     */
+    private static function privateRepos(string $owner): array
+    {
+        if (! PluginPackage::token()) {
+            return [[], null];
+        }
+        $found = [];
+        // Zwei Wege, weil nicht jede Art von Token die Repositories der Organisation auf beiden zeigt
+        foreach (["/orgs/{$owner}/repos?type=private&per_page=100", '/user/repos?visibility=private&per_page=100'] as $path) {
+            try {
+                $repos = PluginPackage::api($path);
+            } catch (PluginException $e) {
+                $error ??= $e->getMessage();
+
+                continue;
+            }
+            if (PluginPackage::$tokenRejected) {
+                $error ??= 'GitHub lehnt den Token aus der .env ab (abgelaufen, widerrufen oder von der Organisation gesperrt).';
+
+                continue;
+            }
+            foreach ($repos ?? [] as $r) {
+                if (is_array($r) && ($r['private'] ?? false) && strcasecmp(explode('/', (string) ($r['full_name'] ?? ''))[0], $owner) === 0) {
+                    $found[strtolower($r['full_name'])] = $r;
+                }
+            }
+        }
+        if ($found) {
+            return [array_values($found), null];
+        }
+
+        $name = PluginPackage::token() === trim((string) config('easychurch.update_token')) ? 'EASYCHURCH_UPDATE_TOKEN' : 'EASYCHURCH_PLUGIN_TOKEN';
+
+        return [[], $error ?? "Der Token aus der .env ({$name}) sieht keine privaten Repositories von «{$owner}»."];
+    }
+
+    /**
+     * Die Plugins unter den Repositories, nach Name sortiert.
+     *
+     * @param  array<int|string, mixed>  $repos
+     * @return list<array<string, mixed>>
+     */
+    private static function plugins(array $repos): array
+    {
+        $items = [];
+        foreach ($repos as $r) {
+            if (! is_array($r) || ($r['archived'] ?? false) || ($r['fork'] ?? false)) {
+                continue;
+            }
+            // Mit Topic immer (Fehler sichtbar); sonst Repositories «easychurch-…», sofern sie eine gültige plugin.json haben
+            $topic = in_array(self::TOPIC, (array) ($r['topics'] ?? []), true);
+            if (! $topic && ! str_starts_with(strtolower((string) ($r['name'] ?? '')), 'easychurch-')) {
+                continue;
+            }
+            $item = self::item($r);
+            if ($topic || $item['id'] || $item['unreadable']) {
+                $items[] = array_diff_key($item, ['unreadable' => true]);
+            }
+        }
+        usort($items, fn ($a, $b) => strcasecmp((string) $a['name'], (string) $b['name']));
+
+        return $items;
+    }
+
+    /** Darf der Token den Inhalt eines privaten Repositorys lesen? Ohne Recht «Contents» meldet GitHub 403 oder 404. */
+    private static function readable(string $repo): bool
+    {
+        try {
+            return PluginPackage::api("/repos/{$repo}/contents") !== null;
+        } catch (PluginException) {
+            return false;
+        }
     }
 
     /** Ein Repository: neuestes Release und dessen plugin.json. @param array<string, mixed> $r @return array<string, mixed> */
@@ -127,7 +191,7 @@ class PluginCatalog
         $item = [
             'repo' => $repo, 'url' => $r['html_url'] ?? "https://github.com/{$repo}", 'id' => null,
             'name' => (string) $r['name'], 'description' => $r['description'] ?? null, 'version' => null, 'released_at' => null, 'error' => null,
-            'private' => (bool) ($r['private'] ?? false), 'failed' => false,
+            'private' => (bool) ($r['private'] ?? false), 'unreadable' => false,
         ];
         try {
             $rel = PluginPackage::api("/repos/{$repo}/releases/latest");
@@ -149,7 +213,10 @@ class PluginCatalog
             }
         } catch (Throwable $e) {
             $item['error'] = mb_substr($e->getMessage(), 0, 200);
-            $item['failed'] = true;
+        }
+        if ($item['private'] && ! $item['id'] && ! self::readable($repo)) {
+            $item['unreadable'] = true;
+            $item['error'] = 'Der Token darf den Inhalt nicht lesen (Recht «Contents: Read-only»), oder das Repository ist leer.';
         }
 
         return $item;
