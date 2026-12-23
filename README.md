@@ -1,6 +1,6 @@
 # easychurch
 
-Gemeindeverwaltung als Ablösung von kOOL – Laravel 12, PHP ab 8.2, MySQL/MariaDB.
+Gemeindeverwaltung als Ablösung von kOOL – Laravel 12, PHP ab 8.2 (empfohlen 8.4), MySQL/MariaDB.
 Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo `zimmerlis/myChurchPortal`, bleibt als Referenz).
 
 ## Konfiguration
