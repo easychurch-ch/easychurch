@@ -24,12 +24,12 @@ Unter Systemadministration → Plugins:
 0. **Offizielle Plugins**: Die Box listet die Repositories des Kontos `easychurch-ch` mit dem Topic `easychurch-plugin`
    (neuestes Release und dessen `plugin.json`). «Installieren» lädt das neueste Release wie unter 1. Anderes Konto oder ausschalten:
    `EASYCHURCH_PLUGIN_CATALOG` in der `.env` (leer = aus). Ein neues offizielles Plugin braucht also nur das Topic und ein Release.
-   Repositories `easychurch-…` mit gültiger `plugin.json` zählen auch ohne Topic. Private erscheinen mit dem Vermerk «privat», sobald ein Token hinterlegt ist.
+   Repositories `easychurch-…` mit gültiger `plugin.json` zählen auch ohne Topic. Private erscheinen mit dem Vermerk «nicht veröffentlicht», sobald ein Token hinterlegt ist.
 
 1. **Aus GitHub**: Repository `besitzer/name` (oder die Adresse), optional Tag oder Branch.
    - Ohne Angabe: neuestes Release. Hat das Release eine `.zip`-Datei, wird diese genommen, sonst der Quellcode des Tags.
    - Ohne Release: der Standard-Branch.
-   - Private Repositories: Token im Tab «Private Plugins» eintragen (Fine-grained Token der Organisation, «Contents: Read-only»; verschlüsselt gespeichert)
+   - Private Repositories: Token im Tab «GitHub-Token» eintragen (Fine-grained Token der Organisation, «Contents: Read-only»; verschlüsselt gespeichert)
      oder als `EASYCHURCH_PLUGIN_TOKEN` in der `.env`. Die `.env` geht vor. Ohne beides gilt `EASYCHURCH_UPDATE_TOKEN`.
 2. **Aus einer ZIP-Datei** (höchstens 50 MB). `plugin.json` liegt im Wurzelordner des ZIP oder im einzigen Unterordner (so sehen GitHub-Archive aus).
 

@@ -258,17 +258,17 @@ final class PluginPackage
         return $req;
     }
 
-    /** GitHub-API lesen (Pfad wie «/repos/x/y/releases/latest»): Antwort oder null bei 404. @return array<int|string, mixed>|null */
-    public static function api(string $path): ?array
+    /** GitHub-API lesen (Pfad wie «/repos/x/y/releases/latest»): Antwort oder null bei 404. Mit $auth = false ohne Token. @return array<int|string, mixed>|null */
+    public static function api(string $path, bool $auth = true): ?array
     {
-        return self::github(self::apiBase().$path);
+        return self::github(self::apiBase().$path, $auth);
     }
 
     /** Release-Angaben oder null (kein Release). @return array<string, mixed>|null */
-    private static function github(string $url): ?array
+    private static function github(string $url, bool $auth = true): ?array
     {
         self::$tokenRejected = false;
-        $token = GitHubToken::get();
+        $token = $auth ? GitHubToken::get() : null;
         try {
             $res = self::request(token: $token)->get($url);
             if ($token && in_array($res->status(), [401, 403], true) && $res->header('X-RateLimit-Remaining') !== '0') {
@@ -285,7 +285,7 @@ final class PluginPackage
             return null;
         }
         if (in_array($res->status(), [401, 403], true)) {
-            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: Token unter «Private Plugins» eintragen).');
+            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: Token im Tab «GitHub-Token» eintragen).');
         }
         if (! $res->ok()) {
             throw new PluginException('GitHub antwortete mit Status '.$res->status().'.');

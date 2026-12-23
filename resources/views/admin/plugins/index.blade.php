@@ -40,7 +40,7 @@
     @if ($canEdit)
         @php $tab = ['git' => 'github', 'zip' => 'zip'][old('source')] ?? 'official'; @endphp
         <nav class="tabs plugin-tabs mt" role="tablist" aria-label="Plugin hinzufügen">
-            @foreach (['official' => ['puzzle', 'Offizielle Plugins'], 'github' => ['globe', 'Aus GitHub hinzufügen'], 'zip' => ['upload', 'Aus ZIP-Datei hinzufügen'], 'token' => ['key', 'Private Plugins'], 'storage' => ['info', 'Ablage']] as $key => [$icon, $label])
+            @foreach (['official' => ['puzzle', 'Offizielle Plugins'], 'github' => ['globe', 'Aus GitHub hinzufügen'], 'zip' => ['upload', 'Aus ZIP-Datei hinzufügen'], 'token' => ['key', 'GitHub-Token'], 'storage' => ['info', 'Ablage']] as $key => [$icon, $label])
                 <a href="#plugin-{{ $key }}" role="tab" id="plugin-tab-{{ $key }}" aria-controls="plugin-{{ $key }}" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" @class(['active' => $tab === $key])>{!! Icon::svg($icon, 15) !!} {{ $label }}</a>
             @endforeach
         </nav>
@@ -50,7 +50,7 @@
                     <p class="muted">Ausgeschaltet (<code>EASYCHURCH_PLUGIN_CATALOG</code> in der .env ist leer).</p>
                 @else
                     @if ($catalog['error'])<p class="error-text" role="alert">{{ $catalog['error'] }}</p>@endif
-                    @if ($catalog['token_error'])<p class="error-text" role="alert">{{ $catalog['token_error'] }} <a href="#plugin-token">Token ersetzen</a></p>@endif
+                    @if ($catalog['token_error'])<p class="error-text" role="alert">{{ $catalog['token_error'] }} <a href="#plugin-token">Token ansehen und ersetzen</a></p>@endif
                     @if ($catalog['items'])
                         <ul class="plugin-rows">
                             @foreach ($catalog['items'] as $item)
@@ -59,7 +59,7 @@
                                     <span>
                                         <a href="{{ $item['url'] }}" target="_blank" rel="noopener"><b>{{ $item['name'] }}</b></a>
                                         @if ($item['version'])<span class="muted small">{{ $item['version'] }}</span>@endif
-                                        @if ($item['private'] ?? false)<span class="tag">privat</span>@endif
+                                        @if ($item['private'] ?? false)<span class="tag">nicht veröffentlicht</span>@endif
                                         @if ($item['description'])<span class="hint">{{ \Illuminate\Support\Str::limit($item['description'], 140) }}</span>@endif
                                         @if ($item['error'])<span class="hint error-text">{{ $item['error'] }}</span>@endif
                                     </span>
@@ -81,7 +81,7 @@
                         <button class="btn btn-light btn-sm" type="submit">Neu prüfen</button>
                         <span class="hint" style="margin:0">Stand {{ $catalog['checked_at'] ? dt($catalog['checked_at'])->format('d.m.Y H:i') : '–' }} · <a href="{{ $catalogUrl }}" target="_blank" rel="noopener">auf GitHub ansehen</a></span>
                     </form>
-                    @if (! $tokenSource)<p class="hint" style="margin-top:12px">Private Plugins erscheinen hier, sobald unter <a href="#plugin-token">Private Plugins</a> ein GitHub-Token eingetragen ist.</p>@endif
+                    @if (! $tokenSource || ($tokenSource === 'update' && ! $catalog['private_repos']))<p class="hint" style="margin-top:12px">Noch nicht veröffentlichte Plugins erscheinen hier, sobald unter <a href="#plugin-token">GitHub-Token</a> ein Token eingetragen ist.</p>@endif
                 @endif
             </section>
             <section class="card pad" id="plugin-github" role="tabpanel" aria-labelledby="plugin-tab-github" @if ($tab !== 'github') hidden @endif>
@@ -90,7 +90,7 @@
                     <input type="hidden" name="source" value="git">
                     <label class="field">Repository
                         <input type="text" name="repo" value="{{ old('source') === 'git' ? old('repo') : '' }}" placeholder="easychurch-ch/easychurch-contactcards" maxlength="200" required>
-                        <span class="hint">«besitzer/name» oder die Adresse auf GitHub. Private Repositories brauchen einen Token, siehe <a href="#plugin-token">Private Plugins</a>.</span>
+                        <span class="hint">«besitzer/name» oder die Adresse auf GitHub. Private Repositories brauchen einen Token, siehe <a href="#plugin-token">GitHub-Token</a>.</span>
                     </label>
                     <label class="field">Tag oder Branch (optional)
                         <input type="text" name="ref" value="{{ old('source') === 'git' ? old('ref') : '' }}" placeholder="leer = neuestes Release" maxlength="120">
@@ -112,7 +112,12 @@
                 <p class="hint" style="margin-top:12px">Noch wird nichts installiert: Im nächsten Schritt siehst du Name, Version, Rechte und den verlangten Datenzugriff und bestätigst ihn.</p>
             </section>
             <section class="card pad" id="plugin-token" role="tabpanel" aria-labelledby="plugin-tab-token" hidden>
-                <p>Mit einem GitHub-Token, der nur lesen darf, erscheinen auch die privaten Plugins in der Liste «Offizielle Plugins» und lassen sich installieren und aktualisieren.</p>
+                <p>Mit einem GitHub-Token, der nur lesen darf, erscheinen auch die noch nicht veröffentlichten Plugins (private Repositories) in der Liste «Offizielle Plugins» und lassen sich installieren und aktualisieren.</p>
+                @if ($tokenSource && $catalog['token_error'])
+                    <p class="error-text" role="alert">{{ $catalog['token_error'] }}</p>
+                @elseif ($tokenSource && $catalog['private_repos'])
+                    <p>Der Token sieht {{ $catalog['private_repos'] === 1 ? 'ein privates Repository' : $catalog['private_repos'].' private Repositories' }} von «{{ config('easychurch.plugin_catalog') }}».</p>
+                @endif
                 @if ($tokenSource === 'env')
                     <p><span class="tag tag-open">eingetragen</span> Der Token steht als <code>EASYCHURCH_PLUGIN_TOKEN</code> in der .env. Zum Ändern dort anpassen und danach «Neu prüfen» drücken.</p>
                 @else
@@ -132,14 +137,14 @@
                     @if ($tokenSource === 'settings')
                         <form method="post" action="{{ route('admin.plugins.token.delete') }}" style="margin-top:12px">@csrf @method('delete')<button class="btn btn-light btn-sm" type="submit">Token löschen</button></form>
                     @endif
+                @endif
                     <h3 class="mt">So erstellst du den Token</h3>
                     <ol>
                         <li><a href="{{ $tokenUrl }}" target="_blank" rel="noopener">Seite auf GitHub öffnen</a>. Name, Ablauf und das Recht «Contents: Read-only» sind schon ausgefüllt.</li>
                         <li>Bei «Resource owner» muss <b>{{ config('easychurch.plugin_catalog') }}</b> stehen, nicht dein eigenes Konto.</li>
                         <li>Bei «Repository access» die privaten Plugins auswählen (oder «All repositories»).</li>
-                        <li>Token erzeugen, kopieren und hier einfügen.</li>
+                        <li>Token erzeugen, kopieren und {{ $tokenSource === 'env' ? 'in der .env ersetzen' : 'hier einfügen' }}.</li>
                     </ol>
-                @endif
             </section>
             <section class="card pad" id="plugin-storage" role="tabpanel" aria-labelledby="plugin-tab-storage" @if ($tab !== 'storage') hidden @endif>
                 <dl class="facts">

@@ -105,7 +105,9 @@ class PluginController extends Controller
         Gate::authorize('admin.plugins');
         $s = PluginCatalog::refresh();
 
-        return back()->with($s['error'] ? 'error' : 'status', $s['error'] ? 'Offizielle Plugins: '.$s['error'] : 'Die Liste der offiziellen Plugins ist aktuell.');
+        $problem = $s['error'] ?: $s['token_error'];
+
+        return back()->with($problem ? 'error' : 'status', $problem ? 'Offizielle Plugins: '.$problem : 'Die Liste der offiziellen Plugins ist aktuell.');
     }
 
     /** Token für private Plugins prüfen und verschlüsselt speichern. Er geht nie zurück in den Browser, auch nicht bei einem Fehler. */
@@ -128,9 +130,9 @@ class PluginController extends Controller
         }
         $n = count(array_filter($s['items'], fn ($i) => $i['private'] ?? false));
 
-        return $n
-            ? redirect()->to($page.'#plugin-official')->with('status', 'Der Token ist gespeichert. '.($n === 1 ? 'Ein privates Plugin ist' : "{$n} private Plugins sind").' jetzt in der Liste.')
-            : redirect()->to($page.'#plugin-token')->with('error', 'Der Token ist gespeichert, sieht aber keine privaten Plugins von «'.PluginCatalog::owner().'». Prüfe auf GitHub «Resource owner» und die ausgewählten Repositories.');
+        return redirect()->to($page.'#plugin-official')->with('status', 'Der Token ist gespeichert. '.match ($n) {
+            0 => 'Unter den privaten Repositories, die er sieht, ist kein Plugin.', 1 => 'Ein privates Plugin ist jetzt in der Liste.', default => "{$n} private Plugins sind jetzt in der Liste.",
+        });
     }
 
     public function deleteToken(): RedirectResponse
