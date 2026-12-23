@@ -178,6 +178,7 @@ Alle Aufrufe mit `Authorization: Bearer <api_key>` und `Accept: application/json
 | `POST /ticket` `{ticket}` | `user:self` | Start-Ticket einlösen → `{user, impersonated_by, expires_at}` |
 | `GET /users/{id}` | `user:self` oder `users:read` | Ein Konto. Mit nur `user:self`: nur Konten, die das Plugin sehen dürfen |
 | `GET /users?q=&page=&per_page=&active=` | `users:read` | Konten seitenweise (höchstens 200 je Seite), Suche in Name und E-Mail |
+| `GET /access` | `access:read` | Schliesssystem: Schliessgruppen, berechtigte Personen und deren Schlüssel (siehe unten) |
 | `GET /config` | – | Einstellungen aus der Verwaltung (geheime Werte entschlüsselt) |
 | `GET /design` | – | Name, Farbschema (`css`), Stylesheet und Logo von easychurch |
 | `PUT /todos` | – | Offene Aufgaben für die Ampel melden (ersetzt die bisherigen) |
@@ -190,6 +191,32 @@ Ein Konto sieht so aus (keine Personendaten, keine Gruppen, keine sensiblen Feld
 ```
 
 Das Plugin speichert Personen nur mit der easychurch-ID und lädt Name und E-Mail bei Bedarf nach.
+
+**Schliesssystem**
+
+Für Plugins, die Berechtigungen an ein Schliesssystem weitergeben. Der Scope `access:read` ist der einzige mit Personendaten (Name, Schlüssel).
+Alles kommt in einer Antwort, ohne Seiten:
+
+```json
+GET /access
+{ "data": {
+    "groups": [
+      { "id": "…", "name": "EG Büro", "description": null, "grants": 2, "waiting": 0,
+        "members": [ { "person_id": "…", "via": ["Team Technik"] } ] }
+    ],
+    "people": [
+      { "id": "…", "first_name": "Anna", "last_name": "Muster", "name": "Anna Muster", "active": true,
+        "keys": [ { "id": "…", "name": "A 12", "description": null, "issued_on": "2026-12-01" } ] }
+    ] },
+  "meta": { "generated_at": "2026-12-23T08:00:00+01:00", "waiting": 0 } }
+```
+
+- `groups`: alle Schliessgruppen, auch ohne Berechtigte. `grants`: Anzahl verbundener Gruppen und Teams. `waiting`: Zuordnungen, deren Team
+  easychurch noch nicht gefunden hat. `members`: berechtigte Personen, `via`: über welche Gruppen und Teams.
+- `people`: alle Berechtigten und alle, die einen Schlüssel haben. `active: false` heisst ehemalig oder gelöscht; solche Personen stehen nie in `members`.
+- `keys`: ausgegebene, nicht zurückgenommene Schlüssel. Kartennummern kennt easychurch nicht, nur die Bezeichnung.
+- Bei `waiting` grösser als 0 ist die Liste der Berechtigten unvollständig: Das Plugin darf dann aus dieser Gruppe niemanden entfernen.
+- Ein Fehler kommt immer als HTTP-Status ungleich 200, nie als leere Liste.
 
 **Aufgaben (Ampel)**
 

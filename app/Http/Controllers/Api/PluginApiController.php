@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Access\AccessExport;
+use App\Modules\Access\AccessGroups;
+use App\Modules\Keys\Keys;
 use App\Support\Audit;
 use App\Support\Design;
 use App\Support\Plugins\Manifest;
@@ -21,7 +24,8 @@ use Throwable;
 /**
  * Plugin-API v1 (/api/plugin/v1): der einzige Weg eines Plugins an Daten von easychurch. Jeder Aufruf prüft den Scope;
  * ohne Freigabe 403 und ein Eintrag im Protokoll. Die Antworten enthalten nur Kontodaten (ID, Name, E-Mail, Stufe, aktiv,
- * Rechte im Plugin) – keine Personendaten, Gruppen oder sensiblen Felder. Beschreibung: docs/plugins.md.
+ * Rechte im Plugin) – keine Personendaten, Gruppen oder sensiblen Felder. Einzige Ausnahme ist access:read für das Schliesssystem
+ * (Namen der Berechtigten und ihre Schlüssel). Beschreibung: docs/plugins.md.
  */
 class PluginApiController extends Controller
 {
@@ -105,6 +109,22 @@ class PluginApiController extends Controller
         Audit::log('plugin', $p->id, 'api_read', ['path' => '/users/'.$id]);
 
         return response()->json(['data' => Ticket::userPayload($p, $user)]);
+    }
+
+    /**
+     * Schliesssystem: alle Schliessgruppen mit den berechtigten Personen, dazu deren ausgegebene Schlüssel. Scope access:read.
+     * Bewusst alles in einer Antwort: Ein Abgleich mit einem Schliesssystem darf nie mit einem halben Stand rechnen.
+     */
+    public function access(Request $request): JsonResponse
+    {
+        $this->need($request, 'access:read');
+        if (! AccessGroups::ready() || ! Keys::ready()) {
+            return response()->json(['error' => 'Die Datenbank-Anpassung für das Schliesssystem fehlt noch.'], 503);
+        }
+        $data = AccessExport::data();
+        Audit::log('plugin', $this->plugin($request)->id, 'api_read', ['path' => '/access', 'groups' => count($data['groups']), 'amount' => count($data['people'])]);
+
+        return response()->json(['data' => $data, 'meta' => ['generated_at' => now()->toIso8601String(), 'waiting' => array_sum(array_column($data['groups'], 'waiting'))]]);
     }
 
     /** Einstellungen des Plugins aus der Administration (auch geheime Werte, entschlüsselt). */
