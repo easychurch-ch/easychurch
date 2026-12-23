@@ -1864,7 +1864,11 @@ html[data-theme="dark"] .res-check { color: #f5b95c; }
 .room-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 12px; }
 .room-photos figure { margin: 0; }
 .room-photos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r); border: 1px solid var(--line); }
-#plan .room-photos img { object-fit: contain; background: #fff; }
+#plan .room-photos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+#plan .room-photos img { aspect-ratio: auto; object-fit: contain; background: #fff; }
+.page-head h1.has-icon { display: flex; align-items: center; gap: 14px; }
+.room-badge { display: grid; place-items: center; flex: none; width: 60px; height: 60px; border-radius: 12px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--bg)); border-bottom: 3px solid var(--c); }
+.room-badge .room-icon { width: 46px; height: 46px; }
 .room-photos figcaption { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; padding-top: 4px; }
 .room-photos figcaption span { overflow-wrap: anywhere; }
 .room-person { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
@@ -1885,6 +1889,7 @@ html[data-theme="dark"] .res-check { color: #f5b95c; }
 .res-card:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 .res-cover { display: grid; place-items: center; height: 104px; color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--bg)); border-bottom: 4px solid var(--c); }
 .res-cover img { width: 100%; height: 100px; object-fit: cover; }
+.res-cover .room-icon { width: 84px; height: 84px; }
 .res-body { display: flex; flex-direction: column; flex: 1; gap: 3px; padding: 11px 14px 12px; }
 .res-body b { font-size: 15px; overflow-wrap: anywhere; }
 .res-facts { font-size: 12.5px; color: var(--muted); min-height: 1.4em; }
@@ -1896,7 +1901,7 @@ html[data-theme="dark"] .res-owner.none { color: #f5b95c; }
 .res-groups summary { cursor: pointer; font-weight: 600; }
 .res-groups .team-list { margin-top: 10px; }
 .res-groups .btn-row input { max-width: 320px; }
-@media (max-width: 560px) { .res-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .res-cover { height: 76px; } .res-cover img { height: 72px; } .res-body { padding: 9px 10px; } }
+@media (max-width: 560px) { .res-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .res-cover { height: 76px; } .res-cover img { height: 72px; } .res-cover .room-icon { width: 60px; height: 60px; } .res-body { padding: 9px 10px; } }
 .owner-type { margin-bottom: 10px; }
 .owner-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .owner-people .field > span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 4px; }

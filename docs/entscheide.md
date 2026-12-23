@@ -290,3 +290,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Freitexte (beim Update, aus kOOL `givenkeys`, aus dem Import) werden bei Komma, Strichpunkt, `|`, Zeilenumbruch und « / » getrennt; «A 12» und «a12» sind derselbe Schlüssel. Der ursprüngliche Text bleibt in `source_text`, die Spalte `people_persons.key_codes` gibt es nicht mehr.
 - Die kOOL-Migration ergänzt nur. Umbenannte, zusammengelegte und gelöschte Schlüssel merkt sich `keys_aliases`. Ausgaben, die nur aus kOOL stammen (`origin = kool`), fallen weg, wenn sie dort nicht mehr stehen; von Hand Erfasstes nie. Die Tabellen überleben auch das Leeren.
 - Auch gelöschte Personen behalten ihre Schlüssel in der Liste. Bei ehemaligen und gelöschten Personen ist das eine Aufgabe in der Ampel.
+
+## Raumsymbole (23.12.2026)
+
+- Wunsch René: Statt überall das gleiche Haus zeigt jede Kachel und der Kopf der Raumseite ein Symbol in der Form des Raums. Gezeichnet wird ausserhalb des Programms (Phase 2: eigenes Plugin zum Zeichnen der Pläne, mit Export und Import für andere Planungsprogramme).
+- Das Symbol liegt als Art «icon» bei den Dateien des Raums, ohne neue Tabelle. Vom SVG bleiben nur Formen und Masse, die Farbe kommt vom Raum (`App\Modules\Reservations\RoomIcon`). Auf der Kachel hat es Vorrang vor dem Foto aus der Raumordnung.
+- Hochladen einzeln auf der Raumseite oder für viele Räume zusammen mit den Plänen: Die Raumnummer am Anfang des Dateinamens bestimmt den Raum.
+- Die echten Pläne mit Türen und Schliesspunkten gehören nicht ins öffentliche Repository.
