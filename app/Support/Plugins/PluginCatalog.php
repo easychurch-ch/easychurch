@@ -9,8 +9,9 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Offizielle Plugins: alle öffentlichen Repositories der GitHub-Organisation (Standard easychurch-ch) mit dem Topic
+ * Offizielle Plugins: alle Repositories der GitHub-Organisation (Standard easychurch-ch) mit dem Topic
  * «easychurch-plugin» oder mit einem Namen «easychurch-…» und einer gültigen plugin.json. Je Repository werden das neueste Release und dessen plugin.json gelesen (ID, Name, Beschreibung).
+ * Private Repositories sind dabei, wenn ein Token hinterlegt ist, der sie lesen darf (GitHubToken).
  * Das Ergebnis liegt in core_settings (core.plugin_catalog), damit die Seite ohne Netzzugriff antworten kann.
  * Danach erhalten installierte Plugins mit derselben ID die neueste Version (core_plugins.latest_*) – auch solche,
  * die aus einer ZIP-Datei stammen. So zeigen Ampel und Liste ein Update an, und es lässt sich direkt aus der offiziellen
@@ -36,10 +37,10 @@ class PluginCatalog
         return self::owner() === '' ? null : 'https://github.com/orgs/'.rawurlencode(self::owner()).'/repositories?q=topic%3A'.self::TOPIC;
     }
 
-    /** @return array{checked_at: ?string, error: ?string, items: list<array<string, ?string>>} */
+    /** @return array{checked_at: ?string, error: ?string, token_error: ?string, items: list<array<string, mixed>>} */
     public static function state(): array
     {
-        $s = (array) Settings::get(Settings::CORE, self::KEY, []) + ['checked_at' => null, 'error' => null, 'items' => []];
+        $s = (array) Settings::get(Settings::CORE, self::KEY, []) + ['checked_at' => null, 'error' => null, 'token_error' => null, 'items' => []];
         $s['items'] = array_values(array_filter((array) $s['items'], 'is_array'));
 
         return $s;
@@ -81,18 +82,22 @@ class PluginCatalog
     {
         $owner = self::owner();
         if ($owner === '') {
-            return self::store(['items' => [], 'error' => null]);
+            return self::store(['items' => [], 'error' => null, 'token_error' => null]);
         }
         if (! preg_match('#^[A-Za-z0-9_.-]+$#', $owner)) {
             return self::store(['error' => 'Ungültiges Konto für offizielle Plugins: '.$owner]);
         }
+        $tokenError = null;
         try {
-            $repos = PluginPackage::api('/orgs/'.$owner.'/repos?type=public&per_page=100')
+            $repos = PluginPackage::api('/orgs/'.$owner.'/repos?type='.(GitHubToken::get() ? 'all' : 'public').'&per_page=100')
                 ?? PluginPackage::api('/users/'.$owner.'/repos?type=owner&per_page=100')
                 ?? throw new PluginException("Das Konto «{$owner}» gibt es auf GitHub nicht.");
+            if (PluginPackage::$tokenRejected) {
+                $tokenError = 'GitHub lehnt den hinterlegten Token ab (abgelaufen, widerrufen oder von der Organisation gesperrt). Private Plugins fehlen darum in der Liste.';
+            }
             $items = [];
             foreach ($repos as $r) {
-                if (! is_array($r) || ($r['private'] ?? false) || ($r['archived'] ?? false) || ($r['fork'] ?? false)) {
+                if (! is_array($r) || ($r['archived'] ?? false) || ($r['fork'] ?? false)) {
                     continue;
                 }
                 // Mit Topic immer (Fehler sichtbar); sonst Repositories «easychurch-…», sofern sie eine gültige plugin.json haben
@@ -101,27 +106,28 @@ class PluginCatalog
                     continue;
                 }
                 $item = self::item($r);
-                if ($topic || $item['id']) {
-                    $items[] = $item;
+                if ($topic || $item['id'] || ($item['private'] && $item['failed'])) {
+                    $items[] = array_diff_key($item, ['failed' => true]);
                 }
             }
         } catch (PluginException $e) {
             return self::store(['error' => mb_substr($e->getMessage(), 0, 250)]);   // alter Stand bleibt sichtbar
         }
         usort($items, fn ($a, $b) => strcasecmp((string) $a['name'], (string) $b['name']));
-        $state = self::store(['items' => $items, 'error' => null]);
+        $state = self::store(['items' => $items, 'error' => null, 'token_error' => $tokenError]);
         self::sync($items);
 
         return $state;
     }
 
-    /** Ein Repository: neuestes Release und dessen plugin.json. @param array<string, mixed> $r @return array<string, ?string> */
+    /** Ein Repository: neuestes Release und dessen plugin.json. @param array<string, mixed> $r @return array<string, mixed> */
     private static function item(array $r): array
     {
         $repo = (string) $r['full_name'];
         $item = [
             'repo' => $repo, 'url' => $r['html_url'] ?? "https://github.com/{$repo}", 'id' => null,
             'name' => (string) $r['name'], 'description' => $r['description'] ?? null, 'version' => null, 'released_at' => null, 'error' => null,
+            'private' => (bool) ($r['private'] ?? false), 'failed' => false,
         ];
         try {
             $rel = PluginPackage::api("/repos/{$repo}/releases/latest");
@@ -143,6 +149,7 @@ class PluginCatalog
             }
         } catch (Throwable $e) {
             $item['error'] = mb_substr($e->getMessage(), 0, 200);
+            $item['failed'] = true;
         }
 
         return $item;

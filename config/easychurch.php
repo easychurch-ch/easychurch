@@ -46,11 +46,11 @@ return [
     'update_token' => env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
 
     // Plugins: Ordner (unter dem Webserver erreichbar, Standard <easychurch>/plugins → /easychurch/plugins/<id>/),
-    // Adresse dieses Ordners und Token für private Plugin-Repositories auf GitHub (Standard: der Token der Update-Prüfung)
+    // Adresse dieses Ordners. Token für private Plugin-Repositories: plugin_token (hat Vorrang vor dem unter Plugins eingetragenen, siehe GitHubToken)
     'plugin_dir' => env('EASYCHURCH_PLUGIN_DIR') ?: base_path('plugins'),
     'plugin_url' => env('EASYCHURCH_PLUGIN_URL') ?: null,
     'github_api' => env('EASYCHURCH_GITHUB_API') ?: 'https://api.github.com',
-    // Offizielle Plugins: öffentliche Repositories dieses GitHub-Kontos mit dem Topic «easychurch-plugin» (leer = keine Liste)
+    // Offizielle Plugins: Repositories dieses GitHub-Kontos mit dem Topic «easychurch-plugin», private nur mit Token (leer = keine Liste)
     'plugin_catalog' => env('EASYCHURCH_PLUGIN_CATALOG', 'easychurch-ch'),
-    'plugin_token' => env('EASYCHURCH_PLUGIN_TOKEN') ?: env('EASYCHURCH_UPDATE_TOKEN', $update['token'] ?? ''),
+    'plugin_token' => env('EASYCHURCH_PLUGIN_TOKEN', ''),
 ];
