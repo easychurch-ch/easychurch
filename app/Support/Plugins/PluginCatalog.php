@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Offizielle Plugins: alle Repositories der GitHub-Organisation (Standard easychurch-ch) mit dem Topic
  * «easychurch-plugin» oder mit einem Namen «easychurch-…» und einer gültigen plugin.json. Je Repository werden das neueste Release und dessen plugin.json gelesen (ID, Name, Beschreibung).
- * Private Repositories sind dabei, wenn ein Token hinterlegt ist, der sie lesen darf (GitHubToken).
+ * Private Repositories sind dabei, wenn der Token aus der .env sie lesen darf (PluginPackage::token).
  * Das Ergebnis liegt in core_settings (core.plugin_catalog), damit die Seite ohne Netzzugriff antworten kann.
  * Danach erhalten installierte Plugins mit derselben ID die neueste Version (core_plugins.latest_*) – auch solche,
  * die aus einer ZIP-Datei stammen. So zeigen Ampel und Liste ein Update an, und es lässt sich direkt aus der offiziellen
@@ -37,10 +37,10 @@ class PluginCatalog
         return self::owner() === '' ? null : 'https://github.com/orgs/'.rawurlencode(self::owner()).'/repositories?q=topic%3A'.self::TOPIC;
     }
 
-    /** @return array{checked_at: ?string, error: ?string, token_error: ?string, private_repos: int, items: list<array<string, mixed>>} */
+    /** @return array{checked_at: ?string, error: ?string, token_error: ?string, items: list<array<string, mixed>>} */
     public static function state(): array
     {
-        $s = (array) Settings::get(Settings::CORE, self::KEY, []) + ['checked_at' => null, 'error' => null, 'token_error' => null, 'private_repos' => 0, 'items' => []];
+        $s = (array) Settings::get(Settings::CORE, self::KEY, []) + ['checked_at' => null, 'error' => null, 'token_error' => null, 'items' => []];
         $s['items'] = array_values(array_filter((array) $s['items'], 'is_array'));
 
         return $s;
@@ -80,9 +80,10 @@ class PluginCatalog
     /** Liste auf GitHub neu lesen, speichern und auf die installierten Plugins übertragen. @return array<string, mixed> */
     public static function refresh(): array
     {
+        DB::table('core_settings')->where(['namespace' => Settings::CORE, 'key' => 'plugin_github_token'])->delete();   // 0.19/0.20: im Portal eingetragener Token, gilt nicht mehr
         $owner = self::owner();
         if ($owner === '') {
-            return self::store(['items' => [], 'error' => null, 'token_error' => null, 'private_repos' => 0]);
+            return self::store(['items' => [], 'error' => null, 'token_error' => null]);
         }
         if (! preg_match('#^[A-Za-z0-9_.-]+$#', $owner)) {
             return self::store(['error' => 'Ungültiges Konto für offizielle Plugins: '.$owner]);
@@ -99,20 +100,20 @@ class PluginCatalog
         // 2. Mit Token: die privaten dazu
         [$private, $tokenError] = self::privateRepos($owner);
         $items = [...$items, ...self::plugins($private)];
-        $state = self::store(['items' => $items, 'error' => null, 'token_error' => $tokenError, 'private_repos' => count($private)]);
+        $state = self::store(['items' => $items, 'error' => null, 'token_error' => $tokenError]);
         self::sync($items);
 
         return $state;
     }
 
     /**
-     * Private Repositories des Kontos, die der hinterlegte Token sieht, und was damit nicht stimmt.
+     * Private Repositories des Kontos, die der Token aus der .env sieht, und was damit nicht stimmt.
      *
      * @return array{0: list<array<string, mixed>>, 1: ?string}
      */
     private static function privateRepos(string $owner): array
     {
-        if (! GitHubToken::get()) {
+        if (! PluginPackage::token()) {
             return [[], null];
         }
         $found = [];
@@ -126,7 +127,7 @@ class PluginCatalog
                 continue;
             }
             if (PluginPackage::$tokenRejected) {
-                $error ??= 'GitHub lehnt den hinterlegten Token ab (abgelaufen, widerrufen oder von der Organisation gesperrt).';
+                $error ??= 'GitHub lehnt den Token aus der .env ab (abgelaufen, widerrufen oder von der Organisation gesperrt).';
 
                 continue;
             }
@@ -140,9 +141,9 @@ class PluginCatalog
             return [array_values($found), null];
         }
 
-        // Der Token der Update-Prüfung ist nicht für Plugins gedacht: dann nichts melden
-        return [[], GitHubToken::source() === 'update' ? null : mb_substr(($error ?? "GitHub nimmt den Token an, zeigt damit aber kein privates Repository von «{$owner}». "
-            ."Beim Token muss «Resource owner» auf «{$owner}» stehen, und unter «Repository access» müssen die Plugins ausgewählt sein.").' Private Plugins fehlen darum in der Liste.', 0, 500)];
+        $name = PluginPackage::token() === trim((string) config('easychurch.update_token')) ? 'EASYCHURCH_UPDATE_TOKEN' : 'EASYCHURCH_PLUGIN_TOKEN';
+
+        return [[], $error ?? "Der Token aus der .env ({$name}) sieht keine privaten Repositories von «{$owner}»."];
     }
 
     /**

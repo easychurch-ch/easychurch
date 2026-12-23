@@ -245,6 +245,12 @@ final class PluginPackage
         return rtrim((string) (config('easychurch.github_api') ?: 'https://api.github.com'), '/');
     }
 
+    /** GitHub-Token aus der .env oder null. */
+    public static function token(): ?string
+    {
+        return trim((string) config('easychurch.plugin_token')) ?: null;
+    }
+
     /** true, wenn GitHub den Token beim letzten Aufruf von api() abgelehnt hat und es ohne ging. */
     public static bool $tokenRejected = false;
 
@@ -268,7 +274,7 @@ final class PluginPackage
     private static function github(string $url, bool $auth = true): ?array
     {
         self::$tokenRejected = false;
-        $token = $auth ? GitHubToken::get() : null;
+        $token = $auth ? self::token() : null;
         try {
             $res = self::request(token: $token)->get($url);
             if ($token && in_array($res->status(), [401, 403], true) && $res->header('X-RateLimit-Remaining') !== '0') {
@@ -285,7 +291,7 @@ final class PluginPackage
             return null;
         }
         if (in_array($res->status(), [401, 403], true)) {
-            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: Token im Tab «GitHub-Token» eintragen).');
+            throw new PluginException('GitHub verweigert den Zugriff (bei einem privaten Repository: EASYCHURCH_PLUGIN_TOKEN in der .env prüfen).');
         }
         if (! $res->ok()) {
             throw new PluginException('GitHub antwortete mit Status '.$res->status().'.');
@@ -296,7 +302,7 @@ final class PluginPackage
 
     private static function download(string $url, string $dest, string $accept = 'application/vnd.github+json'): void
     {
-        $token = GitHubToken::get();
+        $token = self::token();
         $res = self::request($accept, $token)->withOptions(['sink' => $dest])->get($url);
         if ($token && in_array($res->status(), [401, 403], true) && $res->header('X-RateLimit-Remaining') !== '0') {
             $res = self::request($accept)->withOptions(['sink' => $dest])->get($url);

@@ -274,8 +274,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 ## Private Plugins (23.12.2026)
 
-- Wunsch René: Private Plugins der eigenen Organisation erscheinen in der Liste «Offizielle Plugins» (Vermerk «nicht veröffentlicht»), sobald ein GitHub-Token hinterlegt ist.
-- Der Token wird unter Plugins eingetragen (Recht `admin.plugins`), bei GitHub geprüft, verschlüsselt gespeichert, nie wieder angezeigt und im Protokoll verdeckt. `EASYCHURCH_PLUGIN_TOKEN` in der `.env` geht vor, wie bei allen Zugangsdaten.
+- Wunsch René: Private Plugins der eigenen Organisation erscheinen in der Liste «Offizielle Plugins» (Vermerk «nicht veröffentlicht»), wenn der Token aus der `.env` sie lesen darf.
+- Der Token kommt nur aus der `.env` und wird bei «Neu prüfen» still mitbenutzt. Den Tab zum Eintragen aus 0.19.0 gibt es nicht mehr; ein dort gespeicherter Token wird beim nächsten Prüfen gelöscht.
 - Zuerst sucht easychurch ohne Token (öffentliche Plugins), danach mit Token (private). Sieht der Token kein privates Repository der Organisation oder darf er den Inhalt nicht lesen, steht das auf der Seite.
 - Ein abgelaufener Token blockiert die öffentlichen Plugins nicht: easychurch fragt dann ohne Token und zeigt den Fehler an.
 

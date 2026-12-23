@@ -450,8 +450,6 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/plugins/export', [$pl, 'export'])->name('plugins.export');
         Route::post('/plugins/stage', [$pl, 'stage'])->name('plugins.stage');
         Route::post('/plugins/catalog', [$pl, 'refreshCatalog'])->name('plugins.catalog');
-        Route::put('/plugins/github/token', [$pl, 'saveToken'])->name('plugins.token');
-        Route::delete('/plugins/github/token', [$pl, 'deleteToken'])->name('plugins.token.delete');
         Route::get('/plugins/staged/{token}', [$pl, 'confirm'])->name('plugins.confirm');
         Route::post('/plugins/staged/{token}', [$pl, 'install'])->name('plugins.install');
         Route::delete('/plugins/staged/{token}', [$pl, 'discard'])->name('plugins.discard');

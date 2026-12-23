@@ -7,7 +7,6 @@ use App\Support\AdminAccess;
 use App\Support\Audit;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
-use App\Support\Plugins\GitHubToken;
 use App\Support\Plugins\Manifest;
 use App\Support\Plugins\PluginCatalog;
 use App\Support\Plugins\PluginException;
@@ -52,7 +51,6 @@ class PluginController extends Controller
 
         return view('admin.plugins.index', [
             'catalog' => PluginCatalog::state(), 'catalogUrl' => PluginCatalog::url(), 'installed' => $installed,
-            'tokenSource' => GitHubToken::source(), 'tokenSavedAt' => GitHubToken::savedAt(), 'tokenUrl' => GitHubToken::createUrl(),
             'updates' => $installed->filter(fn ($p) => Plugins::updateAvailable($p) && Plugins::updateRepo($p))->values(),
             'list' => $list, 'result' => $list->page(), 'canEdit' => $canEdit,
             'notReady' => ! Plugins::ready(), 'pluginError' => Plugins::error(),
@@ -105,43 +103,7 @@ class PluginController extends Controller
         Gate::authorize('admin.plugins');
         $s = PluginCatalog::refresh();
 
-        $problem = $s['error'] ?: $s['token_error'];
-
-        return back()->with($problem ? 'error' : 'status', $problem ? 'Offizielle Plugins: '.$problem : 'Die Liste der offiziellen Plugins ist aktuell.');
-    }
-
-    /** Token für private Plugins prüfen und verschlüsselt speichern. Er geht nie zurück in den Browser, auch nicht bei einem Fehler. */
-    public function saveToken(Request $request): RedirectResponse
-    {
-        Gate::authorize('admin.plugins');
-        $page = route('admin.plugins');
-        if (GitHubToken::source() === 'env') {
-            return redirect()->to($page.'#plugin-token')->with('error', 'Der Token steht in der .env und gilt von dort.');
-        }
-        $token = $request->input('github_token');
-        try {
-            GitHubToken::save(is_string($token) ? $token : '');
-        } catch (PluginException $e) {
-            return redirect()->to($page.'#plugin-token')->with('error', $e->getMessage());
-        }
-        $s = PluginCatalog::refresh();
-        if ($problem = $s['error'] ?: $s['token_error']) {
-            return redirect()->to($page.'#plugin-token')->with('error', 'Der Token ist gespeichert, aber: '.$problem);
-        }
-        $n = count(array_filter($s['items'], fn ($i) => $i['private'] ?? false));
-
-        return redirect()->to($page.'#plugin-official')->with('status', 'Der Token ist gespeichert. '.match ($n) {
-            0 => 'Unter den privaten Repositories, die er sieht, ist kein Plugin.', 1 => 'Ein privates Plugin ist jetzt in der Liste.', default => "{$n} private Plugins sind jetzt in der Liste.",
-        });
-    }
-
-    public function deleteToken(): RedirectResponse
-    {
-        Gate::authorize('admin.plugins');
-        GitHubToken::clear();
-        PluginCatalog::refresh();
-
-        return redirect()->to(route('admin.plugins').'#plugin-token')->with('status', 'Der Token ist gelöscht. Auf GitHub gilt er weiter, bis du ihn dort widerrufst.');
+        return back()->with($s['error'] ? 'error' : 'status', $s['error'] ? 'Offizielle Plugins: '.$s['error'] : 'Die Liste der offiziellen Plugins ist aktuell.');
     }
 
     /**
