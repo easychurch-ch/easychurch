@@ -265,6 +265,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Paare ohne passende Gruppe warten (`group_id` leer) und werden nach jeder kOOL-Migration erneut gesucht, unabhängig von Gross- und Kleinschreibung, Leerzeichen und Bindestrichen. Gibt es mehrere, geht das Team vor; bleibt es mehrdeutig, ist es eine Aufgabe in der Ampel. Der kOOL-Name «HK-Leiter» meint die Gruppe «Kleingruppen-Leiter».
 - Die Migration ergänzt nur, was wartet. Von Hand Entferntes kommt nicht zurück. Die Tabellen überleben auch das Leeren; berechtigte Gruppen werden wie Teams samt Handänderungen gerettet (`RoleRightsKeeper`).
 
+## Schnittstelle für Plugins zum Schliesssystem (23.12.2026)
+
+- `GET /api/plugin/v1/access` mit dem neuen Scope `access:read` gibt Schliessgruppen, berechtigte Personen und deren Schlüssel heraus (`AccessExport`), gemeinsam für die Plugins Glutz und XLOCK. easychurch entscheidet, wer berechtigt ist; das Plugin gibt es ans Schliesssystem weiter.
+- Es ist der einzige Scope mit Personendaten. Er wird wie alle bei der Installation einzeln bestätigt, jeder Aufruf steht im Protokoll.
+- Alles in einer Antwort, damit ein Plugin nie mit einem halben Stand jemanden entfernt. `waiting` je Schliessgruppe sagt, dass ein Team noch fehlt.
+- Zurückgestellt: Kartennummer je Ausgabe in der Schlüsselverwaltung.
+
 ## Danger Zone (22.12.2026)
 
 - Wunsch René: Anmeldung & SSO, Import & Export, Migration und Werkreset stehen unter System nicht mehr als einzelne Tabs, sondern als Untertabs im roten Tab «Danger Zone» (`Navigation::systemSections()`). Adressen, Rechte und Menüpunkte in der Matrix bleiben gleich.

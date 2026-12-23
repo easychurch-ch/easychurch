@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\AccessGroups;
+use App\Modules\Keys\Keys;
 use App\Support\Permissions;
 use App\Support\Plugins\Manifest;
 use App\Support\Plugins\PluginException;
@@ -373,6 +375,45 @@ class PluginsTest extends TestCase
         // Paket eines anderen Plugins wird abgelehnt
         $other = $this->zip($this->manifest(['id' => 'anderes']));
         $this->actingAs($admin)->post('/admin/plugins/stage', ['source' => 'zip', 'update' => 'demo', 'file' => new UploadedFile($other, 'x.zip', 'application/zip', null, true)])->assertSessionHas('error');
+    }
+
+    public function test_access_api_lists_entitled_people_with_their_keys(): void
+    {
+        DB::table('access_groups')->delete();
+        $id = fn () => (string) Str::uuid7();
+        $person = function (string $first, array $values = []) use ($id) {
+            DB::table('people_persons')->insert($values + ['id' => $p = $id(), 'first_name' => $first, 'last_name' => 'Test', 'created_at' => now(), 'updated_at' => now()]);
+
+            return $p;
+        };
+        [$anna, $beat, $gone] = [$person('Anna'), $person('Beat'), $person('Gina', ['status' => 'former'])];
+        DB::table('people_groups')->insert(['id' => $team = $id(), 'name' => 'Technik', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([$anna, $gone] as $p) {
+            DB::table('people_group_members')->insert(['group_id' => $team, 'person_id' => $p]);
+        }
+        $office = AccessGroups::create('EG Büro');
+        AccessGroups::create('Leer');
+        AccessGroups::grant($office, DB::table('people_groups')->find($team));
+        DB::table('access_group_grants')->insert(['id' => $id(), 'access_group_id' => $office, 'group_name' => 'Fehlt noch']);
+        $key = Keys::create('ZZ '.Str::random(6));
+        foreach ([$anna, $beat, $gone] as $p) {
+            $this->assertNull(Keys::issue($key, $p, '2026-12-01', null));
+        }
+        Keys::takeBack(DB::table('keys_assignments')->where(['key_id' => $key, 'person_id' => $beat])->first());
+
+        $denied = $this->installDemo(['user:self'], ['scopes' => ['user:self', 'access:read']]);
+        $this->api($denied, 'GET', '/access')->assertForbidden();
+        Plugins::setScopes($denied, ['access:read'], $this->user('admin'));
+        Plugins::flush();
+
+        $r = $this->api($denied, 'GET', '/access')->assertOk()->assertJsonPath('meta.waiting', 1)->json('data');
+        $this->assertSame(['EG Büro', 'Leer'], array_column($r['groups'], 'name'));
+        $this->assertSame([['person_id' => $anna, 'via' => ['Technik']]], $r['groups'][0]['members']);
+        $this->assertSame([1, 1, 0, 0, []], [$r['groups'][0]['grants'], $r['groups'][0]['waiting'], $r['groups'][1]['grants'], $r['groups'][1]['waiting'], $r['groups'][1]['members']]);
+        $people = array_column($r['people'], null, 'id');
+        $this->assertSame([true, $key, '2026-12-01'], [$people[$anna]['active'], $people[$anna]['keys'][0]['id'], $people[$anna]['keys'][0]['issued_on']]);
+        $this->assertFalse($people[$gone]['active']);          // ehemalig: hat noch einen Schlüssel, ist aber nicht berechtigt
+        $this->assertArrayNotHasKey($beat, $people);           // zurückgegeben
     }
 
     public function test_uninstall_removes_rights_settings_and_files(): void

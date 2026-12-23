@@ -17,6 +17,7 @@ final class Manifest
     public const SCOPES = [
         'user:self' => 'Angemeldete Person: ID, Name, E-Mail, Stufe und ihre Rechte im Plugin (Start-Ticket)',
         'users:read' => 'Liste aller Konten: ID, Name, E-Mail, Stufe, aktiv (keine Personendaten)',
+        'access:read' => 'Schliesssystem: alle Schliessgruppen, die Namen der berechtigten Personen und die Schlüssel, die sie haben (Personendaten, nur für Plugins zum Schliesssystem)',
         'mail:send' => 'E-Mails über den Versand von easychurch schicken (der Testmodus gilt)',
     ];
 

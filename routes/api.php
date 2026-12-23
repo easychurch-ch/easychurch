@@ -10,6 +10,7 @@ Route::prefix('plugin/v1')->middleware(['plugin.api', 'throttle:plugin-api'])->n
     Route::post('/ticket', [$c, 'ticket'])->name('ticket');
     Route::get('/users', [$c, 'users'])->name('users');
     Route::get('/users/{id}', [$c, 'user'])->whereNumber('id')->name('user');
+    Route::get('/access', [$c, 'access'])->name('access');
     Route::get('/config', [$c, 'config'])->name('config');
     Route::get('/design', [$c, 'design'])->name('design');
     Route::put('/todos', [$c, 'todos'])->name('todos');
