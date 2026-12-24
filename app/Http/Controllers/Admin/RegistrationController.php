@@ -35,7 +35,7 @@ class RegistrationController extends Controller
         if ($request->filled('website')) { // Honeypot
             return redirect()->route('register');
         }
-        $d = $request->validate(['first_name' => ['required', 'string', 'max:120'], 'last_name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'max:190'],
+        $d = $request->validate(['first_name' => ['required', 'string', 'max:120'], 'last_name' => ['required', 'string', 'max:120'], 'email' => ['required', 'email', 'not_regex:/[<>"\\\\\s]/', 'max:190'],
             'username' => ['nullable', 'regex:/^[A-Za-z0-9._-]{2,32}$/'], 'message' => ['nullable', 'string', 'max:2000']],
             ['first_name.required' => 'Bitte Vorname, Nachname und eine gültige E-Mail angeben.', 'last_name.required' => 'Bitte Vorname, Nachname und eine gültige E-Mail angeben.', 'email.*' => 'Bitte Vorname, Nachname und eine gültige E-Mail angeben.',
                 'username.regex' => 'Benutzername: 2–32 Zeichen, Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich.']);
@@ -52,23 +52,38 @@ class RegistrationController extends Controller
         return redirect()->route('register')->with('sent', true);
     }
 
-    /** Genau eine Person mit diesem Namen und dieser E-Mail, noch ohne Konto → Konto anlegen, verknüpfen, Link mailen. */
-    private function autoLink(string $registrationId, array $d): ?string
+    /** Personen mit diesem Namen und dieser E-Mail, die noch kein benutztes Konto haben. @return \Illuminate\Support\Collection<int, string> */
+    private static function matches(string $first, string $last, string $email): \Illuminate\Support\Collection
     {
-        $email = Str::lower(trim($d['email']));
-        $persons = DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
+        return DB::table('people_persons as p')->join('people_contacts as c', 'c.person_id', '=', 'p.id')
             ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
             ->whereNull('p.deleted_at')->where('p.status', '<>', 'anonymized')
             // noch ohne Konto, oder mit einem Konto, das eine Regel still angelegt hat und das noch niemand benutzt
             ->where(fn ($q) => $q->whereNull('p.user_id')->orWhere(fn ($w) => $w->where('u.auto_created', true)->whereNull('u.password')->whereNull('u.oidc_sub')))
-            ->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [$email])
-            ->whereRaw('lower(trim(p.first_name)) = ?', [mb_strtolower(trim($d['first_name']))])
-            ->whereRaw('lower(trim(p.last_name)) = ?', [mb_strtolower(trim($d['last_name']))])
+            ->where('c.type', 'email')->whereRaw('lower(c.value) = ?', [Str::lower(trim($email))])
+            ->whereRaw('lower(trim(p.first_name)) = ?', [mb_strtolower(trim($first))])
+            ->whereRaw('lower(trim(p.last_name)) = ?', [mb_strtolower(trim($last))])
             ->distinct()->pluck('p.id');
+    }
+
+    /** Nicht von selbst verknüpfen: Die Person hat besondere Rechte, oder ihre Adresse stammt frisch von einer Gruppenleitung. */
+    private static function needsCheck(string $personId, string $email): bool
+    {
+        return \App\Support\AccessLevel::isElevated($personId) || \App\Support\PersonMatch::emailUnverified($personId, $email);
+    }
+
+    /** Genau eine Person mit diesem Namen und dieser E-Mail, noch ohne Konto und ohne besondere Rechte → Konto anlegen, verknüpfen, Link mailen. */
+    private function autoLink(string $registrationId, array $d): ?string
+    {
+        $email = Str::lower(trim($d['email']));
+        $persons = self::matches($d['first_name'], $d['last_name'], $email);
         if ($persons->count() !== 1) {
             return null; // unbekannt oder mehrdeutig: das Sekretariat entscheidet
         }
         $personId = $persons->first();
+        if (self::needsCheck($personId, $email)) {
+            return null; // besondere Rechte oder frisch geänderte Adresse: das Sekretariat entscheidet
+        }
         $base = preg_replace('/[^a-z0-9._-]/', '', strtolower(($d['username'] ?? '') ?: "{$d['first_name']}.{$d['last_name']}")) ?: 'benutzer';
         $name = $base;
         for ($i = 2; User::where('username', $name)->exists(); $i++) {
@@ -156,7 +171,7 @@ class RegistrationController extends Controller
     private function linkedUser(string $id): ?User
     {
         $user = User::find($id);
-        if (! $user || $user->password !== null || ! DB::table('core_registrations')->where(['user_id' => $user->id, 'status' => 'linked'])->exists()) {
+        if (! $user || $user->password !== null || $user->oidc_sub !== null || ! DB::table('core_registrations')->where(['user_id' => $user->id, 'status' => 'linked'])->exists()) {
             return null;
         }
 
@@ -167,8 +182,11 @@ class RegistrationController extends Controller
     {
         Gate::authorize('admin.users');
 
+        $pending = DB::table('core_registrations')->where('status', 'pending')->orderBy('created_at')->get();
+
         return view('admin.registrations', [
-            'pending' => DB::table('core_registrations')->where('status', 'pending')->orderBy('created_at')->get(),
+            'pending' => $pending,
+            'check' => $pending->filter(fn ($r) => self::matches($r->first_name, $r->last_name, $r->email)->contains(fn ($p) => self::needsCheck($p, $r->email)))->pluck('id')->all(),
             'done' => DB::table('core_registrations as r')->leftJoin('users as u', 'u.id', '=', 'r.decided_by')->where('r.status', '<>', 'pending')->orderByDesc('r.decided_at')->limit(50)->get(['r.*', 'u.username as decided_name']),
             'open' => (bool) Settings::get('auth', 'registration_open', false),
         ]);

@@ -225,12 +225,36 @@ class LevelRules
         return $out;
     }
 
-    /** @return list<string> Stufen, die die Regeln einer Person zuweisen (leer = nur «Registriert») */
-    public static function levelsFor(string $personId): array
+    /**
+     * @param  array{0: string, 1: string}|null  $with  angenommene Mitgliedschaft [Gruppe, Funktion]: Welche Stufen gälten damit?
+     * @return list<string> Stufen, die die Regeln einer Person zuweisen (leer = nur «Registriert»)
+     */
+    public static function levelsFor(string $personId, ?array $with = null): array
     {
         $person = DB::table('people_persons')->where('id', $personId)->whereNull('deleted_at')->first();
+        if (! $person) {
+            return [];
+        }
+        $ctx = self::context();
+        if ($with !== null) {
+            $ctx['members'] = [$personId => [...array_values(array_filter(self::memberships($personId, $ctx), fn ($m) => $m[0] !== $with[0])), $with]];
+        }
 
-        return $person ? self::levelsOf($person, self::context()) : [];
+        return self::levelsOf($person, $ctx);
+    }
+
+    /** @param list<string> $personIds @return array<string, list<string>> Person → Stufen aus den Regeln */
+    public static function levelsForMany(array $personIds): array
+    {
+        $ctx = self::context(withMembers: true);
+        $out = [];
+        foreach (array_chunk($personIds, 500) as $chunk) {
+            foreach (DB::table('people_persons')->whereIn('id', $chunk)->whereNull('deleted_at')->get() as $p) {
+                $out[$p->id] = self::levelsOf($p, $ctx);
+            }
+        }
+
+        return $out;
     }
 
     /** Regeln für eine Person auswerten: Stufe des bestehenden Kontos nachrechnen. */

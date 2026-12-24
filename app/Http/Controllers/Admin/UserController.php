@@ -234,7 +234,7 @@ class UserController extends Controller
         if ($person) {
             $name = collect($cand)->firstWhere('id', $person)['name'];
             $why = \App\Http\Controllers\Admin\AuthSettingsController::emailConfirmation()
-                ? 'Die automatische Verknüpfung ist aus, weil unter Anmeldung &amp; SSO «E-Mail-Adresse bestätigen lassen» eingeschaltet ist.'
+                ? 'Die automatische Verknüpfung ist aus, weil unter Anmeldung & SSO «E-Mail-Adresse bestätigen lassen» eingeschaltet ist.'
                 : 'Die Person passt zur E-Mail (und zum Namen), wurde aber noch nicht verknüpft, z. B. weil das Konto vor der Einstellung angelegt wurde.';
 
             return ['reason' => "Passende Person: {$name}. ".$why, 'person' => $person, 'candidates' => $cand];

@@ -74,6 +74,8 @@ return [
             'level_changed' => 'Freischaltstufe geändert',
             'email_resolved' => 'E-Mail-Abweichung gelöst',
             'access_changed' => 'Zugang geändert',
+            'sso_conflict' => 'SSO: Benutzername schon vergeben',
+            'password_removed' => 'Passwort entfernt (nur noch SSO)',
             'email_verified' => 'E-Mail bestätigt',
             'verification_sent' => 'Bestätigungs-E-Mail gesendet',
             'verification_failed' => 'Bestätigungs-E-Mail fehlgeschlagen',

@@ -50,6 +50,10 @@ class Invitation
         if (! MailSettings::configured()) {
             return [false, 'Es ist noch kein E-Mail-Versand eingerichtet (Verwaltung → Einstellungen → E-Mail-Versand). Es wurde nichts verschickt.'];
         }
+        // Der Link zum Passwort geht nur an eine Adresse, die nicht eben erst eine Gruppenleitung eingetragen hat
+        if (! Oidc::enabled() && PersonMatch::emailUnverified($personId, $email)) {
+            return [false, "Die E-Mail-Adresse von {$name} hat vor Kurzem eine Gruppenleitung eingetragen. Bitte bei der Person nachfragen, den Eintrag löschen und selbst neu erfassen."];
+        }
 
         try {
             DB::transaction(function () use ($personId, $person, $name, $user, $email) {
