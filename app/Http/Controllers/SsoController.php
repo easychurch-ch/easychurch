@@ -116,6 +116,7 @@ class SsoController extends Controller
         }
         if ($user->exists && $user->password !== null) {   // Ab jetzt nur noch SSO: ein früher gesetztes Passwort und alle offenen Sitzungen gelten nicht mehr
             $attrs['password'] = null;
+            \App\Support\TwoFactor::disable($user, 'sso');   // den zweiten Faktor prüft jetzt der Anbieter
             DB::table('sessions')->where('user_id', $user->id)->delete();
             Audit::log('user', (string) $user->id, 'password_removed', ['via' => ['from' => null, 'to' => 'sso']]);
         }

@@ -16,7 +16,7 @@
             <div class="rc-foot">
                 <button class="btn btn-dark" type="submit" form="role-form-{{ $r->id }}">{{ __('admin.roles.save') }}</button>
                 @unless ($r->system)
-                    <form method="post" action="{{ route('admin.roles.destroy', $r->id) }}" data-confirm="Rolle «{{ $r->name }}» löschen?" onsubmit="return confirm(this.dataset.confirm)">
+                    <form method="post" action="{{ route('admin.roles.destroy', $r->id) }}" data-confirm="Rolle «{{ $r->name }}» löschen?">
                         @csrf @method('delete')
                         <button class="btn-link rc-del" type="submit">{{ __('admin.roles.delete') }}</button>
                     </form>

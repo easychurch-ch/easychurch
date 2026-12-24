@@ -42,7 +42,7 @@
                         <div class="idea-comment" id="c-{{ $c['id'] }}">
                             {{ \App\Support\Avatar::html($c['user_id'], $c['author'] ?: '?', 20, 'av-cell') }}<span class="muted">{{ $c['author'] ?: 'Gelöschtes Konto' }} · {{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
                             @if ($c['can_delete'])
-                                <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
+                                <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" data-confirm="Diesen Kommentar löschen?">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                             @endif
                             <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions'], $c['links']) !!}</div>
                         </div>
@@ -69,7 +69,7 @@
                     </details>
                 @endif
                 @if ($i['can_delete'])
-                    <form method="post" action="{{ route('chat.messages.destroy', $i['id']) }}" class="inline" onsubmit="return confirm('Diese Idee mit allen Kommentaren löschen?')">@csrf @method('DELETE') <button class="idea-del small">Löschen</button></form>
+                    <form method="post" action="{{ route('chat.messages.destroy', $i['id']) }}" class="inline" data-confirm="Diese Idee mit allen Kommentaren löschen?">@csrf @method('DELETE') <button class="idea-del small">Löschen</button></form>
                 @endif
             </div>
         </article>

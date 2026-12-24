@@ -108,7 +108,7 @@ class Avatar
         $url = self::url($userId);
 
         return new HtmlString('<span class="av'.($class !== '' ? ' '.e($class) : '').'" style="--av:'.$size.'px" aria-hidden="true"><span class="av-i">'.e(self::initials($name)).'</span>'
-            .($url ? '<img src="'.e($url).'" alt="" width="'.$size.'" height="'.$size.'" loading="lazy" draggable="false" onerror="this.remove()">' : '').'</span>');
+            .($url ? '<img src="'.e($url).'" alt="" width="'.$size.'" height="'.$size.'" loading="lazy" draggable="false" data-drop-broken>' : '').'</span>');
     }
 
     public static function forPerson(?string $personId, string $name, int $size = 24, string $class = ''): HtmlString

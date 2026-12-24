@@ -64,7 +64,7 @@ return [
             ],
         ],
         'account' => [
-            'area' => 'start', 'title' => 'Mein Profil', 'routes' => ['account'],
+            'area' => 'start', 'title' => 'Mein Profil', 'routes' => ['account', 'account.second-factor'],
             'intro' => 'Hier siehst du, wie du im Sekretariat erfasst bist, und kannst deine Kontaktdaten, deine Adresse und dein Passwort ändern.',
             'faq' => [
                 ['Ich habe eine neue Adresse oder Telefonnummer. Wie melde ich das?', 'Trag die neuen Angaben ein und klick auf «Änderung einreichen». Das Sekretariat prüft sie und übernimmt sie dann. Bis dahin siehst du den Hinweis, dass die Änderung wartet. Achtung: Die Adresse gilt für deinen ganzen Haushalt.'],
@@ -73,6 +73,9 @@ return [
                 ['Was erfährt Gravatar über mich?', 'easychurch fragt mit einer verschlüsselten Form deiner E-Mail-Adresse (Hash) nach einem Bild, nie mit der Adresse selbst oder deinem Namen. Angefragt wird nur für Personen mit einem Konto. Hast du ein eigenes Bild hochgeladen, wird nicht mehr gefragt.'],
                 ['Warum kann ich meinen Namen nicht ändern?', 'Wenn du dich über das Gemeinde-Login (SSO) anmeldest, kommen Name und Gruppen von dort und werden bei jeder Anmeldung abgeglichen. Melde Namensänderungen dem Sekretariat.'],
                 ['Wie ändere ich mein Passwort?', 'Unter «Passwort ändern» gibst du das aktuelle und zweimal das neue Passwort ein (mindestens 10 Zeichen, mit Buchstaben und Ziffern). Meldest du dich über das Gemeinde-Login an, änderst du das Passwort dort und nicht in easychurch.'],
+                ['Was ist der «Zweite Faktor»?', 'Ein zusätzlicher Schutz für Konten mit Passwort. Nach dem Passwort gibst du einen Code aus einer App auf deinem Handy ein, zum Beispiel Synology Secure SignIn, Google Authenticator oder Microsoft Authenticator. Unter «Zweiter Faktor» klickst du auf «Einrichten», liest den QR-Code mit der App ein und bestätigst mit dem ersten Code. Meldest du dich über das Gemeinde-Login an, richtest du ihn dort ein.'],
+                ['Ich habe mein Handy verloren. Wie melde ich mich an?', 'Gib statt des Codes einen deiner Notfallcodes ein. Jeder gilt einmal. Danach kannst du im Profil den zweiten Faktor neu einrichten. Hast du auch keine Notfallcodes mehr, kann ein Administrator den zweiten Faktor bei deinem Konto entfernen.'],
+                ['Warum muss ich bei der Anmeldung warten?', 'Nach mehreren falschen Passwörtern oder Codes sperrt easychurch weitere Versuche für kurze Zeit, bei jedem weiteren Fehler länger (höchstens 15 Minuten). So kann niemand Passwörter durchprobieren.'],
                 ['Ich habe eine neue E-Mail-Adresse eingetragen. Was passiert jetzt?', 'Wir schicken dir einen Bestätigungslink an die neue Adresse. Erst nach dem Klick darauf gilt sie. Schau auch im Spam-Ordner nach.'],
                 ['Was ist «Anfragen nach meinen Kontaktangaben»?', 'Mitarbeiter sehen deine E-Mail-Adresse und Handynummer nicht automatisch. Sie können sie bei dir anfragen. Du entscheidest selbst mit «Freigeben» oder «Ablehnen» und kannst eine Freigabe jederzeit wieder zurückziehen.'],
                 ['Wie werde ich Mitglied?', 'Unter «Mitglied werden» schickst du eine Anfrage an das Sekretariat. Es meldet sich bei dir und bestätigt die Aufnahme.'],
@@ -566,6 +569,8 @@ return [
             'faq' => [
                 ['Warum hat ein Benutzer nur die Stufe «Registriert»?', 'Mit dem Konto ist keine Person verknüpft. Verknüpfe es bei der Person unter «Benutzer». Danach ergibt sich die Stufe automatisch aus ihren Gruppen.'],
                 ['Kann ich die Stufe von Hand setzen?', 'Nein, nur «Administrator». Alle anderen Stufen kommen aus den Gruppen der verknüpften Person.'],
+                ['Warum kann ich eine Rolle oder einen Zugang nicht ändern?', 'Niemand gibt mehr Rechte weiter, als er selbst hat, und niemand ändert die eigenen. Enthält eine Rolle Rechte, die dir fehlen, oder hat eine Person mehr Rechte als du, macht das ein Administrator.'],
+                ['Jemand hat das Handy für den zweiten Faktor verloren. Was tun?', 'Administratoren sehen beim Konto den Knopf «Zweiten Faktor entfernen». Prüf vorher persönlich, ob die Anfrage wirklich von dieser Person kommt. Beim eingebauten Administrator geht es über ein neues Passwort in der <code>.env</code> (siehe Installationsanleitung).'],
                 ['Was ist eine E-Mail-Abweichung?', 'Die E-Mail in easychurch unterscheidet sich von der im Gemeinde-Login. Entscheide auf der Benutzerseite, welche gilt.'],
                 ['Was macht «Identität annehmen»?', 'Du siehst easychurch so, wie dieser Benutzer es sieht – hilfreich beim Support. Vor jeder Änderung kommt eine Warnung, und im Protokoll steht, dass du im Namen der Person gehandelt hast. Mit «Zurück zu meinem Konto» beendest du das.'],
                 ['Was zeigt der Tab «Synology-Benutzer»?', 'Alle Konten auf der Synology mit ihrem letzten Login. Der Tab erscheint nur, wenn die Anmeldung über eine Synology läuft. Eingelesen wird jede Nacht oder mit «Jetzt einlesen».'],
@@ -621,6 +626,7 @@ return [
             'faq' => [
                 ['Bestimmt das Gemeinde-Login die Rechte?', 'Nein. Es entscheidet nur, wer sich anmelden darf. Die Stufe in easychurch ergibt sich aus den Gruppen der verknüpften Person.'],
                 ['Was ist «Selbst-Registrierung erlauben»?', 'Damit können sich Personen selbst ein Konto anlegen. Passen ihre Angaben zu einer erfassten Person, werden sie nach einer E-Mail-Bestätigung verknüpft; sonst landen sie unter Registrierungen zur Freigabe.'],
+                ['Was bewirkt «E-Mail-Adresse bestätigen lassen»?', 'Eingeschaltet wird ein SSO-Konto nie nur wegen der E-Mail-Adresse mit einer Person verknüpft. Ausgeschaltet geschieht das von selbst, sobald die Adresse zu genau einer Person passt. Lass es nur ausgeschaltet, wenn niemand die eigene E-Mail-Adresse auf der Synology selbst ändern kann. Bei der Registrierung kommt der Link zum Passwort im Betrieb immer per E-Mail.'],
                 ['Wozu braucht es ein DSM-Konto bei «Synology-Benutzer anzeigen»?', 'Damit liest easychurch die Benutzer der Synology und ihr letztes Login. Nimm ein eigenes Administratorkonto ohne Bestätigung in zwei Schritten. Geändert wird auf der Synology nur etwas, wenn ein Administrator in der Liste Benutzer löscht.'],
             ],
         ],
@@ -660,7 +666,7 @@ return [
                 ['Wie lese ich die Matrix?', 'Pro Zeile ein Recht oder Menüpunkt, pro Spalte eine Stufe. Ein Recht gilt für die gewählte Stufe und alle höheren.'],
                 ['Was sind Spezialrechte?', 'Zusätzliche Rechte für die Mitglieder einer bestimmten Gruppe, zum Beispiel «Reservationen bestätigen» für das Sekretariats-Team.'],
                 ['Wie gebe ich einer Gruppe ein zusätzliches Recht?', 'Öffne den Tab «Spezialrechte» und klappe bei der Gruppe «Rechte, Menüpunkte und Felder» auf. Zuerst siehst du nur die zusätzlichen Rechte. Mit «Alle einblenden» erscheinen auch die übrigen und die geerbten. Setze die Häkchen und klicke auf «Speichern».'],
-                ['Wie lege ich eine Spezialrolle an?', 'Klicke im Tab «Spezialrollen» auf «Neue Rolle», gib ihr einen Namen und wähle die Rechte aus. Danach kannst du sie einzelnen Benutzern zuweisen. Bei bestehenden Rollen siehst du zuerst nur die zugewiesenen Rechte, mit «Alle einblenden» alle.'],
+                ['Wie lege ich eine Spezialrolle an?', 'Klicke im Tab «Spezialrollen» auf «Neue Rolle», gib ihr einen Namen und wähle die Rechte aus. Vergeben kannst du nur Rechte, die du selbst hast. Danach kannst du sie einzelnen Benutzern zuweisen. Bei bestehenden Rollen siehst du zuerst nur die zugewiesenen Rechte, mit «Alle einblenden» alle.'],
                 ['Was bedeutet die orange Zahl bei Spezialrechten?', 'Nach einer Migration konnten nicht alle Spezialrechte eindeutig einer Gruppe zugeordnet werden. Weise sie der richtigen Gruppe zu oder verwirf sie.'],
             ],
         ],

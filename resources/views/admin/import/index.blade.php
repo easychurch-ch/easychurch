@@ -86,7 +86,7 @@
                             <span class="small muted">· {{ $p->definition['source'] ?? '' }} · {{ trans_choice('admin.import.formats', count($p->definition['formats'] ?? []), ['n' => count($p->definition['formats'] ?? [])]) }}</span></span>
                         <a class="btn-link" href="{{ route('admin.import.profiles.edit', $p->id) }}">{{ __('admin.import.edit') }}</a>
                         <a class="btn-link" href="{{ route('admin.import.profiles.download', $p->id) }}" title="{{ __('admin.import.download') }}">JSON</a>
-                        <form method="post" action="{{ route('admin.import.profiles.destroy', $p->id) }}" onsubmit="return confirm(@js(__('admin.import.deleteQuestion', ['name' => $p->name])))">
+                        <form method="post" action="{{ route('admin.import.profiles.destroy', $p->id) }}" data-confirm="{{ __('admin.import.deleteQuestion', ['name' => $p->name]) }}">
                             @csrf @method('delete')
                             <button class="x-btn" type="submit" aria-label="{{ __('admin.import.delete') }}">×</button>
                         </form>

@@ -67,7 +67,7 @@
                                     <input type="hidden" name="archive" value="0"><button class="btn-link" type="submit">{{ __('admin.fields.reactivate') }}</button>
                                 </form>
                                 @if (($counts[$x->id] ?? 0) === 0)
-                                    <form method="post" action="{{ route('admin.fields.destroy', $x->id) }}" onsubmit="return confirm(@js(__('admin.fields.deleteQuestion', ['label' => $x->label])))">@csrf @method('delete')
+                                    <form method="post" action="{{ route('admin.fields.destroy', $x->id) }}" data-confirm="{{ __('admin.fields.deleteQuestion', ['label' => $x->label]) }}">@csrf @method('delete')
                                         <button class="btn-link" type="submit" style="color:var(--danger)">{{ __('admin.fields.delete') }}</button>
                                     </form>
                                 @endif

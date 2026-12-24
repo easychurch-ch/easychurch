@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Support\Audit;
+use App\Support\LoginGuard;
+use App\Support\TwoFactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +20,7 @@ class AccountController extends Controller
 {
     private function canChangePassword(object $user): bool
     {
-        return (bool) $user->is_local || $user->password !== null;
+        return TwoFactor::available($user);
     }
 
     public function show(Request $request): View
@@ -34,7 +36,8 @@ class AccountController extends Controller
             'isStaff' => $user->tier === 'admin' || array_search($user->level ?? 'visitor', \App\Models\User::LEVELS, true) >= array_search('staff', \App\Models\User::LEVELS, true),
             'canBecomeMember' => (bool) $memberGroup,
             'membershipPending' => $memberGroup && DB::table('people_member_requests')->where(['kind' => 'group', 'target_id' => $memberGroup, 'person_id' => $pid, 'status' => 'pending'])->exists(),
-            'user' => $user, 'canPassword' => $this->canChangePassword($user),
+            'user' => $user, 'canPassword' => $canPassword = $this->canChangePassword($user),
+            'twoFactor' => $canPassword ? ['active' => TwoFactor::active($user), 'codes' => TwoFactor::remainingCodes($user)] : null,
             'personFull' => $pid ? DB::table('people_persons')->where('id', $pid)->first(['id', 'salutation', 'first_name', 'last_name', 'gender', 'status', 'household_id']) : null,
             'current' => $pid ? \App\Support\PersonChanges::current($pid) : [],
             'pendingChange' => $pid ? \App\Support\PersonChanges::pending($pid) : null,
@@ -123,11 +126,19 @@ class AccountController extends Controller
             'current_password' => ['required', 'string'],
             'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
         ], ['current_password.required' => 'Bitte das aktuelle Passwort eingeben.', 'password.confirmed' => 'Die beiden neuen Passwörter stimmen nicht überein.', 'password.min' => 'Das neue Passwort braucht mindestens 10 Zeichen.']);
+        $keys = ['confirm' => (string) $user->id];
+        if ($wait = LoginGuard::wait($keys)) {
+            return back()->withErrors(['current_password' => LoginGuard::message($wait)]);
+        }
         if (! Hash::check($d['current_password'], (string) $user->password)) {
+            LoginGuard::failed($keys);
+
             return back()->withErrors(['current_password' => 'Das aktuelle Passwort stimmt nicht.']);
         }
+        LoginGuard::clear($keys);
         $user->forceFill(['password' => Hash::make($d['password'])])->save();
         $request->session()->regenerate();
+        DB::table('sessions')->where('user_id', $user->id)->where('id', '<>', $request->session()->getId())->delete();   // auf allen anderen Geräten abmelden
         Audit::log('user', (string) $user->id, 'password_changed');   // nie das Passwort selbst protokollieren
 
         return back()->with('status', 'Passwort geändert.');

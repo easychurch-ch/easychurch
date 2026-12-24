@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['throttle' => \App\Http\Middleware\ThrottlePerRoute::class, 'tier' => \App\Http\Middleware\RequireTier::class, 'access' => \App\Http\Middleware\EnsureAccess::class, 'people.access' => \App\Http\Middleware\PeopleAccess::class, 'plugin.api' => \App\Http\Middleware\PluginApiAuth::class]);
         $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->append([\App\Http\Middleware\HttpsFromAppUrl::class, \App\Http\Middleware\SecurityHeaders::class]);
         // Wartungsmodus und gesperrte Konten auf allen Seiten
         $middleware->web(append: [\App\Http\Middleware\Maintenance::class, \App\Http\Middleware\LockedAccount::class]);
     })

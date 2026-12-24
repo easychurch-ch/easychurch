@@ -17,7 +17,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'show'])->name('login');
     Route::get('/syslogin', [AuthController::class, 'sysLogin'])->name('syslogin');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:60,1');
+    Route::get('/login/code', [AuthController::class, 'codeForm'])->name('login.code');
+    Route::post('/login/code', [AuthController::class, 'code'])->middleware('throttle:30,1')->name('login.code.check');
     Route::post('/login/help', [AuthController::class, 'help'])->name('login.help');
     // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
     Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
@@ -196,6 +198,10 @@ Route::middleware(['auth', 'access'])->group(function () {
     Route::put('/account/person', [$ac, 'personChange'])->name('account.person');
     Route::post('/account/membership', [$ac, 'membershipRequest'])->name('account.membership');
     Route::put('/account/password', [$ac, 'password'])->name('account.password');
+    $tf = \App\Http\Controllers\TwoFactorController::class;
+    Route::get('/account/second-factor', [$tf, 'setup'])->name('account.second-factor');
+    Route::post('/account/second-factor', [$tf, 'enable'])->name('account.second-factor.enable');
+    Route::delete('/account/second-factor', [$tf, 'disable'])->name('account.second-factor.disable');
     Route::put('/account/notify', [$ac, 'notify'])->name('account.notify');
     Route::post('/account/contact-requests/{id}/{decision}', [$ac, 'contactRequest'])->whereIn('decision', ['approve', 'reject', 'revoke'])->name('account.contact-request');
 
@@ -352,6 +358,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/users/{id}/link-person', [UserController::class, 'linkPerson'])->name('users.link-person');
         Route::put('/users/{id}/lock', [UserController::class, 'lock'])->name('users.lock');
         Route::put('/users/{id}/admin', [UserController::class, 'admin'])->name('users.admin');
+        Route::delete('/users/{id}/second-factor', [UserController::class, 'resetSecondFactor'])->name('users.second-factor');
         Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::put('/users/{id}/email', [UserController::class, 'email'])->name('users.email');
         Route::put('/users/{id}/roles', [UserController::class, 'roles'])->name('users.roles');

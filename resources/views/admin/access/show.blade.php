@@ -26,7 +26,7 @@
                         @if ($canEdit)
                             @if ($g->gid)
                                 @if ($g->include_subgroups || $g->has_children)<form method="post" action="{{ route('admin.access-groups.grant') }}">@csrf<input type="hidden" name="access_group_id" value="{{ $access->id }}"><input type="hidden" name="group_id" value="{{ $g->gid }}">
-                                    <label class="check-inline"><input type="checkbox" name="include_subgroups" value="1" onchange="this.form.submit()" @checked($g->include_subgroups)> mit Untergruppen</label></form>@endif
+                                    <label class="check-inline"><input type="checkbox" name="include_subgroups" value="1" data-autosubmit @checked($g->include_subgroups)> mit Untergruppen</label></form>@endif
                             @else
                                 <form class="btn-row" method="post" action="{{ route('admin.access-groups.connect', $g->id) }}">@csrf<select name="group_id" required style="width:auto" aria-label="Gruppe für «{{ $g->group_name }}»">@include('admin.access._group-options', ['groups' => $free])</select><button class="btn btn-sm">Zuweisen</button></form>
                             @endif

@@ -112,8 +112,8 @@ class RegistrationController extends Controller
             });
             $name = $user->username;
             $url = URL::temporarySignedRoute('register.complete', now()->addDays(3), ['id' => $user->id]);
-            if (! AuthSettingsController::emailConfirmation()) {
-                return $url; // ohne Bestätigungsmail: der Link führt direkt zum Passwort
+            if (! AuthSettingsController::emailConfirmation() && ! app()->isProduction()) {
+                return $url; // Test ohne Bestätigungsmail: der Link führt direkt zum Passwort. Im Betrieb geht er immer per E-Mail an die Adresse
             }
             if (! \App\Support\MailSettings::configured()) {
                 throw new \RuntimeException('Kein E-Mail-Versand eingerichtet.');   // die Anfrage geht ans Sekretariat

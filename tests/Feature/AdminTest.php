@@ -143,7 +143,7 @@ class AdminTest extends TestCase
 
     public function test_sensible_rechte_nur_von_admins(): void
     {
-        $this->actingAs($this->user('staff', ['admin.roles']));
+        $this->actingAs($this->user('staff', ['admin.roles', 'people.read']));
         $this->post('/admin/roles', ['name' => 'Heikel', 'permissions' => ['people.fields.sensitive']])->assertForbidden();
         $this->post('/admin/roles', ['name' => 'Harmlos', 'permissions' => ['people.read']])->assertRedirect();
     }

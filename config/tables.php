@@ -31,6 +31,7 @@ return [
     'core_level_rules' => 'config',
     'core_user_roles' => 'identity',
     'core_user_links_kept' => 'identity',
+    'core_two_factor' => 'identity',
     'core_synology_users' => 'identity',
     'core_avatars' => 'identity',
     'core_views' => 'config',
