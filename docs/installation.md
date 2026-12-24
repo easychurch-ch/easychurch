@@ -71,6 +71,17 @@ Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EA
 - **Apache** (Web Station mit Apache, Laragon): Die mitgelieferte `.htaccess` im Projektordner leitet auf `public/` und sperrt Konfigurationsdateien. Es ist nichts weiter einzustellen, easychurch läuft im Unterverzeichnis (`/easychurch`) oder auf einer eigenen Domain.
 - **Nginx:** `.htaccess` wird ignoriert. Dann muss der Dokumentenstamm auf `<Ordner>/public` zeigen, sonst wäre die `.env` abrufbar. Der Installer warnt in Schritt 4, falls das so ist.
 
+### Sicherheitsprüfung (nach der Installation)
+
+Administration → System → **Sicherheitsprüfung** (Recht «System»):
+
+1. Wählen, wo easychurch läuft (Synology, Provider, eigener Server).
+2. «Jetzt prüfen»: PHP, easychurch, Datenbank, Webseite und, mit einem DSM-Konto unter Anmeldung & SSO, die Synology. easychurch liest nur und ändert nichts.
+3. «Von aussen prüfen»: welche Ports aus dem Internet offen sind. Dafür erfahren die Dienste portchecker.io und Shodan die Adresse des Servers, darum läuft das nur auf Knopfdruck.
+4. Die übrigen Punkte von Hand bestätigen. Manche werden nach einiger Zeit wieder fällig.
+
+**PHP-Funktionen sperren:** Die Seite zeigt eine Zeile für `disable_functions` zum Kopieren. Sie gehört nur ins PHP-Profil des Webservers. Die geplante Aufgabe braucht `proc_open`: Ist es dort gesperrt, meldet sie Erfolg, führt aber nichts aus.
+
 ### Geplante Aufgaben (nach der Installation)
 
 Systemsteuerung → Aufgabenplaner → Geplante Aufgabe → Benutzerdefiniertes Skript, **jede Minute**, als Web-Benutzer (`http`), **nicht `root`** (sonst gehören neue Dateien in `storage/` `root` und der Webserver kann sie nicht schreiben):

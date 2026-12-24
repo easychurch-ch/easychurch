@@ -314,6 +314,41 @@ class SynologyUsers
         return $names;
     }
 
+    /**
+     * Einstellungen der Synology lesen (Sicherheitsprüfung), dazu Benutzer und Administratoren. Nur Lese-Aufrufe übergeben.
+     * Kennt DSM einen Aufruf nicht oder verweigert ihn, fehlt sein Schlüssel; scheitert die Anmeldung, kommt eine RuntimeException.
+     *
+     * @param  array<string, array{0: string, 1: string, 2: list<int>, 3: array}>  $calls  Schlüssel => [API, Methode, Versionen (neuste zuerst), Angaben]
+     * @return array{data: array<string, array>, users: ?array, admins: ?list<string>}
+     */
+    public static function inspect(array $calls): array
+    {
+        return self::withSession(function (array $session) use ($calls) {
+            $read = function (callable $call) {
+                try {
+                    return $call();
+                } catch (RuntimeException $e) {
+                    if ($e->getCode() === self::SESSION_LOST) {
+                        throw $e;   // withSession() meldet neu an und wiederholt
+                    }
+
+                    return null;
+                }
+            };
+            $data = [];
+            foreach ($calls as $key => [$api, $method, $versions, $params]) {
+                foreach ($versions as $version) {
+                    if (($d = $read(fn () => self::call($api, $method, $version, $session + $params))) !== null) {
+                        $data[$key] = $d;
+                        break;
+                    }
+                }
+            }
+
+            return ['data' => $data, 'users' => $read(fn () => self::users($session)), 'admins' => $read(fn () => self::administrators($session))];
+        });
+    }
+
     /** Neuere DSM-Versionen verlangen vor Änderungen an Konten eine Bestätigung des Passworts; ältere kennen sie nicht. @return array<string, string> */
     private static function confirmPassword(array $session): array
     {

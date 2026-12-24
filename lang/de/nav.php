@@ -10,6 +10,7 @@ return [
     'roles' => 'Rollen & Rechte',
     'system' => 'System',
     'settings' => 'Einstellungen',
+    'security' => 'Sicherheitsprüfung',
     'audit' => 'Protokoll',
     'profile' => 'Mein Profil',
     'logout' => 'Abmelden',

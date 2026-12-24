@@ -416,6 +416,12 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/system/update-install', [SystemController::class, 'updateInstall'])->name('system.update-install');
         Route::put('/system/maintenance',[SystemController::class, 'maintenance'])->name('system.maintenance');
         Route::post('/system/backups', [SystemController::class, 'backup'])->name('system.backup');
+        $sec = \App\Http\Controllers\Admin\SecurityController::class;
+        Route::get('/security', [$sec, 'index'])->name('security');
+        Route::post('/security/run', [$sec, 'run'])->name('security.run');
+        Route::post('/security/external', [$sec, 'external'])->name('security.external');
+        Route::put('/security/hosting', [$sec, 'hosting'])->name('security.hosting');
+        Route::put('/security/checklist', [$sec, 'confirm'])->name('security.confirm');
         Route::get('/system/backups/{name}', [SystemController::class, 'download'])->name('system.backup.download');
         Route::get('/settings', [SystemController::class, 'settings'])->name('settings');
         Route::put('/settings', [SystemController::class, 'saveSettings'])->name('settings.save');

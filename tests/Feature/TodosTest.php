@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Support\Permissions;
+use App\Support\Security\SecurityCheck;
 use App\Support\Todos;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -72,6 +73,10 @@ class TodosTest extends TestCase
         \Illuminate\Support\Facades\DB::table('reservations_resources')->update(['is_active' => false]);   // Material ohne Verantwortliche
         \Illuminate\Support\Facades\DB::table('reservations_rooms')->delete();
         \Illuminate\Support\Facades\DB::table('keys_assignments')->delete();
+        // Sicherheitsprüfung ohne Befunde, alle Punkte erledigt
+        SecurityCheck::store('security_check', ['at' => now()->toDateTimeString(), 'areas' => []]);
+        SecurityCheck::store('security_external', []);
+        SecurityCheck::store('security_confirmed', collect(SecurityCheck::checklist())->flatten(1)->mapWithKeys(fn ($i) => [$i['key'] => ['state' => 'na', 'at' => now()->toDateTimeString(), 'by' => 'Test']])->all());
         $this->actingAs($this->admin())->get('/')->assertOk()->assertDontSee('badge-orange', false);
     }
 }
