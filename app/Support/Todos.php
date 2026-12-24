@@ -49,6 +49,8 @@ class Todos
                 fn () => DB::table('people_group_change_requests')->where('status', 'pending')->count()],
             ['account', null, 'orange', ':n Anfrage nach deinen Kontaktangaben|:n Anfragen nach deinen Kontaktangaben',
                 fn (User $u) => ContactRequests::pendingFor($u)->count()],
+            ['account', null, 'orange', 'Zweiter Faktor für die System-Anmeldung fehlt|Zweiter Faktor für die System-Anmeldung fehlt',
+                fn (User $u) => app()->isProduction() && $u->is_local && ! TwoFactor::active($u) ? 1 : 0],
             ['rota.swaps', null, 'orange', ':n Dienst im Team sucht Ersatz|:n Dienste im Team suchen Ersatz',
                 fn (User $u) => RotaSwaps::pendingCount($u)],
             ['rota.swaps', null, 'orange', ':n eigener Dienst ohne Ersatz|:n eigene Dienste ohne Ersatz',

@@ -6,7 +6,7 @@
         <div class="row-panel" role="menu">
             @foreach ($items as $i)
                 @if (isset($i['post']))
-                    <form method="post" action="{{ $i['post'] }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from($i['confirm']) }})">@csrf <button type="submit" role="menuitem">{{ $i['label'] }}</button></form>
+                    <form method="post" action="{{ $i['post'] }}" data-confirm="{{ $i['confirm'] }}">@csrf <button type="submit" role="menuitem">{{ $i['label'] }}</button></form>
                 @elseif (isset($i['href']))
                     <a role="menuitem" href="{{ $i['href'] }}">{{ $i['label'] }}</a>
                 @elseif (isset($i['url']))

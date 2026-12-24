@@ -152,7 +152,7 @@ class KoolEventsMigration
         foreach ($this->kool->table('ko_news')->orderBy('id')->get() as $n) {
             $this->upsert('portal_news', (string) $n->id, [
                 'title' => self::c($n->title ?? $n->name ?? '') ?: "Info {$n->id}", 'subtitle' => self::c($n->subtitle ?? '') ?: null,
-                'body_html' => \App\Http\Controllers\Admin\NewsController::cleanHtml((string) ($n->text ?? $n->body ?? '')),
+                'body_html' => \App\Support\SafeHtml::clean((string) ($n->text ?? $n->body ?? '')),
                 'author' => self::c($n->author ?? '') ?: null, 'published_on' => KoolPeopleMigration::isoDate($n->cdate ?? $n->date ?? null), 'is_visible' => true, 'sort_order' => (int) $n->id,
             ]);
         }

@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Support\Audit;
+use App\Support\LoginGuard;
+use App\Support\TwoFactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,9 +15,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Anmeldung mit Benutzername und Passwort (vorerst nur der eingebaute Admin; SSO folgt). */
+/** Anmeldung mit Benutzername und Passwort (eingebauter Administrator und registrierte Konten), auf Wunsch mit zweitem Faktor. */
 class AuthController extends Controller
 {
+    /** Sitzung: Passwort stimmt, der Code des zweiten Faktors fehlt noch */
+    private const PENDING = 'login_second_factor';
+
     /** Anmeldeseite: nur Single Sign-On. Ist SSO nicht eingerichtet, geht es direkt zur System-Anmeldung. */
     public function show(): View|RedirectResponse
     {
@@ -34,29 +40,95 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'max:200'],
         ]);
 
-        // Höchstens 5 Versuche pro Minute je Benutzername und IP
-        $key = 'login:'.Str::lower($data['username']).'|'.$request->ip();
-        if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['username' => 'Zu viele Versuche. Bitte in '.RateLimiter::availableIn($key).' Sekunden nochmals.']);
+        $keys = LoginGuard::loginKeys($request, $data['username']);
+        if ($wait = LoginGuard::wait($keys)) {
+            throw ValidationException::withMessages(['username' => LoginGuard::message($wait)]);
         }
 
         \App\Support\LocalAdmin::syncFromConfig($data['username']);   // Passwort aus der .env übernehmen und dort leeren
-        if (! Auth::attempt(['username' => $data['username'], 'password' => $data['password']])) {
-            RateLimiter::hit($key, 60);
+        /** @var ?User $found Konto, dessen Passwort stimmt; angemeldet wird nur, wer weder gesperrt ist noch einen zweiten Faktor braucht */
+        $found = null;
+        $done = Auth::attemptWhen(['username' => $data['username'], 'password' => $data['password']], function (User $user) use (&$found) {
+            $found = $user;
+
+            return ! $user->locked_at && ! TwoFactor::active($user);
+        });
+        if (! $found) {
+            LoginGuard::failed($keys);
             Audit::log('user', null, 'login_failed', ['username' => $data['username']]);
             throw ValidationException::withMessages(['username' => 'Benutzername oder Passwort stimmt nicht.']);
         }
 
-        RateLimiter::clear($key);
-        if ($request->user()->locked_at) {
-            Auth::logout();
+        LoginGuard::clear($keys);
+        if ($found->locked_at) {
             throw ValidationException::withMessages(['username' => 'Dieses Konto ist gesperrt.']);
         }
+        if (! $done) {
+            $request->session()->regenerate();
+            $request->session()->put(self::PENDING, ['id' => $found->id, 'password' => self::fingerprint($found), 'until' => now()->addMinutes(10)->timestamp, 'back' => (string) $request->input('back', '')]);
+
+            return redirect()->route('login.code');
+        }
+
+        return $this->finish($request, $found, (string) $request->input('back', ''));
+    }
+
+    /** Zweiter Schritt der Anmeldung: Code aus der Authenticator-App. */
+    public function codeForm(Request $request): View|RedirectResponse
+    {
+        return $this->pending($request) ? view('auth.code') : redirect()->route('syslogin')->with('notice', 'Bitte melde dich neu an.');
+    }
+
+    public function code(Request $request): RedirectResponse
+    {
+        $user = $this->pending($request);
+        if (! $user) {
+            return redirect()->route('syslogin')->with('notice', 'Die Anmeldung hat zu lange gedauert. Bitte melde dich neu an.');
+        }
+        $code = $request->validate(['code' => ['required', 'string', 'max:40']], ['code.*' => 'Bitte den Code eingeben.'])['code'];
+        $keys = ['code' => (string) $user->id];
+        if ($wait = LoginGuard::wait($keys)) {
+            throw ValidationException::withMessages(['code' => LoginGuard::message($wait)]);
+        }
+        if (! TwoFactor::verify($user, $code)) {
+            LoginGuard::failed($keys);
+            Audit::log('user', (string) $user->id, 'login_failed', ['username' => $user->username, 'step' => 'code']);
+            throw ValidationException::withMessages(['code' => 'Dieser Code stimmt nicht oder ist abgelaufen.']);
+        }
+        LoginGuard::clear($keys);
+        $back = (string) $request->session()->pull(self::PENDING)['back'];
+        Auth::login($user);
+
+        return $this->finish($request, $user, $back);
+    }
+
+    /** Konto, das sein Passwort in dieser Sitzung schon richtig eingegeben hat und noch den Code braucht. */
+    private function pending(Request $request): ?User
+    {
+        $p = $request->session()->get(self::PENDING);
+        $user = is_array($p) && $p['until'] >= now()->timestamp ? User::find($p['id']) : null;
+        if (! $user || $user->locked_at || ! hash_equals(self::fingerprint($user), $p['password'])) {
+            $request->session()->forget(self::PENDING);
+
+            return null;
+        }
+
+        return $user;
+    }
+
+    /** Ändert sich das Passwort während der Anmeldung, beginnt sie von vorne. */
+    private static function fingerprint(User $user): string
+    {
+        return hash_hmac('sha256', (string) $user->password, (string) config('app.key'));
+    }
+
+    private function finish(Request $request, User $user, string $back): RedirectResponse
+    {
         $request->session()->regenerate();
-        $request->user()->forceFill(['last_login_at' => now()])->save();
+        $user->forceFill(['last_login_at' => now()])->save();
+        LoginGuard::remember($user);
 
         // Anmelde-Menü oben rechts: zurück auf die Seite, auf der man war (nur Pfade dieser App)
-        $back = (string) $request->input('back', '');
         $base = rtrim($request->getBaseUrl(), '/');
         if ($back !== '' && str_starts_with($back, $base.'/') && ! str_starts_with($back, '//') && ! str_contains($back, '/login')) {
             return redirect()->to($request->getSchemeAndHttpHost().preg_replace('/([?&])login=1&?/', '$1', $back));

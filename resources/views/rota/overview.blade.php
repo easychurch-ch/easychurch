@@ -56,7 +56,7 @@
     </div>
     <form method="get" action="{{ route('rota.index') }}" class="inline" style="gap:10px">
         <input type="hidden" name="view" value="overview"><input type="hidden" name="m" value="{{ $month->format('Y-m') }}">
-        <label class="plan-filter">Zeitraum <select name="span" onchange="this.form.submit()">@foreach ($spans as $k => $l)<option value="{{ $k }}" @selected($span === $k)>{{ $l }}</option>@endforeach</select></label>
+        <label class="plan-filter">Zeitraum <select name="span" data-autosubmit>@foreach ($spans as $k => $l)<option value="{{ $k }}" @selected($span === $k)>{{ $l }}</option>@endforeach</select></label>
         <details class="ov-pick">
             <summary class="btn btn-light">Dienste: <b>{{ $pickLabel }}</b></summary>
             <div class="ov-pick-box">
@@ -75,7 +75,7 @@
 <div class="card pad ov-plan">
     <x-help topic="rota-auto" />
     @if (! $draft || ! $same)
-        <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) onsubmit="return confirm('Der Entwurf wird an das Angezeigte angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht.')" @endif>
+        <form method="post" action="{{ route('rota.draft') }}" @if ($draft && $outside) data-confirm="Der Entwurf wird an das Angezeigte angepasst. {{ $outside }} Vorschläge ausserhalb werden gelöscht." @endif>
             @csrf {!! $rangeFields !!}
             @if ($canPlan)
                 <button class="btn btn-dark">{{ $draft ? 'Entwurf anpassen' : 'Automatisch einteilen' }}</button>
@@ -85,8 +85,8 @@
         </form>
     @endif
     @if ($draft)
-        <form method="post" action="{{ route('rota.draft.accept') }}" onsubmit="return confirm('Entwurf annehmen? Die Vorschläge werden in den Plan eingetragen.')">@csrf {!! $rangeFields !!}<button class="btn btn-dark">Entwurf annehmen</button></form>
-        <form method="post" action="{{ route('rota.draft.discard') }}" onsubmit="return confirm('Entwurf verwerfen? Alle Vorschläge gehen verloren.')">@csrf @method('delete') {!! $rangeFields !!}<button class="btn">Verwerfen</button></form>
+        <form method="post" action="{{ route('rota.draft.accept') }}" data-confirm="Entwurf annehmen? Die Vorschläge werden in den Plan eingetragen.">@csrf {!! $rangeFields !!}<button class="btn btn-dark">Entwurf annehmen</button></form>
+        <form method="post" action="{{ route('rota.draft.discard') }}" data-confirm="Entwurf verwerfen? Alle Vorschläge gehen verloren.">@csrf @method('delete') {!! $rangeFields !!}<button class="btn">Verwerfen</button></form>
         <span class="small">
             <b>Entwurf</b> {{ dt($draft->from_date)->format('d.m.Y') }} – {{ dt($draft->to_date)->subDay()->format('d.m.Y') }}, {{ $draftSlots->count() }} Vorschläge <span class="ov-dot draft" aria-hidden="true"></span>
             @unless ($same) <span class="muted">– du siehst gerade {{ $sameRange ? 'eine andere Auswahl' : 'einen anderen Zeitraum' }}.</span>@endunless

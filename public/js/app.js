@@ -240,8 +240,30 @@
   }
 
   // Rückfragen vor dem Löschen
-  $$('[data-confirm]').forEach(function (el) {
+  $$('[data-confirm]:not(form)').forEach(function (el) {
     el.addEventListener('click', function (e) { if (!window.confirm(el.getAttribute('data-confirm'))) e.preventDefault(); });
+  });
+
+  // Dasselbe für ganze Formulare: nachfragen, bevor es gesendet wird
+  document.addEventListener('submit', function (e) {
+    var text = e.target.getAttribute('data-confirm');
+    if (text && !e.defaultPrevented && !window.confirm(text)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  // Auswahl sendet das Formular sofort («value»: nur, wenn etwas gewählt ist)
+  document.addEventListener('change', function (e) {
+    var mode = e.target.getAttribute && e.target.getAttribute('data-autosubmit');
+    if (mode === null || mode === undefined || (mode === 'value' && !e.target.value)) return;
+    if (e.target.form.requestSubmit) e.target.form.requestSubmit(); else e.target.form.submit();
+  });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-print]')) window.print(); });
+  // Fehlende Profilbilder weglassen (darunter stehen die Initialen)
+  function dropBroken(img) { if (img.tagName === 'IMG' && img.hasAttribute('data-drop-broken')) img.remove(); }
+  document.addEventListener('error', function (e) { dropBroken(e.target); }, true);
+  $$('img[data-drop-broken]').forEach(function (img) { if (img.getAttribute('src') && img.complete && !img.naturalWidth) dropBroken(img); });
+  // Eingebettete Seiten: Ladeanzeige weg, sobald der Rahmen geladen ist
+  $$('iframe.plugin-frame').forEach(function (f) {
+    var done = function () { f.parentElement.classList.remove('is-loading'); };
+    f.addEventListener('load', done); window.addEventListener('load', done);
   });
 
   // Auswahlwerte nur bei Feldtyp «Auswahlliste»

@@ -91,6 +91,7 @@ class PersonController extends Controller
         $search = trim((string) $request->query('rel', ''));
 
         return view('people.show', $d + [
+            'accessBlock' => \App\Support\RightsGuard::accessBlock($request->user(), $id),
             'accessAdmin' => Gate::allows('admin.users') && $d['person']->status !== 'anonymized',
             'linkable' => Gate::allows('admin.users') ? DB::table('users')->whereNull('locked_at')->where('is_local', false)->whereNotIn('id', DB::table('people_persons')->whereNotNull('user_id')->where('id', '<>', $id)->pluck('user_id'))->orderBy('name')->get(['id', 'username', 'name']) : collect(),
             'sensitive' => $sensitive,
@@ -230,6 +231,8 @@ class PersonController extends Controller
         if ((int) $p->user_id !== (int) $newUser) {
             $diff['user'] = ['from' => $p->user_id ? (string) $p->user_id : null, 'to' => $newUser ? (string) $newUser : null];
         }
+        $reason = $diff ? \App\Support\RightsGuard::accessBlock($request->user(), $id, $d['level'], $newUser === null ? null : (int) $newUser) : null;
+        abort_if($reason !== null, 403, (string) $reason);
         DB::table('people_persons')->where('id', $id)->update(['level' => $d['level'], 'user_id' => $newUser, 'updated_at' => now()]);
         if ($diff) {
             Audit::log('people_person', $id, 'access_changed', $diff);

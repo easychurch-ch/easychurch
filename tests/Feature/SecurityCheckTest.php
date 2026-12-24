@@ -13,6 +13,7 @@ use App\Support\Security\SynologyChecks;
 use App\Support\Security\WebChecks;
 use App\Support\Settings;
 use App\Support\Todos;
+use App\Support\TwoFactor;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -135,6 +136,34 @@ class SecurityCheckTest extends TestCase
 
         $this->assertFalse(ServerChecks::wideGrants(["GRANT USAGE ON *.* TO `e`@`localhost` IDENTIFIED BY PASSWORD 'x'", 'GRANT ALL PRIVILEGES ON `easychurch`.* TO `e`@`localhost`']));
         $this->assertTrue(ServerChecks::wideGrants(['GRANT ALL PRIVILEGES ON *.* TO `root`@`localhost`']));
+    }
+
+    public function test_zweiter_faktor_bei_administratoren_mit_passwort(): void
+    {
+        DB::table('core_two_factor')->delete();
+        $local = $this->user();
+        $local->forceFill(['username' => '0-lokal', 'is_local' => true, 'password' => 'x'])->save();
+        $sso = $this->user();
+        $sso->forceFill(['username' => '0-sso', 'password' => null])->save();
+        $check = fn () => collect(ServerChecks::app())->keyBy('key')['app.2fa'];
+        $this->assertSame('warn', $check()['status']);
+        $this->assertStringContainsString('0-lokal', $check()['info']);
+        $this->assertStringNotContainsString('0-sso', $check()['info']);
+
+        TwoFactor::enable($local, TwoFactor::newSecret(), 1);
+        $this->assertStringNotContainsString('0-lokal', $check()['info']);
+    }
+
+    public function test_reverse_proxy_ohne_vertrauen_wird_gemeldet(): void
+    {
+        $check = function (string $from) {
+            $this->fake(['*' => Http::response('', 404)]);
+            $this->actingAs($this->user())->withServerVariables(['REMOTE_ADDR' => $from])->withHeader('X-Forwarded-For', '203.0.113.7')->post('/admin/security/run')->assertRedirect();
+
+            return SecurityCheck::findings()['app.proxy']['status'];
+        };
+        $this->assertSame('ok', $check('127.0.0.1'));
+        $this->assertSame('warn', $check('192.168.1.10'));
     }
 
     public function test_sperrliste_enthaelt_nichts_noetiges(): void

@@ -71,7 +71,7 @@
                             @elseif ($r->login)
                                 <span class="ps-acc" title="Hat ein {{ $loginName }}-Login" role="img" aria-label="Hat ein {{ $loginName }}-Login">{!! Icon::svg('user-login', 24) !!}</span>
                             @elseif ($r->invitable)
-                                <form method="post" action="{{ route('persons.invite', $r->id) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('«'.$r->name.'» zu easychurch einladen? Die Person erhält ein E-Mail.') }})">
+                                <form method="post" action="{{ route('persons.invite', $r->id) }}" data-confirm="{{ '«'.$r->name.'» zu easychurch einladen? Die Person erhält ein E-Mail.' }}">
                                     @csrf
                                     <button class="ps-acc" type="submit" title="Per E-Mail einladen, sich bei easychurch anzumelden" aria-label="{{ $r->name }} einladen">{!! Icon::svg('user-invite', 24) !!}</button>
                                 </form>

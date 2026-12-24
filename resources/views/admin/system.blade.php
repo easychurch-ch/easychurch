@@ -26,7 +26,7 @@
             <h3>Version {{ $updateAvailable['version'] }} einspielen</h3>
             @if ($updateAvailable['notes'])<pre class="small" style="white-space:pre-wrap;max-height:200px;overflow:auto">{{ $updateAvailable['notes'] }}</pre>@endif
             @if ($updateAvailable['updater'])
-                <form method="post" action="{{ route('admin.system.update-install') }}" onsubmit="return confirm('Version {{ $updateAvailable['version'] }} jetzt installieren? Die Seite ist während des Updates kurz im Wartungsmodus. Ein Datenbank-Backup wird vorher erstellt.')">
+                <form method="post" action="{{ route('admin.system.update-install') }}" data-confirm="Version {{ $updateAvailable['version'] }} jetzt installieren? Die Seite ist während des Updates kurz im Wartungsmodus. Ein Datenbank-Backup wird vorher erstellt.">
                     @csrf
                     <button class="btn btn-primary" type="submit">Jetzt aktualisieren</button>
                     <span class="muted small">Lädt den Updater vom Release, sichert die Datenbank, tauscht die Dateien aus und migriert.</span>

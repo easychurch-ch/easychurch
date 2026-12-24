@@ -28,6 +28,12 @@ return [
     // Ordner, in den «Jetzt aktualisieren» den Updater legt (Standard: Projektordner; in Tests änderbar)
     'updater_dir' => null,
 
+    // Reverse Proxy: IP-Adressen oder Netze (kommagetrennt), deren Angaben zu Besucher-Adresse und https gelten. Standard: derselbe Server
+    'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))))),
+
+    // Strict-Transport-Security in Sekunden (0 = aus). Gilt für alle Ports des Servernamens, darum bewusst einzuschalten
+    'hsts' => (int) env('EASYCHURCH_HSTS', 0),
+
     // Pfad der .env (die App leert darin das Klartext-Passwort des Administrators nach dem ersten Login; in Tests änderbar)
     'env_file' => base_path('.env'),
 

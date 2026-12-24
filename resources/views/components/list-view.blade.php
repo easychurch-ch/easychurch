@@ -280,7 +280,7 @@
                 <input type="hidden" name="{{ $name }}" value="{{ $v }}">
             @endforeach
             <label>{{ __('view.perPage') }}
-                <select name="per" onchange="this.form.submit()">
+                <select name="per" data-autosubmit>
                     @foreach (\App\Support\Lists\ListState::PER_PAGE as $n)
                         <option value="{{ $n }}" @selected($state->perPage === $n)>{{ $n }}</option>
                     @endforeach

@@ -105,8 +105,26 @@
                         <label class="field pf-2">Neues Passwort<input type="password" name="password" autocomplete="new-password" minlength="10" required><span class="hint">Mindestens 10 Zeichen, mit Buchstaben und Ziffern.</span></label>
                         <label class="field pf-2">Neues Passwort wiederholen<input type="password" name="password_confirmation" autocomplete="new-password" minlength="10" required></label>
                     </div>
+                    <p class="hint">Danach bist du auf allen anderen Geräten abgemeldet.</p>
                     <div class="actions"><button class="btn btn-primary">Passwort ändern</button></div>
                 </form>
+                <section class="card pf-section" id="second-factor">
+                    <h2><span class="pf-ic">{!! Icon::svg('key', 16) !!}</span>Zweiter Faktor</h2>
+                    @if ($twoFactor['active'])
+                        <p>Eingeschaltet: Nach dem Passwort braucht es einen Code aus deiner Authenticator-App. Du hast noch {{ $twoFactor['codes'] }} Notfallcodes.</p>
+                        <form method="post" action="{{ route('account.second-factor.disable') }}" autocomplete="off" data-confirm="Zweiten Faktor ausschalten? Danach genügt für die Anmeldung wieder das Passwort.">
+                            @csrf @method('delete')
+                            <div class="pf-grid">
+                                <label class="field pf-2">Aktuelles Passwort<input type="password" name="tf_password" autocomplete="current-password" required></label>
+                                <label class="field pf-2">Code aus der App oder Notfallcode<input name="tf_code" autocomplete="one-time-code" maxlength="40" required></label>
+                            </div>
+                            <div class="actions"><a class="btn" href="{{ route('account.second-factor') }}">Neu einrichten</a><button class="btn btn-danger">Ausschalten</button></div>
+                        </form>
+                    @else
+                        <p>Schütze dein Konto zusätzlich: Nach dem Passwort fragt easychurch nach einem Code aus einer App auf deinem Handy. Wer nur dein Passwort kennt, kommt damit nicht hinein.</p>
+                        <div class="actions"><a class="btn btn-primary" href="{{ route('account.second-factor') }}">Einrichten</a></div>
+                    @endif
+                </section>
             @endif
         </div>
         <aside class="pf-side stack">

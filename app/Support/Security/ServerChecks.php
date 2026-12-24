@@ -3,10 +3,12 @@
 namespace App\Support\Security;
 
 use App\Http\Controllers\Admin\AuthSettingsController;
+use App\Models\User;
 use App\Support\Backup;
 use App\Support\MailTestMode;
 use App\Support\Oidc;
 use App\Support\Plugins\Plugins;
+use App\Support\TwoFactor;
 use App\Support\UpdateCheck;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +75,7 @@ class ServerChecks
     {
         $https = str_starts_with((string) config('app.url'), 'https://');
         $secure = request()->isSecure();
+        $hidden = request()->headers->has('X-Forwarded-For') && ! request()->isFromTrustedProxy();
         $u = UpdateCheck::state();
         $new = UpdateCheck::available();
         $fresh = $u['checked_at'] && Carbon::parse($u['checked_at'])->gt(now()->subDays(3));
@@ -82,6 +85,8 @@ class ServerChecks
             $left[] = 'index.php';
         }
         $admins = DB::table('users')->where('tier', 'admin')->count();
+        $single = User::whereNull('locked_at')->where(fn ($q) => $q->where('is_local', true)->orWhere(fn ($q) => $q->where('tier', 'admin')->whereNotNull('password')))
+            ->orderBy('username')->get()->reject(fn (User $u) => TwoFactor::active($u))->pluck('username')->all();
         $sso = Oidc::enabled();
         $registration = (bool) AuthSettingsController::get('registration_open');
 
@@ -92,9 +97,13 @@ class ServerChecks
             Finding::make('app.debug', 'Entwicklermodus aus', config('app.debug') ? 'fail' : 'ok', config('app.debug') ? 'APP_DEBUG ist ein: Fehlerseiten zeigen Code und Einstellungen' : 'APP_DEBUG ist aus', 'In der .env «APP_DEBUG=false» setzen.'),
             Finding::make('app.env', 'Betriebsart', app()->isProduction() ? 'ok' : 'warn', 'APP_ENV='.app()->environment(), 'In der .env «APP_ENV=production» setzen.'),
             Finding::make('app.https', 'Verschlüsselte Verbindung', $https && $secure ? 'ok' : 'fail', $https ? ($secure ? 'HTTPS' : 'Die Adresse beginnt mit https, easychurch erkennt die Verbindung aber nicht als verschlüsselt') : 'APP_URL beginnt nicht mit https://',
-                $https ? 'Meist steht ein Reverse Proxy davor.'.(config()->has('easychurch.trusted_proxies') ? ' Seine Adresse in der .env bei «TRUSTED_PROXIES» eintragen.' : ' HTTPS am besten direkt am Webserver beenden.') : 'Zertifikat einrichten und in der .env bei APP_URL die Adresse mit https:// eintragen.'),
+                $https ? 'easychurch über genau die Adresse aus APP_URL aufrufen und erneut prüfen.' : 'Zertifikat einrichten und in der .env bei APP_URL die Adresse mit https:// eintragen.'),
+            Finding::make('app.proxy', 'Adresse der Besucher erkannt', $hidden ? 'warn' : 'ok', $hidden ? 'Ein Reverse Proxy steht davor, dem easychurch nicht vertraut. Alle Besucher haben darum dieselbe Adresse.' : 'ja',
+                'Sonst zählen Fehlversuche bei der Anmeldung für alle gemeinsam. Die IP-Adresse des Reverse Proxys in der .env bei «TRUSTED_PROXIES» eintragen.'),
             Finding::make('app.cookie', 'Sitzungs-Cookie nur über HTTPS', config('session.secure') || $secure ? 'ok' : 'fail', config('session.secure') ? 'SESSION_SECURE_COOKIE ist ein' : ($secure ? 'folgt der verschlüsselten Verbindung' : 'Das Cookie geht auch unverschlüsselt über die Leitung'), 'Zuerst HTTPS einrichten, danach in der .env «SESSION_SECURE_COOKIE=true» setzen.'),
-            Finding::make('app.sso', 'Anmeldung über SSO', $sso ? 'ok' : 'warn', $sso ? 'eingerichtet' : 'nicht eingerichtet', 'Der zweite Faktor läuft über das SSO. Einrichten unter Danger Zone → Anmeldung & SSO.'),
+            Finding::make('app.sso', 'Anmeldung über SSO', $sso ? 'ok' : 'warn', $sso ? 'eingerichtet' : 'nicht eingerichtet', 'Beim SSO prüft der Anbieter den zweiten Faktor. Einrichten unter Danger Zone → Anmeldung & SSO.'),
+            Finding::make('app.2fa', 'Zweiter Faktor bei Administratoren mit Passwort', $single ? 'warn' : 'ok', $single ? 'Fehlt bei: '.implode(', ', array_slice($single, 0, 5)).(count($single) > 5 ? ' und '.(count($single) - 5).' weiteren' : '') : 'überall eingerichtet',
+                'Jede Person richtet ihn selbst ein: im eigenen Profil, mit einer Authenticator-App.'),
             Finding::make('app.registration', 'Selbst-Registrierung', $registration ? (AuthSettingsController::emailConfirmation() ? 'info' : 'warn') : 'ok', $registration ? (AuthSettingsController::emailConfirmation() ? 'offen, E-Mail wird bestätigt' : 'offen, ohne Bestätigung der E-Mail') : 'geschlossen', 'Ausschalten, wenn ihr sie nicht braucht, sonst die E-Mail bestätigen lassen (Danger Zone → Anmeldung & SSO).'),
             Finding::make('app.admins', 'Wenige Administratoren', $admins > 5 ? 'warn' : 'ok', $admins === 1 ? '1 Konto' : "{$admins} Konten", 'Unter «Benutzer» durchgehen, wer die Stufe Administrator wirklich braucht.'),
             Finding::make('app.leftovers', 'Keine Reste der Installation', $left ? 'fail' : 'ok', $left ? 'Liegt noch im Projektordner: '.implode(', ', $left) : 'aufgeräumt', 'Diese Dateien löschen. Läuft gerade ein Update, danach erneut prüfen.'),

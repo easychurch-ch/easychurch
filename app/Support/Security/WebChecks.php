@@ -27,7 +27,7 @@ class WebChecks
             return array_merge($cert, array_map(fn ($c) => Finding::make($c[0], $c[1], 'unknown', "Der Server erreicht seine eigene Adresse {$url} nicht", $c[2]), [
                 ['web.files', 'Geheime Dateien gesperrt', "Im Browser {$url}/.env aufrufen: Es muss «Verboten» oder «Nicht gefunden» erscheinen."],
                 ['web.redirect', 'HTTP leitet auf HTTPS um', 'Die Adresse im Browser mit http:// aufrufen: Sie muss auf https:// wechseln.'],
-                ['web.hsts', 'Browser bleibt bei HTTPS (HSTS)', 'In den Einstellungen des Webservers nachsehen.'],
+                ['web.hsts', 'Browser bleibt bei HTTPS (HSTS)', 'In der .env bei EASYCHURCH_HSTS oder in den Einstellungen des Webservers nachsehen.'],
             ]));
         }
         $out = [self::files($url)];
@@ -35,7 +35,7 @@ class WebChecks
             $hsts = $home->header('Strict-Transport-Security') !== '';
             $out[] = self::certificate($url);
             $out[] = self::redirect($url);
-            $out[] = Finding::make('web.hsts', 'Browser bleibt bei HTTPS (HSTS)', $hsts ? 'ok' : 'warn', $hsts ? 'eingeschaltet' : 'nicht eingeschaltet', 'HSTS im Webserver einschalten (Synology: Web Station bzw. Anmeldeportal), sobald alles über HTTPS läuft.');
+            $out[] = Finding::make('web.hsts', 'Browser bleibt bei HTTPS (HSTS)', $hsts ? 'ok' : 'warn', $hsts ? 'eingeschaltet' : 'nicht eingeschaltet', 'In der .env «EASYCHURCH_HSTS=15552000» setzen, sobald alles über HTTPS läuft. Gilt für alle Ports dieses Namens, bei gleicher Adresse also auch für DSM.');
         }
 
         return $out;

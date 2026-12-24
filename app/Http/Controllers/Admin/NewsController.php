@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Support\Audit;
+use App\Support\SafeHtml;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,16 +16,6 @@ use Illuminate\View\View;
 class NewsController extends Controller
 {
     public const RIGHT = 'portal.pages.manage';
-
-    /** Nur harmloses HTML: erlaubte Tags, keine Ereignis-Attribute, keine javascript:-Links. */
-    public static function cleanHtml(string $html): string
-    {
-        $html = strip_tags($html, '<p><br><b><strong><i><em><u><mark><a><ul><ol><li><h3><h4><blockquote><small>');
-        $html = preg_replace('/\son\w+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
-        $html = preg_replace('/\s(?:style|srcdoc)\s*=\s*("[^"]*"|\'[^\']*\')/i', '', (string) $html);
-
-        return (string) preg_replace('/href\s*=\s*([\'"])\s*(?:javascript|data|vbscript):[^\'"]*\1/i', 'href="#"', (string) $html);
-    }
 
     public function index(Request $request): View
     {
@@ -45,7 +36,7 @@ class NewsController extends Controller
         if (mb_strlen(trim(strip_tags((string) ($d['body_html'] ?? '')))) > 1500) {
             return back()->withErrors(['body_html' => 'Der Text ist zu lang (höchstens 1500 Zeichen). Die Kachel zeigt den Anfang, «Öffnen» den ganzen Text.'])->withInput();
         }
-        $v = ['title' => trim($d['title']), 'subtitle' => trim((string) ($d['subtitle'] ?? '')) ?: null, 'body_html' => self::cleanHtml((string) ($d['body_html'] ?? '')),
+        $v = ['title' => trim($d['title']), 'subtitle' => trim((string) ($d['subtitle'] ?? '')) ?: null, 'body_html' => SafeHtml::clean((string) ($d['body_html'] ?? '')),
             'author' => trim((string) ($d['author'] ?? '')) ?: null, 'published_on' => $d['published_on'] ?? now()->toDateString(), 'is_visible' => $request->boolean('is_visible'),
             'sort_order' => (int) ($d['sort_order'] ?? 0), 'updated_at' => now()];
         if (! empty($d['id'])) {

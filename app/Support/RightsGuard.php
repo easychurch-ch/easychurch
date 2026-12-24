@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
  * Niemand vergibt über Gruppen mehr Rechte, als er selbst hat. In Gruppen, die als Rolle markiert sind, nimmt nur auf, wer Rollen
  * festlegen darf (people.groups.roles); alle anderen schlagen vor. Dasselbe gilt, wenn die Mitgliedschaft über die Regeln der
  * Standardrollen (LevelRules) eine höhere Stufe gäbe als die eigene.
+ * Dieselbe Grenze gilt für Spezialrollen, die Stufe einer Person und das Verknüpfen von Konten: Ausser der Stufe Administration
+ * ändert niemand die eigenen Rechte oder gibt jemandem mehr, als er selbst hat.
  */
 class RightsGuard
 {
@@ -65,6 +67,55 @@ class RightsGuard
                 }
             }
         });
+    }
+
+    /**
+     * Hat der Benutzer alle diese Rechte selbst? Sensible Rechte vergibt nur die Stufe Administration.
+     *
+     * @param  iterable<string>  $keys
+     */
+    public static function holdsAll(User $by, iterable $keys): bool
+    {
+        if ($by->tier === 'admin') {
+            return true;
+        }
+        foreach ($keys as $key) {
+            if ((config('permissions')[$key]['sensitive'] ?? false) || ! Permissions::can($by, $key)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Darf der Benutzer diese Spezialrolle zuweisen oder entziehen? */
+    public static function mayAssignRole(User $by, string $roleId): bool
+    {
+        return self::holdsAll($by, DB::table('core_role_permissions')->where('role_id', $roleId)->pluck('permission_key'));
+    }
+
+    /**
+     * Darf der Benutzer Stufe und Konto dieser Person ändern? null = ja, sonst der Grund.
+     *
+     * @param  string|null  $level  neue Stufe der Person
+     * @param  int|null  $account  Konto, das verknüpft wird
+     */
+    public static function accessBlock(User $by, string $personId, ?string $level = null, ?int $account = null): ?string
+    {
+        if ($by->tier === 'admin') {
+            return null;
+        }
+        if ($account === (int) $by->id || DB::table('people_persons')->where(['id' => $personId, 'user_id' => $by->id])->exists()) {
+            return 'Den eigenen Zugang ändert nur ein Administrator.';
+        }
+        $groupKeys = DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->join('people_group_grants as gg', 'gg.group_id', '=', 'g.id')
+            ->where('m.person_id', $personId)->where('g.is_role', true)->where('g.is_active', true)->distinct()->pluck('gg.key')
+            ->filter(fn ($k) => array_key_exists($k, config('permissions')));   // Menüpunkte und Felder zählen nicht als Rechte
+        if (self::rank([$level ?? 'visitor', ...AccessLevel::heldByPerson($personId)]) > self::ownRank($by) || ! self::holdsAll($by, $groupKeys)) {
+            return 'Diese Person hat oder erhielte damit mehr Rechte als du selbst. Das ändert nur ein Administrator.';
+        }
+
+        return null;
     }
 
     /** @return list<string> Mitglieder der Gruppe und aller Untergruppen */

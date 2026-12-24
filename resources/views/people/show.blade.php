@@ -31,7 +31,7 @@
         @if ($editable)
             <div class="inline">
                 <a class="btn" href="{{ route('people.edit', $p->id) }}">✎ {{ __('people.edit') }}</a>
-                <form method="post" action="{{ route('people.destroy', $p->id) }}" onsubmit="return confirm(@js(__('people.deleteQuestion')))">
+                <form method="post" action="{{ route('people.destroy', $p->id) }}" data-confirm="{{ __('people.deleteQuestion') }}">
                     @csrf @method('delete')
                     <button class="btn" type="submit" style="color:var(--danger)">🗑 {{ __('people.delete') }}</button>
                 </form>
@@ -302,7 +302,8 @@
                 <h2>Benutzer</h2>
                 <p class="muted small">Die Rolle ergibt sich automatisch aus den Regeln (Gruppen, Leitung, Felder). Die Freischaltstufe hier ist ein Zusatz. Ohne verknüpftes Konto kann sich die Person nicht anmelden; ein Konto ohne Rolle ist «Registriert» (nur öffentlicher Kalender und Raumreservierung).</p>
                 @if ($account)<p><a class="btn" href="{{ route('admin.users.show', $account->id) }}">Zum Benutzer «{{ $account->username }}» →</a></p>@endif
-                <form method="post" action="{{ route('people.access', $p->id) }}" class="add-row" style="flex-wrap:wrap;margin-bottom:0">
+                @if ($accessBlock !== null)<p class="hint">{{ $accessBlock }}</p>@endif
+                <form method="post" action="{{ route('people.access', $p->id) }}" @if ($accessBlock !== null) hidden @endif class="add-row" style="flex-wrap:wrap;margin-bottom:0">
                     @csrf @method('put')
                     <label class="field" style="flex:1;min-width:180px">Freischaltstufe
                         <select name="level">

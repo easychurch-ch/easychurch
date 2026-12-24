@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Support\Permissions;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -16,6 +19,13 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Reverse Proxy: nur von diesen Adressen werden die wirkliche IP-Adresse des Besuchers und «https» übernommen (nie Server- oder Pfadangaben)
+        TrustProxies::at(config('easychurch.trusted_proxies'));
+        TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
+
+        // Einmalwert der Content-Security-Policy an jedes <script> der Vorlagen (siehe App\Http\Middleware\SecurityHeaders)
+        Blade::prepareStringsForCompilationUsing(fn (string $view) => preg_replace('/<script(?=[\s>])(?![^>]*\bnonce=)/', '<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}"', $view));
+
         // Mailserver aus der Administration. Nicht in Tests: sie dürfen nie echte Mails verschicken.
         if (! $this->app->runningUnitTests()) {
             \App\Support\MailSettings::apply();

@@ -12,6 +12,7 @@ use App\Support\Lists\ListState;
 use App\Support\MailSettings;
 use App\Support\MailTestMode;
 use App\Support\Permissions;
+use App\Support\RightsGuard;
 use App\Support\SynologyPersonMatch;
 use App\Support\SynologyUsers;
 use Illuminate\Http\RedirectResponse;
@@ -194,7 +195,9 @@ class UserController extends Controller
             'roles' => DB::table('core_roles')->orderBy('name')->get(),
             'assigned' => DB::table('core_user_roles')->where('user_id', $user->id)->pluck('role_id')->all(),
             'person' => DB::table('people_persons')->where('user_id', $user->id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']),
-            'canRoles' => Gate::allows('admin.roles'),
+            'canRoles' => $canRoles = Gate::allows('admin.roles') && (request()->user()->tier === 'admin' || $user->id !== request()->user()->id),
+            'secondFactor' => \App\Support\TwoFactor::active($user),
+            'fixedRoles' => $canRoles ? DB::table('core_roles')->pluck('id')->reject(fn ($r) => RightsGuard::mayAssignRole(request()->user(), $r))->all() : [],
             'deleteBlock' => self::deleteBlock(request()->user(), $user),
             'adminBlock' => self::adminBlock(request()->user(), $user),
             'platformAdmin' => self::platformAdmin($user),
@@ -252,6 +255,8 @@ class UserController extends Controller
         abort_unless($hint && $hint['candidates'], 422, 'Keine passende Person.');
         $chosen = $request->input('person_id') ?: $hint['person'];
         abort_unless($chosen && in_array($chosen, array_column($hint['candidates'], 'id'), true), 422, 'Bitte eine der passenden Personen wählen.');
+        $reason = RightsGuard::accessBlock($request->user(), $chosen, null, (int) $user->id);
+        abort_if($reason !== null, 403, (string) $reason);
         DB::table('people_persons')->where('id', $chosen)->update(['user_id' => $user->id, 'updated_at' => now()]);
         \App\Support\AccessLevel::apply($user);
         \App\Support\LevelRules::sync($chosen);
@@ -364,6 +369,7 @@ class UserController extends Controller
         return match (true) {
             $target->id === $actor->id => 'Eigenes Konto kann nicht gesperrt werden.',
             (bool) $target->is_local => 'Der eingebaute Administrator kann nicht gesperrt werden.',
+            $target->tier === 'admin' && $actor->tier !== 'admin' => 'Administratoren sperrt nur ein Administrator.',
             default => null,
         };
     }
@@ -420,13 +426,29 @@ class UserController extends Controller
         return back()->with('status', $make ? "«{$user->name}» ist jetzt Administrator." : "«{$user->name}» ist nicht mehr Administrator.");
     }
 
-    /** Rollen des Benutzers festlegen (Recht admin.roles). */
+    /** Zweiten Faktor eines anderen Kontos entfernen (Handy verloren): nur Administratoren; das eigene schaltet man im Profil aus. */
+    public function resetSecondFactor(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.users');
+        $user = User::findOrFail($id);
+        abort_unless($request->user()->tier === 'admin' && $user->id !== $request->user()->id && ! $user->is_local, 403);
+        \App\Support\TwoFactor::disable($user, 'admin');
+
+        return back()->with('status', 'Zweiter Faktor entfernt. Die Person kann ihn in ihrem Profil neu einrichten.');
+    }
+
+    /** Rollen des Benutzers festlegen (Recht admin.roles): nur solche, deren Rechte man selbst hat, und nie die eigenen (ausser Administratoren). */
     public function roles(Request $request, string $id): RedirectResponse
     {
         Gate::authorize('admin.roles');
         $user = User::findOrFail($id);
         $wanted = array_values(array_intersect((array) $request->input('roles', []), DB::table('core_roles')->pluck('id')->all()));
         $current = DB::table('core_user_roles')->where('user_id', $user->id)->pluck('role_id')->all();
+        $by = $request->user();
+        abort_if($by->tier !== 'admin' && $user->id === $by->id, 403, 'Die eigenen Rollen ändert nur ein Administrator.');
+        abort_if(collect($wanted)->diff($current)->contains(fn ($r) => ! RightsGuard::mayAssignRole($by, $r)), 403, 'Diese Rolle enthält Rechte, die du selbst nicht hast. Sie vergibt nur ein Administrator.');
+        // Rollen, die man nicht vergeben darf, sind im Formular gesperrt und fehlen darum in der Auswahl: sie bleiben
+        $wanted = array_values(array_unique([...$wanted, ...array_filter($current, fn ($r) => ! RightsGuard::mayAssignRole($by, $r))]));
         DB::transaction(function () use ($user, $wanted, $current) {
             foreach (array_diff($wanted, $current) as $r) {
                 DB::table('core_user_roles')->insert(['user_id' => $user->id, 'role_id' => $r]);

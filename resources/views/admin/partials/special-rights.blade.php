@@ -44,7 +44,7 @@
                                 </select>
                                 <button class="btn btn-dark" type="submit">Zuweisen</button>
                             </form>
-                            <form method="post" action="{{ route('admin.roles.kept.discard', $k->id) }}" onsubmit="return confirm('Diese Spezialrechte endgültig verwerfen?')" style="margin-top:4px">
+                            <form method="post" action="{{ route('admin.roles.kept.discard', $k->id) }}" data-confirm="Diese Spezialrechte endgültig verwerfen?" style="margin-top:4px">
                                 @csrf @method('delete')
                                 <button class="btn-link" type="submit" style="color:var(--danger)">Verwerfen</button>
                             </form>
@@ -89,7 +89,7 @@
         @if ($isAdmin)
             <div class="rc-foot">
                 <button class="btn btn-dark" type="submit" form="g-form-{{ $g->id }}">Speichern</button>
-                <form method="post" action="{{ route('admin.roles.special.remove', $g->id) }}" onsubmit="return confirm('Die Gruppe ist danach keine Rolle mehr; Basisrolle und Zusatzrechte entfallen.')">
+                <form method="post" action="{{ route('admin.roles.special.remove', $g->id) }}" data-confirm="Die Gruppe ist danach keine Rolle mehr; Basisrolle und Zusatzrechte entfallen.">
                     @csrf @method('delete')
                     <button class="btn-link rc-del" type="submit">Nicht mehr als Rolle verwenden</button>
                 </form>

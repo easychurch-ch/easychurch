@@ -305,6 +305,16 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Eine Registrierung wird nur bis Stufe «Mitarbeiter» von selbst verknüpft. Ab «Leiter», bei Rechten aus einer Rolle und bei einer Adresse, die eine Gruppenleitung in den letzten 30 Tagen eingetragen hat, prüft das Sekretariat.
 - SSO übernimmt ein vorhandenes Konto mit Passwort oder aus der Registrierung nur bei gleicher E-Mail-Adresse. Danach gilt nur noch das SSO: Das alte Passwort und offene Sitzungen werden entfernt.
 - `composer audit` läuft bei jedem Push, jede Woche und vor jedem Release.
+- Dieselbe Grenze gilt für Spezialrollen, die Stufe einer Person und das Verknüpfen von Konten: Ausser Administratoren ändert niemand den eigenen Zugang oder gibt mehr Rechte, als er selbst hat.
+
+## Anmeldung und Browser-Schutz (24.12.2026)
+
+- Fehlversuche bei der Anmeldung zählen pro Benutzername mit Adresse (5), pro Benutzername (15) und pro Adresse (50). Danach wächst die Wartezeit bis 15 Minuten (`App\Support\LoginGuard`). Ein Browser, in dem man sich schon angemeldet hat, zählt für sich: So sperrt niemand den Administrator von aussen aus.
+- Zweiter Faktor (Code aus einer App, `App\Support\TwoFactor`) für Konten mit Passwort, freiwillig. Beim eingebauten Administrator erinnert eine orange Aufgabe daran. Bei SSO prüft der Anbieter. Verlorenes Handy: Notfallcode, sonst Administrator, sonst neues Passwort über die `.env`.
+- Hinter einem Reverse Proxy: Beginnt `APP_URL` mit https, gelten Aufrufe dieses Servernamens als verschlüsselt. `TRUSTED_PROXIES` sagt, wem die Angabe der Besucher-Adresse geglaubt wird; Server- und Pfadangaben nie.
+- Skripte laufen nur aus eigenen Dateien oder mit dem Einmalwert der Anfrage (Content-Security-Policy). In Vorlagen darum keine Attribute wie `onclick`, sondern `data-confirm`, `data-autosubmit`, `data-print`; `<script>` in Blade bekommt den Einmalwert von selbst. Ein Test prüft das.
+- HTML aus Eingaben wird mit `App\Support\SafeHtml` neu aufgebaut, beim Speichern und beim Anzeigen.
+- Im Betrieb geht der Link zum Passwort nach einer Registrierung immer per E-Mail.
 
 ## Sicherheitsprüfung (24.12.2026)
 

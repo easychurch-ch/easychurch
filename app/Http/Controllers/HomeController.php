@@ -68,7 +68,7 @@ class HomeController extends Controller
         foreach ($news as $i => $n) {
             $text = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '<br/>', '</li>'], ' ', $n->body_html)))));
             $cards[] = ['megaphone', \Illuminate\Support\Str::limit($n->title, 70), \Illuminate\Support\Str::limit($text, 120, '…'), '#', 'c-n'.($i % 6 + 1), null, false, [], false,
-                ['id' => $n->id, 'title' => $n->title, 'subtitle' => $n->subtitle, 'html' => $n->body_html, 'author' => $n->author, 'date' => $n->published_on ? dt($n->published_on)->format('d.m.Y') : null]];
+                ['id' => $n->id, 'title' => $n->title, 'subtitle' => $n->subtitle, 'html' => \App\Support\SafeHtml::clean($n->body_html), 'author' => $n->author, 'date' => $n->published_on ? dt($n->published_on)->format('d.m.Y') : null]];
         }
 
         // Infoseiten (Markdown) und externe Links aus der Verwaltung

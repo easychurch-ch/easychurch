@@ -114,7 +114,7 @@
                 @endif
                 @if ($me)
                     <form method="post" action="{{ route('rooms.notify', $room->id) }}" class="room-notify">@csrf @method('put')
-                        <label class="check-inline"><input type="checkbox" name="notify" value="1" @checked($me->notify) onchange="this.form.requestSubmit()"> Mir eine E-Mail schicken, wenn {{ $isRoom ? 'dieser Raum' : 'das' }} gebucht wird</label>
+                        <label class="check-inline"><input type="checkbox" name="notify" value="1" @checked($me->notify) data-autosubmit> Mir eine E-Mail schicken, wenn {{ $isRoom ? 'dieser Raum' : 'das' }} gebucht wird</label>
                         <noscript><button class="btn btn-light btn-xs">Speichern</button></noscript>
                     </form>
                 @endif

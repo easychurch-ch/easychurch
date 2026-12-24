@@ -28,7 +28,7 @@
         <form method="post" action="{{ route('admin.security.hosting') }}" class="sec-hosting">
             @csrf @method('put')
             <label for="sec-hosting">easychurch läuft auf</label>
-            <select class="input inline-select" id="sec-hosting" name="hosting" onchange="this.form.submit()">
+            <select class="input inline-select" id="sec-hosting" name="hosting" data-autosubmit>
                 @foreach (SecurityChecklist::HOSTING as $k => $label)<option value="{{ $k }}" @selected($k === $hosting)>{{ $label }}</option>@endforeach
             </select>
             <noscript><button class="btn" type="submit">Speichern</button></noscript>
@@ -37,7 +37,7 @@
 
     <h2 class="sec-title" id="automatisch">1. Automatische Prüfung</h2>
     <div class="sec-actions">
-        <form method="post" action="{{ route('admin.security.run') }}" onsubmit="this.classList.add('is-busy');this.querySelector('button').disabled=true">
+        <form method="post" action="{{ route('admin.security.run') }}" data-busy>
             @csrf
             <button class="btn btn-primary" type="submit">Jetzt prüfen</button>
             <span class="busy" role="status"><span class="spinner"></span> Prüfung läuft, das kann bis zu einer Minute dauern …</span>
@@ -61,7 +61,7 @@
                 @foreach (PortChecks::SERVICES as $name => $url)<a href="{{ $url }}" target="_blank" rel="noopener noreferrer">{{ $name }}</a>{{ $loop->last ? '.' : ' und ' }}@endforeach
                 Sie erfahren dabei die Adresse des Servers, aber keine Personendaten.</p>
             <div class="sec-actions">
-                <form method="post" action="{{ route('admin.security.external') }}" onsubmit="this.classList.add('is-busy');this.querySelector('button').disabled=true">
+                <form method="post" action="{{ route('admin.security.external') }}" data-busy>
                     @csrf
                     <button class="btn" type="submit">Von aussen prüfen</button>
                     <span class="busy" role="status"><span class="spinner"></span> Prüfung läuft …</span>
@@ -106,6 +106,8 @@
     </form>
 
     <script>
+        // Prüfung dauert: Knopf sperren und Anzeige einblenden
+        document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('submit', () => { f.classList.add('is-busy'); f.querySelector('button').disabled = true; }));
         // «gemacht» und «trifft nicht zu» schliessen sich aus
         document.getElementById('sec-form').addEventListener('change', (e) => {
             if (!e.target.checked) return;
