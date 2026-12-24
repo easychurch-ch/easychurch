@@ -4,6 +4,7 @@
 
 @php
     use App\Support\Security\Finding;
+    use App\Support\Security\LibraryCheck;
     use App\Support\Security\PhpFunctions;
     use App\Support\Security\PortChecks;
     use App\Support\Security\SecurityCheck;
@@ -44,15 +45,14 @@
         </form>
         <span class="small muted">{{ $state['at'] ? 'Zuletzt geprüft am '.$time($state['at']).($outdated ? ', das ist über '.SecurityCheck::MAX_AGE.' Tage her.' : '.') : 'Noch nie geprüft.' }} easychurch sieht nur nach und ändert nichts.</span>
     </div>
-    @if ($state['areas'])
-        <div class="sec-grid">
-            @foreach (SecurityCheck::AREAS as $area => $title)
-                @if (! empty($state['areas'][$area]))
-                    <section class="card pad"><h2>{{ $title }}</h2>@include('admin.partials.security-findings', ['findings' => $state['areas'][$area]])</section>
-                @endif
-            @endforeach
-        </div>
-    @endif
+    <div class="sec-grid">
+        <section class="card pad"><h2>Bibliotheken <span class="small muted">täglich geprüft</span></h2>@include('admin.partials.security-findings', ['findings' => [LibraryCheck::finding()]])</section>
+        @foreach (SecurityCheck::AREAS as $area => $title)
+            @if (! empty($state['areas'][$area]))
+                <section class="card pad"><h2>{{ $title }}</h2>@include('admin.partials.security-findings', ['findings' => $state['areas'][$area]])</section>
+            @endif
+        @endforeach
+    </div>
 
     <h2 class="sec-title" id="aussen">2. Prüfung von aussen</h2>
     <section class="card pad">
