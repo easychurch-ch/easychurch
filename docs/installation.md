@@ -55,6 +55,8 @@ Alle Einstellungen der Instanz stehen in der `.env` im Projektordner (nie im Web
 | `APP_URL`, `APP_KEY`, `APP_ENV`, `APP_DEBUG` | Adresse, Anwendungsschlüssel (nie ändern: Sitzungen und gespeicherte Geheimnisse hängen daran), Betriebsart |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | eigene Datenbank |
 | `EASYCHURCH_ADMIN_USER`, `EASYCHURCH_ADMIN_PASSWORD` | eingebauter Administrator (Passwort-Reset siehe unten) |
+| `TRUSTED_PROXIES` | IP-Adresse des Reverse Proxys, wenn er auf einem anderen Gerät läuft als easychurch (mehrere mit Komma). Standard: derselbe Server. Ohne richtigen Eintrag sieht easychurch bei allen Besuchern die Adresse des Proxys |
+| `EASYCHURCH_HSTS` | Browser rufen den Servernamen nur noch über https auf (Sekunden, z. B. `15552000`). Gilt für alle Ports des Namens, auch für DSM; Standard: aus |
 | `EASYCHURCH_UPDATE_REPO`, `EASYCHURCH_UPDATE_TOKEN` | Quelle der Update-Prüfung |
 | `EASYCHURCH_SITE_NAME` | optional: Standardname; der Name der Gemeinde steht sonst unter Administration → Einstellungen |
 | `EASYCHURCH_RESET_ON_DEPLOY` | nur Testumgebung |
@@ -63,11 +65,12 @@ Alle Einstellungen der Instanz stehen in der `.env` im Projektordner (nie im Web
 
 Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EASYCHURCH_ADMIN_PASSWORD='Mein Passwort #1'`).
 
-**Administrator-Passwort zurücksetzen** (zum Beispiel auf einer Synology ohne SSH): In der `.env` bei `EASYCHURCH_ADMIN_PASSWORD=` ein neues Passwort eintragen (mind. 12 Zeichen). Beim nächsten Login des Administrators wird es übernommen (gehasht in der Datenbank gespeichert) und der Eintrag in der `.env` geleert.
+**Administrator-Passwort zurücksetzen** (zum Beispiel auf einer Synology ohne SSH): In der `.env` bei `EASYCHURCH_ADMIN_PASSWORD=` ein neues Passwort eintragen (mind. 12 Zeichen). Beim nächsten Login des Administrators wird es übernommen (gehasht in der Datenbank gespeichert) und der Eintrag in der `.env` geleert. Ein zweiter Faktor dieses Kontos wird dabei ausgeschaltet; richte ihn danach im Profil neu ein.
 
 **Ältere Installationen** (bis 0.3.3) hatten zusätzlich `easychurch.cnf`. Diese Datei wird weiter gelesen. Der Updater übernimmt ihre Werte beim nächsten Update in die `.env` und legt sie als `easychurch-alt.cnf` beiseite (kann gelöscht werden). Die kOOL-Datenbank für die Migration steht weiterhin getrennt in `.kooldb.cnf`.
 ### Webserver
 
+- **Reverse Proxy mit https:** In der `.env` muss `APP_URL` mit `https://` beginnen und den Namen enthalten, den die Besucher aufrufen. Dann beginnen alle Links mit https, und die Anmeldung wird nur verschlüsselt übertragen.
 - **Apache** (Web Station mit Apache, Laragon): Die mitgelieferte `.htaccess` im Projektordner leitet auf `public/` und sperrt Konfigurationsdateien. Es ist nichts weiter einzustellen, easychurch läuft im Unterverzeichnis (`/easychurch`) oder auf einer eigenen Domain.
 - **Nginx:** `.htaccess` wird ignoriert. Dann muss der Dokumentenstamm auf `<Ordner>/public` zeigen, sonst wäre die `.env` abrufbar. Der Installer warnt in Schritt 4, falls das so ist.
 

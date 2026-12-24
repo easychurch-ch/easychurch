@@ -61,7 +61,7 @@
                             @if ($own){{ $dead ? 'Bitte melde dich bei der Person, die den Dienstplan macht.' : 'Bis jemand übernimmt, bleibst du eingeteilt.' }}@endif
                         </p>
                         <div class="swap-actions">
-                            <form method="post" action="{{ route('rota.swaps.cancel', $r->id) }}" onsubmit="return confirm('Anfrage zurückziehen? Die Einteilung bleibt bestehen.')">@csrf @method('delete')<button class="btn btn-light">Anfrage zurückziehen</button></form>
+                            <form method="post" action="{{ route('rota.swaps.cancel', $r->id) }}" data-confirm="Anfrage zurückziehen? Die Einteilung bleibt bestehen.">@csrf @method('delete')<button class="btn btn-light">Anfrage zurückziehen</button></form>
                         </div>
                     </article>
                 @endforeach

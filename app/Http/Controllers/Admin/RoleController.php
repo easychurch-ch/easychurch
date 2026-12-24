@@ -177,6 +177,10 @@ class RoleController extends Controller
                 403, "Recht {$k} darf nur ein Administrator vergeben.");
         }
         $groups = array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($data['platform_groups'] ?? ''))))));
+        // Niemand vergibt mehr Rechte, als er selbst hat: neue Rechte muss man selbst haben, und an eine neue SSO-Gruppe geht die Rolle nur, wenn man alle ihre Rechte hat
+        $oldGroups = $id ? DB::table('core_group_roles')->where('role_id', $id)->pluck('platform_group')->all() : [];
+        abort_unless(\App\Support\RightsGuard::holdsAll($request->user(), array_diff($keys, $existing))
+            && (! array_diff($groups, $oldGroups) || \App\Support\RightsGuard::holdsAll($request->user(), $keys)), 403, 'Du kannst nur Rechte vergeben, die du selbst hast.');
 
         $roleId = DB::transaction(function () use ($id, $data, $keys, $groups) {
             $rid = $id ?? (string) Str::uuid7();

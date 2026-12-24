@@ -33,6 +33,7 @@ class LocalAdmin
         }
         if ($user) {
             $user->forceFill(['password' => self::isHash($password) ? $password : Hash::make($password), 'tier' => 'admin', 'is_local' => true])->save();
+            TwoFactor::disable($user, 'env');
             Audit::log('user', (string) $user->id, 'password_reset', null, null);
 
             return 'reset';
@@ -66,6 +67,7 @@ class LocalAdmin
             return;
         }
         $user->forceFill(['password' => self::isHash($configured) ? $configured : Hash::make($configured)])->save();
+        TwoFactor::disable($user, 'env');   // wer die .env ändern kann, darf auch bei verlorenem Handy wieder hinein
         Audit::log('user', (string) $user->id, 'password_reset', null, null);   // das Passwort selbst wird nie protokolliert
         if (self::clearInEnv() || self::clearInCnf()) {
             config(['easychurch.admin_password' => '']);

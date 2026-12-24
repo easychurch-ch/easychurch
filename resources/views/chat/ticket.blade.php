@@ -36,7 +36,7 @@
             <div class="idea-comment" id="c-{{ $c['id'] }}" style="font-size:inherit">
                 {{ \App\Support\Avatar::html($c['user_id'], $c['author'] ?: '?', 26, 'av-cell') }}<b>{{ $c['author'] ?: 'Gelöschtes Konto' }}</b> <span class="muted small">{{ dt($c['created_at'])->format('d.m.Y H:i') }}</span>
                 @if ($c['can_delete'])
-                    <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" onsubmit="return confirm('Diesen Kommentar löschen?')">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
+                    <form method="post" action="{{ route('chat.messages.destroy', $c['id']) }}" class="inline" data-confirm="Diesen Kommentar löschen?">@csrf @method('DELETE') <button class="chat-del" title="Kommentar löschen" style="opacity:1">×</button></form>
                 @endif
                 <div class="chat-text">{!! ChatText::html($c['body'], $c['mentions'], $c['links']) !!}</div>
             </div>

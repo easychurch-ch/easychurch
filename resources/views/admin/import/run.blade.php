@@ -73,7 +73,7 @@
             <form method="post" action="{{ route('admin.import.discard', $run->id) }}">@csrf <button class="btn" type="submit">{{ __('admin.import.discard') }}</button></form>
         @endif
         @if ($run->status === 'done' && $run->profile_id)
-            <form method="post" action="{{ route('admin.import.undo', $run->id) }}" onsubmit="return confirm(@js(__('admin.import.undoQuestion')))">
+            <form method="post" action="{{ route('admin.import.undo', $run->id) }}" data-confirm="{{ __('admin.import.undoQuestion') }}">
                 @csrf <button class="btn btn-danger" type="submit">{{ __('admin.import.undo') }}</button>
             </form>
         @endif

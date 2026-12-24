@@ -179,4 +179,94 @@ class RightsGuardTest extends TestCase
         $u->forceFill(['username' => 'x-'.Str::random(8), 'name' => 'X', 'tier' => 'community', 'level' => 'visitor', 'email' => $bad, 'email_verified_at' => now()])->save();
         $this->actingAs($admin)->get("/admin/users/{$u->id}")->assertOk()->assertDontSee('<svg/onload', false);
     }
+
+    /** @param list<string> $keys */
+    private function specialRole(array $keys, ?User $for = null): string
+    {
+        $id = (string) Str::uuid7();
+        DB::table('core_roles')->insert(['id' => $id, 'name' => 'R '.Str::random(8), 'created_at' => now(), 'updated_at' => now()]);
+        foreach ($keys as $k) {
+            DB::table('core_role_permissions')->insert(['role_id' => $id, 'permission_key' => $k]);
+        }
+        if ($for) {
+            DB::table('core_user_roles')->insert(['user_id' => $for->id, 'role_id' => $id]);
+        }
+        Permissions::flush();
+
+        return $id;
+    }
+
+    /** @return list<string> */
+    private function rolesOf(User $u): array
+    {
+        return DB::table('core_user_roles')->where('user_id', $u->id)->pluck('role_id')->sort()->values()->all();
+    }
+
+    public function test_spezialrollen_nur_mit_den_eigenen_rechten(): void
+    {
+        [$by] = $this->account('staff');
+        [$other] = $this->account('member', 'community');
+        [$admin] = $this->account('employee', 'admin');
+        $mine = $this->specialRole(['admin.roles', 'admin.users', 'people.read'], $by);
+        $small = $this->specialRole(['people.read']);
+        $big = $this->specialRole(['admin.system']);
+        $sensitive = $this->specialRole(['people.fields.sensitive']);
+
+        $this->actingAs($by)->put("/admin/users/{$by->id}/roles", ['roles' => [$mine, $small]])->assertForbidden();
+        $this->put("/admin/users/{$other->id}/roles", ['roles' => [$big]])->assertForbidden();
+        $this->put("/admin/users/{$other->id}/roles", ['roles' => [$sensitive]])->assertForbidden();
+        $this->put("/admin/users/{$other->id}/roles", ['roles' => [$small]])->assertRedirect();
+        $this->assertSame([$small], $this->rolesOf($other));
+
+        // Eine Rolle, die man nicht vergeben darf, ist im Formular gesperrt und bleibt beim Speichern erhalten
+        DB::table('core_user_roles')->insert(['user_id' => $other->id, 'role_id' => $big]);
+        $this->get("/admin/users/{$other->id}")->assertOk()->assertSee('Diese Rolle vergibt nur ein Administrator.');
+        $this->put("/admin/users/{$other->id}/roles", ['roles' => []])->assertRedirect();
+        $this->assertSame([$big], $this->rolesOf($other));
+        $this->actingAs($admin)->put("/admin/users/{$other->id}/roles", ['roles' => []])->assertRedirect();
+        $this->assertSame([], $this->rolesOf($other));
+    }
+
+    public function test_rolle_bearbeiten_nur_mit_den_eigenen_rechten(): void
+    {
+        [$by] = $this->account('staff');
+        $mine = $this->specialRole(['admin.roles', 'people.read'], $by);
+        $big = $this->specialRole(['admin.system']);
+        $save = fn (string $id, array $keys, string $groups = '') => $this->actingAs($by)->put("/admin/roles/{$id}", ['name' => 'N '.Str::random(8), 'permissions' => $keys, 'platform_groups' => $groups]);
+
+        $save($mine, ['admin.roles', 'people.read', 'admin.system'])->assertForbidden();
+        $save($big, ['admin.system'], 'meine-gruppe')->assertForbidden();
+        $save($big, ['admin.system'])->assertRedirect();   // Name ändern geht, die Rechte bleiben
+        $save($mine, ['admin.roles', 'people.read'], 'buero')->assertForbidden();   // sensibles Recht: nur Administratoren
+        $save($this->specialRole(['people.read']), ['people.read'], 'buero')->assertRedirect();
+    }
+
+    public function test_zugang_einer_person_nur_bis_zur_eigenen_stufe(): void
+    {
+        [$by, $self] = $this->account('staff');
+        $this->specialRole(['admin.users', 'people.read'], $by);
+        [$free] = $this->account('visitor', 'community');
+        DB::table('people_persons')->where('user_id', $free->id)->update(['user_id' => null]);
+        $member = $this->person('Mia', 'member');
+        $boss = $this->person('Boss', 'leadership');
+        [$chief, $chiefPerson] = $this->account('employee');
+        $access = fn (string $person, string $level, ?User $u = null) => $this->actingAs($by)->put("/people/{$person}/access", ['level' => $level, 'user_id' => $u?->id]);
+
+        $access($self, 'employee', $by)->assertForbidden();
+        $access($member, 'employee')->assertForbidden();
+        $access($member, 'member', $by)->assertStatus(422);   // schon mit der eigenen Person verknüpft
+        $access($boss, 'leadership', $free)->assertForbidden();
+        $access($chiefPerson, 'employee')->assertForbidden();   // Konto einer höheren Person abhängen
+        $access($member, 'staff', $free)->assertRedirect();
+        $this->assertSame('staff', $free->fresh()->level);
+    }
+
+    public function test_administratoren_sperrt_nur_ein_administrator(): void
+    {
+        [$by] = $this->account('staff');
+        $this->specialRole(['admin.users'], $by);
+        [$admin] = $this->account('employee', 'admin');
+        $this->actingAs($by)->put("/admin/users/{$admin->id}/lock", ['locked' => 1])->assertStatus(422);
+        $this->assertNull($admin->fresh()->locked_at);
+    }
 }

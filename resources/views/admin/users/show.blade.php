@@ -49,13 +49,19 @@
                         </form>
                     @endif
                     @if (\App\Support\Impersonation::blockedReason(auth()->user(), $user) === null)
-                        <form method="post" action="{{ route('admin.users.impersonate', $user->id) }}" onsubmit="return confirm('Identität von «{{ $user->name }}» annehmen? Du siehst und kannst dann genau das, was {{ $user->name }} sieht und kann. Änderungen werden im Protokoll mit deinem Namen vermerkt.')">
+                        <form method="post" action="{{ route('admin.users.impersonate', $user->id) }}" data-confirm="Identität von «{{ $user->name }}» annehmen? Du siehst und kannst dann genau das, was {{ $user->name }} sieht und kann. Änderungen werden im Protokoll mit deinem Namen vermerkt.">
                             @csrf
                             <button class="btn" type="submit" title="Support: die Anwendung mit den Rechten dieses Benutzers ansehen">Identität annehmen</button>
                         </form>
                     @endif
+                    @if ($secondFactor && auth()->user()->tier === 'admin' && $user->id !== auth()->id())
+                        <form method="post" action="{{ route('admin.users.second-factor', $user->id) }}" data-confirm="Zweiten Faktor von «{{ $user->name }}» entfernen? Prüfe zuerst persönlich, ob die Anfrage wirklich von dieser Person kommt.">
+                            @csrf @method('delete')
+                            <button class="btn" type="submit" title="Wenn die Person ihr Handy und die Notfallcodes verloren hat">Zweiten Faktor entfernen</button>
+                        </form>
+                    @endif
                     @if ($deleteBlock === null)
-                        <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" onsubmit="return confirm('Konto «{{ $user->username }}» austragen? Es wird nur aus easychurch entfernt, die Person bleibt erhalten.{{ $user->oidc_sub ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht es hier neu.' : '' }}')">
+                        <form method="post" action="{{ route('admin.users.destroy', $user->id) }}" data-confirm="Konto «{{ $user->username }}» austragen? Es wird nur aus easychurch entfernt, die Person bleibt erhalten.{{ $user->oidc_sub ? ' Das SSO-Konto bleibt bestehen; bei der nächsten Anmeldung entsteht es hier neu.' : '' }}">
                             @csrf @method('delete')
                             <button class="btn btn-danger" type="submit" title="{{ $user->oidc_sub ? 'Das Konto wird aus easychurch entfernt, es bleibt aber im System mit SSO bestehen.' : 'Das Konto wird aus easychurch entfernt, die Person bleibt erhalten.' }}">Konto austragen</button>
                         </form>
@@ -112,8 +118,7 @@
                 @if ($roleGroups->isNotEmpty()) Spezialrechte über: {{ $roleGroups->implode(', ') }}.@endif
             </p>
             @if ($adminBlock === null)
-                <form method="post" action="{{ route('admin.users.admin', $user->id) }}" style="margin:12px 0 0"
-                      onsubmit="return confirm('{{ $user->tier === 'admin' ? 'Administratorrolle von «'.$user->name.'» entziehen?' : '«'.$user->name.'» zum Administrator machen? Administratoren haben alle Rechte.' }}')">
+                <form method="post" action="{{ route('admin.users.admin', $user->id) }}" style="margin:12px 0 0" data-confirm="{{ $user->tier === 'admin' ? 'Administratorrolle von «'.$user->name.'» entziehen?' : '«'.$user->name.'» zum Administrator machen? Administratoren haben alle Rechte.' }}">
                     @csrf @method('put')
                     <input type="hidden" name="admin" value="{{ $user->tier === 'admin' ? 0 : 1 }}">
                     <button class="btn {{ $user->tier === 'admin' ? 'btn-danger' : '' }}" type="submit">{{ $user->tier === 'admin' ? 'Administratorrolle entziehen' : 'Zum Administrator machen' }}</button>
@@ -132,8 +137,8 @@
                     @csrf @method('put')
                     @foreach ($roles as $r)
                         <label class="check" style="font-weight:500">
-                            <input type="checkbox" name="roles[]" value="{{ $r->id }}" @checked(in_array($r->id, $assigned, true)) @disabled(! $canRoles)>
-                            <span>{{ $r->name }}@if ($r->description)<small>{{ $r->description }}</small>@endif</span>
+                            <input type="checkbox" name="roles[]" value="{{ $r->id }}" @checked(in_array($r->id, $assigned, true)) @disabled(! $canRoles || in_array($r->id, $fixedRoles, true))>
+                            <span>{{ $r->name }}@if ($r->description)<small>{{ $r->description }}</small>@endif @if (in_array($r->id, $fixedRoles, true))<small>Enthält Rechte, die du selbst nicht hast. Diese Rolle vergibt nur ein Administrator.</small>@endif</span>
                         </label>
                     @endforeach
                     @if ($canRoles)

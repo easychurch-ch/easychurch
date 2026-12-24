@@ -14,7 +14,7 @@
         <div class="page-actions">@auth<a class="btn btn-light" href="{{ route('rota.list') }}">{!! Icon::svg('list', 15) !!}Liste</a>@endauth
             @can('rota.write')<a class="btn btn-light" href="{{ route('rota.duties') }}">{!! Icon::svg('settings', 15) !!}Dienste</a>@endcan
             @if ($view === 'public' && $events)<button type="button" class="btn btn-light" data-duty-all aria-expanded="false">{!! Icon::svg('chev-down', 15) !!}<span>Alle aufklappen</span></button>@endif
-            <button type="button" class="btn btn-light" onclick="window.print()">{!! Icon::svg('printer', 15) !!}Drucken</button></div>
+            <button type="button" class="btn btn-light" data-print>{!! Icon::svg('printer', 15) !!}Drucken</button></div>
     </div>
 
     @if ($view === 'mine')

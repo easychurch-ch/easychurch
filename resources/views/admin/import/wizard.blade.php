@@ -17,14 +17,14 @@
 
     <form method="get" class="inline card" style="margin-bottom:16px">
         <label>{{ __('admin.import.wizard.delimiter') }}
-            <select name="delimiter" class="input" style="display:inline-block;width:auto" onchange="this.form.submit()">
+            <select name="delimiter" class="input" style="display:inline-block;width:auto" data-autosubmit>
                 @foreach (['auto' => 'automatisch', ';' => __('admin.import.wizard.semicolon'), ',' => __('admin.import.wizard.comma'), "\t" => 'Tab'] as $k => $l)
                     <option value="{{ $k }}" @selected($delimiter === $k)>{{ $l }}</option>
                 @endforeach
             </select>
         </label>
         <label>{{ __('admin.import.wizard.encoding') }}
-            <select name="encoding" class="input" style="display:inline-block;width:auto" onchange="this.form.submit()">
+            <select name="encoding" class="input" style="display:inline-block;width:auto" data-autosubmit>
                 <option value="utf8" @selected($encoding === 'utf8')>UTF-8</option>
                 <option value="latin1" @selected($encoding === 'latin1')>Windows/Latin-1</option>
             </select>

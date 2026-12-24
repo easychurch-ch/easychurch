@@ -85,7 +85,7 @@
                     @if ($free->isNotEmpty())
                         <form method="post" action="{{ route('rota.events.duties', $ev->id) }}" class="plan-add-duty">
                             @csrf<input type="hidden" name="action" value="add"><input type="hidden" name="m" value="{{ $mm }}">
-                            <select name="duty_id" aria-label="Dienst ergänzen" onchange="if(this.value)this.form.submit()"><option value="">+ Dienst ergänzen …</option>@foreach ($free as $d)<option value="{{ $d->id }}">{{ $d->name }}</option>@endforeach</select>
+                            <select name="duty_id" aria-label="Dienst ergänzen" data-autosubmit="value"><option value="">+ Dienst ergänzen …</option>@foreach ($free as $d)<option value="{{ $d->id }}">{{ $d->name }}</option>@endforeach</select>
                         </form>
                     @endif
                 </div>
