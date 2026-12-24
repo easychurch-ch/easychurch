@@ -1,0 +1,30 @@
+# Jeden Tag, auch ohne Änderungen am Code: Haben die mitgelieferten Bibliotheken neu bekannt gewordene Sicherheitslücken?
+# Geprüft werden der Stand auf main und die zuletzt veröffentlichte Version, denn diese läuft in den Gemeinden.
+# Bei einem Fund oder wenn die Abfrage nicht gelingt, schlägt der Lauf fehl.
+name: Bibliotheken
+
+on:
+  schedule:
+    - cron: '17 4 * * *'   # täglich 04:17 UTC
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/libraries.yml', '.github/scripts/check-libraries.sh']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          tools: composer:v2
+      - name: Bibliotheken auf bekannte Sicherheitslücken prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check-libraries.sh

@@ -304,7 +304,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Niemand vergibt über Gruppen mehr Rechte, als er selbst hat (`App\Support\RightsGuard`). In Gruppen, die als Rolle markiert sind, nimmt nur auf, wer `people.groups.roles` hat; alle anderen schlagen vor. Dasselbe gilt, wenn die Mitgliedschaft über die Regeln der Standardrollen eine höhere Stufe gäbe als die eigene.
 - Eine Registrierung wird nur bis Stufe «Mitarbeiter» von selbst verknüpft. Ab «Leiter», bei Rechten aus einer Rolle und bei einer Adresse, die eine Gruppenleitung in den letzten 30 Tagen eingetragen hat, prüft das Sekretariat.
 - SSO übernimmt ein vorhandenes Konto mit Passwort oder aus der Registrierung nur bei gleicher E-Mail-Adresse. Danach gilt nur noch das SSO: Das alte Passwort und offene Sitzungen werden entfernt.
-- `composer audit` läuft bei jedem Push, jede Woche und vor jedem Release.
+- `composer audit` läuft bei jedem Push und vor jedem Release. Zusätzlich prüft der Workflow «Bibliotheken» täglich main und die veröffentlichten Versionen von easychurch, Kontaktkarten und Beamer (dort Bootstrap). Bei einem Fund schlägt er fehl; er eröffnet bewusst kein öffentliches Issue.
 - Dieselbe Grenze gilt für Spezialrollen, die Stufe einer Person und das Verknüpfen von Konten: Ausser Administratoren ändert niemand den eigenen Zugang oder gibt mehr Rechte, als er selbst hat.
 
 ## Anmeldung und Browser-Schutz (24.12.2026)
