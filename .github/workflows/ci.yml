@@ -1,12 +1,10 @@
-# Tests bei jedem Push (ohne Release) und einmal pro Woche.
+# Tests bei jedem Push (ohne Release). Die tägliche Kontrolle der Bibliotheken steht in libraries.yml.
 name: Tests
 
 on:
   push:
     branches: [master, main]
   pull_request:
-  schedule:
-    - cron: '17 4 * * 1'   # jeden Montag, auch ohne Änderungen: neu bekannt gewordene Lücken in Bibliotheken
 
 jobs:
   test:
