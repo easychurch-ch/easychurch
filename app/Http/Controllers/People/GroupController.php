@@ -10,6 +10,7 @@ use App\Support\GroupAccess;
 use App\Support\GroupSettingRequests;
 use App\Support\SmallGroupLeaderGroup;
 use App\Support\MemberRequests;
+use App\Support\RightsGuard;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\JsonResponse;
@@ -174,7 +175,7 @@ class GroupController extends Controller
         Gate::authorize('people.groups');
         $old = DB::table('people_groups')->where('id', $id)->first() ?? abort(404);
         $v = $this->data($request, $id);
-        DB::table('people_groups')->where('id', $id)->update($v + ['updated_at' => now()]);
+        RightsGuard::changeGroup($request->user(), $old, $v, fn () => DB::table('people_groups')->where('id', $id)->update($v + ['updated_at' => now()]));
         $diff = [];
         foreach ($v as $k => $new) {
             if ((string) $old->{$k} !== (string) $new) {
@@ -261,6 +262,11 @@ class GroupController extends Controller
         if (! Gate::allows('people.groups')) {
             return back()->with('status', MemberRequests::propose('group', $id, $d['person_id'], $request->user()));   // Leitung: Vorschlag, das Sekretariat bestätigt
         }
+        if (RightsGuard::blocksMember($request->user(), $id, $d['person_id'], $d['role'] ?? 'member')) {   // Gruppe verleiht Rechte: die Systemadministration bestätigt
+            $message = MemberRequests::propose('group', $id, $d['person_id'], $request->user(), needsRoles: true);
+
+            return back()->with('status', $message);
+        }
         DB::table('people_group_members')->updateOrInsert(['group_id' => $id, 'person_id' => $d['person_id']], ['role' => $d['role'] ?? 'member', 'updated_at' => now(), 'created_at' => now()]);
         Audit::log('people_group', $id, 'member_added', ['person' => ['from' => null, 'to' => $d['person_id']]]);
         \App\Support\LevelRules::sync($d['person_id']);   // Regeln und Rollen-Gruppen: Stufe nachrechnen
@@ -275,6 +281,7 @@ class GroupController extends Controller
         if (! Gate::allows('people.groups')) {   // Leitung: nur Mitglied ↔ Stellvertreter, die Leiter selbst bestimmt das Sekretariat
             abort_unless($role !== 'leader' && DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->value('role') !== 'leader', 403);
         }
+        abort_if(RightsGuard::raisesLevel($request->user(), $id, $person, $role), 403, 'Diese Funktion gibt der Person mehr Rechte, als du selbst hast. Bitte wende dich an die Systemadministration.');
         DB::table('people_group_members')->where(['group_id' => $id, 'person_id' => $person])->update(['role' => $role, 'updated_at' => now()]);
         \App\Support\LevelRules::sync($person);   // Leiter/Stellvertreter wirken auf die Regel «Leiter»
 

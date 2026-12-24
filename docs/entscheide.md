@@ -298,3 +298,10 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Das Symbol liegt als Art «icon» bei den Dateien des Raums, ohne neue Tabelle. Vom SVG bleiben nur Formen und Masse, die Farbe kommt vom Raum (`App\Modules\Reservations\RoomIcon`). Auf der Kachel hat es Vorrang vor dem Foto aus der Raumordnung.
 - Hochladen einzeln auf der Raumseite oder für viele Räume zusammen mit den Plänen: Die Raumnummer am Anfang des Dateinamens bestimmt den Raum.
 - Die echten Pläne mit Türen und Schliesspunkten gehören nicht ins öffentliche Repository.
+
+## Rechte und Konten (24.12.2026)
+
+- Niemand vergibt über Gruppen mehr Rechte, als er selbst hat (`App\Support\RightsGuard`). In Gruppen, die als Rolle markiert sind, nimmt nur auf, wer `people.groups.roles` hat; alle anderen schlagen vor. Dasselbe gilt, wenn die Mitgliedschaft über die Regeln der Standardrollen eine höhere Stufe gäbe als die eigene.
+- Eine Registrierung wird nur bis Stufe «Mitarbeiter» von selbst verknüpft. Ab «Leiter», bei Rechten aus einer Rolle und bei einer Adresse, die eine Gruppenleitung in den letzten 30 Tagen eingetragen hat, prüft das Sekretariat.
+- SSO übernimmt ein vorhandenes Konto mit Passwort oder aus der Registrierung nur bei gleicher E-Mail-Adresse. Danach gilt nur noch das SSO: Das alte Passwort und offene Sitzungen werden entfernt.
+- `composer audit` läuft bei jedem Push, jede Woche und vor jedem Release.

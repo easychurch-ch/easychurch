@@ -36,6 +36,19 @@ class PersonMatch
         return self::byEmail(self::email($user))->filter(fn ($p) => $p->user_id === null)->values();
     }
 
+    /**
+     * Hat diese Adresse der Person in den letzten 30 Tagen jemand eingetragen, der Personen nicht allgemein bearbeiten darf (Gruppenleitung)?
+     * Dann ist sie kein Nachweis dafür, dass das Postfach der Person gehört.
+     */
+    public static function emailUnverified(string $personId, string $email): bool
+    {
+        $ids = DB::table('people_contacts')->where(['person_id' => $personId, 'type' => 'email'])->whereRaw('lower(trim(value)) = ?', [Str::lower(trim($email))])->pluck('id')->all();
+        $authors = $ids === [] ? [] : DB::table('core_audit_log')->where(['entity' => 'people_contact', 'action' => 'created'])->whereIn('entity_id', $ids)
+            ->where('created_at', '>=', now()->subDays(30))->whereNotNull('user_id')->distinct()->pluck('user_id')->all();
+
+        return User::whereIn('id', $authors)->get()->contains(fn (User $u) => ! Permissions::can($u, 'people.write'));
+    }
+
     private static function norm(string $s): string
     {
         return Str::lower(Str::ascii(trim($s)));

@@ -190,7 +190,7 @@ return [
                 ['Wie füge ich jemanden einer Gruppe hinzu?', 'Öffne die Gruppe und tipp bei «Mitglieder» den Namen ins Feld «Person suchen und hinzufügen». Als Leiter einer Gruppe schlägst du die Person vor; das Sekretariat bestätigt die Aufnahme.'],
                 ['Wie kopiere ich die E-Mail-Adressen aller Mitglieder?', 'Klick bei «Mitglieder» auf die drei Punkte → «Alle E-Mail-Adressen kopieren». Leitung und Mitglieder sind dabei.'],
                 ['Was bedeuten gestrichelte Einträge mit + oder −?', 'Das sind Empfehlungen: <b>+</b> heisst «sollte aufgenommen werden», <b>−</b> heisst «sollte entfernt werden» (zum Beispiel bei den Kleingruppen-Leitern). Sie sind nur Hinweise und zählen nirgends mit.'],
-                ['Was ist «Ist eine Rolle»?', 'Mitglieder einer solchen Gruppe erhalten zusätzliche Rechte in easychurch. Das legt die Systemadministration fest; du kannst eine Änderung wünschen.'],
+                ['Was ist «Ist eine Rolle»?', 'Mitglieder einer solchen Gruppe erhalten zusätzliche Rechte in easychurch. Das legt die Systemadministration fest; du kannst eine Änderung wünschen. Auch neue Mitglieder einer solchen Gruppe bestätigt die Systemadministration.'],
             ],
         ],
         'groups-mine' => [
@@ -225,6 +225,7 @@ return [
             'intro' => 'Gruppenleiter schlagen neue Mitglieder vor. Erst mit deiner Bestätigung gehört die Person zur Gruppe, und die Leitung sieht ihre Daten (ohne sensible Felder).',
             'faq' => [
                 ['Worauf soll ich achten?', 'Passt die Person zur Gruppe und ist es die richtige Person (gleicher Name)? Im Zweifel frag beim Leiter nach.'],
+                ['Warum kann ich eine Aufnahme nicht bestätigen?', 'Die Gruppe verleiht Rechte in easychurch. Solche Aufnahmen bestätigt nur die Systemadministration.'],
                 ['Was passiert beim Ablehnen?', 'Der Vorschlag wird verworfen, die Person wird nicht aufgenommen.'],
             ],
         ],
@@ -584,6 +585,7 @@ return [
             'faq' => [
                 ['Was passiert beim Freischalten?', 'Das Konto wird angelegt und du siehst einmalig ein vorläufiges Passwort. Teile es der Person persönlich mit; sie ändert es danach im Profil. Verknüpfe das Konto anschliessend bei der Person unter «Benutzer», damit die richtige Stufe gilt.'],
                 ['Warum wurde diese Registrierung nicht automatisch zugeordnet?', 'Vorname, Nachname und E-Mail passten nicht eindeutig zu einer Person. Prüf, ob es die Person schon gibt, bevor du eine neue anlegst.'],
+                ['Was heisst «Bitte zuerst nachfragen»?', 'Die Angaben passen zu einer Person mit besonderen Rechten (ab Stufe «Leiter») oder mit einer E-Mail-Adresse, die eine Gruppenleitung vor Kurzem eingetragen hat. Frag die Person kurz an, am besten telefonisch, ob sie sich selbst registriert hat. Erst dann freischalten und mit der Person verknüpfen.'],
             ],
         ],
         'admin-audit' => [

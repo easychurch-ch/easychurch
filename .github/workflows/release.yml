@@ -63,6 +63,10 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: composer install --no-interaction --prefer-dist
 
+      - name: Bibliotheken auf bekannte Sicherheitslücken prüfen
+        if: steps.version.outputs.skip != 'true'
+        run: composer audit --locked --no-dev
+
       - name: Tests
         if: steps.version.outputs.skip != 'true'
         run: |

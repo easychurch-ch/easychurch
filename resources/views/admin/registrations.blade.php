@@ -14,7 +14,7 @@
             <tbody>
             @foreach ($pending as $r)
                 <tr><td><b>{{ trim($r->first_name.' '.$r->last_name) }}</b>@if ($r->username)<br><small class="muted">Wunsch: {{ $r->username }}</small>@endif</td>
-                    <td>{{ $r->email }}</td><td>{!! nl2br(e($r->message)) !!}</td><td>{{ dt($r->created_at)->format('d.m.Y H:i') }}</td>
+                    <td>{{ $r->email }}@if (in_array($r->id, $check, true))<br><small class="hint"><b>Bitte zuerst nachfragen:</b> Name und E-Mail passen zu einer Person mit besonderen Rechten oder mit einer kürzlich geänderten Adresse.</small>@endif</td><td>{!! nl2br(e($r->message)) !!}</td><td>{{ dt($r->created_at)->format('d.m.Y H:i') }}</td>
                     <td class="nowrap">
                         <form method="post" action="{{ route('admin.registrations.approve', $r->id) }}" class="inline">@csrf
                             <select name="tier" class="inline-select"><option value="community">{{ __('tier.community') }}</option><option value="staff">{{ __('tier.staff') }}</option></select>

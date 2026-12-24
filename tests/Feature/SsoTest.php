@@ -148,6 +148,34 @@ class SsoTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_vorhandenes_konto_mit_passwort_nur_bei_gleicher_adresse_und_ohne_altes_passwort(): void
+    {
+        $u = User::create(['username' => 'maria.sso', 'name' => 'Fremd', 'tier' => 'community', 'email' => 'fremd@example.org', 'password' => 'Altes-Passwort-1']);
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=c&state='.$state)->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertNull($u->refresh()->oidc_sub);
+
+        $u->forceFill(['email' => 'Maria.SSO@example.org'])->save();
+        $state = $this->begin();
+        $this->fakeProvider();
+        $this->get('/auth/callback?code=c&state='.$state);
+        $this->assertAuthenticatedAs($u);
+        $this->assertSame('sub-1', $u->refresh()->oidc_sub);
+        $this->assertNull($u->password);
+    }
+
+    public function test_link_zum_passwort_gilt_nach_der_sso_anmeldung_nicht_mehr(): void
+    {
+        $u = User::create(['username' => 'link'.Str::random(5), 'name' => 'L', 'tier' => 'community', 'email' => 'l@example.org']);
+        DB::table('core_registrations')->insert(['id' => (string) Str::uuid7(), 'first_name' => 'L', 'last_name' => 'L', 'email' => 'l@example.org', 'status' => 'linked', 'user_id' => $u->id, 'created_at' => now(), 'updated_at' => now()]);
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('register.complete', now()->addDay(), ['id' => $u->id]);
+        $this->get($url)->assertOk();
+        $u->forceFill(['oidc_sub' => 'sub-'.Str::random(6)])->save();
+        $this->get($url)->assertRedirect(route('login'));
+    }
+
     public function test_two_accounts_may_share_an_email_address(): void
     {
         // Z. B. «admin» und «rene» auf der Synology mit derselben Adresse: das Konto wird über die Konto-ID des Anbieters erkannt, nicht über die E-Mail

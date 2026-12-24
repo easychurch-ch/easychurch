@@ -22,7 +22,15 @@ class AccessLevel
      */
     public static function held(int $userId): array
     {
-        $person = DB::table('people_persons')->where('user_id', $userId)->whereNull('deleted_at')->first(['id', 'level']);
+        $id = DB::table('people_persons')->where('user_id', $userId)->whereNull('deleted_at')->value('id');
+
+        return $id ? self::heldByPerson($id) : ['visitor'];
+    }
+
+    /** Rollen, die eine Person mitbringt, auch ohne Konto. @return list<string> */
+    public static function heldByPerson(string $personId): array
+    {
+        $person = DB::table('people_persons')->where('id', $personId)->whereNull('deleted_at')->first(['id', 'level']);
         if (! $person) {
             return ['visitor'];
         }
@@ -32,6 +40,17 @@ class AccessLevel
         $levels = array_merge($levels, LevelRules::levelsFor($person->id));   // Regeln der Standardrollen (Felder, Gruppen, Leitung)
 
         return array_values(array_unique(array_filter($levels, fn ($l) => in_array($l, User::LEVELS, true))));
+    }
+
+    /**
+     * Bringt die Person Rechte mit, die eine reine E-Mail-Bestätigung nicht freischalten soll? Ab «Leiter» oder mit Rechten aus einer
+     * Rollen-Gruppe verknüpft das Sekretariat das Konto von Hand.
+     */
+    public static function isElevated(string $personId): bool
+    {
+        return LevelMatrix::rank(self::highest(self::heldByPerson($personId))) >= LevelMatrix::rank('leader')
+            || DB::table('people_group_members as m')->join('people_groups as g', 'g.id', '=', 'm.group_id')->join('people_group_grants as gg', 'gg.group_id', '=', 'g.id')
+                ->where('m.person_id', $personId)->where('g.is_role', true)->exists();
     }
 
     /** Höchste der Rollen (bestimmt die grobe Stufe). @param list<string> $levels */

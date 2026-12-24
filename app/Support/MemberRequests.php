@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Aufnahme-Vorschläge: Eine Gruppenleitung schlägt eine Person vor, das Sekretariat (Recht people.groups.approve) bestätigt.
@@ -15,7 +16,7 @@ class MemberRequests
     private const TABLE = ['group' => ['people_group_members', 'group_id', 'people_groups', 'people_group'], 'small' => ['people_small_group_members', 'small_group_id', 'people_small_groups', 'people_small_group']];
 
     /** Vorschlag anlegen. @return string Meldung für den Leiter */
-    public static function propose(string $kind, string $targetId, string $personId, User $by): string
+    public static function propose(string $kind, string $targetId, string $personId, User $by, bool $needsRoles = false): string
     {
         [$members, $col] = self::TABLE[$kind];
         if (DB::table($members)->where([$col => $targetId, 'person_id' => $personId])->exists()) {
@@ -29,6 +30,10 @@ class MemberRequests
             'requested_by' => $by->id, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
         Audit::log(self::TABLE[$kind][3], $targetId, 'member_proposed', ['person' => ['from' => null, 'to' => $personId]]);
 
+        if ($needsRoles) {
+            return 'Diese Gruppe verleiht Rechte. Die Aufnahme ist vorgeschlagen; sie gilt, sobald die Systemadministration sie bestätigt hat.';
+        }
+
         return 'Die Aufnahme ist vorgeschlagen. Sobald das Sekretariat sie bestätigt hat, gehört die Person zur Gruppe.';
     }
 
@@ -38,6 +43,9 @@ class MemberRequests
         $r = DB::table('people_member_requests')->where(['id' => $id, 'status' => 'pending'])->first();
         if (! $r) {
             return false;
+        }
+        if ($r->kind === 'group' && RightsGuard::blocksMember($by, $r->target_id, $r->person_id, $r->role)) {
+            throw ValidationException::withMessages(['request' => 'Diese Gruppe verleiht Rechte. Die Aufnahme kann nur die Systemadministration bestätigen.']);
         }
         [$members, $col, , $entity] = self::TABLE[$r->kind];
         DB::transaction(function () use ($r, $by, $members, $col, $entity) {

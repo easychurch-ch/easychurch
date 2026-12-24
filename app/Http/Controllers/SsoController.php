@@ -86,6 +86,13 @@ class SsoController extends Controller
             if ($existing && ($existing->is_local || ($existing->oidc_sub && $existing->oidc_sub !== $p['sub']))) {
                 return $this->fail('Dieser Benutzername ist bereits vergeben. Bitte wende dich an das Sekretariat.');
             }
+            // Ein Konto aus der Registrierung oder mit Passwort kann jemand anderem gehören: nur übernehmen, wenn auch die E-Mail-Adresse übereinstimmt
+            if ($existing && ($existing->password !== null || DB::table('core_registrations')->where('user_id', $existing->id)->exists())
+                && (empty($p['email']) || Str::lower(trim((string) $existing->email)) !== Str::lower(trim((string) $p['email'])))) {
+                Audit::log('user', (string) $existing->id, 'sso_conflict', ['username' => ['from' => null, 'to' => $p['username']]]);
+
+                return $this->fail('Zu deinem Benutzernamen gibt es schon ein Konto mit einer anderen E-Mail-Adresse. Bitte wende dich an das Sekretariat.');
+            }
             $user = $existing ?? $this->adoptAutoCreated($p) ?? new User(['username' => $p['username'], 'is_local' => false]);
             $user->oidc_sub = $p['sub'];
         }
@@ -106,6 +113,11 @@ class SsoController extends Controller
         }
         if ($reported !== null) {
             $attrs['sso_email'] = $reported;
+        }
+        if ($user->exists && $user->password !== null) {   // Ab jetzt nur noch SSO: ein früher gesetztes Passwort und alle offenen Sitzungen gelten nicht mehr
+            $attrs['password'] = null;
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            Audit::log('user', (string) $user->id, 'password_removed', ['via' => ['from' => null, 'to' => 'sso']]);
         }
         $user->forceFill($attrs + ($user->email_verified_at ? [] : ['email_verified_at' => now()]))->save();   // SSO-Konten sind vertrauenswürdig
         if ($isNew) {
