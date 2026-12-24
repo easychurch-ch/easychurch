@@ -105,6 +105,7 @@ class Navigation
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
                 ['admin.system', 'admin.system*', __('nav.system'), 'activity', 'staff', null],
+                ['admin.security', 'admin.security*', __('nav.security'), 'shield', 'staff', ['admin.system'], 'admin.system'],   // auch das Ansehen braucht das Recht
                 ['admin.roles', 'admin.roles*', __('nav.roles'), 'shield', 'staff', null],
                 ['admin.event-groups', 'admin.event-groups*', 'Termingruppen', 'calendar', 'staff', null],
                 ['admin.support', 'admin.support*', 'Austausch-Kanäle', 'chat', 'staff', ['chat.manage']],
@@ -132,7 +133,7 @@ class Navigation
     private static function systemSections(): array
     {
         return [
-            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null,
+            ['system', __('nav.system'), 'activity', ['admin.system' => 'Übersicht', 'admin.settings' => null, 'admin.security' => null,
                 'danger' => ['label' => __('nav.dangerZone'), 'danger' => true, 'routes' => ['admin.auth' => null, 'admin.import' => null, 'admin.migration' => null, 'admin.reset' => null]]]],
             ['roles', __('nav.roles'), 'shield', ['admin.roles' => null]],
             ['content', 'Inhalte', 'fields', ['admin.fields' => null, 'admin.event-groups' => null, 'admin.support' => null]],

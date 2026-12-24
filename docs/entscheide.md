@@ -315,3 +315,12 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Skripte laufen nur aus eigenen Dateien oder mit dem Einmalwert der Anfrage (Content-Security-Policy). In Vorlagen darum keine Attribute wie `onclick`, sondern `data-confirm`, `data-autosubmit`, `data-print`; `<script>` in Blade bekommt den Einmalwert von selbst. Ein Test prüft das.
 - HTML aus Eingaben wird mit `App\Support\SafeHtml` neu aufgebaut, beim Speichern und beim Anzeigen.
 - Im Betrieb geht der Link zum Passwort nach einer Registrierung immer per E-Mail.
+
+## Sicherheitsprüfung (24.12.2026)
+
+- Wunsch René: Die Sicherheits-Checkliste ist keine Datei im Repository, sondern ein Tab unter System (`App\Support\Security`). Ein Teil prüft sich selbst, den Rest bestätigt jemand mit einem Kästchen; Name und Datum werden gespeichert.
+- Was easychurch nicht zuverlässig herausfindet, heisst «nicht prüfbar», nie «in Ordnung». Bei den Ports gilt als Gegenprobe, dass easychurch selbst von aussen erreichbar ist.
+- Die Seite nennt Schwachstellen der eigenen Installation. Darum braucht auch das Ansehen das Recht `admin.system`, und die Ergebnisse stehen nicht im Protokoll.
+- Fremde Dienste (portchecker.io, Shodan InternetDB) nur auf Knopfdruck, nur für die Adresse aus `APP_URL`, höchstens einmal pro Minute.
+- Synology: gleiches DSM-Konto wie «Synology-Benutzer», nur lesende Aufrufe. Beantwortet DSM einen Punkt, verschwindet er aus der Liste zum Bestätigen.
+- Kommt eine Bibliothek oder ein Plugin dazu, `PhpFunctions` nachführen und die Tests mit der Sperrliste laufen lassen: `php -d disable_functions=… vendor/bin/phpunit`. `InstallerFilesTest` braucht dabei selbst `exec` und schlägt fehl.

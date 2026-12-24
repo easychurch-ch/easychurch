@@ -18,6 +18,10 @@ Konzept und Entscheide stammen aus dem Vorgänger myChurchPortal (Next.js, Repo 
 - Version steht in `VERSION`; ein Tag `vX.Y.Z` löst die GitHub-Action «Release» aus (Zip mit `vendor/`)
 - Update-Prüfung: `EASYCHURCH_UPDATE_REPO` in der `.env`, `php artisan easychurch:update-check`, Anzeige unter Administration → System
 
+## Sicherheit
+- Nach der Installation: Administration → System → **Sicherheitsprüfung**. easychurch prüft dort Server, PHP, Datenbank, Webseite und Synology selbst und führt durch die Punkte zum Bestätigen. Dort steht auch, welche PHP-Funktionen gebraucht werden und welche man sperren kann.
+- Lücke gefunden? Bitte direkt an info@easychurch.ch melden, nicht öffentlich.
+
 ## Aufruf lokal (Laragon)
 - http://localhost/easychurch (die `.htaccess` im Projektordner leitet nach `public/`) oder http://easychurch.test
 

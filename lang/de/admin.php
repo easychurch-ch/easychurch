@@ -35,6 +35,9 @@ return [
         'actions' => [
             'invited' => 'eingeladen',
             'mail_test' => 'Testmail verschickt',
+            'checked' => 'geprüft',
+            'confirmed' => 'bestätigt',
+            'reopened' => 'wieder geöffnet',
             'nda_accepted' => 'Datenschutzhinweis bestätigt',
             'admin_granted' => 'zum Administrator gemacht',
             'admin_revoked' => 'Administratorrolle entzogen',

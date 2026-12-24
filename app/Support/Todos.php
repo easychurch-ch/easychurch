@@ -8,6 +8,7 @@ use App\Modules\Keys\Keys;
 use App\Modules\Reservations\Rooms;
 use App\Modules\Rota\RotaSwaps;
 use App\Support\Plugins\Plugins;
+use App\Support\Security\SecurityCheck;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -38,6 +39,10 @@ class Todos
                 fn () => self::pendingMigrations()],
             ['admin.system', 'admin.system', 'orange', ':n neue Version verfügbar|:n neue Versionen verfügbar',
                 fn () => UpdateCheck::available() ? 1 : 0],
+            ['admin.security', 'admin.system', 'red', ':n Problem bei der Sicherheitsprüfung|:n Probleme bei der Sicherheitsprüfung',
+                fn () => SecurityCheck::failures()],
+            ['admin.security', 'admin.system', 'orange', 'Sicherheitsprüfung nicht vollständig oder älter als 3 Monate|',
+                fn () => SecurityCheck::incomplete()],
             ['admin.registrations', 'admin.users', 'orange', ':n offene Registrierung|:n offene Registrierungen',
                 fn () => DB::table('core_registrations')->where('status', 'pending')->count()],
             ['people.groups.changes', 'people.groups.roles', 'orange', ':n Änderungswunsch zu einer Gruppe|:n Änderungswünsche zu Gruppen',

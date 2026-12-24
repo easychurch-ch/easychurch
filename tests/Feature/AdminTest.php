@@ -66,13 +66,13 @@ class AdminTest extends TestCase
         $admin = $this->user('admin');
         $this->actingAs($admin)->get('/admin/system')->assertOk()->assertSee('tab-danger')->assertDontSee('section-subtabs');
         $tabs = \App\Support\Navigation::for($admin)['tabs'];
-        $this->assertSame(['Übersicht', 'Einstellungen', 'Danger Zone'], array_column($tabs, 'label'));
-        $this->assertSame(['Anmeldung & SSO', 'Import & Export', 'Migration', 'Werkreset'], array_column($tabs[2]['children'], 'label'));
-        $this->assertSame(route('admin.auth'), $tabs[2]['url'], 'führt auf die erste Seite');
+        $this->assertSame(['Übersicht', 'Einstellungen', 'Sicherheitsprüfung', 'Danger Zone'], array_column($tabs, 'label'));
+        $this->assertSame(['Anmeldung & SSO', 'Import & Export', 'Migration', 'Werkreset'], array_column($tabs[3]['children'], 'label'));
+        $this->assertSame(route('admin.auth'), $tabs[3]['url'], 'führt auf die erste Seite');
 
         foreach (['auth', 'import', 'migration', 'reset'] as $i => $page) {
             $this->get('/admin/'.$page)->assertOk()->assertSee('tab active tab-danger')->assertSee('section-subtabs');
-            $tab = \App\Support\Navigation::for($admin)['tabs'][2];
+            $tab = \App\Support\Navigation::for($admin)['tabs'][3];
             $this->assertSame([$i], array_keys(array_filter(array_column($tab['children'], 'active'))));
         }
 

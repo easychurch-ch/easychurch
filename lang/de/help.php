@@ -611,6 +611,20 @@ return [
                 ['Was ist die «Danger Zone»?', 'Der rote Tab fasst die Seiten zusammen, auf denen ein Fehler grosse Folgen haben kann: Anmeldung & SSO, Import & Export, Migration und Werkreset. Du findest sie dort als Untertabs. Migration und Werkreset sehen nur Administratoren. Erstelle vorher am besten eine Sicherung.'],
             ],
         ],
+        'admin-security' => [
+            'area' => 'admin', 'title' => 'Sicherheitsprüfung', 'menu' => 'admin', 'can' => ['admin.system'], 'routes' => ['admin.security'],
+            'intro' => 'Zeigt, wie gut eure Installation geschützt ist. Einen Teil prüft easychurch selbst, den Rest bestätigst du von Hand.',
+            'faq' => [
+                ['Wie fange ich an?', 'Wähl zuerst, wo easychurch läuft. Klick dann auf <b>«Jetzt prüfen»</b> und arbeite die roten Punkte zuerst ab, danach die orangen. Zum Schluss gehst du die Punkte zum Bestätigen durch.'],
+                ['Was heisst «nicht prüfbar»?', 'easychurch konnte es nicht zuverlässig herausfinden. Das ist kein Fehler, aber auch keine Entwarnung. Beim Punkt steht, wie du selbst nachsiehst.'],
+                ['Was passiert bei «Von aussen prüfen»?', 'Zwei fremde Dienste, portchecker.io und Shodan, melden, welche Ports eurer Adresse aus dem Internet erreichbar sind. Sie erfahren dabei nur die Adresse des Servers, keine Personendaten. Geprüft wird nur, wenn du auf den Knopf klickst.'],
+                ['Warum prüft easychurch die Synology nicht?', 'Dafür braucht es ein DSM-Konto unter Danger Zone → Anmeldung & SSO. Ohne dieses Konto erscheinen die Punkte zur Synology in der Liste zum Bestätigen. easychurch liest die Einstellungen nur und ändert nichts.'],
+                ['Warum ist ein bestätigter Punkt wieder offen?', 'Manches muss man regelmässig wiederholen, zum Beispiel das Protokoll ansehen. Nach der angegebenen Zeit wird der Punkt wieder fällig.'],
+                ['Was wähle ich bei Punkten, die uns nicht betreffen?', 'Setz das Häkchen bei <b>«trifft nicht zu»</b>. Der Punkt zählt dann als erledigt.'],
+                ['Was mache ich mit der Zeile «disable_functions»?', 'Kopiere sie und trag sie im PHP-Profil des Webservers ein. Damit kann ein Angreifer über PHP keine Befehle auf dem Server starten. Trag sie nicht bei der geplanten Aufgabe ein: Diese braucht «proc_open», sonst läuft das nächtliche Backup nicht mehr.'],
+                ['Wer sieht diese Seite?', 'Nur wer das Recht «System» hat. Die Ergebnisse stehen nicht im Protokoll.'],
+            ],
+        ],
         'admin-settings' => [
             'area' => 'admin', 'title' => 'Einstellungen', 'menu' => 'admin', 'routes' => ['admin.settings'],
             'intro' => 'Name der Gemeinde, Logo, E-Mail-Versand und Betrieb.',
