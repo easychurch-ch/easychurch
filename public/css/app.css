@@ -2010,3 +2010,10 @@ a.chat-mention:hover { text-decoration: underline; }
 @media (max-width: 900px) { .sec-save { bottom: 64px; } }
 .sec-line { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--soft); }
 .sec-line code { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+/* Geplante Aufgaben: Karten in Spalten, Knopf immer unten */
+.task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 18px; }
+.task { display: flex; flex-direction: column; border-top: 3px solid var(--sec); }
+.task h3 { margin: 0; }
+.task p { margin: 6px 0 12px; }
+.task form { margin-top: auto; padding-top: 14px; }

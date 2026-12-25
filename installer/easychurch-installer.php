@@ -1201,6 +1201,6 @@ $head = $bad
     ? '<h2 class="bad">Eingerichtet, aber die Prüfung meldet Fehler</h2><div class="err">Die Installation ist nicht vollständig in Ordnung. Details siehe unten. Wenn der Fehler behoben ist, auf «Erneut prüfen» klicken.</div>'
     : '<h2>easychurch ist eingerichtet ✓</h2><p>Version '.h((string) ($S['version'] ?? '')).'. Melde dich unter <code>'.h($url).'/login</code> mit der «System-Anmeldung» an (Benutzer <code>'.h((string) ($S['admin_user'] ?? 'root')).'</code>).</p>';
 page('Fertig', 4, '<div class="card">'.$head.'<table>'.$rows.'</table>'
-    .'<p><b>Nächste Schritte:</b></p><ol><li>Unter Administration → System → Danger Zone → Anmeldung &amp; SSO die Synology-Anmeldung einrichten.</li><li>Den Aufgabenplaner einrichten (jede Minute <code>php artisan schedule:run</code>), siehe <code>docs/installation.md</code>.</li></ol>'
+    .'<p><b>Nächste Schritte:</b></p><ol><li>Unter Administration → System → Danger Zone → Anmeldung &amp; SSO die Synology-Anmeldung einrichten.</li><li>Den Aufgabenplaner einrichten, sonst laufen weder Backup noch E-Mails zu Nachrichten. Die Anleitung mit der Zeile zum Kopieren steht unter Administration → System → Geplante Aufgaben.</li></ol>'
     .'<form method="get" style="display:inline"><button class="btn sec">Erneut prüfen</button></form> '
     .form_open('finish').'<button class="btn" style="margin-left:6px">Installer löschen und zur Anmeldung →</button></form></div>');

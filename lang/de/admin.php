@@ -36,6 +36,7 @@ return [
             'invited' => 'eingeladen',
             'mail_test' => 'Testmail verschickt',
             'checked' => 'geprüft',
+            'started' => 'von Hand gestartet',
             'confirmed' => 'bestätigt',
             'reopened' => 'wieder geöffnet',
             'nda_accepted' => 'Datenschutzhinweis bestätigt',

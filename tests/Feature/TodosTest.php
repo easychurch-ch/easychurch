@@ -7,6 +7,7 @@ use App\Support\Permissions;
 use App\Support\Security\SecurityCheck;
 use App\Support\Todos;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -37,6 +38,7 @@ class TodosTest extends TestCase
 
     public function test_orange_dot_in_menu_gear_and_page_banner(): void
     {
+        DB::table('core_schedule_triggers')->updateOrInsert(['source' => 'cli'], ['last_at' => now(), 'previous_at' => null]);   // geplante Aufgaben laufen, sonst rot
         $this->mismatch();
         $admin = $this->admin();
         $own = Todos::for($admin)['admin.users'];

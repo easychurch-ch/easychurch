@@ -34,9 +34,6 @@ class PhpFunctions
         'highlight_file' => 'nur die Fehlerseite bei APP_DEBUG=true',
     ];
 
-    /** Braucht nur die geplante Aufgabe (Kommandozeile), nie der Webserver. */
-    public const SCHEDULER = ['proc_open' => 'geplante Aufgabe: nächtliches Backup, Update-Prüfung, Sammelmails'];
-
     /** Können im Webserver gesperrt werden. */
     public const BLOCK = ['exec', 'shell_exec', 'system', 'passthru', 'popen', 'proc_open', 'pcntl_exec', 'pcntl_fork', 'dl', 'show_source', 'phpinfo',
         'symlink', 'link', 'chown', 'chgrp', 'pfsockopen', 'stream_socket_server', 'posix_kill', 'posix_setuid', 'posix_mkfifo'];

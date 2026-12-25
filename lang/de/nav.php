@@ -10,6 +10,7 @@ return [
     'roles' => 'Rollen & Rechte',
     'system' => 'System',
     'settings' => 'Einstellungen',
+    'schedule' => 'Geplante Aufgaben',
     'security' => 'Sicherheitsprüfung',
     'audit' => 'Protokoll',
     'profile' => 'Mein Profil',

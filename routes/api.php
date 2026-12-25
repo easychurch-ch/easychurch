@@ -3,6 +3,9 @@
 use App\Http\Controllers\Api\PluginApiController;
 use Illuminate\Support\Facades\Route;
 
+// Anstoss der geplanten Aufgaben von aussen, z. B. aus dem Aufgabenplaner der Synology (App\Support\ScheduledTasks)
+Route::get('/cron/{token}', \App\Http\Controllers\Api\CronController::class)->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('api.cron');
+
 // Plugin-API v1 (/api/plugin/v1): Anmeldung mit dem Schlüssel des Plugins, Begrenzung pro Plugin. Beschreibung: docs/plugins.md
 Route::prefix('plugin/v1')->middleware(['plugin.api', 'throttle:plugin-api'])->name('api.plugin.')->group(function () {
     $c = PluginApiController::class;
