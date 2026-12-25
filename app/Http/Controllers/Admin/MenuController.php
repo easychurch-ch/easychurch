@@ -12,15 +12,31 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Darstellung → Menü: Abschnitte, eigene Menüpunkte für externe Seiten und Abschnitt der Plugins (ändern mit dem Recht admin.design). */
+/** Darstellung → Menü: Abschnitte, eigene Menüpunkte für externe Seiten und der ganze Aufbau per Ziehen (ändern mit dem Recht admin.design). */
 class MenuController extends Controller
 {
     public function index(): View
     {
         \App\Support\AdminAccess::view('admin.design', 'admin.menu');
 
-        return view('admin.menu', ['items' => CustomMenu::items(), 'sections' => CustomMenu::sections(),
-            'plugins' => \App\Support\Plugins\Plugins::all(), 'pluginSections' => CustomMenu::pluginSections()]);
+        // Nach einem Eingabefehler die Angaben behalten: Aufbau und Abschnitte so, wie sie auf der Seite standen
+        $layout = $sections = null;
+        if (old('layout') !== null) {
+            $layout = CustomMenu::parseLayout((array) old('layout'));
+            $sections = self::sorted(array_values(array_filter((array) old('sections'), fn ($s) => ! empty($s['id']) && empty($s['delete']))), $layout);
+            $sections = array_map(fn ($s) => ['id' => $s['id'], 'label' => (string) ($s['label'] ?? ''), 'fixed' => $s['id'] === CustomMenu::SYNOLOGY], $sections);
+        }
+
+        return view('admin.menu', ['board' => CustomMenu::board($layout, $sections), 'items' => CustomMenu::items()]);
+    }
+
+    /** Abschnitte in die Reihenfolge der Seite bringen; neue (ohne Platz im Aufbau) kommen ans Ende. */
+    private static function sorted(array $sections, array $layout): array
+    {
+        $pos = array_flip($layout['sections']);
+        usort($sections, fn ($a, $b) => ($pos[$a['id'] ?? ''] ?? PHP_INT_MAX) <=> ($pos[$b['id'] ?? ''] ?? PHP_INT_MAX));
+
+        return $sections;
     }
 
     public function save(Request $request): RedirectResponse
@@ -31,8 +47,8 @@ class MenuController extends Controller
             'sections.*.id' => ['nullable', 'string', 'max:40'],
             'sections.*.label' => ['nullable', 'string', 'max:40'],
             'sections.*.delete' => ['nullable'],
-            'plugins' => ['nullable', 'array'],
-            'plugins.*' => ['nullable', 'string', 'max:40'],
+            'layout' => ['nullable', 'array', 'max:300'],   // siehe CustomMenu::parseLayout()
+            'layout.*' => ['string', 'max:100'],
             'items.*.section' => ['nullable', 'string', 'max:40'],
             'items' => ['nullable', 'array', 'max:20'],
             'items.*.id' => ['nullable', 'string', 'max:40'],
@@ -42,6 +58,7 @@ class MenuController extends Controller
             'items.*.tabs' => ['nullable', 'string', 'max:4000'],
             'items.*.delete' => ['nullable'],
         ]);
+        $layout = isset($d['layout']) ? CustomMenu::parseLayout($d['layout']) : null;
         // Abschnitte: neue bekommen einen Schlüssel aus dem Namen; der Abschnitt der Dateiablage bleibt (Name gilt auch unter Anmeldung & SSO)
         $sections = [];
         $used = [CustomMenu::SYNOLOGY];
@@ -104,7 +121,8 @@ class MenuController extends Controller
             $used[] = $i['id'] = $id;
         }
         unset($i);
-        CustomMenu::save($items, $sections, array_filter((array) ($d['plugins'] ?? [])));
+        // Abschnitte in der Reihenfolge der Seite
+        CustomMenu::save($items, $layout ? self::sorted($sections, $layout) : $sections, CustomMenu::pluginSections(), $layout);
 
         return back()->with('status', 'Menü gespeichert.');
     }

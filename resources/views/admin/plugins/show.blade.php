@@ -42,6 +42,35 @@
         </section>
 
         <section class="card pad">
+            <h2>{!! Icon::svg('list', 16) !!} Platz im Menü</h2>
+            @php
+                $key = 'plugin-'.$p->id;
+                $here = '';
+                foreach ($menu as $s) {
+                    foreach ($s['items'] as $i) {
+                        $here = $i['key'] === $key ? 'section:'.$s['id'] : (in_array($key, array_column($i['nested'], 'key'), true) ? '>'.$i['key'] : $here);
+                    }
+                }
+            @endphp
+            <form method="post" action="{{ route('admin.plugins.menu', $p->id) }}">
+                @csrf @method('put')
+                <label for="p-place">Wo steht «{{ $p->manifest['menu']['label'] ?? '' ?: $p->name }}»?</label>
+                <select id="p-place" name="place" @disabled(! $canMenu)>
+                    @foreach ($menu as $s)
+                        <optgroup label="{{ $s['label'] ?: 'Oberster Teil (ohne Überschrift)' }}">
+                            <option value="section:{{ $s['id'] }}" @selected($here === 'section:'.$s['id'])>{{ $s['label'] ? 'Im Abschnitt «'.$s['label'].'»' : 'Im obersten Teil' }}</option>
+                            @foreach ($s['items'] as $i)
+                                @unless (in_array($i['key'], [$key, \App\Support\CustomMenu::PINNED], true))<option value=">{{ $i['key'] }}" @selected($here === '>'.$i['key'])>Eingerückt unter «{{ $i['label'] }}»</option>@endunless
+                            @endforeach
+                        </optgroup>
+                    @endforeach
+                </select>
+                @if ($canMenu)<button class="btn btn-light" type="submit" style="margin-top:10px">Speichern</button>@endif
+            </form>
+            <p class="muted small" style="margin-top:10px">Die genaue Reihenfolge legst du durch Ziehen fest: <a href="{{ route('admin.menu') }}">Darstellung → Menü</a>.</p>
+        </section>
+
+        <section class="card pad">
             <h2>Rechte im Plugin</h2>
             <p class="muted small">Vergeben unter <a href="{{ route('admin.roles') }}#theme-plugins">Rollen &amp; Rechte</a> (Block «Plugins»). Menüpunkt und Kachel sieht, wer «{{ $p->manifest['permissions'][$p->manifest['menu']['permission'] ?? 'view'] ?? 'view' }}» hat.</p>
             <ul>

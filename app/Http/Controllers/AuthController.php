@@ -184,10 +184,28 @@ class AuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $sso = (bool) $request->user()?->oidc_sub;
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        // Wer über die Synology angemeldet war, ist dort noch angemeldet und kann sich auf der nächsten Seite auch dort abmelden
+        return redirect()->route($sso && self::synologyLogout() ? 'logged-out' : 'login');
+    }
+
+    /** Seite nach dem Abmelden mit der Wahl, sich auch bei der Synology abzumelden. */
+    public function loggedOut(Request $request): View|RedirectResponse
+    {
+        if (! $url = self::synologyLogout()) {
+            return redirect()->route('login');
+        }
+
+        // Browser schicken das Synology-Cookie in einem eingebetteten Rahmen nur mit, wenn beide unter derselben Adresse laufen. Sonst braucht es ein eigenes Fenster.
+        return view('auth.logged-out', ['url' => $url, 'embed' => parse_url($url, PHP_URL_HOST) === $request->getHost()]);
+    }
+
+    private static function synologyLogout(): ?string
+    {
+        return \App\Support\Oidc::synologyLogoutUrl(url('/auth/callback'));
     }
 }

@@ -7,7 +7,7 @@
     $nav = Navigation::for($user);
     $subtabs = collect($nav['tabs'])->firstWhere('active', true)['children'] ?? [];   // Untertabs des aktiven Tabs
     $hasAdmin = $nav['management'] || $nav['infrastructure'] || $nav['system'];
-    $current = collect($nav['main'])->merge($nav['custom'])->firstWhere('active', true);
+    $pills = Navigation::pills($nav);
     $openLogin = ! $user && (request()->has('login') || $errors->has('username'));
     $theme = \App\Support\Design::current()['theme'] ?? 'light';
     $helpTopic = $user ? \App\Support\Help::forRequest() : null;
@@ -22,31 +22,15 @@
     <style id="design">{!! \App\Support\Design::css() !!}</style>
     <script>try{var t=localStorage.getItem('ec-theme')||@json($theme);if(t==='system')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}</script>
 </head>
-<body class="page-{{ $nav['section'] ?? 'other' }}{{ $current && $current['children'] ? ' has-subnav' : '' }}@hasSection('sidebar') has-filter @endif">
+<body class="page-{{ $nav['section'] ?? 'other' }}{{ $pills ? ' has-subnav' : '' }}@hasSection('sidebar') has-filter @endif">
 <div class="shell">
     <aside class="sidebar{{ $nav['inAdmin'] ? ' show-settings' : '' }} no-anim" id="side">
         @php $logo = logo_info(); @endphp
         <a class="brand{{ $logo["custom"] ? " brand-logo" : "" }}" href="{{ route("home") }}" title="{{ site_name() }}"><img src="{{ $logo["url"] }}" alt="{{ $logo["custom"] ? site_name() : "" }}" class="brand-img">@unless ($logo["custom"])<span>{{ site_name() }}</span>@endunless</a>
         <div class="side-panels">
             <nav id="sidebar" class="side-panel panel-main" aria-label="{{ __('nav.mainMenu') }}" @if ($nav['inAdmin']) aria-hidden="true" inert @endif>
-                <ul class="nav">
-                    @foreach ($nav['main'] as $i)
-                        <li>
-                            <a class="nav-link{{ $i['active'] ? ' active' : '' }}" data-nav="{{ $i['key'] }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>
-                            @if ($i['active'] && $i['children'])
-                                <ul class="subnav">
-                                    @foreach ($i['children'] as $c)
-                                        <li><a class="sub-link{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }}@if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a></li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                        </li>
-                    @endforeach
-                </ul>
-                {{-- Eigene Menüpunkte und Plugins ohne Abschnitt: zuunterst im ersten Abschnitt; danach die Abschnitte (Darstellung → Menü) --}}
-                @if ($nav['extra'])
-                    @include('layouts.nav-items', ['items' => $nav['extra']])
-                @endif
+                {{-- Aufbau (Reihenfolge, Abschnitte, untergeordnete Punkte) wie unter Darstellung → Menü zusammengestellt --}}
+                @include('layouts.nav-items', ['items' => $nav['top']])
                 @foreach ($nav['sections'] as $s)
                     <div class="nav-divider" role="separator"><span>{{ $s['label'] }}</span></div>
                     @include('layouts.nav-items', ['items' => $s['items']])
@@ -182,9 +166,9 @@
             </div>
         </header>
 
-        @if ($current && $current['children'])
+        @if ($pills)
             <nav class="pills" aria-label="Unterseiten">
-                @foreach ($current['children'] as $c)
+                @foreach ($pills as $c)
                     <a class="pill{{ $c['active'] ? ' active' : '' }}" href="{{ $c['url'] }}">{{ $c['label'] }} @if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a>
                 @endforeach
             </nav>
@@ -258,7 +242,7 @@
                 @if ($g['label'] !== '')<h3>{{ $g['label'] }}</h3>@endif
                 <ul>
                     @foreach ($g['items'] as $i)
-                        <li><a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 20) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
+                        <li{!! ! empty($i['nested']) ? ' class="more-group"' : '' !!}><a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 20) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>@if (! empty($i['nested']))<ul>@foreach ($i['nested'] as $c)<li><a class="{{ $c['active'] ? 'active' : '' }}" href="{{ $c['url'] }}" @if ($c['active']) aria-current="page" @endif>{!! Icon::svg($c['icon'], 18) !!}<span>{{ $c['label'] }}</span>@if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a></li>@endforeach</ul>@endif</li>
                     @endforeach
                 </ul>
             @endforeach

@@ -386,4 +386,39 @@ class SsoTest extends TestCase
         $this->get('/auth/callback?code=abc&state='.$state)->assertRedirect(route('home'));   // trotz des ersten Fehlers angemeldet
         $this->assertAuthenticated();
     }
+
+    private function ssoUser(): User
+    {
+        $user = new User(['username' => 'sso.'.Str::random(6), 'name' => 'Maria SSO', 'is_local' => false]);
+        $user->forceFill(['oidc_sub' => 'sub-'.Str::random(6), 'email' => Str::random(6).'@example.org', 'email_verified_at' => now()])->save();
+
+        return $user;
+    }
+
+    public function test_logout_offers_to_sign_out_of_the_synology_too(): void
+    {
+        $this->actingAs($this->ssoUser())->post('/logout')->assertRedirect(route('logged-out'));
+        $this->assertGuest();
+        $r = $this->get('/logged-out')->assertOk()->assertSee('Du bist von easychurch abgemeldet')->assertSee('Auch bei Synology abmelden')->assertSee('data-embed="0"', false);
+        $this->assertSame(1, preg_match('/data-url="([^"]+)"/', $r->getContent(), $m));
+        $url = html_entity_decode($m[1]);
+        $this->assertStringStartsWith(self::ISSUER.'/SSOOauth.cgi?', $url);
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertSame(['ec-client', 'logout', url('/auth/callback')], [$q['app_id'], $q['method'], $q['redirect_uri']]);
+    }
+
+    public function test_logout_page_embeds_the_synology_on_the_same_host(): void
+    {
+        Settings::set('auth', 'oidc_issuer', 'http://localhost/login/webman/sso/.well-known/openid-configuration');
+        $this->get('/logged-out')->assertOk()->assertSee('data-embed="1"', false)->assertSee('http://localhost/login/webman/sso/SSOOauth.cgi?', false);
+    }
+
+    public function test_logout_goes_to_login_without_synology(): void
+    {
+        $local = User::factory()->create(['username' => 'lokal.'.Str::random(6), 'oidc_sub' => null]);
+        $this->actingAs($local)->post('/logout')->assertRedirect(route('login'));   // Konto mit Passwort: bei der Synology nicht angemeldet
+        Settings::set('auth', 'oidc_issuer', 'https://keycloak.example.test/realms/gemeinde');
+        $this->actingAs($this->ssoUser())->post('/logout')->assertRedirect(route('login'));
+        $this->get('/logged-out')->assertRedirect(route('login'));
+    }
 }
