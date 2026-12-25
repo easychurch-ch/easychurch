@@ -41,10 +41,11 @@ class SecurityCheck
         return isset(SecurityChecklist::HOSTING[$v]) ? $v : (SynologyUsers::available() || @is_file('/etc/synoinfo.conf') || str_starts_with(base_path(), '/volume') ? 'synology' : 'provider');
     }
 
-    /** Alle Prüfungen ohne fremde Dienste. */
+    /** Alle Prüfungen ausser dem Blick von aussen. Einziger fremder Dienst ist Packagist (Bibliotheken). */
     public static function run(): void
     {
         $hosting = self::hosting();
+        LibraryCheck::refresh();
         self::store('security_check', ['at' => now()->toDateTimeString(), 'hosting' => $hosting, 'areas' => array_filter([
             'php' => ServerChecks::php($hosting),
             'app' => ServerChecks::app(),
@@ -78,10 +79,10 @@ class SecurityCheck
         return ($s['host'] ?? null) === PortChecks::host() && $s ? $s : ['at' => null, 'host' => PortChecks::host(), 'findings' => []];
     }
 
-    /** Alle Ergebnisse nach Schlüssel. @return array<string, array> */
+    /** Alle Ergebnisse nach Schlüssel, die Bibliotheken aus der täglichen Abfrage. @return array<string, array> */
     public static function findings(): array
     {
-        return collect(self::state()['areas'])->flatten(1)->concat(self::external()['findings'])->keyBy('key')->all();
+        return collect(self::state()['areas'])->flatten(1)->push(LibraryCheck::finding())->concat(self::external()['findings'])->keyBy('key')->all();
     }
 
     /** @return array<string, list<array>> */

@@ -305,6 +305,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Eine Registrierung wird nur bis Stufe «Mitarbeiter» von selbst verknüpft. Ab «Leiter», bei Rechten aus einer Rolle und bei einer Adresse, die eine Gruppenleitung in den letzten 30 Tagen eingetragen hat, prüft das Sekretariat.
 - SSO übernimmt ein vorhandenes Konto mit Passwort oder aus der Registrierung nur bei gleicher E-Mail-Adresse. Danach gilt nur noch das SSO: Das alte Passwort und offene Sitzungen werden entfernt.
 - `composer audit` läuft bei jedem Push und vor jedem Release. Zusätzlich prüft der Workflow «Bibliotheken» täglich main und die veröffentlichten Versionen von easychurch, Kontaktkarten und Beamer (dort Bootstrap). Bei einem Fund schlägt er fehl; er eröffnet bewusst kein öffentliches Issue.
+- Jede Installation vergleicht täglich (04:30, geplante Aufgabe) ihre eigenen Bibliotheken und jene der Plugins mit den Meldungen von Packagist. Ein Fund erscheint rot in der Ampel bei System → Sicherheitsprüfung. Übertragen werden nur Paketnamen.
 - Dieselbe Grenze gilt für Spezialrollen, die Stufe einer Person und das Verknüpfen von Konten: Ausser Administratoren ändert niemand den eigenen Zugang oder gibt mehr Rechte, als er selbst hat.
 
 ## Anmeldung und Browser-Schutz (24.12.2026)

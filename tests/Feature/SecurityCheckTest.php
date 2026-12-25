@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\Navigation;
 use App\Support\Permissions;
+use App\Support\Security\LibraryCheck;
 use App\Support\Security\PhpFunctions;
 use App\Support\Security\PortChecks;
 use App\Support\Security\SecurityCheck;
@@ -277,5 +278,41 @@ class SecurityCheckTest extends TestCase
         Todos::flush();
         $this->assertSame('red', Todos::forRoute($u, 'admin.security')['level']);
         $this->assertNull(Todos::forRoute($this->user('staff'), 'admin.security'));
+    }
+
+    public function test_libraries_are_compared_with_known_advisories(): void
+    {
+        $advisory = fn (string $affected, ?string $severity) => ['affectedVersions' => $affected, 'severity' => $severity];
+        $installed = ['easychurch' => ['a/a' => '1.2.0.0', 'b/b' => '2.0.0.0'], 'Kontaktkarten' => ['a/a' => '1.3.0.0']];
+        $hits = LibraryCheck::match($installed, ['a/a' => [$advisory('>=1.0,<1.3|>=2.0,<2.1', 'low'), $advisory('<1.2.5', 'high')], 'b/b' => [$advisory('<2.0.0', 'critical')]]);
+
+        $this->assertSame([['source' => 'easychurch', 'package' => 'a/a', 'version' => '1.2.0.0', 'severity' => 'high']], $hits);
+    }
+
+    public function test_daily_library_check_reports_known_vulnerability(): void
+    {
+        $version = LibraryCheck::installed()['easychurch']['laravel/framework'];
+        $this->assertArrayNotHasKey('phpunit/phpunit', LibraryCheck::installed()['easychurch']);
+        $this->assertSame('unknown', LibraryCheck::finding()['status']);
+
+        $this->fake(['packagist.org/*' => Http::response(['advisories' => ['laravel/framework' => [['affectedVersions' => '<99.0', 'severity' => 'critical']]]])]);
+        $this->artisan('easychurch:library-check')->assertSuccessful();
+        Http::assertSent(fn ($r) => str_contains($r->body(), 'laravel') && ! str_contains($r->body(), $version) && ! str_contains($r->body(), 'portal.example.ch'));
+        $this->assertSame('fail', LibraryCheck::finding()['status']);
+        $this->assertSame(1, SecurityCheck::failures());
+        $this->actingAs($this->user())->get(route('admin.security'))->assertOk()->assertSee('Bekannte Lücke in: laravel/framework (easychurch)');
+
+        // Abfrage misslingt: der Fund bleibt stehen
+        $this->fake(['packagist.org/*' => Http::response('', 503)]);
+        $this->artisan('easychurch:library-check')->assertFailed();
+        $this->assertSame('fail', LibraryCheck::finding()['status']);
+
+        // Nach einem Update auf eine andere Version gilt er nicht mehr
+        SecurityCheck::store('security_libraries', ['at' => now()->toDateTimeString(), 'hits' => [['source' => 'easychurch', 'package' => 'laravel/framework', 'version' => '1.0.0.0', 'severity' => 'critical']]]);
+        $this->assertSame('ok', LibraryCheck::finding()['status']);
+
+        // Zu lange keine Abfrage: keine Entwarnung
+        SecurityCheck::store('security_libraries', ['at' => now()->subDays(4)->toDateTimeString(), 'hits' => []]);
+        $this->assertSame('unknown', LibraryCheck::finding()['status']);
     }
 }
