@@ -44,6 +44,24 @@ class Oidc
 
         return $doc;
     }
+
+    /**
+     * Adresse, die die Person beim SSO Server der Synology abmeldet; null, wenn der Anbieter keine Synology ist.
+     * Synology meldet dafür nichts in der OIDC-Konfiguration (kein end_session_endpoint). Verwendet wird derselbe Aufruf wie in Synologys eigenem
+     * JavaScript (synoSSO-1.0.0.js, SYNOSSO.logout). Er leitet nicht zurück, sondern liefert eine leere Seite, die dem Elternfenster eine Nachricht schickt.
+     */
+    public static function synologyLogoutUrl(string $redirectUri): ?string
+    {
+        $issuer = rtrim(preg_replace('#/\.well-known/openid-configuration/?$#', '', trim((string) S::get('oidc_issuer'))), '/');
+        if (! self::enabled() || ! preg_match('#^https?://.+/webman/sso$#', $issuer)) {
+            return null;
+        }
+
+        return $issuer.'/SSOOauth.cgi?'.http_build_query([
+            'scope' => 'user_id', 'redirect_uri' => $redirectUri, 'synossoJSSDK' => 'true', 'app_id' => S::get('oidc_client_id'), 'method' => 'logout',
+        ]);
+    }
+
     /** Gewünschte Scopes, soweit der Anbieter sie kennt (Synology kennt z. B. kein «profile»). */
     private static function scopes(array $doc): string
     {

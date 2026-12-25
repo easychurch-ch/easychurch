@@ -21,6 +21,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/login/code', [AuthController::class, 'codeForm'])->name('login.code');
     Route::post('/login/code', [AuthController::class, 'code'])->middleware('throttle:30,1')->name('login.code.check');
     Route::post('/login/help', [AuthController::class, 'help'])->name('login.help');
+    Route::get('/logged-out', [AuthController::class, 'loggedOut'])->name('logged-out');
     // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
     Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
     Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback'])->name('auth.callback');
