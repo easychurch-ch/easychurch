@@ -5,8 +5,10 @@ namespace App\Support\Plugins;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Permissions;
+use App\Support\ScheduledTasks;
 use App\Support\Settings;
 use App\Support\Todos;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -425,6 +427,7 @@ final class Plugins
             DB::table('core_level_grants')->where('key', 'like', $like)->delete();
             DB::table('people_group_grants')->where('key', 'like', $like)->delete();
             DB::table('core_settings')->where('namespace', self::settingsNs($p))->delete();
+            ScheduledTasks::forgetPlugin($p->id);
             DB::table('core_plugins')->where('id', $p->id)->delete();
         });
         $dir = self::dir($p->id);
@@ -526,27 +529,48 @@ final class Plugins
      */
     public static function callHook(object $p, string $event, array $extra = []): void
     {
-        $path = $p->manifest['hooks'][$event] ?? null;
-        if (! $path) {
-            return;
+        if ($path = $p->manifest['hooks'][$event] ?? null) {
+            self::post($p, $event, "Hook «{$event}»", $path, $extra, 60);
         }
+    }
+
+    /**
+     * Geplante Aufgabe des Plugins ausführen (Manifest «tasks»): gleicher Aufruf wie ein Hook, Ereignis «task», mit «task» = Schlüssel der Aufgabe.
+     *
+     * @param  array<string, mixed>  $task
+     * @return string Meldung des Plugins
+     */
+    public static function runTask(object $p, array $task): string
+    {
+        $res = self::post($p, 'task', 'Das Plugin', $task['path'], ['task' => $task['key']], $task['minutes'] * 60);
+        $lines = array_filter(is_array($res->json('messages')) ? $res->json('messages') : [$res->json('message')], 'is_string');
+
+        return implode("\n", $lines);
+    }
+
+    /** @param  array<string, mixed>  $extra */
+    private static function post(object $p, string $event, string $label, string $path, array $extra, int $timeout): Response
+    {
         $body = json_encode([
             'event' => $event, 'plugin' => $p->id, 'version' => $p->version, 'api_version' => self::API_VERSION,
             'portal' => ['name' => Settings::congregationName(), 'url' => url('/'), 'api_url' => self::apiUrl(), 'app_url' => route('apps.show', $p->id)],
         ] + $extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $ts = (string) time();
         try {
-            $res = Http::timeout(60)->withHeaders([
+            $res = Http::timeout($timeout)->withHeaders([
                 'Accept' => 'application/json', 'User-Agent' => 'easychurch-plugins', 'X-Easychurch-Event' => $event, 'X-Easychurch-Timestamp' => $ts,
                 'X-Easychurch-Signature' => 'sha256='.hash_hmac('sha256', $ts.'.'.$body, self::secret($p)),
             ])->withBody($body, 'application/json')->post(self::baseUrl($p).'/'.$path);
         } catch (Throwable $e) {
-            throw new PluginException("Hook «{$event}» nicht erreichbar: ".mb_substr($e->getMessage(), 0, 160));
+            throw new PluginException("{$label} nicht erreichbar: ".mb_substr($e->getMessage(), 0, 160));
         }
         if (! $res->successful()) {
-            $msg = trim((string) ($res->json('error') ?? $res->json('message') ?? strip_tags($res->body())));
-            throw new PluginException("Hook «{$event}» meldet einen Fehler (Status {$res->status()})".($msg !== '' ? ': '.mb_substr($msg, 0, 200) : '.'));
+            $list = $res->json('messages');
+            $msg = trim((string) ($res->json('error') ?? $res->json('message') ?? (is_array($list) ? implode(' ', array_filter($list, 'is_string')) : strip_tags($res->body()))));
+            throw new PluginException("{$label} meldet einen Fehler (Status {$res->status()})".($msg !== '' ? ': '.mb_substr($msg, 0, 200) : '.'));
         }
+
+        return $res;
     }
 
     /** @return array{0: string, 1: string} API-Schlüssel und Geheimnis */

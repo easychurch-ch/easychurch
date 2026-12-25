@@ -99,6 +99,7 @@ der Hook `uninstall` auf (bei `keep_data: false`).
 | `menu` | nein | `label` (Menü), `icon` (Name aus `App\Support\Icon`, z. B. `card`, `printer`, `users`), `permission` (Standard `view`), `tile` (kurzer Beschrieb im Portal) |
 | `config` | nein | Einstellungen, die easychurch als Formular zeigt. Typen: `text`, `textarea`, `url`, `email`, `number`, `bool`, `select` (mit `options`), `secret` (verschlüsselt, nie angezeigt). Dazu `label`, `help`, `required`, `default`. |
 | `hooks` | nein | Pfade (relativ zum Plugin) für `install`, `update`, `uninstall` |
+| `tasks` | nein | Geplante Aufgaben, die easychurch anstösst (siehe unten) |
 | `preserve` | nein | Pfade im Plugin-Ordner, die ein Update übernimmt (z. B. Datenordner, lokale Konfiguration) |
 
 Das Symbol bestimmt das Plugin: Jedes Plugin liefert in `menu.icon` sein Standardsymbol mit (ohne Angabe `grid`). Es gilt im Menü und im Portal. Beim Erstellen eines Plugins zuerst klären, welches Symbol es bekommt.
@@ -278,6 +279,26 @@ match ($event['event']) {
 header('Content-Type: application/json');
 echo json_encode(['ok' => true]);
 ```
+
+## Geplante Aufgaben
+
+Muss ein Plugin regelmässig etwas erledigen, meldet es das im Manifest an. easychurch ruft es zur gewünschten Zeit auf und zeigt letzten Lauf,
+Ergebnis und Fehler unter System → Geplante Aufgaben. Ein eigener Eintrag im Aufgabenplaner ist nicht nötig. Ältere Versionen von easychurch
+übergehen das Feld; dort bleibt der eigene Eintrag nötig.
+
+```json
+"tasks": [
+  { "key": "reminder", "title": "Druckaufträge erinnern", "description": "Was die Aufgabe macht, in einem Satz",
+    "schedule": "30 7 * * *", "path": "hooks/task.php", "minutes": 5, "on_time_only": false }
+]
+```
+
+- `schedule`: Cron-Schreibweise mit fünf Feldern, Zeitzone von easychurch. Verpasste Läufe holt easychurch einmal nach.
+- `minutes`: so lange wartet easychurch höchstens (Standard 5, maximal 30).
+- `on_time_only`: für Aufgaben, die zur falschen Zeit schaden. Kein Nachholen nach mehr als 30 Minuten und kein «Jetzt ausführen».
+
+Der Aufruf ist gleich aufgebaut und signiert wie ein Hook, mit `"event": "task"` und `"task": "<key>"`. Antwort 2xx = erledigt; `{"messages": ["…"]}`
+erscheint als Meldung, bei einem Fehler `{"error": "…"}`. Die Meldungen sieht nur, wer das Recht «System» hat; bitte trotzdem keine Personendaten.
 
 ## Standalone und Plugin
 

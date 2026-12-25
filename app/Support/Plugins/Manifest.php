@@ -2,6 +2,9 @@
 
 namespace App\Support\Plugins;
 
+use App\Support\ScheduledTasks;
+use Cron\CronExpression;
+
 /**
  * Manifest eines Plugins (plugin.json im Wurzelordner des Plugins). Beschreibung aller Felder: docs/plugins.md.
  * parse() prüft streng und liefert eine bereinigte Fassung; Fehler kommen als Liste deutscher Sätze zurück.
@@ -167,13 +170,44 @@ final class Manifest
             $hooks[$k] = $path;
         }
 
+        $tasks = [];
+        $rawTasks = $raw['tasks'] ?? [];
+        if (! is_array($rawTasks) || ! array_is_list($rawTasks)) {
+            $e[] = 'tasks muss eine Liste sein.';
+            $rawTasks = [];
+        }
+        foreach ($rawTasks as $i => $t) {
+            $n = $i + 1;
+            if (! is_array($t) || ! preg_match('/^[a-z][a-z0-9_-]{0,40}$/', (string) ($t['key'] ?? '')) || isset($tasks[$t['key']])) {
+                $e[] = "Geplante Aufgabe {$n}: key fehlt, ist ungültig oder kommt doppelt vor.";
+
+                continue;
+            }
+            if (! is_string($t['title'] ?? null) || trim($t['title']) === '' || ! is_string($t['path'] ?? null) || ! self::relativePath($t['path'])) {
+                $e[] = "Geplante Aufgabe «{$t['key']}»: title fehlt, oder path liegt nicht innerhalb des Plugins.";
+
+                continue;
+            }
+            $cron = is_string($t['schedule'] ?? null) ? trim($t['schedule']) : '';
+            if (count(explode(' ', $cron)) !== 5 || ! CronExpression::isValidExpression($cron)) {
+                $e[] = "Geplante Aufgabe «{$t['key']}»: schedule ist kein gültiger Zeitplan, z. B. «30 7 * * *».";
+
+                continue;
+            }
+            $tasks[$t['key']] = [
+                'key' => $t['key'], 'title' => mb_substr(trim($t['title']), 0, 80), 'description' => is_string($t['description'] ?? null) ? mb_substr(trim($t['description']), 0, 300) : '',
+                'schedule' => $cron, 'path' => $t['path'], 'minutes' => is_int($t['minutes'] ?? null) ? min(ScheduledTasks::PLUGIN_MAX_MINUTES, max(1, $t['minutes'])) : 5,
+                'on_time_only' => ($t['on_time_only'] ?? false) === true,
+            ];
+        }
+
         if ($e) {
             return [null, $e];
         }
 
         return [[
             'id' => $id, 'name' => $name, 'version' => $version, 'description' => $description, 'api' => $api, 'entry' => $entry,
-            'scopes' => $scopes, 'permissions' => $permissions, 'menu' => $menu, 'config' => array_values($config), 'hooks' => $hooks, 'preserve' => array_values(array_unique($preserve)),
+            'scopes' => $scopes, 'permissions' => $permissions, 'menu' => $menu, 'config' => array_values($config), 'hooks' => $hooks, 'tasks' => array_values($tasks), 'preserve' => array_values(array_unique($preserve)),
         ], []];
     }
 

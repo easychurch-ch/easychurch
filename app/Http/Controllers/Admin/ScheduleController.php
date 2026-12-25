@@ -18,7 +18,7 @@ class ScheduleController extends Controller
         $edit = AdminAccess::view('admin.system');
 
         return view('admin.schedule', [
-            'edit' => $edit, 'tasks' => ScheduledTasks::all(), 'trigger' => ScheduledTasks::trigger(), 'plugins' => ScheduledTasks::pluginJobs(),
+            'edit' => $edit, 'tasks' => ScheduledTasks::all(), 'trigger' => ScheduledTasks::trigger(), 'unmanaged' => ScheduledTasks::unmanaged(),
             'url' => $edit ? ScheduledTasks::url() : null,
             'command' => $edit ? 'cd '.base_path().' && php'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION.' artisan schedule:run' : null,
         ]);
@@ -27,8 +27,9 @@ class ScheduleController extends Controller
     public function run(string $key): RedirectResponse
     {
         Gate::authorize('admin.system');
-        abort_unless(isset(ScheduledTasks::TASKS[$key]), 404);
-        $title = ScheduledTasks::TASKS[$key][3];
+        $task = ScheduledTasks::tasks()[$key] ?? null;
+        abort_unless($task && ! $task['on_time_only'], 404);
+        $title = $task['title'];
         $ok = ScheduledTasks::runNow($key);
         if ($ok === null) {
             return back()->with('error', "«{$title}» läuft gerade.");

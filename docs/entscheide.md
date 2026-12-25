@@ -334,4 +334,6 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Die Aufgaben laufen im selben Prozess, `proc_open` braucht es dafür nicht mehr.
 - Ampel: rot, wenn der Anstoss über 60 Minuten ausbleibt; orange, wenn er seltener als alle 15 Minuten kommt oder eine Aufgabe fehlschlägt.
 - Ansehen wie die übrigen Seiten des Systems. Adresse, Meldungen und «Jetzt ausführen» nur mit dem Recht `admin.system`.
-- Plugins mit eigenem Lauf (`cron….php`) erscheinen nur als Hinweis, easychurch stösst sie nicht an.
+- Plugins melden ihre Aufgaben im Manifest an (`tasks`). easychurch stösst sie an wie einen Hook (signierter Aufruf) und zeigt sie im eigenen Abschnitt; Fehler zählen in der Ampel. Kein eigener Eintrag im Aufgabenplaner mehr.
+- `on_time_only` für Aufgaben, die zur falschen Zeit schaden (Projektoren ausschalten): kein Nachholen nach mehr als 30 Minuten, kein «Jetzt ausführen».
+- Plugins ohne `tasks`, aber mit `cron….php`, erscheinen als «nicht überwacht».
