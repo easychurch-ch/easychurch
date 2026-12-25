@@ -53,9 +53,9 @@ return [
     // Termine, Reservationen, Dienstplan (aus kOOL migriert → Fachdaten)
     'events_groups' => 'data',
     'events_events' => 'data',
-    'reservations_groups' => 'data',
-    'reservations_resources' => 'data',
     'reservations_reservations' => 'data',
+    'reservations_groups' => 'config',   // Raumverwaltung: überlebt das Leeren, die kOOL-Migration ergänzt und aktualisiert nur
+    'reservations_resources' => 'config',
     'reservations_rooms' => 'config',   // einzelne Räume, auch nicht buchbare
     'reservations_resource_rooms' => 'config',
     'reservations_resource_owners' => 'config',   // von Hand gepflegt, überlebt die kOOL-Migration

@@ -119,8 +119,9 @@ class KoolEventsMigration
         foreach ($this->kool->table('ko_resitem')->orderBy('id')->get() as $r) {
             $this->upsert('reservations_resources', (string) $r->id, [
                 'group_id' => $this->local('reservations_groups', (string) $r->gruppen_id), 'name' => self::c($r->name) ?: "Objekt {$r->id}",
-                'color' => self::color($r->farbe, '#3281be'), 'sort_order' => (int) $r->id, 'is_active' => true,
-            ], ['description' => self::c($r->beschreibung) ?: null,   // danach wird sie auf der Seite des Raums gepflegt
+                'color' => self::color($r->farbe, '#3281be'), 'sort_order' => (int) $r->id,
+            ], ['is_active' => true,   // was hier steht, gilt nur beim Anlegen: danach wird es in der Raumverwaltung gepflegt
+                'description' => self::c($r->beschreibung) ?: null,
                 'kind' => \App\Modules\Reservations\ReservationsRepo::guessKind(self::c($r->name), $groups[$r->gruppen_id] ?? null)]);
         }
     }

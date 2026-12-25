@@ -104,7 +104,7 @@
                 <input type="checkbox" name="reset" value="1" id="reset" @checked(old('reset'))>
                 <span>Vorher alle Fachdaten leeren
                     <small>Löscht Personen, Haushalte, Gruppen, Termine, Reservationen, Dienstplan und frühere Importläufe und liest sie neu ein. Benutzerkonten, Einstellungen und Protokoll bleiben.
-                        Benutzer werden danach wieder mit ihrer Person verknüpft. Die Schlüsselverwaltung bleibt und wird aus kOOL nur ergänzt.
+                        Benutzer werden danach wieder mit ihrer Person verknüpft. Die Raumverwaltung (Räume, Buchungseinheiten, Material) und die Schlüsselverwaltung bleiben: Aus kOOL kommen nur fehlende Einträge dazu, bestehende werden aktualisiert.
                         @if ($resetOnDeploy) In dieser Instanz ist <code>reset_on_deploy</code> eingeschaltet. @endif</small>
                 </span>
             </label>
