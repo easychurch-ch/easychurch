@@ -11,6 +11,7 @@ use App\Support\Plugins\PluginException;
 use App\Support\Plugins\PluginPackage;
 use App\Support\Plugins\Plugins;
 use App\Support\Plugins\Ticket;
+use App\Support\ScheduledTasks;
 use App\Support\Todos;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -473,6 +474,49 @@ class PluginsTest extends TestCase
         $this->actingAs($admin)->delete('/admin/plugins/demo', ['confirm' => 'demo', 'force' => 1, 'keep_data' => 1])->assertRedirect('/admin/plugins');
         $this->assertFalse(DB::table('core_plugins')->where('id', 'demo')->exists());
         $this->assertNotEmpty(glob(storage_path('app/plugin-backup/demo-1.0.0-entfernt-*'), GLOB_ONLYDIR));
+    }
+
+    public function test_geplante_aufgaben_der_plugins(): void
+    {
+        [$m, $e] = Manifest::parse(json_encode($this->manifest(['tasks' => [['key' => 'a', 'title' => 'A', 'path' => '../x.php', 'schedule' => '0 3 * * *'], ['key' => 'b', 'title' => 'B', 'path' => 'x.php', 'schedule' => 'nachts']]])));
+        $this->assertNull($m);
+        $this->assertCount(2, $e);
+
+        \Illuminate\Support\Facades\Artisan::shouldReceive('call')->andReturn(0);
+        \Illuminate\Support\Facades\Artisan::shouldReceive('output')->andReturn('');
+        DB::table('core_scheduled_tasks')->delete();
+        $this->travelTo('2027-03-10 12:00');
+        $this->installDemo(manifest: ['tasks' => [
+            ['key' => 'mail', 'title' => 'Erinnerung', 'description' => 'Schickt etwas.', 'path' => 'task.php', 'schedule' => '30 7 * * *'],
+            ['key' => 'nacht', 'title' => 'Nachtlauf', 'path' => 'task.php', 'schedule' => '0 3 * * *', 'on_time_only' => true],
+        ]]);
+        $admin = $this->user('admin');
+        $this->fakeHooks();
+        ScheduledTasks::tick('cli');
+        $this->assertCount(0, $this->hooks);
+        $this->travelTo('2027-03-11 03:01');
+        ScheduledTasks::tick('cli');
+        $this->assertSame(['task', 'nacht'], [$this->hooks[0]['event'], $this->hooks[0]['task']]);
+        $this->assertSame('sha256='.hash_hmac('sha256', $this->hooks[0]->header('X-Easychurch-Timestamp')[0].'.'.$this->hooks[0]->body(), Plugins::secret(Plugins::find('demo'))), $this->hooks[0]->header('X-Easychurch-Signature')[0]);
+
+        // Zu spät: die Erinnerung wird nachgeholt, der Nachtlauf nicht
+        $this->fakeHooks(500);
+        $this->travelTo('2027-03-12 10:00');
+        $done = ScheduledTasks::tick('cli');
+        $this->assertFalse($done['plugin.demo.mail']);
+        $this->assertArrayNotHasKey('plugin.demo.nacht', $done);
+        $this->assertCount(1, $this->hooks);
+
+        $this->actingAs($admin)->get('/admin/schedule')->assertOk()->assertSee('Aufgaben der Plugins')->assertSee('täglich um 07:30')->assertSee('Tabelle fehlt');
+        $this->fakeHooks();
+        $this->post('/admin/schedule/plugin.demo.mail/run')->assertSessionHas('status');
+        $this->post('/admin/schedule/plugin.demo.nacht/run')->assertNotFound();
+
+        // Ausgeschaltet läuft nichts, entfernt bleibt nichts zurück
+        Plugins::setActive(Plugins::find('demo'), false, $admin);
+        $this->assertArrayNotHasKey('plugin.demo.mail', ScheduledTasks::tasks());
+        Plugins::uninstall(Plugins::find('demo'), false, true, $admin);
+        $this->assertSame(0, DB::table('core_scheduled_tasks')->where('key', 'like', 'plugin.demo.%')->count());
     }
 
     public function test_plugin_list_follows_list_standard(): void

@@ -42,37 +42,26 @@
 
     <h2 class="sec-title">Was läuft im Hintergrund?</h2>
     <div class="task-grid">
-        @foreach ($tasks as $t)
-            <section class="card pad task sec-{{ $states[$t['state']][0] }}">
-                <div class="sec-head"><h3>{{ $t['title'] }}</h3><span class="sec-state">{{ $states[$t['state']][1] }}</span></div>
-                <p class="small">{{ $t['text'] }}</p>
-                <dl class="facts small">
-                    <dt>Zeitplan</dt><dd>{{ $t['rhythm'] }}</dd>
-                    <dt>Zuletzt</dt><dd>{{ $t['started'] ? $time($t['started']).($t['source'] === 'manual' ? ' (von Hand)' : '') : '–' }}</dd>
-                    @if (in_array($t['state'], ['failed', 'aborted'], true))<dt>Zuletzt gelungen</dt><dd>{{ $time($t['last_ok']) ?? 'noch nie' }}</dd>@endif
-                    <dt>Nächstes Mal</dt><dd>{{ in_array($trigger['state'], ['never', 'lost'], true) ? 'sobald der Anstoss kommt' : $time($t['next']) }}</dd>
-                    @if ($edit && $t['message'])<dt>Meldung</dt><dd>{{ $t['message'] }}</dd>@endif
-                </dl>
-                @if ($edit)
-                    <form method="post" action="{{ route('admin.schedule.run', $t['key']) }}" data-busy>
-                        @csrf
-                        <button class="btn" type="submit" @disabled($t['state'] === 'running')>Jetzt ausführen</button>
-                        <span class="busy" role="status"><span class="spinner"></span> läuft …</span>
-                    </form>
-                @endif
-            </section>
+        @foreach (array_filter($tasks, fn ($t) => ! $t['plugin']) as $t)
+            @include('admin.partials.schedule-task')
         @endforeach
     </div>
     <p class="hint">Kommt der Anstoss einmal zu spät, holt easychurch die verpassten Aufgaben beim nächsten Mal nach.</p>
 
-    @if ($plugins)
-        <h2 class="sec-title">Plugins mit eigener Aufgabe</h2>
-        <section class="card pad">
-            <p class="small">Diese Plugins haben einen eigenen Lauf, der im Aufgabenplaner einen eigenen Eintrag braucht. Ob er läuft, sieht easychurch nicht. Wie oft er laufen soll, steht in der Beschreibung des Plugins.</p>
-            <dl class="facts small">
-                @foreach ($plugins as $p)<dt>{{ $p['name'] }}</dt><dd><code>{{ $edit ? 'php '.$p['file'] : basename($p['file']) }}</code></dd>@endforeach
-            </dl>
-        </section>
+    @if ($unmanaged || array_filter($tasks, fn ($t) => $t['plugin']))
+        <h2 class="sec-title">Aufgaben der Plugins</h2>
+        <div class="task-grid">
+            @foreach (array_filter($tasks, fn ($t) => $t['plugin']) as $t)
+                @include('admin.partials.schedule-task')
+            @endforeach
+            @foreach ($unmanaged as $p)
+                <section class="card pad task sec-unknown">
+                    <div class="sec-head"><h3>{{ basename($p['file']) }}<small>{{ $p['name'] }}</small></h3><span class="sec-state">nicht überwacht</span></div>
+                    <p class="small">Diese Version des Plugins meldet ihren Lauf noch nicht bei easychurch an. Er braucht einen eigenen Eintrag im Aufgabenplaner. Wie oft, steht in der Beschreibung des Plugins.</p>
+                    @if ($edit)<code class="small">php {{ $p['file'] }}</code>@endif
+                </section>
+            @endforeach
+        </div>
     @endif
 
     @if ($edit)

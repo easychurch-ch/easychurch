@@ -621,7 +621,8 @@ return [
                 ['Wie richte ich den Anstoss ein?', 'Unten auf der Seite steht unter «Anstoss einrichten» eine Zeile zum Kopieren. Trag sie im Aufgabenplaner der Synology als benutzerdefiniertes Skript ein und lass sie jede Minute laufen. Diesen Teil sieht nur, wer das Recht «System» hat.'],
                 ['Was passiert, wenn der Server nachts aus war?', 'Verpasste Aufgaben holt easychurch beim nächsten Anstoss nach.'],
                 ['Was bewirkt «Jetzt ausführen»?', 'Die Aufgabe läuft sofort einmal. Der Zeitplan bleibt gleich.'],
-                ['Warum sind die Plugins separat aufgeführt?', 'Einige Plugins haben einen eigenen Lauf mit eigenem Eintrag im Aufgabenplaner. easychurch sieht nicht, ob er läuft.'],
+                ['Laufen auch die Aufgaben der Plugins?', 'Ja, sie stehen im Abschnitt «Aufgaben der Plugins», und easychurch stösst sie selbst an. Ein eigener Eintrag im Aufgabenplaner ist dafür nicht mehr nötig. Steht dort «nicht überwacht», meldet das Plugin seinen Lauf noch nicht an: Dann braucht es weiterhin den eigenen Eintrag.'],
+                ['Warum fehlt bei einer Aufgabe «Jetzt ausführen»?', 'Manche Aufgaben dürfen nur zur vorgesehenen Zeit laufen. Der Nachtlauf der Projektoren würde sonst mitten im Anlass ausschalten. Verpasst easychurch so eine Aufgabe um mehr als 30 Minuten, fällt sie aus und läuft erst beim nächsten Mal.'],
             ],
         ],
         'admin-security' => [

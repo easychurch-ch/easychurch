@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Support\Plugins\PluginException;
 use App\Support\Plugins\Plugins;
 use Cron\CronExpression;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -18,6 +19,7 @@ use Throwable;
  * Der Anstoss kommt von aussen, über die geheime Adresse (/api/cron/…) oder mit «php artisan schedule:run»; beides ruft tick() auf.
  * Fällig ist eine Aufgabe, sobald ihr Zeitpunkt vorbei ist: Kommt der Anstoss seltener oder später, wird sie nachgeholt.
  * Kommen zwei Anstösse gleichzeitig, führt nur einer die Aufgabe aus (claim). Neue Aufgabe: in TASKS eine Zeile ergänzen.
+ * Dazu kommen die Aufgaben der aktiven Plugins (Manifest «tasks»), Schlüssel «plugin.<id>.<aufgabe>»; easychurch ruft sie wie einen Hook auf.
  */
 class ScheduledTasks
 {
@@ -46,6 +48,45 @@ class ScheduledTasks
 
     public const LOST_MINUTES = 60;
 
+    /** Aufgaben eines Plugins dürfen höchstens so lange dauern. */
+    public const PLUGIN_MAX_MINUTES = 30;
+
+    /** «Nur pünktlich»: Kommt der Anstoss mehr als … Minuten zu spät, fällt der Lauf aus (z. B. nachts Projektoren ausschalten). */
+    public const ON_TIME_MINUTES = 30;
+
+    /** @return array<string, array{command: ?string, cron: string, rhythm: string, title: string, text: string, minutes: int, on_time_only: bool, plugin: ?object, task: ?array<string, mixed>}> */
+    public static function tasks(): array
+    {
+        $out = [];
+        foreach (self::TASKS as $key => [$command, $cron, $rhythm, $title, $text, $minutes]) {
+            $out[$key] = ['command' => $command, 'cron' => $cron, 'rhythm' => $rhythm, 'title' => $title, 'text' => $text, 'minutes' => $minutes, 'on_time_only' => false, 'plugin' => null, 'task' => null];
+        }
+        foreach (Plugins::active() as $p) {
+            foreach ((array) ($p->manifest['tasks'] ?? []) as $t) {
+                $out["plugin.{$p->id}.{$t['key']}"] = ['command' => null, 'cron' => $t['schedule'], 'rhythm' => self::rhythm($t['schedule']), 'title' => $t['title'], 'text' => $t['description'],
+                    'minutes' => $t['minutes'], 'on_time_only' => $t['on_time_only'], 'plugin' => $p, 'task' => $t];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Zeitplan in Worten; Ungewohntes bleibt in Cron-Schreibweise. */
+    public static function rhythm(string $cron): string
+    {
+        $time = fn (array $m) => sprintf('%02d:%02d', $m[2], $m[1]);
+        $days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+        return match (1) {
+            preg_match('/^\* \* \* \* \*$/', $cron) => 'jede Minute',
+            preg_match('#^\*/(\d+) \* \* \* \*$#', $cron, $m) => "alle {$m[1]} Minuten",
+            preg_match('/^(\d+) \* \* \* \*$/', $cron) => 'jede Stunde',
+            preg_match('/^(\d+) (\d+) \* \* \*$/', $cron, $m) => 'täglich um '.$time($m),
+            preg_match('/^(\d+) (\d+) \* \* ([0-7])$/', $cron, $m) => "jeden {$days[(int) $m[3]]} um ".$time($m),
+            default => "Zeitplan {$cron}",
+        };
+    }
+
     /** Tabellen da? Direkt nach einem Update fehlt vielleicht noch die Datenbank-Anpassung. */
     public static function ready(): bool
     {
@@ -67,13 +108,17 @@ class ScheduledTasks
             return [];
         }
         self::recordTrigger($source);
-        foreach (self::TASKS as $key => $t) {
-            DB::table('core_scheduled_tasks')->insertOrIgnore(['key' => $key, 'next_at' => self::next($t[1])]);
+        $tasks = self::tasks();
+        foreach ($tasks as $key => $t) {
+            DB::table('core_scheduled_tasks')->insertOrIgnore(['key' => $key, 'next_at' => self::next($t['cron'])]);
+            if ($t['on_time_only']) {
+                DB::table('core_scheduled_tasks')->where('key', $key)->where('next_at', '<', now()->subMinutes(self::ON_TIME_MINUTES))->update(['next_at' => self::next($t['cron'])]);
+            }
         }
         $done = [];
-        foreach (array_keys(self::TASKS) as $key) {
-            if (self::claim($key, $source)) {
-                $done[$key] = self::execute($key);
+        foreach ($tasks as $key => $t) {
+            if (self::claim($key, $t, $source)) {
+                $done[$key] = self::execute($key, $t);
             }
         }
 
@@ -83,35 +128,43 @@ class ScheduledTasks
     /** «Jetzt ausführen». Der Zeitplan bleibt. @return bool|null erfolgreich, oder null: läuft gerade */
     public static function runNow(string $key): ?bool
     {
-        DB::table('core_scheduled_tasks')->insertOrIgnore(['key' => $key, 'next_at' => self::next(self::TASKS[$key][1])]);
+        $t = self::tasks()[$key];
+        DB::table('core_scheduled_tasks')->insertOrIgnore(['key' => $key, 'next_at' => self::next($t['cron'])]);
 
-        return self::claim($key, 'manual') ? self::execute($key) : null;
+        return self::claim($key, $t, 'manual') ? self::execute($key, $t) : null;
     }
 
     /** Aufgabe für diesen Lauf reservieren, in einem einzigen UPDATE: So führt sie auch bei gleichzeitigen Anstössen nur einer aus. */
-    private static function claim(string $key, string $source): bool
+    private static function claim(string $key, array $t, string $source): bool
     {
-        [, $cron, , , , $minutes] = self::TASKS[$key];
         $q = DB::table('core_scheduled_tasks')->where('key', $key)->where(fn ($w) => $w->whereNull('locked_until')->orWhere('locked_until', '<=', now()));
-        $set = ['started_at' => now(), 'finished_at' => null, 'locked_until' => now()->addMinutes($minutes), 'status' => 'running', 'source' => $source, 'message' => null];
+        $set = ['started_at' => now(), 'finished_at' => null, 'locked_until' => now()->addMinutes($t['minutes']), 'status' => 'running', 'source' => $source, 'message' => null];
         if ($source !== 'manual') {
             $q->where('next_at', '<=', now());
-            $set['next_at'] = self::next($cron);
+            $set['next_at'] = self::next($t['cron']);
         }
 
         return $q->update($set) === 1;
     }
 
-    private static function execute(string $key): bool
+    private static function execute(string $key, array $t): bool
     {
-        [$command, , , , , $minutes] = self::TASKS[$key];
         if (PHP_SAPI !== 'cli') {
-            @set_time_limit($minutes * 60);
+            @set_time_limit($t['minutes'] * 60);
             ignore_user_abort(true);
         }
         try {
-            $ok = Artisan::call($command) === 0;
-            $message = Str::limit(implode(' · ', array_filter(array_map('trim', explode("\n", Artisan::output())))), 490);
+            if ($t['plugin']) {
+                $output = Plugins::runTask($t['plugin'], $t['task']);
+                $ok = true;
+            } else {
+                $ok = Artisan::call($t['command']) === 0;
+                $output = Artisan::output();
+            }
+            $message = self::message($output);
+        } catch (PluginException $e) {
+            $ok = false;
+            $message = self::message($e->getMessage());
         } catch (Throwable $e) {
             report($e);
             $ok = false;
@@ -121,6 +174,11 @@ class ScheduledTasks
             + ($ok ? ['last_ok_at' => now()] : []));
 
         return $ok;
+    }
+
+    private static function message(string $output): string
+    {
+        return Str::limit(implode(' · ', array_filter(array_map('trim', explode("\n", $output)))), 490);
     }
 
     private static function next(string $cron): Carbon
@@ -163,14 +221,14 @@ class ScheduledTasks
         $rows = self::ready() ? DB::table('core_scheduled_tasks')->get()->keyBy('key') : collect();
         $at = fn (?string $v) => $v ? Carbon::parse($v) : null;
         $out = [];
-        foreach (self::TASKS as $key => [$command, $cron, $rhythm, $title, $text]) {
+        foreach (self::tasks() as $key => $t) {
             $r = $rows->get($key);
             $state = $r->status ?? 'waiting';
             if ($state === 'running' && Carbon::parse($r->locked_until)->isPast()) {
                 $state = 'aborted';
             }
-            $out[] = ['key' => $key, 'command' => $command, 'rhythm' => $rhythm, 'title' => $title, 'text' => $text, 'state' => $state, 'source' => $r->source ?? null, 'message' => $r->message ?? null,
-                'started' => $at($r->started_at ?? null), 'finished' => $at($r->finished_at ?? null), 'last_ok' => $at($r->last_ok_at ?? null), 'next' => $at($r->next_at ?? null) ?? self::next($cron)];
+            $out[] = ['key' => $key, 'plugin' => $t['plugin']?->name, 'rhythm' => $t['rhythm'], 'title' => $t['title'], 'text' => $t['text'], 'on_time_only' => $t['on_time_only'], 'state' => $state, 'source' => $r->source ?? null, 'message' => $r->message ?? null,
+                'started' => $at($r->started_at ?? null), 'finished' => $at($r->finished_at ?? null), 'last_ok' => $at($r->last_ok_at ?? null), 'next' => $at($r->next_at ?? null) ?? self::next($t['cron'])];
         }
 
         return $out;
@@ -213,16 +271,24 @@ class ScheduledTasks
         }
     }
 
-    /** Plugins mit eigenem Lauf (cron….php im Plugin-Ordner): easychurch stösst sie nicht an und kann sie nicht überwachen. @return list<array{name: string, file: string}> */
-    public static function pluginJobs(): array
+    /** Plugins, die einen eigenen Lauf haben (cron….php), ihn aber nicht im Manifest anmelden: easychurch kann ihn nicht überwachen. @return list<array{name: string, file: string}> */
+    public static function unmanaged(): array
     {
         $out = [];
         foreach (Plugins::active() as $p) {
-            foreach (glob(Plugins::dir($p->id).'/cron*.php') ?: [] as $file) {
+            foreach (empty($p->manifest['tasks']) ? (glob(Plugins::dir($p->id).'/cron*.php') ?: []) : [] as $file) {
                 $out[] = ['name' => $p->name, 'file' => $file];
             }
         }
 
         return $out;
+    }
+
+    /** Plugin entfernt: Zeitplan seiner Aufgaben vergessen. */
+    public static function forgetPlugin(string $id): void
+    {
+        if (self::ready()) {
+            DB::table('core_scheduled_tasks')->where('key', 'like', "plugin.{$id}.%")->delete();
+        }
     }
 }
