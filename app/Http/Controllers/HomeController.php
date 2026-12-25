@@ -51,9 +51,16 @@ class HomeController extends Controller
         $mainNav = $nav['main'];
         $menu = collect($mainNav)->pluck('key')->all();
         $cards = array_values(array_filter($cards, fn ($c) => ! isset($apps[$c[1]]) || in_array($apps[$c[1]], $menu, true)));
+        // Was einem dieser Menüpunkte untergeordnet ist, steht als Link auf dessen Kachel
+        foreach ($cards as &$c) {
+            foreach (isset($apps[$c[1]]) ? \App\Support\Navigation::nestedApps($nav, $apps[$c[1]]) : [] as $i) {
+                $c[7][] = self::sectionLink($i);
+            }
+        }
+        unset($c);
         // Eine Kachel je Abschnitt des Menüs (Darstellung → Menü) mit seinen Plugins, eigenen Menüpunkten und Synology-Diensten als Links;
         // was keinem Abschnitt zugewiesen ist, kommt gesammelt in die Kachel «Weitere Apps»
-        foreach (array_merge($nav['sections'], $nav['extra'] ? [['label' => 'Weitere Apps', 'items' => $nav['extra']]] : []) as $s) {
+        foreach (\App\Support\Navigation::appSections($nav) as $s) {
             $cards[] = self::sectionCard($s['label'], $s['items']);
         }
 
@@ -91,7 +98,13 @@ class HomeController extends Controller
         $open = array_sum(array_map(fn ($i) => $i['todo']['count'] ?? 0, $items));
 
         return [$items[0]['icon'], $label, $single['tile'] ?? '', $single['url'] ?? null, 'c-link', $open ? [$open, 'offen'] : null, false,
-            array_map(fn ($i) => [$i['url'], $i['icon'], $i['label'], $i['todo']['count'] ?? 0, $i['tile'] ?? ''], $items)];
+            array_map(self::sectionLink(...), $items)];
+    }
+
+    /** Link auf einer Kachel: Adresse, Symbol, Name, offene Aufgaben, Beschreibung. */
+    private static function sectionLink(array $i): array
+    {
+        return [$i['url'], $i['icon'], $i['label'], $i['todo']['count'] ?? 0, $i['tile'] ?? ''];
     }
 
     /** Übersicht (Legacy: Pages::home): heutige und kommende Termine. */

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Support\AdminAccess;
 use App\Support\Audit;
+use App\Support\CustomMenu;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use App\Support\Plugins\Manifest;
@@ -176,7 +177,7 @@ class PluginController extends Controller
             'p' => $p, 'canEdit' => $canEdit, 'config' => Plugins::config($p, false), 'scopeLabels' => Manifest::SCOPES,
             'permissions' => collect($p->manifest['permissions'] ?? [])->map(fn ($label, $s) => ['key' => Plugins::permissionKey($p->id, $s), 'label' => $label])->values(),
             'dirExists' => is_dir($dir), 'keyFile' => is_file($dir.'/'.Plugins::KEY_FILE), 'entryUrl' => Plugins::entryUrl($p), 'update' => Plugins::updateAvailable($p),
-            'updateRepo' => Plugins::updateRepo($p),
+            'updateRepo' => Plugins::updateRepo($p), 'menu' => CustomMenu::board(), 'canMenu' => Gate::allows('admin.design'),
         ]);
     }
 
@@ -217,6 +218,20 @@ class PluginController extends Controller
         Plugins::setActive($p, $on, $request->user());
 
         return back()->with('status', $on ? "«{$p->name}» ist eingeschaltet." : "«{$p->name}» ist ausgeschaltet: Menüpunkt, Kachel und Plugin-API sind gesperrt, die Daten bleiben.");
+    }
+
+    /** Platz im Hauptmenü: Abschnitt («section:<id>») oder untergeordnet («>Schlüssel»). Gleiches Recht wie Darstellung → Menü. */
+    public function saveMenu(Request $request, string $id): RedirectResponse
+    {
+        Gate::authorize('admin.design');
+        $p = $this->plugin($id);
+        $place = (string) $request->validate(['place' => ['required', 'string', 'max:100']])['place'];
+        abort_unless(in_array($place, array_merge(...array_map(fn ($s) => array_merge(['section:'.$s['id']], array_map(fn ($i) => '>'.$i['key'], $s['items'])), CustomMenu::board())), true)
+            && ! in_array($place, ['>plugin-'.$p->id, '>'.CustomMenu::PINNED], true), 422);
+        $under = str_starts_with($place, '>');
+        CustomMenu::place('plugin-'.$p->id, $under ? '' : substr($place, 8), $under ? substr($place, 1) : null);
+
+        return back()->with('status', 'Platz im Menü gespeichert.');
     }
 
     public function rotate(Request $request, string $id): RedirectResponse

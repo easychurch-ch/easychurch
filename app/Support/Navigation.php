@@ -83,6 +83,18 @@ class Navigation
         return array_map(fn ($i) => 'menu.'.$i[0], array_merge($admin['infrastructure'], $admin['system']));
     }
 
+    /**
+     * easychurch-Punkte des Hauptmenüs zum Zusammenstellen (Darstellung → Menü), ohne Rücksicht auf Rechte.
+     *
+     * @return list<array{key: string, label: string, icon: string, section: string, kind: string}>
+     */
+    public static function coreEntries(): array
+    {
+        $visible = array_filter(self::main(), fn ($i) => empty($i['hidden']) && Route::has($i['route']));
+
+        return array_values(array_map(fn ($i) => ['key' => $i['key'], 'label' => $i['label'], 'icon' => $i['icon'], 'section' => $i['theme'] ?? '', 'kind' => 'core'], $visible));
+    }
+
     /** Zahnrad-Panel: [Route, aktiv bei, Text, Icon, Mindeststufe, Rechte (eines genügt) oder null, Recht, das allein schon genügt (ohne Stufe und Menüpunkt)] */
     private static function admin(): array
     {
@@ -168,7 +180,7 @@ class Navigation
     }
 
     /** Ampel mehrerer Seiten zusammenfassen (Summe, höchste Stufe). */
-    private static function sumTodos(array $todos): ?array
+    public static function sumTodos(array $todos): ?array
     {
         $todos = array_values(array_filter($todos));
         if (! $todos) {
@@ -247,6 +259,71 @@ class Navigation
         return null;
     }
 
+    /** Menüpunkte samt den untergeordneten, als flache Liste. */
+    public static function flatten(array $items): array
+    {
+        return array_merge([], ...array_map(fn ($i) => array_merge([$i], $i['nested'] ?? []), $items));
+    }
+
+    /** Ist der Menüpunkt oder einer der untergeordneten offen? */
+    public static function isOpen(array $item): bool
+    {
+        return in_array(true, array_column(self::flatten([$item]), 'active'), true);
+    }
+
+    /**
+     * Alles im Hauptmenü ausser den easychurch-Punkten mit eigener Kachel, je Abschnitt (für Portal und Tutorial).
+     * Was einem Punkt mit eigener Kachel untergeordnet ist, gehört dorthin (nestedApps) und fehlt hier.
+     *
+     * @return list<array{label: string, items: list<array>}>
+     */
+    public static function appSections(array $nav): array
+    {
+        $core = array_column($nav['main'], 'key');
+        $out = [];
+        foreach (array_merge($nav['sections'], [['label' => 'Weitere Apps', 'items' => $nav['top']]]) as $s) {
+            $items = array_filter(self::flatten(array_filter($s['items'], fn ($i) => ! in_array($i['key'], $core, true))), fn ($i) => ! in_array($i['key'], $core, true));
+            if ($items) {
+                $out[] = ['label' => $s['label'], 'items' => array_values($items)];
+            }
+        }
+
+        return $out;
+    }
+
+    /** Plugins, eigene Menüpunkte und Dienste, die einem easychurch-Punkt untergeordnet sind. @return list<array> */
+    public static function nestedApps(array $nav, string $key): array
+    {
+        $item = collect($nav['top'])->concat(array_merge([], ...array_column($nav['sections'], 'items')))->firstWhere('key', $key);
+
+        return array_values(array_filter($item['nested'] ?? [], fn ($i) => ! in_array($i['key'], array_column($nav['main'], 'key'), true)));
+    }
+
+    /**
+     * Seiten zum geöffneten Menüpunkt als Knöpfe (Handy): seine Unterseiten; hat er keine, die Punkte, die mit ihm zusammengehören.
+     *
+     * @return list<array>
+     */
+    public static function pills(array $nav): array
+    {
+        foreach (array_merge($nav['top'], ...array_column($nav['sections'], 'items')) as $i) {
+            if (! self::isOpen($i)) {
+                continue;
+            }
+            $open = collect(self::flatten([$i]))->firstWhere('active', true);
+            if ($open['key'] !== $i['key'] && ! empty($open['children'])) {
+                return $open['children'];
+            }
+            if ($i['active'] && ! empty($i['children'])) {
+                return array_merge($i['children'], $i['nested']);
+            }
+
+            return $i['nested'] ? array_merge([$i], $i['nested']) : [];
+        }
+
+        return [];
+    }
+
     /**
      * Untere Leiste auf dem Handy: die ersten Punkte des Hauptmenüs direkt, alles Übrige der Seitenleiste unter «Mehr».
      * Neue Menüpunkte, Plugins und Synology-Dienste erscheinen damit von selbst auch auf dem Handy.
@@ -256,15 +333,16 @@ class Navigation
      */
     public static function mobile(array $nav): array
     {
-        $main = collect($nav['main']);
+        $main = collect($nav['top']);
         $apps = $main->reject(fn ($i) => $i['key'] === 'portal')->values();
-        $rest = $apps->slice(self::BAR_ITEMS)->concat($nav['extra'])->values();
+        // Was einem Punkt der Leiste untergeordnet ist, steht unter «Mehr»
+        $rest = collect(self::flatten($apps->take(self::BAR_ITEMS)->all()))->reject(fn ($i) => $apps->take(self::BAR_ITEMS)->contains('key', $i['key']))->concat($apps->slice(self::BAR_ITEMS))->values();
         $groups = array_merge(
             [['label' => '', 'items' => $main->where('key', 'portal')->concat($rest)->values()->all()]],
             array_map(fn ($s) => ['label' => $s['label'], 'items' => $s['items']], $nav['sections']),
             [['label' => __('nav.management'), 'items' => $nav['management']], ['label' => __('nav.infrastructure'), 'items' => $nav['infrastructure']], ['label' => __('nav.systemAdmin'), 'items' => $nav['system']]],
         );
-        $items = $rest->concat($nav['sections'] ? array_merge(...array_column($nav['sections'], 'items')) : [])->concat($nav['management'])->concat($nav['infrastructure'])->concat($nav['system']);
+        $items = collect(self::flatten($rest->concat(array_merge([], ...array_column($nav['sections'], 'items')))->all()))->concat($nav['management'])->concat($nav['infrastructure'])->concat($nav['system']);
 
         return [
             'bar' => $apps->take(self::BAR_ITEMS)->all(),
@@ -275,7 +353,11 @@ class Navigation
         ];
     }
 
-    /** @return array{main: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, infrastructure: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
+    /**
+     * main = sichtbare easychurch-Punkte (ohne Infrastruktur) in fester Reihenfolge, für Portal, Hilfe und Tutorial.
+     * Das Menü selbst steht in top (oberster Teil) und sections, so wie es unter Darstellung → Menü zusammengestellt ist; untergeordnete Punkte unter «nested».
+     *
+     * @return array{main: list<array>, top: list<array>, custom: list<array>, external: list<array>, plugins: list<array>, extra: list<array>, sections: list<array{key: string, label: string, items: list<array>}>, management: list<array>, infrastructure: list<array>, system: list<array>, tabs: list<array>, section: ?string, inAdmin: bool} */
     public static function for(?User $user): array
     {
         $main = [];
@@ -297,9 +379,9 @@ class Navigation
                 'children' => array_map(fn ($c, $todo) => ['key' => $c[0], 'label' => $c[1], 'url' => route($c[2], $c[3]), 'active' => $c[0] === $sub, 'todo' => $todo], $children, $childTodos),
             ];
             if (($item['theme'] ?? null) === 'infrastructure') {
-                $infra[] = ['todo' => Todos::forRoute($user, $item['route']), 'tile' => $item['tile'] ?? ''] + $entry;
+                $infra[] = ['todo' => Todos::forRoute($user, $item['route']), 'tile' => $item['tile'] ?? '', 'section' => \App\Support\CustomMenu::INFRASTRUCTURE] + $entry;
             } else {
-                $main[] = $entry;
+                $main[] = $entry + ['section' => ''];
             }
         }
 
@@ -357,25 +439,13 @@ class Navigation
         $external = Synology::menu($user);
         $section = collect($external)->firstWhere('active', true) ? 'synology' : $section;
 
-        // Abschnitte: ohne Zuordnung zuunterst im ersten Abschnitt, sonst unter der jeweiligen Trennlinie (Dateiablage zuerst mit den Synology-Diensten)
-        $extra = array_merge(array_filter($custom, fn ($i) => $i['section'] === ''), array_filter($plugins, fn ($i) => $i['section'] === ''));
-        $sections = [];
-        foreach (\App\Support\CustomMenu::sections() as $s) {
-            $items = array_merge($s['id'] === \App\Support\CustomMenu::SYNOLOGY ? $external : [],
-                array_filter($custom, fn ($i) => $i['section'] === $s['id']), array_filter($plugins, fn ($i) => $i['section'] === $s['id']));
-            if ($infra && mb_strtolower($s['label']) === mb_strtolower(__('nav.infrastructure'))) {   // selber angelegter Abschnitt «Infrastruktur»: dort zuerst
-                $items = array_merge($infra, $items);
-                $infra = [];
-            }
-            if ($items) {
-                $sections[] = ['key' => $s['id'], 'label' => $s['label'], 'items' => array_values($items)];
-            }
-        }
+        // Auf die Abschnitte verteilen: Standard ist die Reihenfolge hier, unter Darstellung → Menü lässt sich alles verschieben und unterordnen
+        $external = array_map(fn ($i) => $i + ['section' => \App\Support\CustomMenu::SYNOLOGY], $external);
+        $layout = \App\Support\CustomMenu::arrange(array_merge($main, $infra, $external, $custom, $plugins));
+        $top = array_shift($layout)['items'];
+        $sections = array_map(fn ($s) => ['key' => $s['id'], 'label' => $s['label'], 'items' => $s['items']], array_values(array_filter($layout, fn ($s) => $s['items'])));
+        $extra = array_filter($top, fn ($i) => ! in_array($i['key'], array_column($main, 'key'), true));
 
-        if ($infra) {
-            array_unshift($sections, ['key' => 'infrastructure', 'label' => __('nav.infrastructure'), 'items' => $infra]);
-        }
-
-        return $groups + ['custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['infrastructure'] || $groups['system'])];
+        return $groups + ['top' => $top, 'custom' => $custom, 'external' => $external, 'plugins' => $plugins, 'extra' => array_values($extra), 'sections' => $sections, 'tabs' => $tabs, 'todoSummary' => $todoSummary, 'main' => $main, 'section' => $section, 'inAdmin' => request()->routeIs('admin.*') && ($groups['management'] || $groups['infrastructure'] || $groups['system'])];
     }
 }

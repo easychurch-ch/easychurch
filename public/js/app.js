@@ -239,6 +239,15 @@
     });
   }
 
+  // Hauptmenü: untergeordnete Menüpunkte auf- und zuklappen
+  $$('[data-nav-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+    });
+  });
+
   // Rückfragen vor dem Löschen
   $$('[data-confirm]:not(form)').forEach(function (el) {
     el.addEventListener('click', function (e) { if (!window.confirm(el.getAttribute('data-confirm'))) e.preventDefault(); });

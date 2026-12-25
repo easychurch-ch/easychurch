@@ -76,3 +76,6 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 ## Geplante Aufgaben
 - [x] Tab unter System, geheime Adresse für den Aufgabenplaner, Ampel bei ausbleibendem Anstoss – erledigt 25.12.2026
 - [ ] Läufe der Plugins (Kontaktkarten, Beamer, Glutz, XLOCK) über easychurch anstossen und überwachen, statt je einen Eintrag im Aufgabenplaner
+
+## Menü
+- [x] Hauptmenü per Ziehen zusammenstellen, Punkte unterordnen, Platz direkt beim Plugin wählen – erledigt 25.12.2026
