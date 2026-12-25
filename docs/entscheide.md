@@ -272,6 +272,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Es ist der einzige Scope mit Personendaten. Er wird wie alle bei der Installation einzeln bestätigt, jeder Aufruf steht im Protokoll.
 - Alles in einer Antwort, damit ein Plugin nie mit einem halben Stand jemanden entfernt. `waiting` je Schliessgruppe sagt, dass ein Team noch fehlt.
 - Zurückgestellt: Kartennummer je Ausgabe in der Schlüsselverwaltung.
+- Name des Schlüssels im Schliesssystem (25.12.2026, Wunsch René): eine Schablone für alle Systeme, zentral unter Infrastruktur → Schlüsselverwaltung statt in jedem Plugin (`KeyName`, Einstellung `keys.name_template`, ab Werk `{Nachname}, {Vorname}`, dazu freier Zusatz). Zusammen mit der Nummer wird danach abgeglichen. Plugins bekommen den fertigen Namen als `key_name`.
 
 ## Private Plugins (23.12.2026)
 

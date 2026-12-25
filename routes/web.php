@@ -335,6 +335,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::get('/keys/export', [$key, 'export'])->name('keys.export');
         Route::get('/keys/new', [$key, 'create'])->name('keys.create');
         Route::post('/keys', [$key, 'store'])->name('keys.save');
+        Route::put('/keys/name', [$key, 'saveName'])->name('keys.name');
         Route::get('/keys/{id}', [$key, 'edit'])->name('keys.edit');
         Route::put('/keys/{id}', [$key, 'update'])->name('keys.update');
         Route::post('/keys/{id}/merge', [$key, 'merge'])->name('keys.merge');

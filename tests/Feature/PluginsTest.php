@@ -12,6 +12,7 @@ use App\Support\Plugins\PluginPackage;
 use App\Support\Plugins\Plugins;
 use App\Support\Plugins\Ticket;
 use App\Support\ScheduledTasks;
+use App\Support\Settings;
 use App\Support\Todos;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -430,6 +431,7 @@ class PluginsTest extends TestCase
         }
         Keys::takeBack(DB::table('keys_assignments')->where(['key_id' => $key, 'person_id' => $beat])->first());
 
+        Settings::set('keys', 'name_template', '{Nachname}, {Vorname} (Kirche)');
         $denied = $this->installDemo(['user:self'], ['scopes' => ['user:self', 'access:read']]);
         $this->api($denied, 'GET', '/access')->assertForbidden();
         Plugins::setScopes($denied, ['access:read'], $this->user('admin'));
@@ -441,6 +443,7 @@ class PluginsTest extends TestCase
         $this->assertSame([1, 1, 0, 0, []], [$r['groups'][0]['grants'], $r['groups'][0]['waiting'], $r['groups'][1]['grants'], $r['groups'][1]['waiting'], $r['groups'][1]['members']]);
         $people = array_column($r['people'], null, 'id');
         $this->assertSame([true, $key, '2026-12-01'], [$people[$anna]['active'], $people[$anna]['keys'][0]['id'], $people[$anna]['keys'][0]['issued_on']]);
+        $this->assertSame('Test, Anna (Kirche)', $people[$anna]['key_name']);
         $this->assertFalse($people[$gone]['active']);          // ehemalig: hat noch einen Schlüssel, ist aber nicht berechtigt
         $this->assertArrayNotHasKey($beat, $people);           // zurückgegeben
     }
