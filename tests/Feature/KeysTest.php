@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Keys\KeyName;
 use App\Modules\Keys\Keys;
 use App\Modules\People\Import\PersonTarget;
 use App\Support\Import\Context;
@@ -100,6 +101,22 @@ class KeysTest extends TestCase
         // nach dem Löschen lässt sich die Bezeichnung von Hand wieder verwenden
         $this->post('/admin/keys', ['name' => 'KT-1'])->assertSessionHasNoErrors();
         $this->assertNotNull(Keys::findByName('KT-1'));
+    }
+
+    public function test_schablone_fuer_den_namen_im_schliesssystem(): void
+    {
+        Settings::set('keys', 'name_template', KeyName::DEFAULT);
+        $this->actingAs($this->user('admin', 'leadership'));
+        $this->get('/admin/keys')->assertOk()->assertSee('Muster, Anna');
+        foreach (['', '{Nachname}', '{Nachname}, {Vorname} {Ort}', '{Nachname} {Vorname} }'] as $wrong) {
+            $this->put('/admin/keys/name', ['name_template' => $wrong])->assertSessionHasErrors('name_template');
+        }
+        $this->put('/admin/keys/name', ['name_template' => ' {nachname},  { Vorname } (Kirche)'])->assertSessionHasNoErrors();
+        $this->assertSame('{Nachname}, {Vorname} (Kirche)', KeyName::template());
+        $this->get('/admin/keys')->assertSee('Muster, Anna (Kirche)');
+        $this->assertSame(['Muster (Kirche)', 'Anna (Kirche)', null], [KeyName::for('', 'Muster'), KeyName::for('Anna', null), KeyName::for(null, ' ')]);
+
+        $this->actingAs($this->user('staff', 'staff'))->put('/admin/keys/name', ['name_template' => KeyName::DEFAULT])->assertForbidden();
     }
 
     public function test_zusammenlegen(): void

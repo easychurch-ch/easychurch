@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Keys\KeyName;
 use App\Modules\Keys\Keys;
 use App\Modules\Keys\KeysLists;
 use App\Support\AdminAccess;
 use App\Support\Audit;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
+use App\Support\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,6 +108,19 @@ class KeyController extends Controller
         Keys::delete($key);
 
         return redirect()->route('admin.keys')->with('status', "«{$key->name}» gelöscht.");
+    }
+
+    /** Schablone für den Namen des Schlüssels im Schliesssystem. */
+    public function saveName(Request $request): RedirectResponse
+    {
+        Gate::authorize('reservations.resources');
+        $d = $request->validate(['name_template' => ['required', 'string', 'max:100']], ['name_template.*' => 'Bitte eine Schablone mit höchstens 100 Zeichen angeben.']);
+        $template = KeyName::normalize($d['name_template']) ?? throw ValidationException::withMessages(['name_template' => 'Die Schablone braucht {Nachname} und {Vorname}. Andere geschweifte Klammern sind nicht erlaubt.']);
+        if ($template !== KeyName::template()) {
+            Settings::set('keys', 'name_template', $template);
+        }
+
+        return redirect()->to(route('admin.keys').'#key-name')->with('status', 'Gespeichert. Schlüssel heissen jetzt zum Beispiel «'.KeyName::for('Anna', 'Muster').'».');
     }
 
     private static function find(string $id): object

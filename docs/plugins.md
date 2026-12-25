@@ -208,7 +208,7 @@ GET /access
         "members": [ { "person_id": "…", "via": ["Team Technik"] } ] }
     ],
     "people": [
-      { "id": "…", "first_name": "Anna", "last_name": "Muster", "name": "Anna Muster", "active": true,
+      { "id": "…", "first_name": "Anna", "last_name": "Muster", "name": "Anna Muster", "key_name": "Muster, Anna (Kirche)", "active": true,
         "keys": [ { "id": "…", "name": "A 12", "description": null, "issued_on": "2026-12-01" } ] }
     ] },
   "meta": { "generated_at": "2026-12-23T08:00:00+01:00", "waiting": 0 } }
@@ -217,6 +217,8 @@ GET /access
 - `groups`: alle Schliessgruppen, auch ohne Berechtigte. `grants`: Anzahl verbundener Gruppen und Teams. `waiting`: Zuordnungen, deren Team
   easychurch noch nicht gefunden hat. `members`: berechtigte Personen, `via`: über welche Gruppen und Teams.
 - `people`: alle Berechtigten und alle, die einen Schlüssel haben. `active: false` heisst ehemalig oder gelöscht; solche Personen stehen nie in `members`.
+- `key_name` (ab 0.26.0): so heisst der Schlüssel dieser Person im Schliesssystem, nach der Schablone aus Infrastruktur → Schlüsselverwaltung. Name und
+  Nummer zusammen bezeichnen dort ein Medium. Das Plugin übernimmt den Namen unverändert. `null` bei gelöschten Personen.
 - `keys`: ausgegebene, nicht zurückgenommene Schlüssel. Kartennummern kennt easychurch nicht, nur die Bezeichnung.
 - Bei `waiting` grösser als 0 ist die Liste der Berechtigten unvollständig: Das Plugin darf dann aus dieser Gruppe niemanden entfernen.
 - Ein Fehler kommt immer als HTTP-Status ungleich 200, nie als leere Liste.

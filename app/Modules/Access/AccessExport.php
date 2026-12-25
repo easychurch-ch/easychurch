@@ -2,6 +2,7 @@
 
 namespace App\Modules\Access;
 
+use App\Modules\Keys\KeyName;
 use App\Modules\Keys\KeysLists;
 use Illuminate\Support\Facades\DB;
 
@@ -40,6 +41,6 @@ class AccessExport
     /** @return array<string, mixed> */
     private static function person(string $id, ?string $first, ?string $last, bool $active, ?string $name = null): array
     {
-        return ['id' => $id, 'first_name' => $first, 'last_name' => $last, 'name' => $name ?? trim("{$first} {$last}"), 'active' => $active, 'keys' => []];
+        return ['id' => $id, 'first_name' => $first, 'last_name' => $last, 'name' => $name ?? trim("{$first} {$last}"), 'key_name' => KeyName::for($first, $last), 'active' => $active, 'keys' => []];
     }
 }

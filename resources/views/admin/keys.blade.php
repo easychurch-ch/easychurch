@@ -12,4 +12,5 @@
         </div>
     </div>
     <x-list-view :list="$list" :result="$result" :action="route('admin.keys')" />
+    @include('admin.partials.key-name')
 @endsection
