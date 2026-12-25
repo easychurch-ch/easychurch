@@ -14,7 +14,7 @@
         <img class="login-logo {{ $logo['custom'] ? 'wide' : 'square' }}" src="{{ $logo['url'] }}" alt="">
         <h1>Du bist von easychurch abgemeldet</h1>
         <div data-step="ask">
-            <p>Bei der Synology bist du noch angemeldet. Benutzen auch andere Personen dieses Gerät? Dann melde dich dort ebenfalls ab, sonst kommt man mit «Anmelden» ohne Passwort wieder in dein Konto.</p>
+            <p>Bei der Synology bist du noch angemeldet. Benutzen auch andere Personen dieses Gerät? Dann melde dich dort ebenfalls ab, sonst kommt man mit «Anmelden» ohne Passwort wieder in dein Konto. Offene Dienste der Synology, zum Beispiel die Dateiablage, werden dabei auch beendet.</p>
             <button class="btn btn-primary btn-block" type="button" style="margin-top:14px" data-synology-logout>Auch bei Synology abmelden</button>
         </div>
         <p data-step="done" role="status" hidden>Du bist jetzt auch bei der Synology abgemeldet.</p>
