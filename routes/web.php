@@ -21,6 +21,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/login/code', [AuthController::class, 'codeForm'])->name('login.code');
     Route::post('/login/code', [AuthController::class, 'code'])->middleware('throttle:30,1')->name('login.code.check');
     Route::post('/login/help', [AuthController::class, 'help'])->name('login.help');
+    Route::get('/logged-out', [AuthController::class, 'loggedOut'])->name('logged-out');
     // Single Sign-On (OIDC): Weiterleitung zum Anbieter und Rückkehr (Redirect-URI: /auth/callback)
     Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'start'])->name('auth.sso');
     Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback'])->name('auth.callback');
@@ -423,6 +424,10 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::post('/system/update-install', [SystemController::class, 'updateInstall'])->name('system.update-install');
         Route::put('/system/maintenance',[SystemController::class, 'maintenance'])->name('system.maintenance');
         Route::post('/system/backups', [SystemController::class, 'backup'])->name('system.backup');
+        $sch = \App\Http\Controllers\Admin\ScheduleController::class;
+        Route::get('/schedule', [$sch, 'index'])->name('schedule');
+        Route::post('/schedule/renew', [$sch, 'renew'])->name('schedule.renew');
+        Route::post('/schedule/{key}/run', [$sch, 'run'])->name('schedule.run');
         $sec = \App\Http\Controllers\Admin\SecurityController::class;
         Route::get('/security', [$sec, 'index'])->name('security');
         Route::post('/security/run', [$sec, 'run'])->name('security.run');
@@ -470,6 +475,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/plugins/{id}/config', [$pl, 'saveConfig'])->name('plugins.config');
         Route::put('/plugins/{id}/scopes', [$pl, 'saveScopes'])->name('plugins.scopes');
         Route::put('/plugins/{id}/active', [$pl, 'active'])->name('plugins.active');
+        Route::put('/plugins/{id}/menu', [$pl, 'saveMenu'])->name('plugins.menu');
         Route::post('/plugins/{id}/keys', [$pl, 'rotate'])->name('plugins.keys');
         Route::post('/plugins/{id}/check', [$pl, 'check'])->name('plugins.check');
         Route::post('/plugins/{id}/update', [$pl, 'updateFromGit'])->name('plugins.update');

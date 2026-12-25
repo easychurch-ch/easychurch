@@ -19,7 +19,8 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 ## Allgemein
 - [x] SSO-Login (OIDC, Authorization Code mit PKCE) – erledigt 21.11.2026
 - [ ] SSO: Signatur des ID-Tokens über JWKS prüfen (heute Prüfung von iss/aud/exp/nonce, Token direkt vom Token-Endpunkt über TLS)
-- [ ] SSO: Abmelden auch beim Anbieter (end_session), Gruppen-Abgleich ohne Neuanmeldung, Test gegen den echten Synology SSO Server
+- [x] SSO: Abmelden auch bei der Synology (Seite nach dem Abmelden) – erledigt 25.12.2026
+- [ ] SSO: Gruppen-Abgleich ohne Neuanmeldung, Test gegen den echten Synology SSO Server
 - [ ] Rechte (Berechtigungen) gemeinsam überprüfen
 - [ ] Gruppen: Kleingruppen-Felder (Wochentag, Zeit, Ort) als eigene filterbare Felder; Mitglieder der kOOL-Kleingruppen (in kOOL nicht verknüpft)
 - [ ] Personen: «Kurse & Lager», «Newsletter»
@@ -72,3 +73,10 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Bilder oder kurze Videos zu den wichtigsten Abläufen (Raum reservieren, Verfügbarkeit, Einteilen)
 - [ ] Hilfetexte der Administration mit den Angestellten durchgehen und ergänzen
 - [ ] Plugins: eigene Hilfethemen über das Manifest anmelden
+
+## Geplante Aufgaben
+- [x] Tab unter System, geheime Adresse für den Aufgabenplaner, Ampel bei ausbleibendem Anstoss – erledigt 25.12.2026
+- [ ] Läufe der Plugins (Kontaktkarten, Beamer, Glutz, XLOCK) über easychurch anstossen und überwachen, statt je einen Eintrag im Aufgabenplaner
+
+## Menü
+- [x] Hauptmenü per Ziehen zusammenstellen, Punkte unterordnen, Platz direkt beim Plugin wählen – erledigt 25.12.2026

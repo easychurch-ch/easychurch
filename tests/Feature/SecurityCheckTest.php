@@ -88,7 +88,7 @@ class SecurityCheckTest extends TestCase
     {
         $admin = $this->user();
         $this->actingAs($admin)->get('/admin/security')->assertOk()->assertSee('Noch nie geprüft')->assertSee(PhpFunctions::line());
-        $this->assertSame(['Übersicht', 'Einstellungen', 'Sicherheitsprüfung', 'Danger Zone'], array_column(Navigation::for($admin)['tabs'], 'label'));
+        $this->assertSame(['Übersicht', 'Einstellungen', 'Geplante Aufgaben', 'Sicherheitsprüfung', 'Danger Zone'], array_column(Navigation::for($admin)['tabs'], 'label'));
 
         // Angestellte und Gemeindeleitung sehen die übrige Systemadministration, diese Seite nicht
         $this->actingAs($this->user('staff'))->get('/admin/system')->assertOk()->assertDontSee('Sicherheitsprüfung');

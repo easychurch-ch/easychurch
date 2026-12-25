@@ -24,7 +24,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Stimmen bei der Registrierung Vorname, Nachname und E-Mail mit einer Person überein, wird das Konto verknüpft, die Person bestätigt per Link und setzt ein Passwort. Alle anderen Registrierungen gehen zur Freigabe ans Sekretariat.
 - Die E-Mail wird bei SSO-Logins nicht überschrieben. Weicht sie vom SSO-Anbieter ab, entsteht eine Abweichung, die ein Administrator unter Administration → Benutzer von Hand löst.
 - «Konto austragen» entfernt das Konto nur aus easychurch, nicht aus der Synology. Angestellte dürfen nur Konten unterhalb der Administratoren austragen, wenn die Person gelöscht oder inaktiv ist.
-- Abmelden beim SSO-Anbieter wird nicht gebaut (die Synology bietet keinen End-Session-Endpunkt).
+- Abmelden meldet nur von easychurch ab. Wer über die Synology angemeldet war, sieht danach eine Seite mit dem Knopf «Auch bei Synology abmelden» (René, 25.12.2026, ersetzt den früheren Entscheid dagegen). Die Synology meldet keinen End-Session-Endpunkt; verwendet wird der Aufruf aus ihrem eigenen JavaScript (`SSOOauth.cgi?method=logout`).
 - Der Administrator kann sich als Benutzer ausgeben («Identität annehmen») für den Support. Es gelten dessen Rechte, bei Änderungen kommt eine Warnung, im Protokoll steht, dass der Administrator im Namen gehandelt hat. Im Namen des Benutzers kann man den Datenschutzhinweis nicht bestätigen.
 - SSO und Update: Meldung «Der Anbieter hat die Anmeldung nicht bestätigt» (`server_error`) wird automatisch einmal wiederholt.
 
@@ -115,7 +115,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 ## Menü: externe Seiten, Dateiablage, Plugins (19.12.2026)
 
-- Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie.
+- Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie. Seit 25.12.2026 frei wählbar, siehe «Menü per Ziehen zusammenstellen».
 - Eigene Menüpunkte: Name, Symbol, sichtbar ab Stufe, Tabs (Name + Adresse), eingebettet im Rahmen. Gespeichert in den Einstellungen, ändern mit `admin.design`.
 - Synology-Dienste sieht nur, wer sich schon per SSO angemeldet hat (`oidc_sub`). Name der Trennlinie einstellbar (Standard «Dateiablage»), Reihenfolge per Ziehen.
 
@@ -326,3 +326,23 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Fremde Dienste (portchecker.io, Shodan InternetDB) nur auf Knopfdruck, nur für die Adresse aus `APP_URL`, höchstens einmal pro Minute.
 - Synology: gleiches DSM-Konto wie «Synology-Benutzer», nur lesende Aufrufe. Beantwortet DSM einen Punkt, verschwindet er aus der Liste zum Bestätigen.
 - Kommt eine Bibliothek oder ein Plugin dazu, `PhpFunctions` nachführen und die Tests mit der Sperrliste laufen lassen: `php -d disable_functions=… vendor/bin/phpunit`. `InstallerFilesTest` braucht dabei selbst `exec` und schlägt fehl.
+
+## Geplante Aufgaben (25.12.2026)
+
+- Wunsch René: Ein Tab unter System zeigt, was periodisch im Hintergrund läuft und ob der Anstoss von aussen wirklich kommt. Name «Geplante Aufgaben», wie im Aufgabenplaner der Synology.
+- Alle Aufgaben stehen in `App\Support\ScheduledTasks::TASKS`, nicht mehr in `routes/console.php`. Der Anstoss kommt über eine geheime Adresse oder wie bisher mit `schedule:run`; laufen beide, führt nur einer die Aufgabe aus.
+- Fällig ist, was seinen Zeitpunkt überschritten hat. So gehen Aufgaben nicht verloren, wenn der Anstoss selten kommt oder der Server aus war.
+- Die Aufgaben laufen im selben Prozess, `proc_open` braucht es dafür nicht mehr.
+- Ampel: rot, wenn der Anstoss über 60 Minuten ausbleibt; orange, wenn er seltener als alle 15 Minuten kommt oder eine Aufgabe fehlschlägt.
+- Ansehen wie die übrigen Seiten des Systems. Adresse, Meldungen und «Jetzt ausführen» nur mit dem Recht `admin.system`.
+- Plugins mit eigenem Lauf (`cron….php`) erscheinen nur als Hinweis, easychurch stösst sie nicht an.
+
+## Menü per Ziehen zusammenstellen (25.12.2026)
+
+- Wunsch René: Unter Darstellung → Menü sieht man das ganze Hauptmenü als Abschnitte nebeneinander und zieht die Punkte an ihren Platz, auch jene von easychurch und die Synology-Dienste. Löst die Auswahllisten je Plugin und Menüpunkt vom 19./22.12. ab.
+- Menüpunkte lassen sich einem anderen unterordnen (eine Ebene), z. B. «Glutz eAccess» und «XLOCK» unter «Schlüssel». Im Menü sind sie zugeklappt, bis man den Pfeil oder den Hauptpunkt anklickt.
+- Die Rechte bleiben davon unberührt. Sieht jemand den Hauptpunkt nicht, steht der untergeordnete als normaler Punkt im Abschnitt.
+- «Portal» bleibt immer zuoberst. Neue Punkte ohne gewählten Platz kommen ans Ende ihres Abschnitts; nichts geht verloren.
+- Beim Plugin selbst gibt es die Karte «Platz im Menü» (gleiches Recht `admin.design`).
+- Im Portal behalten Personen, Termine usw. ihre eigene Kachel, egal wo sie im Menü stehen. Was ihnen untergeordnet ist, erscheint als Link auf dieser Kachel.
+- Technisch: `CustomMenu::arrange()` ordnet, gespeichert in `menu.order`, `menu.places`, `menu.parents`.

@@ -72,7 +72,7 @@ class Tour
         }
 
         // Abschnitte des Menüs mit Plugins, eigenen Menüpunkten und Synology-Diensten
-        $sections = array_merge($nav['sections'], $nav['extra'] ? [['label' => 'Weitere Apps', 'items' => $nav['extra']]] : []);
+        $sections = Navigation::appSections($nav);
         if ($sections && ! $visitor) {
             $steps[] = self::step('sections', array_map(fn ($s) => self::tile($s['label']), $sections),
                 array_map(fn ($s) => [$s['label'], implode(', ', array_column($s['items'], 'label'))], $sections));
