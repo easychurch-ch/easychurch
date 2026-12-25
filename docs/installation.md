@@ -93,7 +93,7 @@ Danach anpassen, bei einem umbenannten Ordner genauso:
 
 - `.env`: `APP_URL` auf die neue Adresse (ohne Schrägstrich am Ende). Davon hängen die Links in E-Mails aus geplanten Aufgaben ab.
 - Anmeldung & SSO: Beim SSO-Anbieter die neue Rücksprungadresse eintragen (sie steht auf der Seite).
-- Geplante Aufgabe: neuer Pfad, falls der Ordner anders heisst.
+- Geplante Aufgabe: neuer Pfad bzw. neue Adresse eintragen (beides steht unter Administration → System → Geplante Aufgaben).
 - Fällt die alte Adresse weg, gelten alte Links in E-Mails, abonnierte Kalender und gedruckte QR-Codes nicht mehr. Dann die alte Adresse im Webserver auf die neue umleiten.
 - Plugins übernehmen die neue Adresse beim nächsten Öffnen selbst.
 
