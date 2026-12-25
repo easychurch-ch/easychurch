@@ -41,6 +41,7 @@ class LoginProtectionTest extends TestCase
 
     public function test_viele_adressen_helfen_beim_durchprobieren_nicht(): void
     {
+        $this->freezeTime(); // sonst zeigt die Meldung je nach Tempo 59 statt 60 Sekunden
         $u = $this->account();
         for ($i = 0; $i < 15; $i++) {
             $this->attempt($u, 'falsch', "198.51.100.{$i}");

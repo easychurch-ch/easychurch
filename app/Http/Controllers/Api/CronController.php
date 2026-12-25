@@ -12,9 +12,10 @@ class CronController extends Controller
     public function __invoke(string $token): Response
     {
         abort_unless(ScheduledTasks::validToken($token), 404);
+        $tasks = ScheduledTasks::tasks();
         $lines = ['OK, der Anstoss ist angekommen.'];
         foreach (ScheduledTasks::tick('url') as $key => $ok) {
-            $lines[] = ScheduledTasks::TASKS[$key][3].': '.($ok ? 'erledigt' : 'fehlgeschlagen');
+            $lines[] = $tasks[$key]['title'].': '.($ok ? 'erledigt' : 'fehlgeschlagen');
         }
 
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store', 'X-Robots-Tag' => 'noindex']);
