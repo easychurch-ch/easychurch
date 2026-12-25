@@ -116,4 +116,4 @@ Ergebnis aus dem Vergleich mit anderer Kirchensoftware vom 25.12.2026. Die Prior
 - [ ] Läufe der Plugins (Kontaktkarten, Beamer, Glutz, XLOCK) über easychurch anstossen und überwachen, statt je einen Eintrag im Aufgabenplaner
 
 ## Hinweis für René und Claude
-- Immer wenn eine neue Funktion gebaut ist: den Vergleich mit anderer Kirchensoftware aktualisieren und die Funktion oben abhaken. Der Vergleich soll später auf die Website, im Moment ist es dafür noch zu früh. Dieser Punkt bleibt der letzte in der Liste.
+- Bei jedem Funktionsausbau führen wir die «Kirchenverwaltungs-Software im Vergleich» nach und haken die Funktion oben ab. Der Vergleich ist der Entwurf für die künftige Website; für die Veröffentlichung ist es noch zu früh. Dieser Hinweis bleibt der letzte Punkt der Liste.
