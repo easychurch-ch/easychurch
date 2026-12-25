@@ -44,7 +44,7 @@ class KeysLists
             columns: [
                 new Column('key', $l.'key', 'text', 'k.name'),
                 new Column('description', $l.'description', 'text', 'k.description'),
-                new Column('person', $l.'person', 'text', self::PERSON),
+                new Column('person', $l.'person', 'text', 'coalesce('.KeyName::sql('p.first_name', 'p.last_name').', a.person_name)'),   // wie im Schliesssystem
                 new Column('issuedOn', $l.'issuedOn', 'date', 'a.issued_on'),
                 new Column('returnedOn', $l.'returnedOn', 'date', 'a.returned_on', defaultVisible: false),
                 new Column('state', $l.'state', 'select', $state, ['values' => self::STATES, 'labelPrefix' => 'lists.keys.states'], defaultVisible: false),

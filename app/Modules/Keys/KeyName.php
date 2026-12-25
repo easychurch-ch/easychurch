@@ -43,6 +43,23 @@ class KeyName
         return self::clean($name);
     }
 
+    /** Derselbe Name als SQL-Ausdruck für Listen; $first und $last sind Spalten. Leer, wenn beide fehlen. */
+    public static function sql(string $first, string $last): string
+    {
+        $template = self::template();
+        [$f, $l] = ["trim(coalesce({$first}, ''))", "trim(coalesce({$last}, ''))"];
+        // Platzhalter als Steuerzeichen durch for() schicken: So gelten die Regeln für fehlende Teile hier genau gleich
+        $concat = function (?string $name) use ($f, $l): string {
+            $parts = array_filter(preg_split('/([\x01\x02])/', (string) $name, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [], fn ($p) => $p !== '');
+
+            // Fester Text als Hex, damit Anführungs- und Fragezeichen der Schablone das SQL nicht stören
+            return 'concat('.implode(', ', array_map(fn ($p) => match ($p) { "\x01" => $f, "\x02" => $l, default => '_utf8mb4 0x'.bin2hex($p) }, $parts)).')';
+        };
+
+        return "case when {$f} <> '' and {$l} <> '' then ".$concat(self::for("\x01", "\x02", $template))." when {$l} <> '' then ".$concat(self::for('', "\x02", $template))
+            ." when {$f} <> '' then ".$concat(self::for("\x01", '', $template)).' end';
+    }
+
     private static function clean(string $s): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', $s));

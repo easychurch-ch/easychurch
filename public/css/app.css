@@ -2061,6 +2061,8 @@ button.mb-grip { cursor: grab; touch-action: none; }
 .nav-toggle[aria-expanded="false"] .ic { transform: rotate(-90deg); }
 .sub-app { gap: 8px; } .sub-app .badge { margin-left: auto; }
 .sub-app > span:not(.badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-indent { margin-left: 20px; }
 .more-menu .more-group { grid-column: 1 / -1; }
+.more-menu .more-indent { grid-column: 1 / -1; margin-left: 22px; padding-left: 8px; border-left: 2px solid var(--line); }
 .more-menu .more-group > ul { margin-left: 22px; padding-left: 8px; border-left: 2px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .nav-toggle .ic { transition: none; } }
