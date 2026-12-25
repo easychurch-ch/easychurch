@@ -217,7 +217,7 @@ GET /access
 - `groups`: alle Schliessgruppen, auch ohne Berechtigte. `grants`: Anzahl verbundener Gruppen und Teams. `waiting`: Zuordnungen, deren Team
   easychurch noch nicht gefunden hat. `members`: berechtigte Personen, `via`: über welche Gruppen und Teams.
 - `people`: alle Berechtigten und alle, die einen Schlüssel haben. `active: false` heisst ehemalig oder gelöscht; solche Personen stehen nie in `members`.
-- `key_name` (ab 0.26.0): so heisst der Schlüssel dieser Person im Schliesssystem, nach der Schablone aus Infrastruktur → Schlüsselverwaltung. Name und
+- `key_name` (ab 0.26.0): so heisst der Schlüssel dieser Person im Schliesssystem, nach der Schablone aus Infrastruktur → Schlüsselverwaltung → Namenschablone. Name und
   Nummer zusammen bezeichnen dort ein Medium. Das Plugin übernimmt den Namen unverändert. `null` bei gelöschten Personen.
 - `keys`: ausgegebene, nicht zurückgenommene Schlüssel. Kartennummern kennt easychurch nicht, nur die Bezeichnung.
 - Bei `waiting` grösser als 0 ist die Liste der Berechtigten unvollständig: Das Plugin darf dann aus dieser Gruppe niemanden entfernen.

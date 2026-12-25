@@ -11,6 +11,6 @@
             @if ($canEdit)<a class="btn btn-dark" href="{{ route('admin.keys.create') }}">{!! Icon::svg('plus', 15) !!}Neuer Schlüssel</a>@endif
         </div>
     </div>
+    @include('admin.partials.key-tabs')
     <x-list-view :list="$list" :result="$result" :action="route('admin.keys')" />
-    @include('admin.partials.key-name')
 @endsection

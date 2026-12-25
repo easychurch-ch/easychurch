@@ -48,7 +48,7 @@
                             <div class="panel-group">{{ $title }}</div>
                             <ul class="nav">
                                 @foreach ($nav[$group] as $i)
-                                    <li><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if ($i['todo'])<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
+                                    <li{!! ! empty($i['indent']) ? ' class="nav-indent"' : '' !!}><a class="nav-link{{ $i['active'] ? ' active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 16) !!}<span>{{ $i['label'] }}</span>@if ($i['todo'])<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a></li>
                                 @endforeach
                             </ul>
                         @endif
@@ -242,7 +242,7 @@
                 @if ($g['label'] !== '')<h3>{{ $g['label'] }}</h3>@endif
                 <ul>
                     @foreach ($g['items'] as $i)
-                        <li{!! ! empty($i['nested']) ? ' class="more-group"' : '' !!}><a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 20) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>@if (! empty($i['nested']))<ul>@foreach ($i['nested'] as $c)<li><a class="{{ $c['active'] ? 'active' : '' }}" href="{{ $c['url'] }}" @if ($c['active']) aria-current="page" @endif>{!! Icon::svg($c['icon'], 18) !!}<span>{{ $c['label'] }}</span>@if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a></li>@endforeach</ul>@endif</li>
+                        <li{!! ! empty($i['nested']) ? ' class="more-group"' : (! empty($i['indent']) ? ' class="more-indent"' : '') !!}><a class="{{ $i['active'] ? 'active' : '' }}" href="{{ $i['url'] }}" @if ($i['active']) aria-current="page" @endif>{!! Icon::svg($i['icon'], 20) !!}<span>{{ $i['label'] }}</span>@if (! empty($i['todo']))<span class="badge badge-{{ $i['todo']['level'] }}" title="{{ $i['todo']['label'] }}">{{ $i['todo']['count'] }}</span>@endif</a>@if (! empty($i['nested']))<ul>@foreach ($i['nested'] as $c)<li><a class="{{ $c['active'] ? 'active' : '' }}" href="{{ $c['url'] }}" @if ($c['active']) aria-current="page" @endif>{!! Icon::svg($c['icon'], 18) !!}<span>{{ $c['label'] }}</span>@if (! empty($c['todo']))<span class="badge badge-{{ $c['todo']['level'] }}" title="{{ $c['todo']['label'] }}">{{ $c['todo']['count'] }}</span>@endif</a></li>@endforeach</ul>@endif</li>
                     @endforeach
                 </ul>
             @endforeach

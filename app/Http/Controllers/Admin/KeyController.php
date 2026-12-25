@@ -110,7 +110,12 @@ class KeyController extends Controller
         return redirect()->route('admin.keys')->with('status', "«{$key->name}» gelöscht.");
     }
 
-    /** Schablone für den Namen des Schlüssels im Schliesssystem. */
+    /** Tab «Namenschablone»: so heisst der Schlüssel einer Person im Schliesssystem. */
+    public function name(): View
+    {
+        return view('admin.key-name', ['canEdit' => AdminAccess::view('reservations.resources', 'admin.keys')]);
+    }
+
     public function saveName(Request $request): RedirectResponse
     {
         Gate::authorize('reservations.resources');
@@ -120,7 +125,7 @@ class KeyController extends Controller
             Settings::set('keys', 'name_template', $template);
         }
 
-        return redirect()->to(route('admin.keys').'#key-name')->with('status', 'Gespeichert. Schlüssel heissen jetzt zum Beispiel «'.KeyName::for('Anna', 'Muster').'».');
+        return redirect()->route('admin.keys.name')->with('status', 'Gespeichert. Schlüssel heissen jetzt zum Beispiel «'.KeyName::for('Anna', 'Muster').'».');
     }
 
     private static function find(string $id): object

@@ -95,6 +95,9 @@ class Navigation
         return array_values(array_map(fn ($i) => ['key' => $i['key'], 'label' => $i['label'], 'icon' => $i['icon'], 'section' => $i['theme'] ?? '', 'kind' => 'core'], $visible));
     }
 
+    /** Zahnrad-Panel: Punkte, die eingerückt unter einem anderen stehen (Route => Route darüber). */
+    private const INDENTED = ['admin.access-groups' => 'admin.keys'];
+
     /** Zahnrad-Panel: [Route, aktiv bei, Text, Icon, Mindeststufe, Rechte (eines genügt) oder null, Recht, das allein schon genügt (ohne Stufe und Menüpunkt)] */
     private static function admin(): array
     {
@@ -111,8 +114,8 @@ class Navigation
                 ['admin.resources', 'admin.resources*', 'Räume', 'building', 'staff', null, 'reservations.resources'],
                 ['admin.units', 'admin.units*', 'Buchungseinheiten', 'calendar', 'staff', null, 'reservations.resources'],
                 ['admin.material', 'admin.material*', 'Material', 'grid', 'staff', null, 'reservations.resources'],
-                ['admin.access-groups', 'admin.access-groups*', 'Schliessgruppen', 'lock', 'staff', null, 'reservations.resources'],
                 ['admin.keys', 'admin.keys*', 'Schlüsselverwaltung', 'key', 'staff', null, 'reservations.resources'],
+                ['admin.access-groups', 'admin.access-groups*', 'Schliessgruppen', 'lock', 'staff', null, 'reservations.resources'],
             ],
             // Systemadministration: Mitarbeiter sehen, was es gibt (Menüpunkt in der Matrix); ändern nur mit dem jeweiligen Recht (AdminAccess)
             'system' => [
@@ -407,7 +410,8 @@ class Navigation
                 if (! $user || ! Route::has($route) || (! $opens && (! self::visible($user, 'menu.'.$route) || ! $user->hasTier($tier) || ($perms && ! Gate::forUser($user)->any($perms))))) {
                     continue;
                 }
-                $groups[$group][$route] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route)];
+                $groups[$group][$route] = ['url' => route($route), 'active' => request()->routeIs($active), 'label' => $label, 'icon' => $icon, 'todo' => Todos::forRoute($user, $route),
+                    'indent' => isset($groups[$group][self::INDENTED[$route] ?? ''])];   // nur eingerückt, wenn der Punkt darüber sichtbar ist
             }
         }
         $groups['management'] = array_values($groups['management']);
