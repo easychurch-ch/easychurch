@@ -22,6 +22,7 @@ class PluginAppController extends Controller
         abort_unless($p && $p->active, 404);
         abort_unless(Plugins::canView($p, $request->user()), 403);
         abort_unless($path === '' || Manifest::relativePath($path), 404);
+        Plugins::refreshAddress($p);
         $src = Plugins::entryUrl($p, ['ec_ticket' => Ticket::issue($p, $request->user()), 'ec_path' => $path]);
         if ($request->boolean('window')) {
             return redirect()->away($src);

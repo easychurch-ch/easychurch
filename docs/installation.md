@@ -74,6 +74,29 @@ Werte mit Leerzeichen, `#` oder `$` gehören in einfache Anführungszeichen (`EA
 - **Apache** (Web Station mit Apache, Laragon): Die mitgelieferte `.htaccess` im Projektordner leitet auf `public/` und sperrt Konfigurationsdateien. Es ist nichts weiter einzustellen, easychurch läuft im Unterverzeichnis (`/easychurch`) oder auf einer eigenen Domain.
 - **Nginx:** `.htaccess` wird ignoriert. Dann muss der Dokumentenstamm auf `<Ordner>/public` zeigen, sonst wäre die `.env` abrufbar. Der Installer warnt in Schritt 4, falls das so ist.
 
+### Anderer Ordner oder direkt auf der Hauptadresse
+
+Der Ordner darf heissen, wie er will. easychurch leitet alle Pfade und Links davon ab und läuft auch ohne Ordner in der Adresse. Zwei Wege zur Hauptadresse, beide ohne Weiterleitung (die Adresse im Browser bleibt `https://portal.beispiel.ch/`):
+
+1. **Eigener Servername:** Virtueller Host bzw. Webportal (Synology: Web Station, mit Apache), Dokumentenstamm ist der Projektordner. Nicht `public/`: Sonst sind Plugins und Updater nicht erreichbar.
+2. **Gleicher Servername wie bisher:** Diese Datei als `.htaccess` in den Web-Ordner legen, **über** dem Projektordner (`easychurch` durch den Namen des Ordners ersetzen; gibt es dort schon eine `.htaccess`, zusammenführen). Die alte Adresse mit Ordner geht weiter, ebenso alles andere, was im Web-Ordner liegt:
+
+```apache
+RewriteEngine On
+RewriteRule ^$ easychurch/ [L]
+RewriteCond %{DOCUMENT_ROOT}/$1 !-d
+RewriteCond %{DOCUMENT_ROOT}/$1 !-f
+RewriteRule ^([^/]+)(/.*)?$ easychurch/$1$2 [L]
+```
+
+Danach anpassen, bei einem umbenannten Ordner genauso:
+
+- `.env`: `APP_URL` auf die neue Adresse (ohne Schrägstrich am Ende). Davon hängen die Links in E-Mails aus geplanten Aufgaben ab.
+- Anmeldung & SSO: Beim SSO-Anbieter die neue Rücksprungadresse eintragen (sie steht auf der Seite).
+- Geplante Aufgabe: neuer Pfad bzw. neue Adresse eintragen (beides steht unter Administration → System → Geplante Aufgaben).
+- Fällt die alte Adresse weg, gelten alte Links in E-Mails, abonnierte Kalender und gedruckte QR-Codes nicht mehr. Dann die alte Adresse im Webserver auf die neue umleiten.
+- Plugins übernehmen die neue Adresse beim nächsten Öffnen selbst.
+
 ### Sicherheitsprüfung (nach der Installation)
 
 Administration → System → **Sicherheitsprüfung** (Recht «System»):

@@ -551,6 +551,7 @@ final class Plugins
     /** @param  array<string, mixed>  $extra */
     private static function post(object $p, string $event, string $label, string $path, array $extra, int $timeout): Response
     {
+        self::refreshAddress($p);
         $body = json_encode([
             'event' => $event, 'plugin' => $p->id, 'version' => $p->version, 'api_version' => self::API_VERSION,
             'portal' => ['name' => Settings::congregationName(), 'url' => url('/'), 'api_url' => self::apiUrl(), 'app_url' => route('apps.show', $p->id)],
@@ -579,10 +580,53 @@ final class Plugins
         return ['ecp_'.Str::random(48), Str::random(64)];
     }
 
-    private static function writeKeyFile(object $p, string $key, string $secret): void
+    /**
+     * Die Zugangsdaten enthalten die Adresse des Portals. Liegt easychurch inzwischen in einem anderen Ordner (oder direkt auf der
+     * Hauptadresse), wird sie nachgeführt; Schlüssel und Geheimnis bleiben. Verglichen wird nur der Pfad: Der Servername einer Anfrage ist
+     * frei wählbar und darf nie bestimmen, wohin ein Plugin seinen Schlüssel schickt. Er kommt aus APP_URL oder bleibt, wie er war.
+     */
+    public static function refreshAddress(object $p): void
     {
+        // Auf der Konsole (geplante Aufgaben) gibt es keine aufgerufene Adresse, nur APP_URL; ist sie veraltet, ginge die richtige verloren
+        if (app()->runningInConsole() && ! app()->runningUnitTests()) {
+            return;
+        }
+        $file = self::dir($p->id).'/'.self::KEY_FILE;
+        if (! is_file($file)) {
+            return;
+        }
+        self::forgetCached($file);
+        $data = require $file;
+        if (! is_array($data) || empty($data['api_key']) || empty($data['secret']) || empty($data['portal_url'])) {
+            return;
+        }
+        $pathOf = fn (string $url): string => rtrim((string) parse_url($url, PHP_URL_PATH), '/');
+        $old = rtrim((string) $data['portal_url'], '/');
+        $path = $pathOf(url('/'));
+        if ($pathOf($old) === $path) {
+            return;
+        }
+        $configured = rtrim((string) config('app.url'), '/');
+        if ($pathOf($configured) === $path) {
+            $portal = $configured;
+        } elseif (parse_url($old, PHP_URL_HOST) === parse_url(url('/'), PHP_URL_HOST)) {
+            $portal = substr($old, 0, strlen($old) - strlen($pathOf($old))).$path;
+        } else {
+            return;   // Anderer Server und APP_URL noch nicht angepasst: nicht raten
+        }
+        try {
+            self::writeKeyFile($p, (string) $data['api_key'], (string) $data['secret'], $portal);
+        } catch (PluginException $e) {
+            report($e);
+        }
+    }
+
+    private static function writeKeyFile(object $p, string $key, string $secret, ?string $portal = null): void
+    {
+        $portal ??= url('/');
         $data = [
-            'plugin' => $p->id, 'api_version' => self::API_VERSION, 'portal_url' => url('/'), 'api_url' => self::apiUrl(), 'app_url' => route('apps.show', $p->id),
+            'plugin' => $p->id, 'api_version' => self::API_VERSION, 'portal_url' => $portal, 'api_url' => $portal.'/api/plugin/v'.self::API_VERSION,
+            'app_url' => $portal.'/apps/'.$p->id,
             'api_key' => $key, 'secret' => $secret,
         ];
         $file = self::dir($p->id).'/'.self::KEY_FILE;

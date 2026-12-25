@@ -125,6 +125,7 @@ return [
 
 Das Plugin liest die Datei mit `require`. Sie ist über den Webserver gesperrt (`.htaccess`: `*.key.php`) und gibt beim Aufruf nichts aus.
 In `.gitignore` des Plugins eintragen. «Schlüssel erneuern» in der Verwaltung schreibt sie neu.
+Liegt easychurch später in einem anderen Ordner, führt easychurch die drei Adressen beim nächsten Öffnen des Plugins nach (Schlüssel und Geheimnis bleiben).
 
 ## Start-Ticket (Anmeldung)
 

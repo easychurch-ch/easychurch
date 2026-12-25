@@ -965,7 +965,6 @@ if (empty($S['auth'])) {
 
 $installed = trim((string) file_get_contents($dir.'/VERSION'));
 [$repo, $token] = update_settings($dir);
-$appUrl = rtrim((string) env_value($dir, 'APP_URL'), '/');
 $error = null;
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post && ! hash_equals(csrf(), (string) ($_POST['csrf'] ?? ''))) {
@@ -983,7 +982,7 @@ $action = $post ? (string) ($_POST['action'] ?? '') : '';
 if ($action === 'finish') {
     $_SESSION = [];
     self_delete($dir);
-    redirect($appUrl.'/admin/system');
+    redirect(rtrim(str_replace('\\', '/', dirname((string) $_SERVER['SCRIPT_NAME'])), '/').'/admin/system');   // Ordner dieser Datei, auch wenn APP_URL noch den alten nennt
 }
 
 if (isset($_GET['abort']) && empty($S['upd']['swapped'])) {   // vor dem Austausch der Dateien: abbrechen und Wartungsmodus aufheben

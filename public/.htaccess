@@ -13,10 +13,11 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
+    # Schrägstrich am Schluss entfernen (ausser bei Ordnern). THE_REQUEST ist die Adresse, wie der Browser sie aufgerufen hat:
+    # REQUEST_URI enthielte hier den Ordner public/, wenn die .htaccess im Projektordner hierher geleitet hat
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
-    RewriteRule ^ %1 [L,R=301]
+    RewriteCond %{THE_REQUEST} \s(/[^?\s]*[^/?\s])/+(\?\S*)?\s
+    RewriteRule ^ %1 [L,R=301,NE]
 
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d

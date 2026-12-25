@@ -48,6 +48,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 ## Betrieb
 - Webserver: Apache (`.htaccess` wird gebraucht). Nginx liest keine `.htaccess` und gibt dann 403 oder macht `.env` abrufbar; dort muss der Dokumentenstamm auf `public/` zeigen und sensible Dateien müssen gesperrt werden.
 - Umgebungen: lokal (Laragon, `http://pczir.mandrill-clownfish.ts.net/easychurch`), Test auf der Synology (`https://server.zimmerlis.net/easychurch`), produktiv `https://extranet.pfimi-sg.ch/easychurch`.
+- Der Ordnername ist frei (Entscheid 25.12.2026): Nirgends `/easychurch` fest einbauen, Adressen immer mit `route()`, `url()` oder `asset()` bilden. easychurch läuft in jedem Ordner und direkt auf der Hauptadresse (Anleitung in `docs/installation.md`).
 - E-Mail-Versand: Administration → Einstellungen → E-Mail-Versand (SMTP, Testmail). Ohne Einrichtung versendet easychurch nichts und meldet das. Bestätigungsmail bei Registrierung braucht zusätzlich «E-Mail-Adresse bestätigen lassen» unter Anmeldung & SSO.
 - Update im Administrationsbereich (Jetzt prüfen, Update installieren); Updater und Installer liegen als Release-Dateien vor.
 - Werkseinstellung: das ganze System auf den Urzustand zurücksetzen, entweder Datenbank löschen (dann neu einrichten) oder leeren und standardmässig befüllen.

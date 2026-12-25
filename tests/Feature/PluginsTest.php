@@ -18,6 +18,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 use ZipArchive;
@@ -155,6 +156,33 @@ class PluginsTest extends TestCase
     private function api(object $p, string $method, string $uri, array $data = [])
     {
         return $this->withToken($this->key($p)['api_key'])->json($method, '/api/plugin/v1'.$uri, $data);
+    }
+
+    public function test_adresse_in_den_zugangsdaten_folgt_dem_ordner(): void
+    {
+        config(['app.url' => 'http://localhost/alt']);
+        $p = $this->installDemo();
+        $before = $this->key($p);
+        $this->assertSame('http://localhost', $before['portal_url']);
+
+        // In einen Ordner verschoben, .env noch nicht angepasst: gleicher Server, neuer Pfad; Schlüssel und Geheimnis bleiben
+        URL::forceRootUrl('http://localhost/portal');
+        Plugins::refreshAddress($p);
+        $this->assertEquals(['portal_url' => 'http://localhost/portal', 'api_url' => 'http://localhost/portal/api/plugin/v1', 'app_url' => 'http://localhost/portal/apps/demo'] + $before, $this->key($p));
+
+        // Direkt auf der Hauptadresse eines anderen Servernamens: Es gilt nur die Adresse aus der .env, nie der Name aus der Anfrage
+        URL::forceRootUrl('http://fremd.example');
+        Plugins::refreshAddress($p);
+        $this->assertSame('http://localhost/portal', $this->key($p)['portal_url']);
+        config(['app.url' => 'https://portal.example.ch']);
+        Plugins::refreshAddress($p);
+        $this->assertSame('https://portal.example.ch/api/plugin/v1', $this->key($p)['api_url']);
+
+        // Gleicher Pfad, anderer Servername: nichts ändern
+        config(['app.url' => 'https://anders.example.ch']);
+        Plugins::refreshAddress($p);
+        $this->assertSame('https://portal.example.ch', $this->key($p)['portal_url']);
+        URL::forceRootUrl(null);
     }
 
     public function test_manifest_is_checked_strictly(): void
