@@ -83,17 +83,27 @@ Administration → System → **Sicherheitsprüfung** (Recht «System»):
 3. «Von aussen prüfen»: welche Ports aus dem Internet offen sind. Dafür erfahren die Dienste portchecker.io und Shodan die Adresse des Servers, darum läuft das nur auf Knopfdruck.
 4. Die übrigen Punkte von Hand bestätigen. Manche werden nach einiger Zeit wieder fällig.
 
-**PHP-Funktionen sperren:** Die Seite zeigt eine Zeile für `disable_functions` zum Kopieren. Sie gehört nur ins PHP-Profil des Webservers. Die geplante Aufgabe braucht `proc_open`: Ist es dort gesperrt, meldet sie Erfolg, führt aber nichts aus.
+**PHP-Funktionen sperren:** Die Seite zeigt eine Zeile für `disable_functions` zum Kopieren. Sie gehört ins PHP-Profil des Webservers.
 
 ### Geplante Aufgaben (nach der Installation)
 
-Systemsteuerung → Aufgabenplaner → Geplante Aufgabe → Benutzerdefiniertes Skript, **jede Minute**, als Web-Benutzer (`http`), **nicht `root`** (sonst gehören neue Dateien in `storage/` `root` und der Webserver kann sie nicht schreiben):
+easychurch startet nicht von selbst, der Server muss es **jede Minute** anstossen. Was läuft und ob der Anstoss kommt, zeigt Administration → System → **Geplante Aufgaben**. Bleibt er über eine Stunde aus, erscheint eine rote Aufgabe am Zahnrad. Es gibt zwei Wege, einer genügt (beide zusammen schaden nicht):
+
+**1. Mit der Adresse (empfohlen).** Auf der Seite steht unter «Anstoss einrichten» die geheime Adresse und die fertige Zeile zum Kopieren:
+
+```sh
+curl -fsS -o /dev/null 'https://…/api/cron/<geheimer Teil>'
+```
+
+Synology: Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript, täglich, jede Minute wiederholen. Bei einem Provider die Adresse als Cronjob eintragen. Die Synology muss sich selbst unter dieser Adresse erreichen. Wer die Adresse kennt, kann nur fällige Aufgaben auslösen; «Neue Adresse erstellen» macht die alte ungültig.
+
+**2. Mit dem Befehl.** Als Web-Benutzer (`http`), **nicht `root`** (sonst gehören neue Dateien in `storage/` `root` und der Webserver kann sie nicht schreiben):
 
 ```sh
 cd /volume1/web/easychurch && php82 artisan schedule:run >> /dev/null 2>&1
 ```
 
-Damit laufen das nächtliche Backup (2:30), das Aufräumen des Protokolls und die tägliche Update-Prüfung (4:00). Der Aufruf von PHP heisst je nach Version `php82` oder ähnlich.
+Der Aufruf von PHP heisst je nach Version `php82` oder ähnlich. Sinnvoll, wenn der Webserver lange Aufgaben abbricht, zum Beispiel das Backup einer grossen Datenbank.
 
 ## Update
 

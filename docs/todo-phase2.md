@@ -73,3 +73,7 @@ Themen, die bewusst zurückgestellt wurden. Stand: 21.11.2026. Neue Punkte hier 
 - [ ] Bilder oder kurze Videos zu den wichtigsten Abläufen (Raum reservieren, Verfügbarkeit, Einteilen)
 - [ ] Hilfetexte der Administration mit den Angestellten durchgehen und ergänzen
 - [ ] Plugins: eigene Hilfethemen über das Manifest anmelden
+
+## Geplante Aufgaben
+- [x] Tab unter System, geheime Adresse für den Aufgabenplaner, Ampel bei ausbleibendem Anstoss – erledigt 25.12.2026
+- [ ] Läufe der Plugins (Kontaktkarten, Beamer, Glutz, XLOCK) über easychurch anstossen und überwachen, statt je einen Eintrag im Aufgabenplaner

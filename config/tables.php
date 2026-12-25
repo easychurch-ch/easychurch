@@ -118,4 +118,8 @@ return [
     // Plugins: Installation und Freigaben sind Einstellungen, gemeldete Aufgaben Systemzustand
     'core_plugins' => 'config',
     'core_plugin_todos' => 'system',
+
+    // Geplante Aufgaben: letzter Lauf und letzter Anstoss
+    'core_scheduled_tasks' => 'system',
+    'core_schedule_triggers' => 'system',
 ];

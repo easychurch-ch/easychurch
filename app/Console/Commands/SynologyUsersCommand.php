@@ -15,6 +15,8 @@ class SynologyUsersCommand extends Command
     public function handle(): int
     {
         if (! SynologyUsers::configured()) {
+            $this->info('Kein DSM-Konto eingetragen, nichts zu tun.');
+
             return self::SUCCESS;
         }
         $s = SynologyUsers::sync(3600);   // nachts darf die Suche in den persönlichen Ordnern länger dauern

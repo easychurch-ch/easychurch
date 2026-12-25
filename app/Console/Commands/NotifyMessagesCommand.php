@@ -15,9 +15,7 @@ class NotifyMessagesCommand extends Command
     public function handle(): int
     {
         $n = PrivateChat::sendDigests();
-        if ($n > 0) {
-            $this->info("{$n} Sammelmail(s) verschickt.");
-        }
+        $this->info($n === 0 ? 'Keine E-Mail fällig.' : ($n === 1 ? '1 Sammelmail verschickt.' : "{$n} Sammelmails verschickt."));
 
         return self::SUCCESS;
     }

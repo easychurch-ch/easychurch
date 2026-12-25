@@ -325,3 +325,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Fremde Dienste (portchecker.io, Shodan InternetDB) nur auf Knopfdruck, nur für die Adresse aus `APP_URL`, höchstens einmal pro Minute.
 - Synology: gleiches DSM-Konto wie «Synology-Benutzer», nur lesende Aufrufe. Beantwortet DSM einen Punkt, verschwindet er aus der Liste zum Bestätigen.
 - Kommt eine Bibliothek oder ein Plugin dazu, `PhpFunctions` nachführen und die Tests mit der Sperrliste laufen lassen: `php -d disable_functions=… vendor/bin/phpunit`. `InstallerFilesTest` braucht dabei selbst `exec` und schlägt fehl.
+
+## Geplante Aufgaben (25.12.2026)
+
+- Wunsch René: Ein Tab unter System zeigt, was periodisch im Hintergrund läuft und ob der Anstoss von aussen wirklich kommt. Name «Geplante Aufgaben», wie im Aufgabenplaner der Synology.
+- Alle Aufgaben stehen in `App\Support\ScheduledTasks::TASKS`, nicht mehr in `routes/console.php`. Der Anstoss kommt über eine geheime Adresse oder wie bisher mit `schedule:run`; laufen beide, führt nur einer die Aufgabe aus.
+- Fällig ist, was seinen Zeitpunkt überschritten hat. So gehen Aufgaben nicht verloren, wenn der Anstoss selten kommt oder der Server aus war.
+- Die Aufgaben laufen im selben Prozess, `proc_open` braucht es dafür nicht mehr.
+- Ampel: rot, wenn der Anstoss über 60 Minuten ausbleibt; orange, wenn er seltener als alle 15 Minuten kommt oder eine Aufgabe fehlschlägt.
+- Ansehen wie die übrigen Seiten des Systems. Adresse, Meldungen und «Jetzt ausführen» nur mit dem Recht `admin.system`.
+- Plugins mit eigenem Lauf (`cron….php`) erscheinen nur als Hinweis, easychurch stösst sie nicht an.

@@ -123,7 +123,7 @@ class ServerChecks
         $when = $b ? Carbon::createFromTimestamp($b['time'], config('app.timezone'))->format('d.m.Y H:i') : null;
 
         return Finding::make('app.backup', 'Nächtliches Backup', $ok ? 'ok' : 'fail', $when ? "zuletzt {$when}" : 'noch keines vorhanden',
-            'Die geplante Aufgabe läuft nicht oder schlägt fehl. Im Aufgabenplaner «php artisan schedule:run» jede Minute ausführen. Ist dort «proc_open» gesperrt, meldet die Aufgabe trotzdem Erfolg.');
+            'Die geplante Aufgabe läuft nicht oder schlägt fehl. Der Grund steht unter System → Geplante Aufgaben.');
     }
 
     /** Läuft die geplante Aufgabe als root, gehören ihre Dateien root. */
