@@ -124,14 +124,12 @@
             <li><b>Eigener Server:</b> in der php.ini des Webservers. In <code>.user.ini</code> und <code>.htaccess</code> wirkt der Eintrag nicht.</li>
             <li><b>Provider:</b> Oft lässt sich das nicht einstellen. Dann ist hier nichts zu tun.</li>
         </ul>
-        <p class="alert alert-info"><b>Nicht bei der geplanten Aufgabe eintragen.</b> Sie braucht <code>proc_open</code>. Ist es dort gesperrt, meldet die Aufgabe Erfolg, aber Backup und Update-Prüfung laufen nicht.</p>
         <div class="table-scroll">
             <table class="data">
                 <thead><tr><th>Funktion</th><th>Webserver</th><th>Wofür</th></tr></thead>
                 <tbody>
                     @foreach (PhpFunctions::REQUIRED as $f => $why)<tr><td><code>{{ $f }}</code></td><td>nötig</td><td>{{ $why }}</td></tr>@endforeach
                     @foreach (PhpFunctions::OPTIONAL as $f => $why)<tr><td><code>{{ $f }}</code></td><td>nur bei Bedarf</td><td>{{ $why }}</td></tr>@endforeach
-                    @foreach (PhpFunctions::SCHEDULER as $f => $why)<tr><td><code>{{ $f }}</code></td><td>sperren</td><td>{{ $why }} (nur Kommandozeile)</td></tr>@endforeach
                 </tbody>
             </table>
         </div>

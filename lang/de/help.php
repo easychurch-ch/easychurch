@@ -611,6 +611,18 @@ return [
                 ['Was ist die «Danger Zone»?', 'Der rote Tab fasst die Seiten zusammen, auf denen ein Fehler grosse Folgen haben kann: Anmeldung & SSO, Import & Export, Migration und Werkreset. Du findest sie dort als Untertabs. Migration und Werkreset sehen nur Administratoren. Erstelle vorher am besten eine Sicherung.'],
             ],
         ],
+        'admin-schedule' => [
+            'area' => 'admin', 'title' => 'Geplante Aufgaben', 'menu' => 'admin', 'routes' => ['admin.schedule'],
+            'intro' => 'Zeigt, was easychurch regelmässig im Hintergrund erledigt und ob das wirklich läuft.',
+            'faq' => [
+                ['Was heisst «Anstoss von aussen»?', 'easychurch kann nicht von selbst starten. Der Server muss es jede Minute anstossen, bei einer Synology macht das der Aufgabenplaner. Bei jedem Anstoss erledigt easychurch, was gerade fällig ist.'],
+                ['Woran sehe ich, dass alles läuft?', 'Oben steht grün «Der Anstoss kommt», und bei den Aufgaben steht «erledigt». Bleibt der Anstoss länger als eine Stunde aus, erscheint am Zahnrad eine rote Zahl. Schlägt eine Aufgabe fehl, ist sie orange. Die Zahl sieht nur, wer das Recht «System» hat.'],
+                ['Wie richte ich den Anstoss ein?', 'Unten auf der Seite steht unter «Anstoss einrichten» eine Zeile zum Kopieren. Trag sie im Aufgabenplaner der Synology als benutzerdefiniertes Skript ein und lass sie jede Minute laufen. Diesen Teil sieht nur, wer das Recht «System» hat.'],
+                ['Was passiert, wenn der Server nachts aus war?', 'Verpasste Aufgaben holt easychurch beim nächsten Anstoss nach.'],
+                ['Was bewirkt «Jetzt ausführen»?', 'Die Aufgabe läuft sofort einmal. Der Zeitplan bleibt gleich.'],
+                ['Warum sind die Plugins separat aufgeführt?', 'Einige Plugins haben einen eigenen Lauf mit eigenem Eintrag im Aufgabenplaner. easychurch sieht nicht, ob er läuft.'],
+            ],
+        ],
         'admin-security' => [
             'area' => 'admin', 'title' => 'Sicherheitsprüfung', 'menu' => 'admin', 'can' => ['admin.system'], 'routes' => ['admin.security'],
             'intro' => 'Zeigt, wie gut eure Installation geschützt ist. Einen Teil prüft easychurch selbst, den Rest bestätigst du von Hand.',
@@ -622,7 +634,7 @@ return [
                 ['Warum prüft easychurch die Synology nicht?', 'Dafür braucht es ein DSM-Konto unter Danger Zone → Anmeldung & SSO. Ohne dieses Konto erscheinen die Punkte zur Synology in der Liste zum Bestätigen. easychurch liest die Einstellungen nur und ändert nichts.'],
                 ['Warum ist ein bestätigter Punkt wieder offen?', 'Manches muss man regelmässig wiederholen, zum Beispiel das Protokoll ansehen. Nach der angegebenen Zeit wird der Punkt wieder fällig.'],
                 ['Was wähle ich bei Punkten, die uns nicht betreffen?', 'Setz das Häkchen bei <b>«trifft nicht zu»</b>. Der Punkt zählt dann als erledigt.'],
-                ['Was mache ich mit der Zeile «disable_functions»?', 'Kopiere sie und trag sie im PHP-Profil des Webservers ein. Damit kann ein Angreifer über PHP keine Befehle auf dem Server starten. Trag sie nicht bei der geplanten Aufgabe ein: Diese braucht «proc_open», sonst läuft das nächtliche Backup nicht mehr.'],
+                ['Was mache ich mit der Zeile «disable_functions»?', 'Kopiere sie und trag sie im PHP-Profil des Webservers ein. Damit kann ein Angreifer über PHP keine Befehle auf dem Server starten. Die geplanten Aufgaben laufen damit weiter.'],
                 ['Wer sieht diese Seite?', 'Nur wer das Recht «System» hat. Die Ergebnisse stehen nicht im Protokoll.'],
             ],
         ],

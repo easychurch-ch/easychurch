@@ -85,7 +85,7 @@
 
         <section class="card pad">
             <h2>{{ __('admin.system.backups') }}</h2>
-            <p class="small muted">Nachts um 2:30 automatisch (Zeitplan: <code>php artisan schedule:work</code>), je Art die letzten 14.</p>
+            <p class="small muted">Nachts um 2:30 automatisch (siehe <a href="{{ route('admin.schedule') }}">Geplante Aufgaben</a>), je Art die letzten 14.</p>
             @if (empty($backups))
                 <p class="muted">Noch keine Backups.</p>
             @else
