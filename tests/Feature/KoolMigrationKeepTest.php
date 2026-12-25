@@ -27,7 +27,7 @@ class KoolMigrationKeepTest extends TestCase
         'ko_groups' => 'id pid name description',
         'ko_grouproles' => 'id name',
         'ko_rota_teams' => 'id group_id eg_id name sort allow_consensus consensus_description',
-        'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id', 'ko_resitem' => 'id gruppen_id name farbe beschreibung', 'ko_reservation' => 'id item_id startdatum', 'ko_reservation_mod' => 'id',
+        'ko_event_calendar' => 'id name', 'ko_eventgruppen' => 'id name', 'ko_event' => 'id', 'ko_resgruppen' => 'id name', 'ko_resitem' => 'id gruppen_id name farbe beschreibung', 'ko_reservation' => 'id item_id startdatum', 'ko_reservation_mod' => 'id',
         'ko_news' => 'id', 'ko_kleingruppen' => 'id name wochentag treffen geschlecht', 'ko_rota_schedulling' => 'team_id', 'ko_rota_consensus' => 'team_id', 'ko_rota_consensus_comment' => 'team_id',
     ];
 
@@ -263,10 +263,11 @@ class KoolMigrationKeepTest extends TestCase
             $this->assertSame([$id, 'room', 'Dachgeschoss', 25, 'von Hand'], [$r->id, $r->kind, $r->floor, (int) $r->capacity, $r->description]);
             $this->assertSame('Anna Muster', \App\Modules\Reservations\Rooms::owner($id)?->person);
         }
-        // In kOOL gelöscht: die Buchungseinheit geht, der Raum mit seinen Angaben bleibt
+        // In kOOL gelöscht: Buchungseinheit und Raum bleiben mit ihren Angaben
         DB::connection('kool')->table('ko_resitem')->delete();
         $this->migrate(true);
-        $this->assertFalse(DB::table('reservations_resource_rooms')->where('resource_id', $id)->exists());
+        $this->assertTrue(DB::table('reservations_resources')->where('id', $id)->exists());
+        $this->assertTrue(DB::table('reservations_resource_rooms')->where('resource_id', $id)->exists());
         $this->assertTrue(DB::table('reservations_rooms')->where('id', $id)->exists());
         $this->assertTrue(DB::table('reservations_resource_owners')->where('resource_id', $id)->exists());
     }
@@ -286,6 +287,39 @@ class KoolMigrationKeepTest extends TestCase
             $this->assertSame($unit, DB::table('reservations_resources')->where('name', 'O71+4 Kooltest')->value('id'));
             $this->assertSame($before, $rooms());
             $this->assertTrue(DB::table('reservations_rooms')->where('id', $boiler)->exists());
+        }
+    }
+
+    /** René 25.12.2026: Leeren löscht die Raumverwaltung nie, es ergänzt fehlende Einträge und aktualisiert die bestehenden aus kOOL. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('modes')]
+    public function test_raumverwaltung_wird_nur_ergaenzt_und_aktualisiert(bool $reset): void
+    {
+        $this->kool('ko_resgruppen', ['id' => '3', 'name' => 'Kooltechnik']);
+        $this->kool('ko_resitem', ['id' => '7', 'gruppen_id' => '3', 'name' => 'Arche', 'farbe' => 'aa0000']);
+        $this->kool('ko_resitem', ['id' => '8', 'gruppen_id' => '3', 'name' => 'Altes Gerät']);
+        $this->migrate(false);
+        $id = DB::table('reservations_resources')->where('name', 'Arche')->value('id');
+        DB::table('reservations_resources')->where('name', 'Altes Gerät')->update(['is_active' => false]);
+        // von Hand erfasst, kOOL kennt sie nicht
+        $now = ['created_at' => now(), 'updated_at' => now()];
+        DB::table('reservations_groups')->insert(['id' => $group = (string) Str::uuid7(), 'name' => 'Eigene Gruppe'] + $now);
+        DB::table('reservations_resources')->insert(['id' => $own = (string) Str::uuid7(), 'group_id' => $group, 'name' => 'Eigener Beamer', 'kind' => 'material'] + $now);
+        DB::table('reservations_resources')->insert(['id' => $unit = (string) Str::uuid7(), 'name' => 'Eigene Einheit', 'kind' => 'room'] + $now);
+        DB::table('reservations_rooms')->insert(['id' => $room = (string) Str::uuid7(), 'name' => 'Eigener Raum'] + $now);
+        DB::table('reservations_resource_rooms')->insert(['resource_id' => $unit, 'room_id' => $room]);
+        $count = DB::table('reservations_resources')->count();
+        // in kOOL geändert und neu dazugekommen
+        DB::connection('kool')->table('ko_resitem')->where('id', '7')->update(['name' => 'Arche neu', 'farbe' => '00bb00']);
+        $this->kool('ko_resitem', ['id' => '9', 'gruppen_id' => '3', 'name' => 'Neues Gerät']);
+
+        foreach ([1, 2] as $lauf) {
+            $this->migrate($reset);
+            $this->assertSame(['Arche neu', '#00bb00'], array_values((array) DB::table('reservations_resources')->where('id', $id)->first(['name', 'color'])));
+            $this->assertSame(0, (int) DB::table('reservations_resources')->where('name', 'Altes Gerät')->value('is_active'));
+            $this->assertSame($group, DB::table('reservations_resources')->where('id', $own)->value('group_id'));
+            $this->assertSame([$room], DB::table('reservations_resource_rooms')->where('resource_id', $unit)->pluck('room_id')->all());
+            $this->assertSame($count + 1, DB::table('reservations_resources')->count());
+            $this->assertSame(1, DB::table('reservations_groups')->where('name', 'Kooltechnik')->count());
         }
     }
 
