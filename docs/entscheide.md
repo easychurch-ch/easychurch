@@ -114,7 +114,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 
 ## Menü: externe Seiten, Dateiablage, Plugins (19.12.2026)
 
-- Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie.
+- Reihenfolge im Hauptmenü: easychurch-Punkte, eigene Menüpunkte (Darstellung → Menü), Dateiablage (Synology), Plugins. Die beiden letzten mit Trennlinie. Seit 25.12.2026 frei wählbar, siehe «Menü per Ziehen zusammenstellen».
 - Eigene Menüpunkte: Name, Symbol, sichtbar ab Stufe, Tabs (Name + Adresse), eingebettet im Rahmen. Gespeichert in den Einstellungen, ändern mit `admin.design`.
 - Synology-Dienste sieht nur, wer sich schon per SSO angemeldet hat (`oidc_sub`). Name der Trennlinie einstellbar (Standard «Dateiablage»), Reihenfolge per Ziehen.
 
@@ -335,3 +335,13 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Ampel: rot, wenn der Anstoss über 60 Minuten ausbleibt; orange, wenn er seltener als alle 15 Minuten kommt oder eine Aufgabe fehlschlägt.
 - Ansehen wie die übrigen Seiten des Systems. Adresse, Meldungen und «Jetzt ausführen» nur mit dem Recht `admin.system`.
 - Plugins mit eigenem Lauf (`cron….php`) erscheinen nur als Hinweis, easychurch stösst sie nicht an.
+
+## Menü per Ziehen zusammenstellen (25.12.2026)
+
+- Wunsch René: Unter Darstellung → Menü sieht man das ganze Hauptmenü als Abschnitte nebeneinander und zieht die Punkte an ihren Platz, auch jene von easychurch und die Synology-Dienste. Löst die Auswahllisten je Plugin und Menüpunkt vom 19./22.12. ab.
+- Menüpunkte lassen sich einem anderen unterordnen (eine Ebene), z. B. «Glutz eAccess» und «XLOCK» unter «Schlüssel». Im Menü sind sie zugeklappt, bis man den Pfeil oder den Hauptpunkt anklickt.
+- Die Rechte bleiben davon unberührt. Sieht jemand den Hauptpunkt nicht, steht der untergeordnete als normaler Punkt im Abschnitt.
+- «Portal» bleibt immer zuoberst. Neue Punkte ohne gewählten Platz kommen ans Ende ihres Abschnitts; nichts geht verloren.
+- Beim Plugin selbst gibt es die Karte «Platz im Menü» (gleiches Recht `admin.design`).
+- Im Portal behalten Personen, Termine usw. ihre eigene Kachel, egal wo sie im Menü stehen. Was ihnen untergeordnet ist, erscheint als Link auf dieser Kachel.
+- Technisch: `CustomMenu::arrange()` ordnet, gespeichert in `menu.order`, `menu.places`, `menu.parents`.

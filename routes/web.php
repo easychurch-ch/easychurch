@@ -474,6 +474,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         Route::put('/plugins/{id}/config', [$pl, 'saveConfig'])->name('plugins.config');
         Route::put('/plugins/{id}/scopes', [$pl, 'saveScopes'])->name('plugins.scopes');
         Route::put('/plugins/{id}/active', [$pl, 'active'])->name('plugins.active');
+        Route::put('/plugins/{id}/menu', [$pl, 'saveMenu'])->name('plugins.menu');
         Route::post('/plugins/{id}/keys', [$pl, 'rotate'])->name('plugins.keys');
         Route::post('/plugins/{id}/check', [$pl, 'check'])->name('plugins.check');
         Route::post('/plugins/{id}/update', [$pl, 'updateFromGit'])->name('plugins.update');

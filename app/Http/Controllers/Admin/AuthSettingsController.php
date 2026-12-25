@@ -76,6 +76,7 @@ class AuthSettingsController extends Controller
             Settings::set(self::NS, 'synology_url', isset($d['synology_url']) ? rtrim(trim($d['synology_url']), '/') : null);
             Settings::set(self::NS, 'synology_menu_label', trim((string) ($d['synology_menu_label'] ?? '')) ?: null);
             Settings::set(self::NS, 'synology_services', array_values(array_unique($d['synology_services'] ?? [])));
+            \App\Support\CustomMenu::followSynologyOrder();
             // eigene Namen der Dienste im Menü (leer = Standardname); nur bekannte Dienste
             $labels = array_filter(array_map(fn ($v) => trim((string) $v), array_intersect_key($d['synology_service_labels'] ?? [], Synology::SERVICES)), fn ($v) => $v !== '');
             Settings::set(self::NS, 'synology_service_labels', $labels ?: null);
