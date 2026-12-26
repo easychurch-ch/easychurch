@@ -123,6 +123,7 @@ class KeyController extends Controller
         $template = KeyName::normalize($d['name_template']) ?? throw ValidationException::withMessages(['name_template' => 'Die Schablone braucht {Nachname} und {Vorname}. Andere geschweifte Klammern sind nicht erlaubt.']);
         if ($template !== KeyName::template()) {
             Settings::set('keys', 'name_template', $template);
+            Keys::refreshNames();
         }
 
         return redirect()->route('admin.keys.name')->with('status', 'Gespeichert. Schlüssel heissen jetzt zum Beispiel «'.KeyName::for('Anna', 'Muster').'».');

@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
  * fehlende Schlüssel an. keys_aliases merkt sich, welche Schreibweise welchen Schlüssel meint: Umbenannte und zusammengelegte Schlüssel entstehen so
  * beim nächsten Einlesen nicht neu, gelöschte (key_id = null) auch nicht.
  *
+ * Im Schliesssystem ist ein Schlüssel Name + Nummer: Die Nummer ist die Bezeichnung (keys_keys.name), den Namen nach der Namenschablone speichert easychurch
+ * an jeder Ausgabe (keys_assignments.key_name). Die Plugins zum Schliesssystem gleichen dagegen ab.
+ *
  * Die Tabellen überleben das Leeren vor einer kOOL-Migration (config/tables.php). Was von Hand erfasst wurde, ändert die Migration nie; origin = 'kool'
  * kennzeichnet, was allein aus kOOL stammt und dort auch wieder wegfallen darf.
  */
@@ -24,10 +27,34 @@ class Keys
 
     private static ?bool $ready = null;
 
+    private static bool $named = false;
+
     /** Datenbank-Anpassung vorhanden? (Menü und Personen sollen auch vor dem Update funktionieren.) */
     public static function ready(): bool
     {
-        return self::$ready ??= Schema::hasTable('keys_assignments') && Schema::hasTable('keys_aliases');
+        return self::$ready ??= Schema::hasTable('keys_assignments') && Schema::hasTable('keys_aliases') && self::hasNames();
+    }
+
+    /** Spalte für den Namen im Schliesssystem vorhanden? Frühere Datenbank-Anpassungen geben Schlüssel aus, bevor es sie gibt. */
+    private static function hasNames(): bool
+    {
+        return self::$named = self::$named || Schema::hasColumn('keys_assignments', 'key_name');
+    }
+
+    /**
+     * Namen im Schliesssystem neu rechnen: nach der Ausgabe, wenn die Schablone ändert und vor jedem Lesen. Personen werden an vielen Orten geändert
+     * (Formular, Import, Migration); so stimmt der Name immer. Geschrieben wird nur, was abweicht. Gibt es die Person nicht mehr, bleibt der letzte Name.
+     *
+     * @return int Anzahl geänderter Namen
+     */
+    public static function refreshNames(): int
+    {
+        if (! self::hasNames()) {
+            return 0;
+        }
+        $name = 'left('.KeyName::sql('p.first_name', 'p.last_name').', 190)';
+
+        return DB::affectingStatement("update keys_assignments a join people_persons p on p.id = a.person_id set a.key_name = {$name} where {$name} is not null and not (binary a.key_name <=> binary {$name})");
     }
 
     /**
@@ -121,6 +148,7 @@ class Keys
                 return $k->quantity === 1 ? "«{$k->name}» ist schon ausgegeben." : "Alle {$k->quantity} Exemplare von «{$k->name}» sind ausgegeben.";
             }
             self::insert($keyId, $personId, $name, ['issued_on' => $issuedOn, 'note' => $note, 'created_by' => auth()->id()]);
+            self::refreshNames();
             Audit::log('keys_key', $keyId, 'issued', ['key' => ['from' => null, 'to' => $k->name], 'person' => ['from' => null, 'to' => $personId]]);
 
             return null;
@@ -215,6 +243,7 @@ class Keys
             }
         }
         $stats['keys_keys']['updated'] = count($seen) - $stats['keys_keys']['created'];
+        self::refreshNames();
         // Schlüssel, die nur aus kOOL stammen und niemand mehr hat (z. B. Tippfehler, in kOOL korrigiert)
         $unused = DB::table('keys_keys as k')->where('k.origin', self::KOOL)->whereNotExists(fn ($q) => $q->from('keys_assignments as a')->whereColumn('a.key_id', 'k.id'))->pluck('k.id')->all();
         DB::table('keys_aliases')->whereIn('key_id', $unused)->delete();

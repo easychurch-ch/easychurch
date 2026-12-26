@@ -209,7 +209,7 @@ GET /access
     ],
     "people": [
       { "id": "…", "first_name": "Anna", "last_name": "Muster", "name": "Anna Muster", "key_name": "Muster, Anna (Kirche)", "active": true,
-        "keys": [ { "id": "…", "name": "A 12", "description": null, "issued_on": "2026-12-01" } ] }
+        "keys": [ { "id": "…", "name": "0A1B2C3D", "key_name": "Muster, Anna (Kirche)", "description": null, "issued_on": "2026-12-01" } ] }
     ] },
   "meta": { "generated_at": "2026-12-23T08:00:00+01:00", "waiting": 0 } }
 ```
@@ -219,7 +219,8 @@ GET /access
 - `people`: alle Berechtigten und alle, die einen Schlüssel haben. `active: false` heisst ehemalig oder gelöscht; solche Personen stehen nie in `members`.
 - `key_name` (ab 0.26.0): so heisst der Schlüssel dieser Person im Schliesssystem, nach der Schablone aus Infrastruktur → Schlüsselverwaltung → Namenschablone. Name und
   Nummer zusammen bezeichnen dort ein Medium. Das Plugin übernimmt den Namen unverändert. `null` bei gelöschten Personen.
-- `keys`: ausgegebene, nicht zurückgenommene Schlüssel. Kartennummern kennt easychurch nicht, nur die Bezeichnung.
+- `keys`: ausgegebene, nicht zurückgenommene Schlüssel. `key_name` (ab 0.28.0) und `name` sind zusammen der Schlüssel im Schliesssystem. Damit gleicht das
+  Plugin ab; easychurch ist massgebend, das Plugin ändert weder hier noch im Schliesssystem Namen. Eine eigene Kartennummer kennt easychurch nicht: Die Bezeichnung (`name`) ist die Nummer.
 - Bei `waiting` grösser als 0 ist die Liste der Berechtigten unvollständig: Das Plugin darf dann aus dieser Gruppe niemanden entfernen.
 - Ein Fehler kommt immer als HTTP-Status ungleich 200, nie als leere Liste.
 

@@ -32,19 +32,23 @@ class KeysLists
             id: 'keys.assignments',
             permission: ['keys.view'],
             exportRoute: 'keys.export',
-            source: fn () => DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->leftJoin('people_persons as p', 'p.id', '=', 'a.person_id'),
+            source: function () {
+                Keys::refreshNames();
+
+                return DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->leftJoin('people_persons as p', 'p.id', '=', 'a.person_id');
+            },
             idSql: 'a.id',
             // Zurückgenommene nur, wenn nach dem Stand gefiltert wird
             base: fn (Builder $q, ListState $s) => str_contains($s->filter['state'] ?? '', 'returned') ? null : $q->whereNull('a.returned_on'),
             search: fn (Builder $q, string $t) => $q->where(fn ($w) => $w->where('k.name', 'like', "%{$t}%")->orWhere('k.description', 'like', "%{$t}%")->orWhereRaw(self::PERSON.' like ?', ["%{$t}%"])
-                ->orWhereRaw("concat_ws(' ', p.last_name, p.first_name) like ?", ["%{$t}%"])->orWhere('a.note', 'like', "%{$t}%")),
+                ->orWhereRaw("concat_ws(' ', p.last_name, p.first_name) like ?", ["%{$t}%"])->orWhere('a.key_name', 'like', "%{$t}%")->orWhere('a.note', 'like', "%{$t}%")),
             defaultSort: 'key',
             rowUrl: fn ($row) => route('keys.show', $row->__id),   // Ausgabe: führt zu ihrem Schlüssel
             bulk: fn () => Permissions::can(auth()->user(), 'keys.assign') ? [['label' => 'Zurücknehmen', 'url' => route('keys.return'), 'class' => 'btn-dark', 'confirm' => 'Bei :n Einträgen den Schlüssel heute zurücknehmen?']] : [],
             columns: [
                 new Column('key', $l.'key', 'text', 'k.name'),
                 new Column('description', $l.'description', 'text', 'k.description'),
-                new Column('person', $l.'person', 'text', 'coalesce('.KeyName::sql('p.first_name', 'p.last_name').', a.person_name)'),   // wie im Schliesssystem
+                new Column('person', $l.'person', 'text', 'coalesce(a.key_name, a.person_name)'),   // wie im Schliesssystem
                 new Column('issuedOn', $l.'issuedOn', 'date', 'a.issued_on'),
                 new Column('returnedOn', $l.'returnedOn', 'date', 'a.returned_on', defaultVisible: false),
                 new Column('state', $l.'state', 'select', $state, ['values' => self::STATES, 'labelPrefix' => 'lists.keys.states'], defaultVisible: false),

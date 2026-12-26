@@ -274,6 +274,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Alles in einer Antwort, damit ein Plugin nie mit einem halben Stand jemanden entfernt. `waiting` je Schliessgruppe sagt, dass ein Team noch fehlt.
 - Zurückgestellt: Kartennummer je Ausgabe in der Schlüsselverwaltung.
 - Name des Schlüssels im Schliesssystem (25.12.2026, Wunsch René): eine Schablone für alle Systeme, zentral unter Infrastruktur → Schlüsselverwaltung, Tab «Namenschablone», statt in jedem Plugin (`KeyName`, Einstellung `keys.name_template`, ab Werk `{Nachname}, {Vorname}`, dazu freier Zusatz). Zusammen mit der Nummer wird danach abgeglichen. Plugins bekommen den fertigen Namen als `key_name`. Auch die Liste «Schlüssel» zeigt die Personen unter diesem Namen, damit sie sich mit dem Schliesssystem vergleichen lässt. «Schliessgruppen» steht eingerückt unter «Schlüsselverwaltung».
+- Schlüssel = Name + Nummer (26.12.2026, Wunsch René): easychurch speichert zu jeder ausgegebenen Nummer den Namen nach der Schablone (`keys_assignments.key_name`), auch ohne Plugin, und rechnet ihn neu, wenn Schablone oder Person ändern (`Keys::refreshNames()`). XLOCK und Glutz gleichen ihre Schlüssel gegen diese Einträge ab und ändern keine Namen.
 
 ## Private Plugins (23.12.2026)
 
