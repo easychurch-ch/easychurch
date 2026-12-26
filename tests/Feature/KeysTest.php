@@ -127,7 +127,7 @@ class KeysTest extends TestCase
         foreach ([$this->person('Anna'), $this->person(''), $this->person('Nur', ['last_name' => ''])] as $p) {
             $this->assertNull(Keys::issue($key, $p, null, null));
         }
-        $rows = DB::table('keys_assignments as a')->join('people_persons as p', 'p.id', '=', 'a.person_id')->where('a.key_id', $key)->get(['p.first_name', 'p.last_name', DB::raw(KeyName::sql('p.first_name', 'p.last_name').' as n')]);
+        $rows = DB::table('keys_assignments as a')->join('people_persons as p', 'p.id', '=', 'a.person_id')->where('a.key_id', $key)->get(['p.first_name', 'p.last_name', 'a.key_name as n']);
         $this->assertCount(3, $rows);
         foreach ($rows as $r) {
             $this->assertSame(KeyName::for($r->first_name, $r->last_name), $r->n);
@@ -137,7 +137,15 @@ class KeysTest extends TestCase
         $this->get('/keys?q=KT-N&f[person]=Schlüsseltest, Anna (Kirche&sort=person')->assertOk()->assertSee("Schlüsseltest, Anna (Kirche? 'ü')");
         $this->get('/keys/export?format=csv&q=KT-N')->assertOk();
         DB::table('people_persons')->where('first_name', 'Nur')->where('last_name', '')->delete();
-        $this->get('/keys?q=KT-N')->assertOk()->assertSee('Nur');   // Person gibt es nicht mehr: Name bei der Ausgabe
+        $this->get('/keys?q=KT-N')->assertOk()->assertSee('Nur (Kirche');   // Person gibt es nicht mehr: der letzte Name bleibt
+
+        // Person oder Schablone ändern: neu gerechnet, auch wenn sich nur Gross- und Kleinschreibung unterscheiden
+        $names = fn () => DB::table('keys_assignments')->where('key_id', $key)->orderBy('key_name')->pluck('key_name')->all();
+        DB::table('people_persons')->where('first_name', 'Anna')->where('last_name', 'Schlüsseltest')->update(['first_name' => 'ANNA']);
+        $this->get('/keys?q=KT-N')->assertSee('Schlüsseltest, ANNA (Kirche');
+        $this->assertSame(0, Keys::refreshNames());
+        $this->put('/admin/keys/name', ['name_template' => '{Vorname} {Nachname}'])->assertSessionHasNoErrors();
+        $this->assertContains('ANNA Schlüsseltest', $names());
     }
 
     public function test_zusammenlegen(): void
