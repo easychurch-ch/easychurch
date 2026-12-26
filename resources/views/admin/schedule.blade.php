@@ -58,7 +58,7 @@
                 <section class="card pad task sec-unknown">
                     <div class="sec-head"><h3>{{ basename($p['file']) }}<small>{{ $p['name'] }}</small></h3><span class="sec-state">nicht überwacht</span></div>
                     <p class="small">Diese Version des Plugins meldet ihren Lauf noch nicht bei easychurch an. Er braucht einen eigenen Eintrag im Aufgabenplaner. Wie oft, steht in der Beschreibung des Plugins.</p>
-                    @if ($edit)<code class="small">php {{ $p['file'] }}</code>@endif
+                    @if ($edit)<code class="small">{{ $php }} {{ $p['file'] }}</code><span class="small muted">Synology: Benutzer «root» wählen, «sudo -u http» wechselt zum Benutzer des Webservers.</span>@endif
                 </section>
             @endforeach
         </div>
@@ -69,7 +69,7 @@
         <section class="card pad">
             <h3>Mit der Adresse (empfohlen)</h3>
             <div class="sec-line"><code>{{ $url }}</code><button class="btn" type="button" data-copy="{{ $url }}">Kopieren</button></div>
-            <p><b>Synology:</b> Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Zeitplan: täglich, jede Minute wiederholen. Als Skript:</p>
+            <p><b>Synology:</b> Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript. Benutzer: dein eigenes Konto, «root» braucht es hier nicht. Zeitplan: täglich, jede Minute wiederholen. Als Skript:</p>
             <div class="sec-line"><code>curl -fsS -o /dev/null '{{ $url }}'</code><button class="btn" type="button" data-copy="curl -fsS -o /dev/null '{{ $url }}'">Kopieren</button></div>
             <p><b>Provider:</b> Bei den Cronjobs die Adresse eintragen, möglichst jede Minute.</p>
             <p class="small muted">Zum Testen die Adresse im Browser öffnen: Es erscheint «OK, der Anstoss ist angekommen». Halte sie geheim. Wer sie kennt, kann aber nur fällige Aufgaben auslösen und sieht keine Daten.</p>
@@ -79,7 +79,9 @@
             </form>
             <h3 style="margin-top:22px">Oder mit dem Befehl auf dem Server</h3>
             <div class="sec-line"><code>{{ $command }}</code><button class="btn" type="button" data-copy="{{ $command }}">Kopieren</button></div>
-            <p class="small muted">Jede Minute, als Benutzer des Webservers (Synology: http), nie als root. Hast du diesen Eintrag schon, brauchst du die Adresse nicht. Beides zusammen schadet nicht.</p>
+            <p><b>Synology:</b> Als Benutzer «root» wählen, denn «http» fehlt in der Auswahl. Der Teil <code>sudo -u http</code> sorgt dafür, dass easychurch trotzdem als Benutzer des Webservers läuft. Lass ihn nie weg, sonst gehören neue Dateien «root» und easychurch kann sie nicht mehr ändern.</p>
+            <p><b>Andere Server:</b> Den Eintrag direkt beim Benutzer des Webservers anlegen, zum Beispiel www-data, und <code>sudo -u http</code> weglassen.</p>
+            <p class="small muted">Auch hier jede Minute. Hast du diesen Eintrag schon, brauchst du die Adresse nicht. Beides zusammen schadet nicht.</p>
         </section>
         <script>
             document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('submit', () => { f.classList.add('is-busy'); f.querySelector('button').disabled = true; }));

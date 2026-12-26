@@ -118,13 +118,15 @@ easychurch startet nicht von selbst, der Server muss es **jede Minute** anstosse
 curl -fsS -o /dev/null 'https://…/api/cron/<geheimer Teil>'
 ```
 
-Synology: Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript, täglich, jede Minute wiederholen. Bei einem Provider die Adresse als Cronjob eintragen. Die Synology muss sich selbst unter dieser Adresse erreichen. Wer die Adresse kennt, kann nur fällige Aufgaben auslösen; «Neue Adresse erstellen» macht die alte ungültig.
+Synology: Systemsteuerung → Aufgabenplaner → Erstellen → Geplante Aufgabe → Benutzerdefiniertes Skript, Benutzer: das eigene Konto (`root` braucht es nicht), täglich, jede Minute wiederholen. Bei einem Provider die Adresse als Cronjob eintragen. Die Synology muss sich selbst unter dieser Adresse erreichen. Wer die Adresse kennt, kann nur fällige Aufgaben auslösen; «Neue Adresse erstellen» macht die alte ungültig.
 
-**2. Mit dem Befehl.** Als Web-Benutzer (`http`), **nicht `root`** (sonst gehören neue Dateien in `storage/` `root` und der Webserver kann sie nicht schreiben):
+**2. Mit dem Befehl.** easychurch muss dabei als Web-Benutzer laufen. Auf der Synology heisst er `http` und fehlt in der Auswahl des Aufgabenplaners. Darum dort den Benutzer `root` wählen, `sudo -u http` wechselt dann zum Web-Benutzer:
 
 ```sh
-cd /volume1/web/easychurch && php82 artisan schedule:run >> /dev/null 2>&1
+cd /volume1/web/easychurch && sudo -u http php82 artisan schedule:run >> /dev/null 2>&1
 ```
+
+`sudo -u http` nie weglassen: Sonst gehören neue Dateien in `storage/` `root`, und der Webserver kann sie nicht schreiben. Auf anderen Servern den Eintrag direkt beim Web-Benutzer anlegen (z. B. `www-data`), ohne `sudo -u http`.
 
 Der Aufruf von PHP heisst je nach Version `php82` oder ähnlich. Sinnvoll, wenn der Webserver lange Aufgaben abbricht, zum Beispiel das Backup einer grossen Datenbank.
 

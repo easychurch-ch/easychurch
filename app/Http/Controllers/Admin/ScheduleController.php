@@ -13,6 +13,8 @@ use Illuminate\View\View;
 /** Administration → System → Geplante Aufgaben. Ansehen wie die übrigen Seiten des Systems; Adresse, Meldungen und Knöpfe nur mit admin.system. */
 class ScheduleController extends Controller
 {
+    private const PHP = 'sudo -u http php'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION;
+
     public function index(): View
     {
         $edit = AdminAccess::view('admin.system');
@@ -20,7 +22,9 @@ class ScheduleController extends Controller
         return view('admin.schedule', [
             'edit' => $edit, 'tasks' => ScheduledTasks::all(), 'trigger' => ScheduledTasks::trigger(), 'unmanaged' => ScheduledTasks::unmanaged(),
             'url' => $edit ? ScheduledTasks::url() : null,
-            'command' => $edit ? 'cd '.base_path().' && php'.PHP_MAJOR_VERSION.PHP_MINOR_VERSION.' artisan schedule:run' : null,
+            // Im Aufgabenplaner der Synology fehlt «http» in der Auswahl: als root starten, sudo wechselt den Benutzer
+            'command' => $edit ? 'cd '.base_path().' && '.self::PHP.' artisan schedule:run' : null,
+            'php' => self::PHP,
         ]);
     }
 
