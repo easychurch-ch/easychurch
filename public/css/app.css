@@ -2013,6 +2013,8 @@ a.chat-mention:hover { text-decoration: underline; }
 .task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 18px; }
 .task { display: flex; flex-direction: column; border-top: 3px solid var(--sec); }
 .task h3 { margin: 0; }
+.task .sec-state { display: inline-flex; align-items: center; gap: 6px; }
+.task .sec-mark { margin: 0; }
 .task h3 small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
 .task p { margin: 6px 0 12px; }
 .task code { overflow-wrap: anywhere; }
