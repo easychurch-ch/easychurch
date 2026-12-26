@@ -149,7 +149,7 @@ class ScheduledTasksTest extends TestCase
     {
         $this->fakeCommands(output: 'Meldung für Admins');
         $this->actingAs($this->user())->post('/admin/schedule/backup/run')->assertSessionHas('status');
-        $this->get('/admin/schedule')->assertOk()->assertSee('Der Anstoss kam noch nie')->assertSee(ScheduledTasks::url())->assertSee('Meldung für Admins')->assertSee('(von Hand)');
+        $this->get('/admin/schedule')->assertOk()->assertSee('Der Anstoss kam noch nie')->assertSee(ScheduledTasks::url())->assertSee('Meldung für Admins')->assertSee('(von Hand)')->assertSee('sudo -u http php');
         $this->post('/admin/schedule/gibtsnicht/run')->assertNotFound();
 
         $this->actingAs($this->user('staff'));
@@ -157,6 +157,6 @@ class ScheduledTasksTest extends TestCase
         $this->post('/admin/schedule/renew')->assertForbidden();
         DB::table('core_level_grants')->insertOrIgnore(['level' => 'employee', 'key' => 'menu.admin.schedule']);
         Permissions::flush();
-        $this->get('/admin/schedule')->assertOk()->assertSee('Backup der Datenbank')->assertDontSee(basename(ScheduledTasks::url()))->assertDontSee('Meldung für Admins')->assertDontSee('Jetzt ausführen');
+        $this->get('/admin/schedule')->assertOk()->assertSee('Backup der Datenbank')->assertDontSee(basename(ScheduledTasks::url()))->assertDontSee('Meldung für Admins')->assertDontSee('Jetzt ausführen')->assertDontSee('sudo -u http');
     }
 }

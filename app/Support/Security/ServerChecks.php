@@ -130,12 +130,13 @@ class ServerChecks
     private static function owner(): array
     {
         $b = collect(Backup::list())->first(fn ($b) => str_starts_with($b['name'], 'nightly-'));
+        $fix = 'Im Aufgabenplaner die Zeile von System → Geplante Aufgaben verwenden. Steht dort der Benutzer «root», muss vor «php» der Teil «sudo -u http» stehen.';
         $owner = $b && DIRECTORY_SEPARATOR === '/' ? @fileowner(Backup::dir().'/'.$b['name']) : false;
         if ($owner === false) {
-            return Finding::make('app.owner', 'Geplante Aufgabe nicht als root', 'unknown', 'noch kein nächtliches Backup oder kein Linux-Server', 'Im Aufgabenplaner nachsehen: Benutzer «http» bzw. der Web-Benutzer, nie «root».');
+            return Finding::make('app.owner', 'Geplante Aufgabe nicht als root', 'unknown', 'noch kein nächtliches Backup oder kein Linux-Server', $fix);
         }
 
-        return Finding::make('app.owner', 'Geplante Aufgabe nicht als root', $owner === 0 ? 'fail' : 'ok', $owner === 0 ? 'Das letzte nächtliche Backup gehört root' : 'läuft mit eigenem Benutzer', 'Im Aufgabenplaner den Benutzer auf «http» bzw. den Web-Benutzer ändern.');
+        return Finding::make('app.owner', 'Geplante Aufgabe nicht als root', $owner === 0 ? 'fail' : 'ok', $owner === 0 ? 'Das letzte nächtliche Backup gehört root' : 'läuft mit eigenem Benutzer', $fix);
     }
 
     /** @return list<array> */
