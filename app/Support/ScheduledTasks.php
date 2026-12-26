@@ -215,11 +215,12 @@ class ScheduledTasks
         return ['state' => ! $sources ? 'never' : (! $live ? 'lost' : ($best > self::RARE_MINUTES ? 'rare' : 'ok')), 'last' => $sources[0]['last'] ?? null, 'minutes' => $best, 'sources' => $sources];
     }
 
-    /** @return list<array<string, mixed>> alle Aufgaben mit letztem Lauf; state: ok, failed, running, aborted, waiting */
+    /** @return list<array<string, mixed>> alle Aufgaben mit letztem Lauf; state: ok, failed, running, aborted, waiting; light: Ampel der Karte (siehe light()) */
     public static function all(): array
     {
         $rows = self::ready() ? DB::table('core_scheduled_tasks')->get()->keyBy('key') : collect();
         $at = fn (?string $v) => $v ? Carbon::parse($v) : null;
+        $trigger = self::trigger();
         $out = [];
         foreach (self::tasks() as $key => $t) {
             $r = $rows->get($key);
@@ -227,17 +228,43 @@ class ScheduledTasks
             if ($state === 'running' && Carbon::parse($r->locked_until)->isPast()) {
                 $state = 'aborted';
             }
-            $out[] = ['key' => $key, 'plugin' => $t['plugin']?->name, 'rhythm' => $t['rhythm'], 'title' => $t['title'], 'text' => $t['text'], 'on_time_only' => $t['on_time_only'], 'state' => $state, 'source' => $r->source ?? null, 'message' => $r->message ?? null,
-                'started' => $at($r->started_at ?? null), 'finished' => $at($r->finished_at ?? null), 'last_ok' => $at($r->last_ok_at ?? null), 'next' => $at($r->next_at ?? null) ?? self::next($t['cron'])];
+            $next = $at($r->next_at ?? null);
+            $out[] = ['key' => $key, 'light' => self::light($state, $t['cron'], $next, $trigger), 'plugin' => $t['plugin']?->name, 'rhythm' => $t['rhythm'], 'title' => $t['title'], 'text' => $t['text'], 'on_time_only' => $t['on_time_only'], 'state' => $state, 'source' => $r->source ?? null, 'message' => $r->message ?? null,
+                'started' => $at($r->started_at ?? null), 'finished' => $at($r->finished_at ?? null), 'last_ok' => $at($r->last_ok_at ?? null), 'next' => $next ?? self::next($t['cron'])];
         }
 
         return $out;
     }
 
-    /** Für die Ampel: zuletzt fehlgeschlagene oder abgebrochene Aufgaben. */
+    /**
+     * Ampel einer Aufgabe. Rot: failed, aborted, stopped (kein Anstoss), overdue (Anstoss kommt, die Aufgabe läuft trotzdem nicht);
+     * orange: rare (Anstoss seltener als der Zeitplan); grün: ok; ohne Farbe: running, waiting (eingeplant, erster Lauf steht bevor).
+     *
+     * @param  array{state: string, minutes: ?int}  $trigger
+     */
+    private static function light(string $state, string $cron, ?Carbon $next, array $trigger): string
+    {
+        return match (true) {
+            in_array($state, ['running', 'failed', 'aborted'], true) => $state,
+            in_array($trigger['state'], ['never', 'lost'], true) => 'stopped',
+            $next !== null && $next->lt(now()->subMinutes(self::LOST_MINUTES)) => 'overdue',
+            $trigger['state'] === 'rare' && self::interval($cron) < $trigger['minutes'] => 'rare',
+            default => $state,
+        };
+    }
+
+    /** Minuten zwischen zwei Läufen laut Zeitplan. */
+    private static function interval(string $cron): int
+    {
+        [$a, $b] = (new CronExpression($cron))->getMultipleRunDates(2, now(), false, false, config('app.timezone'));
+
+        return (int) (($b->getTimestamp() - $a->getTimestamp()) / 60);
+    }
+
+    /** Für die Ampel am Zahnrad: fehlgeschlagene, abgebrochene und überfällige Aufgaben. Fehlt der Anstoss, ist das ein eigener Eintrag. */
     public static function failures(): int
     {
-        return count(array_filter(self::all(), fn ($t) => in_array($t['state'], ['failed', 'aborted'], true)));
+        return count(array_filter(self::all(), fn ($t) => in_array($t['light'], ['failed', 'aborted', 'overdue'], true)));
     }
 
     /** Geheime Adresse für den Anstoss von aussen. Wer sie kennt, kann nur Fälliges auslösen und sieht keine Daten. */

@@ -43,7 +43,7 @@ class Todos
                 fn () => in_array(ScheduledTasks::trigger()['state'], ['never', 'lost'], true) ? 1 : 0],
             ['admin.schedule', 'admin.system', 'orange', 'Geplante Aufgaben werden zu selten angestossen|',
                 fn () => ScheduledTasks::trigger()['state'] === 'rare' ? 1 : 0],
-            ['admin.schedule', 'admin.system', 'orange', ':n geplante Aufgabe fehlgeschlagen|:n geplante Aufgaben fehlgeschlagen',
+            ['admin.schedule', 'admin.system', 'orange', ':n geplante Aufgabe fehlgeschlagen oder überfällig|:n geplante Aufgaben fehlgeschlagen oder überfällig',
                 fn () => ScheduledTasks::failures()],
             ['admin.security', 'admin.system', 'red', ':n Problem bei der Sicherheitsprüfung|:n Probleme bei der Sicherheitsprüfung',
                 fn () => SecurityCheck::failures()],
