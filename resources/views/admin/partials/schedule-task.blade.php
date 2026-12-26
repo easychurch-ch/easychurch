@@ -1,6 +1,6 @@
-{{-- Eine geplante Aufgabe. $t: Zeile aus ScheduledTasks::all(), dazu $states, $time, $trigger, $edit aus der Seite --}}
-<section class="card pad task sec-{{ $states[$t['state']][0] }}">
-    <div class="sec-head"><h3>{{ $t['title'] }}@if ($t['plugin'])<small>{{ $t['plugin'] }}</small>@endif</h3><span class="sec-state">{{ $states[$t['state']][1] }}</span></div>
+{{-- Eine geplante Aufgabe. $t: Zeile aus ScheduledTasks::all(), dazu $lights, $time, $trigger, $edit aus der Seite --}}
+<section class="card pad task sec-{{ $lights[$t['light']][0] }}">
+    <div class="sec-head"><h3>{{ $t['title'] }}@if ($t['plugin'])<small>{{ $t['plugin'] }}</small>@endif</h3><span class="sec-state"><span class="sec-mark" aria-hidden="true"></span>{{ $lights[$t['light']][1] }}</span></div>
     @if ($t['text'])<p class="small">{{ $t['text'] }}</p>@endif
     <dl class="facts small">
         <dt>Zeitplan</dt><dd>{{ $t['rhythm'] }}</dd>

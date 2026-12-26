@@ -125,6 +125,34 @@ class ScheduledTasksTest extends TestCase
         $this->assertSame(['rare', 'orange'], [ScheduledTasks::trigger()['state'], $this->todo($admin)['level']]);
     }
 
+    public function test_ampel_der_karten(): void
+    {
+        $this->fakeCommands(['audit:prune' => 1]);
+        $lights = fn () => array_column(ScheduledTasks::all(), 'light', 'key');
+        $this->assertSame(['stopped'], array_values(array_unique($lights())), 'ohne Anstoss ist alles rot');
+        $this->actingAs($this->user())->get('/admin/schedule')->assertSee('läuft nicht')->assertDontSee('wartet auf den ersten Lauf');
+
+        ScheduledTasks::tick('url');
+        $this->travel(1)->minutes();
+        ScheduledTasks::tick('url');
+        $this->assertSame(['ok', 'waiting'], [$lights()['messages'], $lights()['backup']]);
+
+        $this->travelTo('2027-03-11 05:00');
+        $this->assertSame('stopped', $lights()['messages'], 'der Anstoss blieb aus, auch was schon lief, ist rot');
+        ScheduledTasks::tick('url');
+        $this->travel(1)->minutes();
+        ScheduledTasks::tick('url');
+        $this->assertSame(['ok', 'ok', 'failed'], [$lights()['messages'], $lights()['backup'], $lights()['audit']]);
+
+        $this->travel(30)->minutes();
+        ScheduledTasks::tick('url');
+        $this->assertSame(['rare', 'ok'], [$lights()['messages'], $lights()['backup']], 'zu selten nur für häufige Aufgaben');
+
+        $before = ScheduledTasks::failures();
+        DB::table('core_scheduled_tasks')->where('key', 'backup')->update(['next_at' => now()->subHours(2)]);
+        $this->assertSame(['overdue', $before + 1], [$lights()['backup'], ScheduledTasks::failures()]);
+    }
+
     public function test_adresse(): void
     {
         $this->fakeCommands();
