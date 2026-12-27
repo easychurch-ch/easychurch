@@ -31,10 +31,11 @@ class AccessExport
 
         Keys::refreshNames();
         $keys = DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->leftJoin('people_persons as p', 'p.id', '=', 'a.person_id')->whereNull('a.returned_on')
-            ->orderBy('k.name')->get(['a.person_id', 'a.person_name', 'a.issued_on', 'a.key_name', 'k.id', 'k.name', 'k.description', 'p.id as pid', 'p.first_name', 'p.last_name', DB::raw(KeysLists::GONE.' as gone')]);
+            ->orderBy('k.name')
+            ->get(['a.person_id', 'a.person_name', 'a.issued_on', 'a.key_name', 'k.id', 'k.name', 'k.description', 'p.id as pid', 'p.first_name', 'p.last_name', DB::raw(KeysLists::GONE.' as gone'), DB::raw('(a.id = '.KeysLists::PRIMARY.') as is_first')]);
         foreach ($keys as $k) {
             $people[$k->person_id] ??= $k->pid ? self::person($k->person_id, $k->first_name, $k->last_name, ! $k->gone) : self::person($k->person_id, null, null, false, $k->person_name);
-            $people[$k->person_id]['keys'][] = ['id' => $k->id, 'name' => $k->name, 'key_name' => $k->key_name, 'description' => $k->description, 'issued_on' => $k->issued_on];
+            $people[$k->person_id]['keys'][] = ['id' => $k->id, 'name' => $k->name, 'key_name' => $k->key_name, 'primary' => (bool) $k->is_first, 'description' => $k->description, 'issued_on' => $k->issued_on];
         }
 
         return ['groups' => $groups, 'people' => array_values($people)];

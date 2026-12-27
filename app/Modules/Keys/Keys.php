@@ -133,7 +133,7 @@ class Keys
     {
         return DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->leftJoin('people_persons as p', 'p.id', '=', 'a.person_id')
             ->whereIn('a.person_id', $personIds)->whereNull('a.returned_on')->orderByRaw('a.is_primary desc, a.created_at, a.id')
-            ->get(['a.id', 'a.key_id', 'a.person_id', 'a.issued_on', 'a.note', 'k.name', 'k.description', DB::raw('coalesce(a.key_name, a.person_name) as person'), DB::raw(KeysLists::PERSON.' as plain_name'), DB::raw(KeysLists::GONE.' as gone'), DB::raw('(p.id is not null and p.deleted_at is null) as linkable')])
+            ->get(['a.id', 'a.key_id', 'a.person_id', 'a.issued_on', 'a.note', 'k.name', 'k.description', 'a.key_name', DB::raw(KeysLists::PERSON.' as person'), DB::raw(KeysLists::GONE.' as gone'), DB::raw('(p.id is not null and p.deleted_at is null) as linkable')])
             ->groupBy('person_id')
             ->each(function (Collection $keys) {
                 foreach ($keys as $i => $k) {

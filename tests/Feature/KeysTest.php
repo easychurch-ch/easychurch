@@ -134,7 +134,7 @@ class KeysTest extends TestCase
         }
 
         $this->actingAs($this->user('admin', 'leadership'));
-        $this->get('/keys/issued?q=KT-N&f[person]=Schlüsseltest, Anna (Kirche&sort=person')->assertOk()->assertSee("Schlüsseltest, Anna (Kirche? 'ü')");
+        $this->get('/keys/issued?q=KT-N&f[keyName]=Schlüsseltest, Anna (Kirche&f[person]=Anna Schlüsseltest&sort=person')->assertOk()->assertSee("Schlüsseltest, Anna (Kirche? 'ü')");
         $this->get('/keys/export?format=csv&q=KT-N')->assertOk();
         DB::table('people_persons')->where('first_name', 'Nur')->where('last_name', '')->delete();
         $this->get('/keys/issued?q=KT-N')->assertOk()->assertSee('Nur (Kirche');   // Person gibt es nicht mehr: der letzte Name bleibt
@@ -166,6 +166,7 @@ class KeysTest extends TestCase
     {
         $this->actingAs($this->user('admin', 'leadership'));
         $anna = $this->person('Anna');
+        Settings::set('keys', 'name_template', '{Nachname}, {Vorname} (Kirche)');
         [$a, $b, $c] = [Keys::create('KT-P1'), Keys::create('KT-P2'), Keys::create('KT-P3', ['quantity' => 0])];
         // mehrere miteinander: alle oder keiner
         $this->post('/keys/issue', ['key_ids' => [$a, $c], 'person_id' => $anna])->assertSessionHasErrors('key_id');
@@ -180,20 +181,20 @@ class KeysTest extends TestCase
             $html = $this->get($url.'?q=KT-P2&layout=list')->assertOk()->assertSee('Primärschlüssel')->getContent();
             $this->assertSame(1, substr_count($html, 'class="lv-expandable"'));
             $this->assertStringNotContainsString('key-card', $html);
-            $html = $this->get($url.'?q=KT-P2&layout=cards')->assertOk()->assertSee('KT-P1')->getContent();
+            $html = $this->get($url.'?q=KT-P2&layout=cards')->assertOk()->assertSee('KT-P1')->assertSee('Schlüsseltest, Anna (Kirche)')->getContent();
             $this->assertSame(1, substr_count($html, 'card pad key-card'));
             $this->assertStringNotContainsString('lv-table', $html);
         }
         $this->get('/keys')->assertSee('key-card');   // gemerkt
         $this->get('/keys?f[secondary]=KT-P2&layout=list')->assertSee('lv-expandable')->assertDontSee('key-card');
-        $this->get('/keys?f[primary]=KT-P2')->assertDontSee('lv-expandable');
-        $this->assertStringContainsString('KT-P1;KT-P2;2', $this->get('/keys/people-export?format=csv&q=KT-P2')->assertOk()->streamedContent());
+        $this->get('/keys?f[number]=KT-P2')->assertDontSee('lv-expandable');
+        $this->assertStringContainsString('"Anna Schlüsseltest";"Schlüsseltest, Anna (Kirche)";KT-P1;KT-P2;2', $this->get('/keys/people-export?format=csv&q=KT-P2')->assertOk()->streamedContent());
 
         // anderen zum Primärschlüssel machen; nach der Rückgabe rückt der nächste nach
         $second = Keys::ofPeople([$anna])[$anna][1]->id;
         $this->post("/keys/{$second}/primary")->assertSessionHasNoErrors();
         $this->assertSame([['KT-P2', true], ['KT-P1', false]], $keys());
-        $this->get('/keys?f[primary]=KT-P2')->assertSee('lv-expandable');
+        $this->get('/keys?f[number]=KT-P2')->assertSee('lv-expandable');
         Keys::merge($b, $a);   // hat beide: der Primärschlüssel bleibt es unter dem neuen Namen
         $this->assertSame([['KT-P1', true]], $keys());
         Keys::issue(Keys::create('KT-P4'), $anna, null, null);

@@ -444,6 +444,7 @@ class PluginsTest extends TestCase
         $people = array_column($r['people'], null, 'id');
         $this->assertSame([true, $key, '2026-12-01'], [$people[$anna]['active'], $people[$anna]['keys'][0]['id'], $people[$anna]['keys'][0]['issued_on']]);
         $this->assertSame(['Test, Anna (Kirche)', 'Test, Anna (Kirche)'], [$people[$anna]['key_name'], $people[$anna]['keys'][0]['key_name']]);
+        $this->assertTrue($people[$anna]['keys'][0]['primary']);
         $this->assertFalse($people[$gone]['active']);          // ehemalig: hat noch einen Schlüssel, ist aber nicht berechtigt
         $this->assertArrayNotHasKey($beat, $people);           // zurückgegeben
     }

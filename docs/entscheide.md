@@ -273,7 +273,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Es ist der einzige Scope mit Personendaten. Er wird wie alle bei der Installation einzeln bestätigt, jeder Aufruf steht im Protokoll.
 - Alles in einer Antwort, damit ein Plugin nie mit einem halben Stand jemanden entfernt. `waiting` je Schliessgruppe sagt, dass ein Team noch fehlt.
 - Zurückgestellt: Kartennummer je Ausgabe in der Schlüsselverwaltung.
-- Name des Schlüssels im Schliesssystem (25.12.2026, Wunsch René): eine Schablone für alle Systeme, zentral unter Infrastruktur → Schlüsselverwaltung, Tab «Namenschablone», statt in jedem Plugin (`KeyName`, Einstellung `keys.name_template`, ab Werk `{Nachname}, {Vorname}`, dazu freier Zusatz). Zusammen mit der Nummer wird danach abgeglichen. Plugins bekommen den fertigen Namen als `key_name`. Auch die Liste «Schlüssel» zeigt die Personen unter diesem Namen, damit sie sich mit dem Schliesssystem vergleichen lässt. «Schliessgruppen» steht eingerückt unter «Schlüsselverwaltung».
+- Name des Schlüssels im Schliesssystem (25.12.2026, Wunsch René): eine Schablone für alle Systeme, zentral unter Infrastruktur → Schlüsselverwaltung, Tab «Namenschablone», statt in jedem Plugin (`KeyName`, Einstellung `keys.name_template`, ab Werk `{Nachname}, {Vorname}`, dazu freier Zusatz). Zusammen mit der Nummer wird danach abgeglichen. Plugins bekommen den fertigen Namen als `key_name`. Die Listen zeigen ihn beim Schlüssel, damit sie sich mit dem Schliesssystem vergleichen lassen. «Schliessgruppen» steht eingerückt unter «Schlüsselverwaltung».
 - Schlüssel = Name + Nummer (26.12.2026, Wunsch René): easychurch speichert zu jeder ausgegebenen Nummer den Namen nach der Schablone (`keys_assignments.key_name`), auch ohne Plugin, und rechnet ihn neu, wenn Schablone oder Person ändern (`Keys::refreshNames()`). XLOCK und Glutz gleichen ihre Schlüssel gegen diese Einträge ab und ändern keine Namen.
 
 ## Private Plugins (23.12.2026)
@@ -296,7 +296,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Die kOOL-Migration ergänzt nur. Umbenannte, zusammengelegte und gelöschte Schlüssel merkt sich `keys_aliases`. Ausgaben, die nur aus kOOL stammen (`origin = kool`), fallen weg, wenn sie dort nicht mehr stehen; von Hand Erfasstes nie. Die Tabellen überleben auch das Leeren.
 - Auch gelöschte Personen behalten ihre Schlüssel in der Liste. Bei ehemaligen und gelöschten Personen ist das eine Aufgabe in der Ampel.
 - Ansicht pro Person (27.12.2026, Wunsch René): eine Zeile je Person zum Aufklappen (`keys.people`), umschaltbar auf Karten; im Menü «Schlüssel» und in der Schlüsselverwaltung als Tab «Personen». Die bisherige Liste mit einer Zeile je Ausgabe bleibt als Tab «Einzelne Schlüssel» (`/keys/issued`). Aufklappen und Karten sind Teil von `<x-list-view>` (`details` und `cards` an der `ListDefinition`), die gewählte Darstellung wird in der Ansicht mitgespeichert.
-- Primärschlüssel = zuerst eingetragener Schlüssel der Person, alle weiteren sind Zweitschlüssel. Von Hand umstellen setzt `keys_assignments.is_primary`; gibt die Person ihn zurück, rückt der nächste nach (`KeysLists::PRIMARY`). Die Plugins zum Schliesssystem unterscheiden das nicht.
+- Personen stehen als «Vorname Nachname» (Wunsch René 27.12.2026); den Namen nach der Schablone trägt der Primärschlüssel, dazu seine Nummer. Zweitschlüssel zeigen die Nummer.
+- Primärschlüssel = zuerst eingetragener Schlüssel der Person, alle weiteren sind Zweitschlüssel. Von Hand umstellen setzt `keys_assignments.is_primary`; gibt die Person ihn zurück, rückt der nächste nach (`KeysLists::PRIMARY`). Plugins zum Schliesssystem sehen ihn an `keys[].primary` (Plugin-API).
 
 ## Raumsymbole (23.12.2026)
 

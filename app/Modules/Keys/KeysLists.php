@@ -56,8 +56,9 @@ class KeysLists
                 ->orWhereRaw("exists (select 1 {$others} and (ok.name like ? or ok.description like ? or o.note like ?))", ["%{$t}%", "%{$t}%", "%{$t}%"])),
             defaultSort: 'person',
             columns: [
-                new Column('person', $l.'person', 'text', 'coalesce(a.key_name, a.person_name)'),   // wie im Schliesssystem
-                new Column('primary', $l.'primary', 'text', 'k.name'),
+                new Column('person', $l.'person', 'text', self::PERSON),
+                new Column('primary', $l.'primary', 'text', 'coalesce(a.key_name, k.name)'),   // Name nach der Schablone, wie im Schliesssystem
+                new Column('number', $l.'number', 'text', 'k.name'),
                 new Column('secondary', $l.'secondary', 'text', "(select group_concat(ok.name order by o.created_at, o.id separator ', ') {$others} and o.id <> a.id)"),
                 new Column('amount', $l.'amount', 'number', "(select count(*) {$others})"),
                 new Column('description', $l.'description', 'text', 'k.description', defaultVisible: false),
@@ -95,7 +96,8 @@ class KeysLists
             columns: [
                 new Column('key', $l.'key', 'text', 'k.name'),
                 new Column('description', $l.'description', 'text', 'k.description'),
-                new Column('person', $l.'person', 'text', 'coalesce(a.key_name, a.person_name)'),   // wie im Schliesssystem
+                new Column('person', $l.'person', 'text', self::PERSON),
+                new Column('keyName', $l.'keyName', 'text', 'a.key_name'),
                 new Column('issuedOn', $l.'issuedOn', 'date', 'a.issued_on'),
                 new Column('returnedOn', $l.'returnedOn', 'date', 'a.returned_on', defaultVisible: false),
                 new Column('state', $l.'state', 'select', $state, ['values' => self::STATES, 'labelPrefix' => 'lists.keys.states'], defaultVisible: false),
