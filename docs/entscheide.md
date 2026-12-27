@@ -298,6 +298,7 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Ansicht pro Person (27.12.2026, Wunsch René): eine Zeile je Person zum Aufklappen (`keys.people`), umschaltbar auf Karten; im Menü «Schlüssel» und in der Schlüsselverwaltung als Tab «Personen». Die bisherige Liste mit einer Zeile je Ausgabe bleibt als Tab «Einzelne Schlüssel» (`/keys/issued`). Aufklappen und Karten sind Teil von `<x-list-view>` (`details` und `cards` an der `ListDefinition`), die gewählte Darstellung wird in der Ansicht mitgespeichert.
 - Personen stehen als «Vorname Nachname» (Wunsch René 27.12.2026); den Namen nach der Schablone trägt der Primärschlüssel, dazu seine Nummer. Zweitschlüssel zeigen die Nummer.
 - Primärschlüssel = zuerst eingetragener Schlüssel der Person, alle weiteren sind Zweitschlüssel. Von Hand umstellen setzt `keys_assignments.is_primary`; gibt die Person ihn zurück, rückt der nächste nach (`KeysLists::PRIMARY`). Plugins zum Schliesssystem sehen ihn an `keys[].primary` (Plugin-API).
+- Abweichende Namen im Schliesssystem (27.12.2026, Entscheid René, löst «nie Namen ändern» vom 26.12. ab): Die Plugins schlagen nur vor. Stimmt die Nummer, empfehlen sie das Umbenennen. Ist die Nummer eine andere, lässt sich der Schlüssel umbenennen und der Person als Zweit- oder Drittschlüssel zuweisen (`POST /api/plugin/v1/keys`, Scope `keys:assign`); dafür braucht die bestätigende Person das Recht, Schlüssel auszugeben.
 
 ## Raumsymbole (23.12.2026)
 

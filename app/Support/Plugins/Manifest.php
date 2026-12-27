@@ -21,6 +21,7 @@ final class Manifest
         'user:self' => 'Angemeldete Person: ID, Name, E-Mail, Stufe und ihre Rechte im Plugin (Start-Ticket)',
         'users:read' => 'Liste aller Konten: ID, Name, E-Mail, Stufe, aktiv (keine Personendaten)',
         'access:read' => 'Schliesssystem: alle Schliessgruppen, die Namen der berechtigten Personen und die Schlüssel, die sie haben (Personendaten, nur für Plugins zum Schliesssystem)',
+        'keys:assign' => 'Schliesssystem: einer Person einen Schlüssel zuweisen, der dort schon besteht (nur im Auftrag von jemandem, der Schlüssel ausgeben darf)',
         'mail:send' => 'E-Mails über den Versand von easychurch schicken (der Testmodus gilt)',
     ];
 

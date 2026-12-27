@@ -449,6 +449,33 @@ class PluginsTest extends TestCase
         $this->assertArrayNotHasKey($beat, $people);           // zurückgegeben
     }
 
+    public function test_keys_api_assigns_existing_key_as_secondary(): void
+    {
+        [$anna, $beat] = array_map(function (string $first) {
+            DB::table('people_persons')->insert(['id' => $id = (string) Str::uuid7(), 'first_name' => $first, 'last_name' => 'Test', 'created_at' => now(), 'updated_at' => now()]);
+
+            return $id;
+        }, ['Anna', 'Beat']);
+        $this->assertNull(Keys::issue($first = Keys::create('ZA '.Str::random(6)), $anna, null, null));
+        $admin = $this->user('admin');
+        $p = $this->installDemo(['user:self'], ['scopes' => ['user:self', 'keys:assign']]);
+        $number = 'ZB '.Str::random(6);
+        $body = ['person_id' => $anna, 'number' => $number, 'user_id' => $admin->id];
+        $this->api($p, 'POST', '/keys', $body)->assertForbidden();
+        Plugins::setScopes($p, ['user:self', 'keys:assign'], $admin);
+        Plugins::flush();
+        $this->api($p, 'POST', '/keys', ['user_id' => $this->user('community')->id] + $body)->assertForbidden();   // darf keine Schlüssel ausgeben
+        $this->assertNull(Keys::findByName($number));
+
+        $keys = $this->api($p, 'POST', '/keys', $body)->assertCreated()->assertJsonPath('created', true)->json('data.keys');
+        $this->assertSame([[$first, true], [Keys::findByName($number)->id, false]], array_map(fn ($k) => [$k['id'], $k['primary']], $keys));
+        $this->assertSame($keys[0]['key_name'], $keys[1]['key_name']);
+        $this->api($p, 'POST', '/keys', $body)->assertOk()->assertJsonPath('created', false);
+        $this->api($p, 'POST', '/keys', ['person_id' => $beat] + $body)->assertStatus(409);
+        DB::table('people_persons')->where('id', $beat)->update(['status' => 'former']);
+        $this->api($p, 'POST', '/keys', ['person_id' => $beat, 'number' => 'ZC'] + $body)->assertNotFound();
+    }
+
     public function test_uninstall_removes_rights_settings_and_files(): void
     {
         $p = $this->installDemo();

@@ -12,6 +12,7 @@ use App\Support\Design;
 use App\Support\Plugins\Manifest;
 use App\Support\Plugins\Plugins;
 use App\Support\Plugins\Ticket;
+use App\Support\Permissions;
 use App\Support\Settings;
 use App\Support\Todos;
 use Illuminate\Http\JsonResponse;
@@ -24,8 +25,8 @@ use Throwable;
 /**
  * Plugin-API v1 (/api/plugin/v1): der einzige Weg eines Plugins an Daten von easychurch. Jeder Aufruf prüft den Scope;
  * ohne Freigabe 403 und ein Eintrag im Protokoll. Die Antworten enthalten nur Kontodaten (ID, Name, E-Mail, Stufe, aktiv,
- * Rechte im Plugin) – keine Personendaten, Gruppen oder sensiblen Felder. Einzige Ausnahme ist access:read für das Schliesssystem
- * (Namen der Berechtigten und ihre Schlüssel). Beschreibung: docs/plugins.md.
+ * Rechte im Plugin) – keine Personendaten, Gruppen oder sensiblen Felder. Einzige Ausnahme sind access:read und keys:assign für das
+ * Schliesssystem (Namen der Berechtigten und ihre Schlüssel). Beschreibung: docs/plugins.md.
  */
 class PluginApiController extends Controller
 {
@@ -125,6 +126,53 @@ class PluginApiController extends Controller
         Audit::log('plugin', $this->plugin($request)->id, 'api_read', ['path' => '/access', 'groups' => count($data['groups']), 'amount' => count($data['people'])]);
 
         return response()->json(['data' => $data, 'meta' => ['generated_at' => now()->toIso8601String(), 'waiting' => array_sum(array_column($data['groups'], 'waiting'))]]);
+    }
+
+    /**
+     * Schlüssel, der im Schliesssystem schon besteht, einer Person zuweisen; fehlt er in easychurch, wird er angelegt. Scope keys:assign.
+     * Hat die Person schon einen Schlüssel, kommt er als weiterer dazu, der Primärschlüssel bleibt. user_id: wer es im Plugin bestätigt hat.
+     */
+    public function assignKey(Request $request): JsonResponse
+    {
+        $this->need($request, 'keys:assign');
+        if (! Keys::ready()) {
+            return response()->json(['error' => 'Die Datenbank-Anpassung für das Schliesssystem fehlt noch.'], 503);
+        }
+        $p = $this->plugin($request);
+        $d = $request->validate(['person_id' => ['required', 'uuid'], 'number' => ['required', 'string', 'max:190'], 'user_id' => ['required', 'integer'], 'description' => ['nullable', 'string', 'max:500']]);
+        $user = User::find($d['user_id']);
+        if (! $user || $user->locked_at || ! Plugins::canView($p, $user) || ! Permissions::can($user, 'keys.assign')) {
+            return response()->json(['error' => 'Dieses Konto darf keine Schlüssel ausgeben.'], 403);
+        }
+        $number = trim((string) preg_replace('/\s+/u', ' ', $d['number']));
+
+        return DB::transaction(function () use ($p, $d, $user, $number) {
+            // Person sperren: Zwei gleichzeitige Aufrufe legen den Schlüssel nicht doppelt an
+            if (! DB::table('people_persons')->where('id', $d['person_id'])->whereNull('deleted_at')->whereNotIn('status', ['former', 'anonymized'])->lockForUpdate()->exists()) {
+                return response()->json(['error' => 'Person nicht gefunden, ehemalig oder gelöscht.'], 404);
+            }
+            $key = Keys::findByName($number);
+            $holders = $key ? DB::table('keys_assignments')->where('key_id', $key->id)->whereNull('returned_on')->pluck('person_id') : collect();
+            $created = ! $holders->contains($d['person_id']);
+            if ($created) {
+                // Eine Nummer ist im Schliesssystem ein einziges Medium
+                if ($holders->isNotEmpty()) {
+                    return response()->json(['error' => "«{$number}» ist in easychurch schon einer anderen Person zugewiesen."], 409);
+                }
+                if ($key && ! $key->is_active) {
+                    return response()->json(['error' => "«{$number}» wird in easychurch nicht mehr ausgegeben."], 422);
+                }
+                $keyId = $key->id ?? Keys::create($number, ['description' => $d['description'] ?? null]);
+                if ($error = Keys::issue($keyId, $d['person_id'], null, "Aus {$p->name} zugewiesen")) {
+                    return response()->json(['error' => $error], 422);
+                }
+                DB::table('keys_assignments')->where(['key_id' => $keyId, 'person_id' => $d['person_id']])->whereNull('returned_on')->update(['created_by' => $user->id]);
+                Audit::log('plugin', $p->id, 'key_assigned', ['key' => $number, 'person' => $d['person_id'], 'user' => $user->id]);
+            }
+            $keys = Keys::ofPeople([$d['person_id']])->first()->map(fn ($k) => ['id' => $k->key_id, 'name' => $k->name, 'key_name' => $k->key_name, 'primary' => $k->primary, 'description' => $k->description, 'issued_on' => $k->issued_on]);
+
+            return response()->json(['data' => ['person_id' => $d['person_id'], 'keys' => $keys], 'created' => $created], $created ? 201 : 200);
+        });
     }
 
     /** Einstellungen des Plugins aus der Administration (auch geheime Werte, entschlüsselt). */
