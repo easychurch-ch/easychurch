@@ -32,7 +32,7 @@ class Keys
     /** Datenbank-Anpassung vorhanden? (Menü und Personen sollen auch vor dem Update funktionieren.) */
     public static function ready(): bool
     {
-        return self::$ready ??= Schema::hasTable('keys_assignments') && Schema::hasTable('keys_aliases') && self::hasNames();
+        return self::$ready ??= Schema::hasTable('keys_assignments') && Schema::hasTable('keys_aliases') && self::hasNames() && Schema::hasColumn('keys_assignments', 'is_primary');
     }
 
     /** Spalte für den Namen im Schliesssystem vorhanden? Frühere Datenbank-Anpassungen geben Schlüssel aus, bevor es sie gibt. */
@@ -124,6 +124,35 @@ class Keys
     }
 
     /**
+     * Schlüssel, die diese Personen haben, je Person: zuerst der Primärschlüssel (primary), dann die Zweitschlüssel.
+     *
+     * @param  list<string>  $personIds
+     * @return Collection<string, Collection<int, object>>
+     */
+    public static function ofPeople(array $personIds): Collection
+    {
+        return DB::table('keys_assignments as a')->join('keys_keys as k', 'k.id', '=', 'a.key_id')->leftJoin('people_persons as p', 'p.id', '=', 'a.person_id')
+            ->whereIn('a.person_id', $personIds)->whereNull('a.returned_on')->orderByRaw('a.is_primary desc, a.created_at, a.id')
+            ->get(['a.id', 'a.key_id', 'a.person_id', 'a.issued_on', 'a.note', 'k.name', 'k.description', 'a.key_name', DB::raw(KeysLists::PERSON.' as person'), DB::raw(KeysLists::GONE.' as gone'), DB::raw('(p.id is not null and p.deleted_at is null) as linkable')])
+            ->groupBy('person_id')
+            ->each(function (Collection $keys) {
+                foreach ($keys as $i => $k) {
+                    $k->primary = $i === 0;
+                }
+            });
+    }
+
+    /** Diesen Schlüssel zum Primärschlüssel der Person machen; ihre anderen sind dann Zweitschlüssel. */
+    public static function makePrimary(object $assignment): void
+    {
+        DB::transaction(function () use ($assignment) {
+            DB::table('keys_assignments')->where('person_id', $assignment->person_id)->where('is_primary', true)->update(['is_primary' => false]);
+            DB::table('keys_assignments')->where('id', $assignment->id)->update(['is_primary' => true]);
+            Audit::log('keys_key', $assignment->key_id, 'primary', ['person' => ['from' => null, 'to' => $assignment->person_id]]);
+        });
+    }
+
+    /**
      * Schlüssel ausgeben.
      *
      * @return ?string Meldung, warum es nicht geht; null = ausgegeben
@@ -158,7 +187,7 @@ class Keys
     /** Schlüssel zurücknehmen. */
     public static function takeBack(object $assignment): void
     {
-        DB::table('keys_assignments')->where('id', $assignment->id)->whereNull('returned_on')->update(['returned_on' => today()->toDateString(), 'returned_by' => auth()->id(), 'origin' => null, 'updated_at' => now()]);
+        DB::table('keys_assignments')->where('id', $assignment->id)->whereNull('returned_on')->update(['returned_on' => today()->toDateString(), 'returned_by' => auth()->id(), 'is_primary' => false, 'origin' => null, 'updated_at' => now()]);
         Audit::log('keys_key', $assignment->key_id, 'returned', ['key' => ['from' => DB::table('keys_keys')->where('id', $assignment->key_id)->value('name'), 'to' => null], 'person' => ['from' => $assignment->person_id, 'to' => null]]);
     }
 
@@ -168,7 +197,9 @@ class Keys
         DB::transaction(function () use ($fromId, $toId) {
             $names = DB::table('keys_keys')->whereIn('id', [$fromId, $toId])->pluck('name', 'id');
             $has = DB::table('keys_assignments')->where('key_id', $toId)->whereNull('returned_on')->pluck('person_id')->filter()->all();
-            // Hat die Person beide, bleibt ein Eintrag
+            // Hat die Person beide, bleibt ein Eintrag, auch als gewählter Primärschlüssel
+            $primary = DB::table('keys_assignments')->where(['key_id' => $fromId, 'is_primary' => true])->pluck('person_id')->all();
+            DB::table('keys_assignments')->where('key_id', $toId)->whereNull('returned_on')->whereIn('person_id', $primary)->update(['is_primary' => true]);
             DB::table('keys_assignments')->where('key_id', $fromId)->whereNull('returned_on')->whereIn('person_id', $has)->delete();
             DB::table('keys_assignments')->where('key_id', $fromId)->update(['key_id' => $toId]);
             DB::table('keys_aliases')->where('key_id', $fromId)->update(['key_id' => $toId]);

@@ -182,6 +182,7 @@ Alle Aufrufe mit `Authorization: Bearer <api_key>` und `Accept: application/json
 | `GET /users/{id}` | `user:self` oder `users:read` | Ein Konto. Mit nur `user:self`: nur Konten, die das Plugin sehen dürfen |
 | `GET /users?q=&page=&per_page=&active=` | `users:read` | Konten seitenweise (höchstens 200 je Seite), Suche in Name und E-Mail |
 | `GET /access` | `access:read` | Schliesssystem: Schliessgruppen, berechtigte Personen und deren Schlüssel (siehe unten) |
+| `POST /keys` | `keys:assign` | Schliesssystem: einer Person einen dort bestehenden Schlüssel zuweisen (ab 0.29.0, siehe unten) |
 | `GET /config` | – | Einstellungen aus der Verwaltung (geheime Werte entschlüsselt) |
 | `GET /design` | – | Name, Farbschema (`css`), Stylesheet und Logo von easychurch |
 | `PUT /todos` | – | Offene Aufgaben für die Ampel melden (ersetzt die bisherigen) |
@@ -197,7 +198,7 @@ Das Plugin speichert Personen nur mit der easychurch-ID und lädt Name und E-Mai
 
 **Schliesssystem**
 
-Für Plugins, die Berechtigungen an ein Schliesssystem weitergeben. Der Scope `access:read` ist der einzige mit Personendaten (Name, Schlüssel).
+Für Plugins, die Berechtigungen an ein Schliesssystem weitergeben. Nur die Scopes `access:read` und `keys:assign` betreffen Personendaten (Name, Schlüssel).
 Alles kommt in einer Antwort, ohne Seiten:
 
 ```json
@@ -209,7 +210,7 @@ GET /access
     ],
     "people": [
       { "id": "…", "first_name": "Anna", "last_name": "Muster", "name": "Anna Muster", "key_name": "Muster, Anna (Kirche)", "active": true,
-        "keys": [ { "id": "…", "name": "0A1B2C3D", "key_name": "Muster, Anna (Kirche)", "description": null, "issued_on": "2026-12-01" } ] }
+        "keys": [ { "id": "…", "name": "0A1B2C3D", "key_name": "Muster, Anna (Kirche)", "primary": true, "description": null, "issued_on": "2026-12-01" } ] }
     ] },
   "meta": { "generated_at": "2026-12-23T08:00:00+01:00", "waiting": 0 } }
 ```
@@ -219,10 +220,23 @@ GET /access
 - `people`: alle Berechtigten und alle, die einen Schlüssel haben. `active: false` heisst ehemalig oder gelöscht; solche Personen stehen nie in `members`.
 - `key_name` (ab 0.26.0): so heisst der Schlüssel dieser Person im Schliesssystem, nach der Schablone aus Infrastruktur → Schlüsselverwaltung → Namenschablone. Name und
   Nummer zusammen bezeichnen dort ein Medium. Das Plugin übernimmt den Namen unverändert. `null` bei gelöschten Personen.
-- `keys`: ausgegebene, nicht zurückgenommene Schlüssel. `key_name` (ab 0.28.0) und `name` sind zusammen der Schlüssel im Schliesssystem. Damit gleicht das
-  Plugin ab; easychurch ist massgebend, das Plugin ändert weder hier noch im Schliesssystem Namen. Eine eigene Kartennummer kennt easychurch nicht: Die Bezeichnung (`name`) ist die Nummer.
+- `keys`: ausgegebene, nicht zurückgenommene Schlüssel. `primary` (ab 0.29.0): Primärschlüssel der Person, genau einer; er heisst im Schliesssystem wie `key_name`. Die übrigen sind Zweitschlüssel. `key_name` (ab 0.28.0) und `name` sind zusammen der Schlüssel im Schliesssystem. Damit gleicht das
+  Plugin ab; easychurch ist massgebend, weicht der Name im Schliesssystem ab, darf das Plugin das Umbenennen vorschlagen, aber nie ohne Bestätigung ausführen. Eine eigene Kartennummer kennt easychurch nicht: Die Bezeichnung (`name`) ist die Nummer.
 - Bei `waiting` grösser als 0 ist die Liste der Berechtigten unvollständig: Das Plugin darf dann aus dieser Gruppe niemanden entfernen.
 - Ein Fehler kommt immer als HTTP-Status ungleich 200, nie als leere Liste.
+
+```json
+POST /keys
+{ "person_id": "…", "number": "0A1B2C3E", "user_id": 42, "description": "Möbelschlösser" }
+
+201 { "data": { "person_id": "…", "keys": [ { "id": "…", "name": "0A1B2C3D", "key_name": "Muster, Anna (Kirche)", "primary": true, … }, { "name": "0A1B2C3E", "primary": false, … } ] }, "created": true }
+```
+
+- Für einen Schlüssel, der im Schliesssystem schon besteht und dessen Nummer easychurch bei der Person noch nicht kennt. Fehlt er in der Schlüsselverwaltung, wird er angelegt. Er kommt als
+  Zweit- oder Drittschlüssel dazu; Primärschlüssel wird er nur, wenn die Person noch keinen hat.
+- `user_id`: Konto, das die Zuweisung im Plugin bestätigt hat. Es braucht in easychurch das Recht «Schlüssel ausgeben und zurücknehmen», sonst 403.
+- Hat die Person den Schlüssel schon: 200 mit `created: false`. Hat ihn jemand anderes: 409. Person gelöscht oder ehemalig: 404. Schlüssel wird nicht mehr ausgegeben: 422.
+- Zuerst hier zuweisen, erst nach Erfolg im Schliesssystem umbenennen (auf `key_name` aus der Antwort).
 
 **Aufgaben (Ampel)**
 

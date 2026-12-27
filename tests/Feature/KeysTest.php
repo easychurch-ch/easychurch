@@ -85,12 +85,12 @@ class KeysTest extends TestCase
         $this->get('/admin/keys/export?format=csv')->assertOk();
 
         $a = DB::table('keys_assignments')->where('key_id', $id)->value('id');
-        $this->get('/keys?q=KT-1')->assertOk()->assertSee("/keys/{$a}")->assertSee('Zurücknehmen');
+        $this->get('/keys/issued?q=KT-1')->assertOk()->assertSee("/keys/{$a}")->assertSee('Zurücknehmen');
         $this->get("/keys/{$a}")->assertRedirect("/keys/{$id}");
         $this->post('/keys/return', ['ids' => [$a]])->assertSessionHasNoErrors();
         $this->assertSame(today()->toDateString(), DB::table('keys_assignments')->where('id', $a)->value('returned_on'));
-        $this->get('/keys?q=KT-1')->assertDontSee("/keys/{$a}");
-        $this->get('/keys?q=KT-1&f[state]=returned')->assertSee("/keys/{$a}");
+        $this->get('/keys/issued?q=KT-1')->assertDontSee("/keys/{$a}");
+        $this->get('/keys/issued?q=KT-1&f[state]=returned')->assertSee("/keys/{$a}");
         $this->post('/keys/issue', ['key_id' => $id, 'person_id' => $beat])->assertSessionHasNoErrors();
         $this->get("/people/{$anna}")->assertSee('Hat keinen Schlüssel.');
 
@@ -134,15 +134,15 @@ class KeysTest extends TestCase
         }
 
         $this->actingAs($this->user('admin', 'leadership'));
-        $this->get('/keys?q=KT-N&f[person]=Schlüsseltest, Anna (Kirche&sort=person')->assertOk()->assertSee("Schlüsseltest, Anna (Kirche? 'ü')");
+        $this->get('/keys/issued?q=KT-N&f[keyName]=Schlüsseltest, Anna (Kirche&f[person]=Anna Schlüsseltest&sort=person')->assertOk()->assertSee("Schlüsseltest, Anna (Kirche? 'ü')");
         $this->get('/keys/export?format=csv&q=KT-N')->assertOk();
         DB::table('people_persons')->where('first_name', 'Nur')->where('last_name', '')->delete();
-        $this->get('/keys?q=KT-N')->assertOk()->assertSee('Nur (Kirche');   // Person gibt es nicht mehr: der letzte Name bleibt
+        $this->get('/keys/issued?q=KT-N')->assertOk()->assertSee('Nur (Kirche');   // Person gibt es nicht mehr: der letzte Name bleibt
 
         // Person oder Schablone ändern: neu gerechnet, auch wenn sich nur Gross- und Kleinschreibung unterscheiden
         $names = fn () => DB::table('keys_assignments')->where('key_id', $key)->orderBy('key_name')->pluck('key_name')->all();
         DB::table('people_persons')->where('first_name', 'Anna')->where('last_name', 'Schlüsseltest')->update(['first_name' => 'ANNA']);
-        $this->get('/keys?q=KT-N')->assertSee('Schlüsseltest, ANNA (Kirche');
+        $this->get('/keys/issued?q=KT-N')->assertSee('Schlüsseltest, ANNA (Kirche');
         $this->assertSame(0, Keys::refreshNames());
         $this->put('/admin/keys/name', ['name_template' => '{Vorname} {Nachname}'])->assertSessionHasNoErrors();
         $this->assertContains('ANNA Schlüsseltest', $names());
@@ -162,6 +162,57 @@ class KeysTest extends TestCase
         $this->assertSame($a, Keys::findByName('KT-B')->id);
     }
 
+    public function test_personen_mit_primaer_und_zweitschluesseln(): void
+    {
+        $this->actingAs($this->user('admin', 'leadership'));
+        $anna = $this->person('Anna');
+        Settings::set('keys', 'name_template', '{Nachname}, {Vorname} (Kirche)');
+        [$a, $b, $c] = [Keys::create('KT-P1'), Keys::create('KT-P2'), Keys::create('KT-P3', ['quantity' => 0])];
+        // mehrere miteinander: alle oder keiner
+        $this->post('/keys/issue', ['key_ids' => [$a, $c], 'person_id' => $anna])->assertSessionHasErrors('key_id');
+        $this->assertCount(0, Keys::ofPeople([$anna]));
+        $this->post('/keys/issue', ['key_ids' => [], 'person_id' => $anna])->assertSessionHasErrors('key_ids');
+        $this->post('/keys/issue', ['key_ids' => [$a, $b], 'person_id' => $anna, 'from' => 'list'])->assertRedirect('/keys');
+        $keys = fn () => Keys::ofPeople([$anna])[$anna]->map(fn ($k) => [$k->name, $k->primary])->all();
+        $this->assertSame([['KT-P1', true], ['KT-P2', false]], $keys());
+
+        // eine Zeile je Person, der Zweitschlüssel findet sie; umschalten auf Karten und zurück
+        foreach (['/keys', '/admin/keys/people'] as $url) {
+            $html = $this->get($url.'?q=KT-P2&layout=list')->assertOk()->assertSee('Primärschlüssel')->getContent();
+            $this->assertSame(1, substr_count($html, 'class="lv-expandable"'));
+            $this->assertStringNotContainsString('key-card', $html);
+            $html = $this->get($url.'?q=KT-P2&layout=cards')->assertOk()->assertSee('KT-P1')->assertSee('Schlüsseltest, Anna (Kirche)')->getContent();
+            $this->assertSame(1, substr_count($html, 'card pad key-card'));
+            $this->assertStringNotContainsString('lv-table', $html);
+        }
+        $this->get('/keys')->assertSee('key-card');   // gemerkt
+        $this->get('/keys?f[secondary]=KT-P2&layout=list')->assertSee('lv-expandable')->assertDontSee('key-card');
+        $this->get('/keys?f[number]=KT-P2')->assertDontSee('lv-expandable');
+        $this->assertStringContainsString('"Anna Schlüsseltest";"Schlüsseltest, Anna (Kirche)";KT-P1;KT-P2;2', $this->get('/keys/people-export?format=csv&q=KT-P2')->assertOk()->streamedContent());
+
+        // anderen zum Primärschlüssel machen; nach der Rückgabe rückt der nächste nach
+        $second = Keys::ofPeople([$anna])[$anna][1]->id;
+        $this->post("/keys/{$second}/primary")->assertSessionHasNoErrors();
+        $this->assertSame([['KT-P2', true], ['KT-P1', false]], $keys());
+        $this->get('/keys?f[number]=KT-P2')->assertSee('lv-expandable');
+        Keys::merge($b, $a);   // hat beide: der Primärschlüssel bleibt es unter dem neuen Namen
+        $this->assertSame([['KT-P1', true]], $keys());
+        Keys::issue(Keys::create('KT-P4'), $anna, null, null);
+        $this->post('/keys/return', ['ids' => [Keys::ofPeople([$anna])[$anna][0]->id]]);
+        $this->assertSame([['KT-P4', true]], $keys());
+        $this->post("/keys/{$second}/primary")->assertNotFound();
+        $this->actingAs($this->user('community', 'member', ['keys.view']))->get('/keys')->assertOk()->assertDontSee('Zurücknehmen');
+        $this->post('/keys/'.Keys::ofPeople([$anna])[$anna][0]->id.'/primary')->assertForbidden();
+    }
+
+    public function test_kartenansicht_gehoert_zur_gespeicherten_ansicht(): void
+    {
+        $u = $this->user('admin', 'leadership');
+        $this->actingAs($u)->post('/views', ['list' => 'keys.people', 'name' => 'Schlüssel – Karten', 'state' => json_encode(['layout' => 'cards', 'cols' => 'person,primary']), 'back' => '/keys'])->assertRedirect();
+        $v = DB::table('core_views')->where('owner_id', $u->id)->first();
+        $this->assertSame('cards', json_decode($v->state, true)['layout']);
+    }
+
     public function test_rechte(): void
     {
         $id = Keys::create('KT-R');
@@ -169,7 +220,7 @@ class KeysTest extends TestCase
         $new = ['key_id' => $id, 'person_id' => $anna];
         // Mitarbeiter: nichts
         $this->actingAs($this->user('staff', 'staff'));
-        foreach (['/keys', "/keys/{$id}", '/keys/export', '/keys/issue', '/keys/people?q=anna', '/admin/keys', "/admin/keys/{$id}"] as $url) {
+        foreach (['/keys', '/keys/issued', "/keys/{$id}", '/keys/export', '/keys/people-export', '/admin/keys/people', '/keys/issue', '/keys/people?q=anna', '/admin/keys', "/admin/keys/{$id}"] as $url) {
             $this->get($url)->assertForbidden();
         }
         $this->post('/keys/issue', $new)->assertForbidden();

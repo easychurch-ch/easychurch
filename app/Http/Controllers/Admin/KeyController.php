@@ -30,6 +30,16 @@ class KeyController extends Controller
         return view('admin.keys', ['list' => $list, 'result' => $list->page(), 'canEdit' => $edit]);
     }
 
+    /** Tab «Personen»: dieselbe Liste wie im Menü «Schlüssel». */
+    public function people(Request $request): View
+    {
+        Gate::authorize('keys.view');
+        $def = KeysLists::people();
+        $list = new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
+
+        return view('admin.keys-people', ['list' => $list, 'result' => $list->page()]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         AdminAccess::view('reservations.resources', 'admin.keys');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\People\GroupController;
 use App\Modules\Keys\Keys;
 use App\Modules\Keys\KeysLists;
+use App\Support\Lists\ListDefinition;
 use App\Support\Lists\ListQuery;
 use App\Support\Lists\ListState;
 use Illuminate\Http\JsonResponse;
@@ -12,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,7 +23,23 @@ class KeyController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('keys.view');
-        $list = $this->query($request);
+        $list = $this->query($request, KeysLists::people());
+
+        return view('keys.index', ['list' => $list, 'result' => $list->page()]);
+    }
+
+    public function exportPeople(Request $request): StreamedResponse
+    {
+        Gate::authorize('keys.view');
+
+        return $this->query($request, KeysLists::people())->export((string) $request->query('format', 'xlsx'), 'schluessel-personen');
+    }
+
+    /** Jede Ausgabe einzeln, auch zurückgenommene. */
+    public function issued(Request $request): View
+    {
+        Gate::authorize('keys.view');
+        $list = $this->query($request, KeysLists::assignments());
 
         return view('keys.index', ['list' => $list, 'result' => $list->page()]);
     }
@@ -30,13 +48,11 @@ class KeyController extends Controller
     {
         Gate::authorize('keys.view');
 
-        return $this->query($request)->export((string) $request->query('format', 'xlsx'), 'schluessel-ausgegeben');
+        return $this->query($request, KeysLists::assignments())->export((string) $request->query('format', 'xlsx'), 'schluessel-ausgegeben');
     }
 
-    private function query(Request $request): ListQuery
+    private function query(Request $request, ListDefinition $def): ListQuery
     {
-        $def = KeysLists::assignments();
-
         return new ListQuery($def, ListState::fromRequest($request, $def), $request->user());
     }
 
@@ -58,23 +74,44 @@ class KeyController extends Controller
     {
         Gate::authorize('keys.assign');
         $id = old('person_id', $request->query('person'));
+        $has = $id ? DB::table('keys_assignments')->where('person_id', $id)->whereNull('returned_on')->pluck('key_id')->all() : [];
 
-        return view('keys.issue', ['keys' => Keys::all(onlyActive: true), 'person' => $id ? DB::table('people_persons')->where('id', $id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']) : null]);
+        return view('keys.issue', ['keys' => Keys::all(onlyActive: true), 'has' => $has, 'person' => $id ? DB::table('people_persons')->where('id', $id)->whereNull('deleted_at')->first(['id', 'first_name', 'last_name']) : null]);
     }
 
+    /** Einen oder mehrere Schlüssel einer Person ausgeben: alle oder, wenn einer nicht geht, keinen. */
     public function issue(Request $request): RedirectResponse
     {
         Gate::authorize('keys.assign');
+        $request->mergeIfMissing(['key_ids' => array_filter([$request->input('key_id')])]);
         $d = $request->validate([
-            'key_id' => ['required', 'exists:keys_keys,id'], 'person_id' => ['required', 'exists:people_persons,id'],
+            'key_ids' => ['required', 'array', 'max:100'], 'key_ids.*' => ['distinct', 'exists:keys_keys,id'], 'person_id' => ['required', 'exists:people_persons,id'],
             'issued_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'], 'note' => ['nullable', 'string', 'max:500'],
-        ], ['key_id.*' => 'Bitte einen Schlüssel auswählen.', 'person_id.*' => 'Bitte die Person aus der Liste auswählen.', 'issued_on.*' => 'Bitte ein gültiges Datum angeben, nicht in der Zukunft.']);
-        if ($error = Keys::issue($d['key_id'], $d['person_id'], $d['issued_on'] ?? null, trim((string) ($d['note'] ?? '')) ?: null)) {
-            return back()->withInput()->withErrors(['key_id' => $error]);
-        }
-        $toPerson = $request->input('from') === 'person' && Gate::allows('people.read');
+        ], ['key_ids.*' => 'Bitte mindestens einen Schlüssel auswählen.', 'person_id.*' => 'Bitte die Person aus der Liste auswählen.', 'issued_on.*' => 'Bitte ein gültiges Datum angeben, nicht in der Zukunft.']);
+        $ids = array_values($d['key_ids']);
+        DB::transaction(function () use ($ids, $d) {
+            $errors = array_filter(array_map(fn ($id) => Keys::issue($id, $d['person_id'], $d['issued_on'] ?? null, trim((string) ($d['note'] ?? '')) ?: null), $ids));
+            if ($errors) {
+                throw ValidationException::withMessages(['key_id' => array_values($errors)]);
+            }
+        });
+        $to = match (true) {
+            $request->input('from') === 'person' && Gate::allows('people.read') => route('people.show', $d['person_id']),
+            $request->input('from') === 'admin' => route('admin.keys.people'),
+            $request->input('from') === 'list' || count($ids) > 1 => route('keys.index'),
+            default => route('keys.show', $ids[0]),
+        };
 
-        return ($toPerson ? redirect()->route('people.show', $d['person_id']) : redirect()->route('keys.show', $d['key_id']))->with('status', 'Schlüssel ausgegeben.');
+        return redirect($to)->with('status', count($ids) === 1 ? 'Schlüssel ausgegeben.' : count($ids).' Schlüssel ausgegeben.');
+    }
+
+    /** Ausgabe $id zum Primärschlüssel der Person machen. */
+    public function makePrimary(string $id): RedirectResponse
+    {
+        Gate::authorize('keys.assign');
+        Keys::makePrimary(DB::table('keys_assignments')->where('id', $id)->whereNull('returned_on')->first() ?? abort(404));
+
+        return back()->with('status', 'Primärschlüssel geändert.');
     }
 
     /** Einen oder mehrere Schlüssel zurücknehmen (Mehrfachauswahl der Liste); schon zurückgenommene bleiben unverändert. */

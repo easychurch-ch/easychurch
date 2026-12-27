@@ -14,6 +14,7 @@ Route::prefix('plugin/v1')->middleware(['plugin.api', 'throttle:plugin-api'])->n
     Route::get('/users', [$c, 'users'])->name('users');
     Route::get('/users/{id}', [$c, 'user'])->whereNumber('id')->name('user');
     Route::get('/access', [$c, 'access'])->name('access');
+    Route::post('/keys', [$c, 'assignKey'])->name('keys.assign');
     Route::get('/config', [$c, 'config'])->name('config');
     Route::get('/design', [$c, 'design'])->name('design');
     Route::put('/todos', [$c, 'todos'])->name('todos');

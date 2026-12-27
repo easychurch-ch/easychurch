@@ -46,6 +46,10 @@ final class ListDefinition
         public readonly ?Closure $bulk = null,
         // Profilbild vor der ersten Spalte: fn ($row): ?HtmlString (siehe App\Support\Avatar)
         public readonly ?Closure $avatar = null,
+        // Aufklappbare Zeilen: fn (array $rows): array<id, Htmlable>; Zeilen ohne Eintrag lassen sich nicht aufklappen
+        public readonly ?Closure $details = null,
+        // Kartenansicht zum Umschalten: fn (array $rows): array<id, Htmlable>, eine Karte je Zeile
+        public readonly ?Closure $cards = null,
     ) {}
 
     public function column(string $key): ?Column
