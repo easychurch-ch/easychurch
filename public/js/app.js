@@ -313,6 +313,16 @@
     document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });
   });
 
+  // Lange Listen zum Ankreuzen: Suchfeld blendet aus, was nicht passt; Angekreuztes bleibt sichtbar
+  $$('[data-check-filter]').forEach(function (box) {
+    var input = $('input[type="search"]', box);
+    input.addEventListener('input', function () {
+      var q = input.value.trim().toLowerCase();
+      $$('label', box).forEach(function (l) { l.hidden = !$('input', l).checked && l.textContent.toLowerCase().indexOf(q) < 0; });
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  });
+
   // Monats-/Wochen-/Planansicht: Höhe bis zum unteren Bildschirmrand, zu viele Einträge werden zu «+N weitere»
   (function () {
     var boxes = $$('.cal-fit, .fit-scroll');

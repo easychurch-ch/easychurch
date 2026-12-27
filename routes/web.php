@@ -283,11 +283,14 @@ Route::middleware(['auth', 'access'])->group(function () {
     // Schlüssel: wer welchen hat, ausgeben und zurücknehmen (Rechte keys.view und keys.assign, Prüfung im Controller)
     Route::prefix('keys')->name('keys.')->controller(\App\Http\Controllers\KeyController::class)->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::get('/people-export', 'exportPeople')->name('people.export');
+        Route::get('/issued', 'issued')->name('issued');
         Route::get('/export', 'export')->name('export');
         Route::get('/people', 'people')->name('people');
         Route::get('/issue', 'create')->name('create');
         Route::post('/issue', 'issue')->name('issue');
         Route::post('/return', 'takeBack')->name('return');
+        Route::post('/{id}/primary', 'makePrimary')->name('primary');
         Route::get('/{id}', 'show')->name('show');
     });
 
@@ -333,6 +336,7 @@ Route::middleware(['auth', 'access'])->group(function () {
         $key = \App\Http\Controllers\Admin\KeyController::class;
         Route::get('/keys', [$key, 'index'])->name('keys');
         Route::get('/keys/export', [$key, 'export'])->name('keys.export');
+        Route::get('/keys/people', [$key, 'people'])->name('keys.people');
         Route::get('/keys/new', [$key, 'create'])->name('keys.create');
         Route::post('/keys', [$key, 'store'])->name('keys.save');
         Route::get('/keys/name', [$key, 'name'])->name('keys.name');

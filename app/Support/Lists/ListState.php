@@ -15,7 +15,7 @@ final class ListState
     public const PER_PAGE = [25, 50, 100, 250];
 
     /** Schlüssel, die einen ausdrücklichen Zustand in der Adresse kennzeichnen. */
-    private const KEYS = ['q', 'sort', 'dir', 'f', 'cols', 'page', 'per', 'exp'];
+    private const KEYS = ['q', 'sort', 'dir', 'f', 'cols', 'page', 'per', 'exp', 'layout'];
 
     /** Schlüssel im Filter für «bewusst kein Filter»: ohne ihn wäre f leer, fiele aus der Adresse, und der gemerkte Filter (Sitzung, Ansicht) käme zurück. */
     public const NO_FILTER = '-';
@@ -34,6 +34,7 @@ final class ListState
         public int $perPage = 50,
         public ?string $viewId = null,
         public ?array $export = null,
+        public ?string $layout = null,   // «cards» = Karten statt Tabelle (nur Listen mit ListDefinition::$cards)
     ) {}
 
     public static function fromRequest(Request $request, ListDefinition $def): self
@@ -90,6 +91,7 @@ final class ListState
             page: max(1, (int) ($input['page'] ?? 1)),
             perPage: in_array((int) ($input['per'] ?? 50), self::PER_PAGE, true) ? (int) ($input['per'] ?? 50) : 50,
             export: self::columnsValue($input['exp'] ?? null),
+            layout: ($input['layout'] ?? null) === 'cards' ? 'cards' : null,
         );
     }
 
@@ -128,6 +130,7 @@ final class ListState
             'page' => $this->page > 1 ? $this->page : null,
             'per' => $this->perPage !== 50 ? $this->perPage : null,
             'exp' => $this->export ? implode(',', $this->export) : null,
+            'layout' => $this->layout,
         ], fn ($v) => $v !== null && $v !== '');
 
         return array_filter(array_replace($q, $changes), fn ($v) => $v !== null && $v !== '');

@@ -295,6 +295,8 @@ Fachliche Entscheide aus der Entwicklung, die nicht im Code erkennbar sind. Tech
 - Freitexte (beim Update, aus kOOL `givenkeys`, aus dem Import) werden bei Komma, Strichpunkt, `|`, Zeilenumbruch und « / » getrennt; «A 12» und «a12» sind derselbe Schlüssel. Der ursprüngliche Text bleibt in `source_text`, die Spalte `people_persons.key_codes` gibt es nicht mehr.
 - Die kOOL-Migration ergänzt nur. Umbenannte, zusammengelegte und gelöschte Schlüssel merkt sich `keys_aliases`. Ausgaben, die nur aus kOOL stammen (`origin = kool`), fallen weg, wenn sie dort nicht mehr stehen; von Hand Erfasstes nie. Die Tabellen überleben auch das Leeren.
 - Auch gelöschte Personen behalten ihre Schlüssel in der Liste. Bei ehemaligen und gelöschten Personen ist das eine Aufgabe in der Ampel.
+- Ansicht pro Person (27.12.2026, Wunsch René): eine Zeile je Person zum Aufklappen (`keys.people`), umschaltbar auf Karten; im Menü «Schlüssel» und in der Schlüsselverwaltung als Tab «Personen». Die bisherige Liste mit einer Zeile je Ausgabe bleibt als Tab «Einzelne Schlüssel» (`/keys/issued`). Aufklappen und Karten sind Teil von `<x-list-view>` (`details` und `cards` an der `ListDefinition`), die gewählte Darstellung wird in der Ansicht mitgespeichert.
+- Primärschlüssel = zuerst eingetragener Schlüssel der Person, alle weiteren sind Zweitschlüssel. Von Hand umstellen setzt `keys_assignments.is_primary`; gibt die Person ihn zurück, rückt der nächste nach (`KeysLists::PRIMARY`). Die Plugins zum Schliesssystem unterscheiden das nicht.
 
 ## Raumsymbole (23.12.2026)
 

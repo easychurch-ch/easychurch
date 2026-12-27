@@ -1,6 +1,7 @@
 {{--
     Liste wie in myChurchPortal (Referenz: Personen): Suche, Filter-Symbol (blendet eine Filterzeile unter den Spaltenköpfen ein/aus; mit aktivem Filter daneben ein rotes X «Alle Filter entfernen»),
     Spaltenauswahl, Ansichten (speichern, für alle vorschlagen), Sortierung, Seiten, CSV-Export.
+    Mit $details an der Definition lassen sich Zeilen aufklappen, mit $cards gibt es zusätzlich eine Kartenansicht (Teil der gespeicherten Ansicht).
     Der Zustand steht in der Adresse; eine gespeicherte Ansicht ist genau dieser Zustand (Spalten, Filter, Sortierung, Suche).
     Props: $list (App\Support\Lists\ListQuery), $result (ListQuery::page()), $action (Adresse der Seite)
 --}}
@@ -20,6 +21,9 @@
     $expPerm = (array) ($def->exportPermission ?? $def->permission);
     $canExport = $def->exportRoute && auth()->check() && ($expPerm === [] || collect($expPerm)->contains(fn ($p) => \App\Support\Permissions::can(auth()->user(), $p)));
     $bulk = $def->bulk ? ($def->bulk)() : [];
+    $cards = $list->cards();
+    $details = $def->details && ! $cards ? ($def->details)($result['rows']) : [];
+    $openDetails = $state->q !== '';   // Treffer kann im aufgeklappten Teil stehen
     $range = fn ($key) => array_pad(explode('..', $state->filter[$key] ?? '', 2), 2, '');
 
     // Ansichten
@@ -45,6 +49,7 @@
             @if ($state->sort)<input type="hidden" name="sort" value="{{ $state->sort }}"><input type="hidden" name="dir" value="{{ $state->dir }}">@endif
             @if ($state->viewId)<input type="hidden" name="view" value="{{ $state->viewId }}">@endif
             <input type="hidden" name="per" value="{{ $state->perPage }}">
+            @if ($cards)<input type="hidden" name="layout" value="cards">@endif
             <button class="btn" type="submit">{{ __('view.searchButton') }}</button>
             <x-help topic="lists" />
 
@@ -131,6 +136,14 @@
             </details>
         @endif
 
+        @if ($def->cards)
+            <nav class="seg lv-layout" aria-label="{{ __('view.layout') }}">
+                @foreach (['list' => 'list', 'cards' => 'grid'] as $key => $icon)
+                    @php $on = $cards === ($key === 'cards'); @endphp
+                    <a href="{{ $url(['layout' => $key]) }}" @class(['active' => $on]) @if ($on) aria-current="true" @endif>{!! Icon::svg($icon, 14) !!}{{ __('view.layouts.'.$key) }}</a>
+                @endforeach
+            </nav>
+        @endif
         <span class="lv-spacer"></span>
         @if ($canExport)
             @php $custom = (bool) $state->export; $expKeys = $list->exportKeys(); @endphp
@@ -161,6 +174,16 @@
         @endif
     </div>
 
+    @if ($cards)
+        <div class="lv-filterrow lv-filterbar" hidden>
+            @foreach ($list->visible as $c)
+                @if ($c->filterable && ! $c->filterOutside)<div class="lv-fcell"><span class="lv-filter-label">{{ $c->label() }}</span>@include('lists.filter-field')</div>@endif
+            @endforeach
+        </div>
+        <div class="lv-cards">
+            @forelse (($def->cards)($result['rows']) as $card){{ $card }}@empty<p class="muted">{{ __('view.none') }}</p>@endforelse
+        </div>
+    @else
     @if ($bulk)
         <form method="post" id="lvb-{{ $slug }}" class="lv-bulk" data-lv-bulk hidden>
             @csrf
@@ -175,6 +198,7 @@
         <table class="data lv-table">
             <thead>
             <tr>
+                @if ($def->details)<th class="lv-toggle-cell"><button type="button" class="lv-toggle" data-lv-detail-all aria-expanded="false" aria-label="{{ __('view.expandAll') }}" title="{{ __('view.expandAll') }}">{!! Icon::svg('chev-right', 16) !!}</button></th>@endif
                 @if ($bulk)<th class="lv-check"><input type="checkbox" data-lv-bulk-all aria-label="{{ __('view.selectAll') }}" title="{{ __('view.selectAll') }}"></th>@endif
                 @foreach ($list->visible as $c)
                     @php $isSorted = $sort->key === $c->key; @endphp
@@ -192,38 +216,11 @@
                 @if ($def->rowMenu)<th class="lv-menu-cell"><span class="sr-only">Kopieren</span></th>@endif
             </tr>
             <tr class="lv-filterrow" hidden>
+                @if ($def->details)<th class="lv-fcell"></th>@endif
                 @if ($bulk)<th class="lv-fcell"></th>@endif
                 @foreach ($list->visible as $c)
                     <th class="lv-fcell">
-                        @if ($c->filterable && ! $c->filterOutside)
-                            @php $f = 'lvf-'.$slug; $cur = $state->filter[$c->key] ?? ''; @endphp
-                            @switch($c->type)
-                                @case('select')
-                                    <select name="f[{{ $c->key }}]" form="{{ $f }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
-                                        <option value="">{{ __('view.all') }}</option>
-                                        @foreach ($c->options['values'] ?? [] as $v)<option value="{{ $v }}" @selected($cur === $v)>{{ $c->optionLabel($v) }}</option>@endforeach
-                                    </select>
-                                    @break
-                                @case('boolean')
-                                    <select name="f[{{ $c->key }}]" form="{{ $f }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
-                                        <option value="">{{ __('view.all') }}</option>
-                                        <option value="1" @selected($cur === '1')>{{ __('view.yes') }}</option>
-                                        <option value="0" @selected($cur === '0')>{{ __('view.no') }}</option>
-                                    </select>
-                                    @break
-                                @case('date')
-                                @case('timestamp')
-                                @case('number')
-                                    @php [$from, $to] = $range($c->key); $t = $c->type === 'number' ? 'number' : 'date'; @endphp
-                                    <div class="lv-range">
-                                        <input type="{{ $t }}" name="f[{{ $c->key }}][from]" form="{{ $f }}" value="{{ $from }}" data-auto aria-label="{{ $c->label() }} {{ __('view.from') }}">
-                                        <input type="{{ $t }}" name="f[{{ $c->key }}][to]" form="{{ $f }}" value="{{ $to }}" data-auto aria-label="{{ $c->label() }} {{ __('view.until') }}">
-                                    </div>
-                                    @break
-                                @default
-                                    <input type="text" name="f[{{ $c->key }}]" form="{{ $f }}" value="{{ $cur }}" placeholder="{{ __('view.filter') }}" data-auto aria-label="{{ __('view.filterFor', ['column' => $c->label()]) }}">
-                            @endswitch
-                        @endif
+                        @include('lists.filter-field')
                     </th>
                 @endforeach
                 @if ($def->rowAction)<th class="lv-fcell"></th>@endif
@@ -231,10 +228,13 @@
             </tr>
             </thead>
             <tbody>
+            @php $span = count($list->visible) + ($def->rowAction ? 1 : 0) + ($def->rowMenu ? 1 : 0) + ($bulk ? 1 : 0) + ($def->details ? 1 : 0); @endphp
             @php $menus = $def->rowMenu ? ($def->rowMenu)($result['rows']) : []; @endphp
             @forelse ($result['rows'] as $row)
                 @php $href = $def->rowUrl ? ($def->rowUrl)($row) : null; @endphp
-                <tr>
+                @php $detail = $details[$row->__id] ?? null; $detailId = 'lvd-'.$slug.'-'.$loop->index; @endphp
+                <tr @if ($detail) class="lv-expandable" @endif>
+                    @if ($def->details)<td class="lv-toggle-cell">@if ($detail)<button type="button" class="lv-toggle" data-lv-detail aria-expanded="{{ $openDetails ? 'true' : 'false' }}" aria-controls="{{ $detailId }}" aria-label="{{ __('view.expandRow', ['name' => $list->visible[0]->display($row->{$list->visible[0]->key} ?? null)]) }}">{!! Icon::svg('chev-right', 16) !!}</button>@endif</td>@endif
                     @if ($bulk)<td class="lv-check"><input type="checkbox" name="ids[]" value="{{ $row->__id }}" form="lvb-{{ $slug }}" autocomplete="off" aria-label="{{ __('view.selectRow', ['name' => $list->visible[0]->display($row->{$list->visible[0]->key} ?? null)]) }}"></td>@endif
                     @foreach ($list->visible as $i => $c)
                         <td class="{{ $c->type === 'number' ? 'num' : '' }}">
@@ -255,12 +255,14 @@
                     @endif
                     @if ($def->rowMenu)<td class="lv-menu-cell"><x-row-menu :items="$menus[$row->__id] ?? []" /></td>@endif
                 </tr>
+                @if ($detail)<tr class="lv-detail" id="{{ $detailId }}" @if (! $openDetails) hidden @endif><td colspan="{{ $span }}">{{ $detail }}</td></tr>@endif
             @empty
-                <tr><td colspan="{{ count($list->visible) + ($def->rowAction ? 1 : 0) + ($def->rowMenu ? 1 : 0) + ($bulk ? 1 : 0) }}" class="muted">{{ __('view.none') }}</td></tr>
+                <tr><td colspan="{{ $span }}" class="muted">{{ __('view.none') }}</td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
+    @endif
 
     <nav class="lv-pager" aria-label="{{ __('view.pages') }}">
         <span class="muted">{{ __('view.range', ['from' => $result['from'], 'until' => $result['to'], 'total' => number_format($result['total'], 0, '.', "'")]) }}</span>
@@ -316,6 +318,19 @@
                 });
                 window.addEventListener('pageshow', update);
                 update();
+            }
+            const toggles = [...box.querySelectorAll('[data-lv-detail]')];
+            if (toggles.length) {   // Aufklappbare Zeilen: Pfeil oder Klick auf die Zeile
+                const allBtn = box.querySelector('[data-lv-detail-all]');
+                const open = (b) => b.getAttribute('aria-expanded') === 'true';
+                const show = (b, on) => { b.setAttribute('aria-expanded', on ? 'true' : 'false'); document.getElementById(b.getAttribute('aria-controls')).hidden = !on; };
+                const sync = () => allBtn.setAttribute('aria-expanded', toggles.every(open) ? 'true' : 'false');
+                toggles.forEach((b) => b.closest('tr').addEventListener('click', (e) => {
+                    if (e.target.closest('a, input, select, label, button:not([data-lv-detail])') || String(window.getSelection())) return;
+                    show(b, !open(b)); sync();
+                }));
+                allBtn.addEventListener('click', () => { const on = !toggles.every(open); toggles.forEach((b) => show(b, on)); sync(); });
+                sync();
             }
             const key = 'ec-lv-filters-' + box.dataset.lv;
             const row = box.querySelector('.lv-filterrow'), btn = box.querySelector('[data-lv-filter-toggle]');

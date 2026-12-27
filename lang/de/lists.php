@@ -17,7 +17,8 @@ return [
         'units' => 'Buchungseinheiten', 'rooms' => 'Räume', 'roomCount' => 'Anzahl Räume', 'nameMissing' => 'Name fehlt noch'],
     'access' => ['name' => 'Schliessgruppe', 'teams' => 'Berechtigte Gruppen und Teams', 'teamCount' => 'Anzahl Gruppen', 'description' => 'Beschreibung', 'open' => 'Gruppe fehlt'],
     'keys' => ['key' => 'Schlüssel', 'description' => 'Wofür', 'person' => 'Person', 'issuedOn' => 'Ausgegeben am', 'returnedOn' => 'Zurück am', 'state' => 'Stand', 'states' => ['issued' => 'ausgegeben', 'returned' => 'zurück'],
-        'note' => 'Bemerkung', 'gone' => 'Person ehemalig oder gelöscht', 'source' => 'Früherer Freitext', 'quantity' => 'Exemplare', 'issued' => 'Ausgegeben', 'free' => 'Noch da', 'people' => 'Bei', 'active' => 'Wird ausgegeben'],
+        'note' => 'Bemerkung', 'gone' => 'Person ehemalig oder gelöscht', 'source' => 'Früherer Freitext', 'quantity' => 'Exemplare', 'issued' => 'Ausgegeben', 'free' => 'Noch da', 'people' => 'Bei', 'active' => 'Wird ausgegeben',
+        'primary' => 'Primärschlüssel', 'secondary' => 'Zweitschlüssel', 'amount' => 'Anzahl'],
     'duties' => ['name' => 'Dienst', 'teams' => 'Teams', 'eventGroups' => 'Termingruppen', 'people' => 'Direkt zugeteilt', 'slots' => 'Einteilungen', 'description' => 'Beschreibung'],
     'rota' => [
         'event' => 'Termin', 'startsAt' => 'Datum', 'team' => 'Dienst', 'person' => 'Eingeteilt', 'group' => 'Termingruppe',

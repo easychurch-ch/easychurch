@@ -36,6 +36,12 @@ final class ListQuery
         $this->visible = $visible ?: array_values(array_filter($this->allowed, fn (Column $c) => $c->defaultVisible));
     }
 
+    /** Als Karten statt als Tabelle anzeigen? */
+    public function cards(): bool
+    {
+        return $this->def->cards !== null && $this->state->layout === 'cards';
+    }
+
     /** Anzahl aktiver Spaltenfilter (nur auf erlaubte Spalten). */
     public function activeFilters(): int
     {
@@ -55,6 +61,7 @@ final class ListQuery
             'cols' => implode(',', array_map(fn (Column $c) => $c->key, $this->visible)),
             'per' => $this->state->perPage !== 50 ? $this->state->perPage : null,
             'exp' => $this->state->export ? implode(',', $this->exportKeys()) : null,
+            'layout' => $this->cards() ? 'cards' : null,
         ];
     }
 
@@ -64,7 +71,7 @@ final class ListQuery
         $f = (array) ($stored['f'] ?? []);
         ksort($f);
 
-        return json_encode([(string) ($stored['q'] ?? ''), (string) ($stored['sort'] ?? ''), (string) ($stored['dir'] ?? 'asc'), $f, (string) ($stored['cols'] ?? ''), (int) ($stored['per'] ?? 50), (string) ($stored['exp'] ?? '')]);
+        return json_encode([(string) ($stored['q'] ?? ''), (string) ($stored['sort'] ?? ''), (string) ($stored['dir'] ?? 'asc'), $f, (string) ($stored['cols'] ?? ''), (int) ($stored['per'] ?? 50), (string) ($stored['exp'] ?? ''), (string) ($stored['layout'] ?? '')]);
     }
 
     /** Weicht der aktuelle Zustand von der gewählten Ansicht ab? */
